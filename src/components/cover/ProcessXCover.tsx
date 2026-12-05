@@ -3,7 +3,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Box, Github, MessageSquare, Mic } from 'lucide-react';
+import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -22,7 +22,6 @@ import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 
 const HeroStage = dynamic(() => import('./HeroStage'), { ssr: false, loading: () => null });
 
-const REPO_URL = 'https://github.com/I-PHEN/ProcessX';
 
 // Labs are listed in the order the feed travels through the plant.
 const PROCESS_ORDER = ['R-100', 'E-100', 'T-101'];
@@ -291,15 +290,6 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <Link href="/plant" className="px-nav-link focus-ring hidden sm:inline-flex">
               Plant
             </Link>
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="px-nav-link focus-ring hidden md:inline-flex"
-            >
-              <Github className="h-4 w-4" aria-hidden="true" />
-              GitHub
-            </a>
             <button
               type="button"
               onClick={() => setFeedbackOpen(true)}
@@ -642,9 +632,6 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <Link href="/plant" className="focus-ring rounded hover:underline">
               Connected plant
             </Link>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="focus-ring rounded hover:underline">
-              Source on GitHub
-            </a>
             <button type="button" onClick={() => setFeedbackOpen(true)} className="focus-ring rounded hover:underline">
               Send feedback
             </button>

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Check, MessageSquare, Send, Star, X } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
 
-const WHATSAPP_PHONE = '233242679643'; // Michael's WhatsApp (+233 24 267 9643)
+// Used only as a fallback when the feedback sheet cannot be reached.
+const WHATSAPP_PHONE = '233242679643';
 
 const RATING_LABELS: Record<number, string> = {
   1: 'Needs work 🛠️',
@@ -35,62 +36,79 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
   const [rating, setRating] = useState<number>(5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [performance, setPerformance] = useState<string>('Super smooth ⚡');
-  const [feedbackText, setFeedbackText] = useState<string>('');
-  const [submitted, setSubmitted] = useState<boolean>(false);
+  const [confused, setConfused] = useState<string>('');
+  const [wish, setWish] = useState<string>('');
+  const [contact, setContact] = useState<string>('');
+  const [website, setWebsite] = useState<string>('');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorText, setErrorText] = useState<string>('');
 
   const currentRating = hoverRating ?? rating;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const deviceType = () => {
+    if (typeof navigator === 'undefined') return 'Unknown';
+    if (/iPad|Tablet/i.test(navigator.userAgent)) return 'Tablet';
+    if (/Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) return 'Phone';
+    return 'Laptop/Desktop';
+  };
 
-    // Detect device type
-    const isMobile =
-      typeof window !== 'undefined' &&
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    const deviceType = isMobile ? 'Mobile' : 'Desktop/Laptop';
+  const markDismissed = () => {
+    try {
+      window.sessionStorage.setItem('processx_feedback_dismissed', '1');
+    } catch {
+      // ignore restricted storage
+    }
+  };
 
-    // Build friendly WhatsApp message
+  const whatsappFallbackUrl = () => {
     const lines = [
-      `Hey Michael! Here's my quick feedback on ProcessX (${equipmentTag}) 🧪:`,
-      '',
-      `⭐ Rating: ${rating}/5 — ${RATING_LABELS[rating] ?? ''}`,
-      `⚡ Performance: ${performance}`,
-    ];
+      `ProcessX feedback (${equipmentTag})`,
+      `Rating: ${rating}/5`,
+      `Performance: ${performance}`,
+      confused.trim() && `Confusing: ${confused.trim()}`,
+      wish.trim() && `Add next: ${wish.trim()}`,
+      `Device: ${deviceType()}`,
+    ].filter(Boolean);
+    return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(lines.join('\n'))}`;
+  };
 
-    if (feedbackText.trim()) {
-      lines.push(`💭 Thoughts: ${feedbackText.trim()}`);
-    }
-
-    lines.push(`📱 Device: ${deviceType}`);
-
-    const message = lines.join('\n');
-    const waUrl = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`;
-
-    // Set submitted state and open WhatsApp in new tab
-    setSubmitted(true);
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem('processx_feedback_dismissed', '1');
-      } catch {
-        // ignore restricted storage
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (status === 'sending') return;
+    setStatus('sending');
+    setErrorText('');
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rating,
+          performance,
+          confused,
+          wish,
+          contact,
+          website,
+          unit: equipmentTag,
+          page: window.location.pathname,
+          device: deviceType(),
+          screen: `${window.innerWidth}x${window.innerHeight}`,
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? 'Could not send feedback right now.');
       }
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      markDismissed();
+      setStatus('sent');
+      window.setTimeout(onClose, 2200);
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : 'Could not send feedback right now.');
+      setStatus('error');
     }
-
-    // Auto close after 2.5 seconds
-    setTimeout(() => {
-      onClose();
-    }, 2200);
   };
 
   const handleDismiss = () => {
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem('processx_feedback_dismissed', '1');
-      } catch {
-        // ignore restricted storage
-      }
-    }
+    markDismissed();
     onClose();
   };
 
@@ -110,7 +128,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
 
       {/* Modal Card */}
       <div
-        className="glass-strong relative z-10 w-full max-w-[440px] overflow-hidden rounded-[24px] border p-6 shadow-2xl transition-all sm:p-7"
+        className="glass-strong relative z-10 w-full max-h-[92svh] max-w-[440px] overflow-y-auto rounded-[24px] border p-6 shadow-2xl transition-all sm:p-7"
         style={{
           borderColor: C.glassBorder,
           backgroundColor: C.paperA95,
@@ -128,12 +146,12 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        {submitted ? (
+        {status === 'sent' ? (
           /* Thank You State */
           <div className="flex flex-col items-center py-6 text-center">
             <div
               className="flex h-14 w-14 items-center justify-center rounded-full"
-              style={{ backgroundColor: 'rgba(37, 211, 102, 0.15)', color: '#25D366' }}
+              style={{ backgroundColor: C.chipBg, color: C.accentPrimary }}
             >
               <Check className="h-7 w-7" aria-hidden="true" />
             </div>
@@ -141,7 +159,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
               Thanks so much!
             </h3>
             <p className="mt-1.5 text-sm" style={{ color: C.textSecondary }}>
-              Opening WhatsApp to send your feedback directly to Michael...
+              Your feedback is in. It goes straight into the next update.
             </p>
           </div>
         ) : (
@@ -150,7 +168,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
             {/* Header */}
             <div className="flex items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-[0.12em]"
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.12em]"
                 style={{
                   backgroundColor: C.chipBg,
                   color: C.chipText,
@@ -158,7 +176,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
                 }}
               >
                 <MessageSquare className="h-2.5 w-2.5" aria-hidden="true" />
-                QUICK FEEDBACK · 30 SEC
+                QUICK FEEDBACK · 1 MIN
               </span>
             </div>
 
@@ -166,7 +184,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
               How’s your experience?
             </h3>
             <p className="mt-1 text-xs" style={{ color: C.textSecondary }}>
-              Help shape ProcessX. Your thoughts go directly to my WhatsApp.
+              Help shape ProcessX. Every answer is read.
             </p>
 
             {/* Question 1: Star Rating */}
@@ -228,38 +246,90 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
               </div>
             </div>
 
-            {/* Question 3: Open Thought / Feature Wish (Max 1-2 questions) */}
             <div className="mt-4">
-              <label htmlFor="feedback-comment" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
-                What did you love, or what should we add next?
+              <label htmlFor="feedback-confused" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
+                Was anything confusing, or did you get stuck?
               </label>
               <textarea
-                id="feedback-comment"
+                id="feedback-confused"
                 rows={2}
-                value={feedbackText}
-                onChange={(e) => setFeedbackText(e.target.value)}
-                placeholder="e.g. loved the teardown! Add heat exchangers or clearer tray numbers..."
-                className="focus-ring mt-1.5 w-full resize-none rounded-[14px] border p-2.5 text-xs outline-none transition-colors"
-                style={{
-                  borderColor: C.glassBorder,
-                  backgroundColor: C.bgElevated,
-                  color: C.textPrimary,
-                }}
+                maxLength={1500}
+                value={confused}
+                onChange={(e) => setConfused(e.target.value)}
+                placeholder="e.g. I didn't know what the Probe did"
+                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors resize-none"
+                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
               />
             </div>
 
-            {/* Submit Action */}
+            <div className="mt-3">
+              <label htmlFor="feedback-wish" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
+                What should we add next?
+              </label>
+              <textarea
+                id="feedback-wish"
+                rows={2}
+                maxLength={1500}
+                value={wish}
+                onChange={(e) => setWish(e.target.value)}
+                placeholder="e.g. a pump, a compressor, an absorber..."
+                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors resize-none"
+                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
+              />
+            </div>
+
+            <div className="mt-3">
+              <label htmlFor="feedback-contact" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
+                Your name or contact <span style={{ color: C.textMuted }}>(optional, if you want a reply)</span>
+              </label>
+              <input
+                id="feedback-contact"
+                type="text"
+                maxLength={120}
+                value={contact}
+                onChange={(e) => setContact(e.target.value)}
+                placeholder="Name, email or WhatsApp"
+                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors"
+                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
+              />
+            </div>
+
+            {/* Honeypot for bots: hidden from people and screen readers. */}
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              className="absolute -left-[9999px] h-0 w-0 opacity-0"
+            />
+
+            {status === 'error' && (
+              <p role="alert" className="mt-3 text-xs" style={{ color: C.textSecondary }}>
+                {errorText}{' '}
+                <a
+                  href={whatsappFallbackUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline"
+                  style={{ color: C.accentPrimary }}
+                >
+                  Send it on WhatsApp instead
+                </a>
+              </p>
+            )}
+
             <div className="mt-5 flex items-center gap-2">
               <button
                 type="submit"
-                className="focus-ring hover-band flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold shadow-md transition-all active:scale-[0.98]"
-                style={{
-                  backgroundColor: '#25D366', // WhatsApp Green
-                  color: '#FFFFFF',
-                }}
+                disabled={status === 'sending'}
+                className="focus-ring hover-band flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold shadow-md transition-all active:scale-[0.98] disabled:opacity-70"
+                style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Send via WhatsApp
+                {status === 'sending' ? 'Sending…' : 'Send feedback'}
               </button>
 
               <button
