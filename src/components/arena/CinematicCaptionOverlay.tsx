@@ -321,6 +321,11 @@ function LiveStreamCaptionView({
   onToggleExpanded,
   onClose,
 }: LiveStreamCaptionProps) {
+  // Two-line captions only make sense while Gibbs is still talking. Once the reply is
+  // finished, always show the whole answer so nobody has to dig for it.
+  const hasReply = assistantText.trim().length > 0;
+  const replyDone = !thinking && !speaking && hasReply;
+  const showFullText = expandedFullText || replyDone;
   return (
     <div
       data-testid="cinematic-caption"
@@ -353,7 +358,7 @@ function LiveStreamCaptionView({
         </div>
 
         <div className="flex items-center gap-1">
-          {assistantText.trim().length > 0 && (
+          {hasReply && !replyDone && (
             <button
               type="button"
               onClick={onToggleExpanded}
@@ -422,8 +427,8 @@ function LiveStreamCaptionView({
       )}
 
       {captionsEnabled && (
-        expandedFullText ? (
-          <div className="max-h-[140px] space-y-1.5 overflow-y-auto rounded-lg bg-black/30 px-3 py-2 text-[12.5px] leading-relaxed text-slate-200">
+        showFullText ? (
+          <div className="max-h-[min(42svh,320px)] space-y-1.5 overflow-y-auto overscroll-contain rounded-lg bg-black/30 px-3 py-2 text-[12.5px] leading-relaxed text-slate-200">
             {assistantText
               .split('\n')
               .filter((l) => l.trim().length > 0)
