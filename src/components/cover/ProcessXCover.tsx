@@ -18,7 +18,7 @@ import {
   type StoryStepId,
 } from '@/lib/cover/story';
 import { C } from '@/lib/design/tokens';
-import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
+import { getDeviceGraphicsProfile, useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 
 const HeroStage = dynamic(() => import('./HeroStage'), { ssr: false, loading: () => null });
 
@@ -126,53 +126,38 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   const mountStage = persistentReady || (!isMobile && desktopIdleReady) || userRequested3d || hideHud;
   const showLive = mountStage && stageReady;
 
-  // Desktop: the poster is a pixel-matched frame of the live stage, so the 3D can
-  // wait until the visitor first moves, scrolls or types (or ~3 s pass). That
-  // keeps the main thread free while the headline and buttons become usable.
+  // Desktop: start the live stage as soon as the page has hydrated. The three.js
+  // bundles download in parallel (not one after another) and the procedural
+  // textures are generated alongside, so the animated plant replaces the
+  // pixel-matched poster about a second after first paint instead of waiting
+  // for the visitor to move the mouse. The poster still covers that second.
   useEffect(() => {
     const hud = window.requestAnimationFrame(() => {
       if (new URLSearchParams(window.location.search).get('hud') === '0') setHideHud(true);
     });
-    if (isMobile || persistentReady) return () => window.cancelAnimationFrame(hud);
+    // Read the device directly: during hydration `isMobile` still holds the
+    // server value, and phones should not start downloading three.js.
+    if (isMobile || persistentReady || getDeviceGraphicsProfile().isMobile) {
+      return () => window.cancelAnimationFrame(hud);
+    }
 
     let cancelled = false;
-    let started = false;
-    let idleId: number | null = null;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const INTENT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
-    const boot = () => {
-      if (cancelled) return;
-      const dark = document.documentElement.classList.contains('dark');
-      void import('@/lib/three/pbr')
-        .then((m) => m.prewarmIndustrialTextures(dark))
-        .catch(() => undefined)
-        .finally(() => {
-          if (!cancelled) startTransition(() => setDesktopIdleReady(true));
-        });
-    };
-    const start = () => {
-      if (started) return;
-      started = true;
-      for (const ev of INTENT_EVENTS) window.removeEventListener(ev, start);
-      window.clearTimeout(timer);
-      if (typeof win.requestIdleCallback === 'function') {
-        idleId = win.requestIdleCallback(boot, { timeout: 600 });
-      } else {
-        boot();
-      }
-    };
-    for (const ev of INTENT_EVENTS) window.addEventListener(ev, start, { passive: true, once: true });
-    const timer = window.setTimeout(start, 3000);
+    const dark = document.documentElement.classList.contains('dark');
+    // Fetch every chunk the stage needs at once. Left to itself the browser
+    // would discover them one by one (HeroStage, then ModelStage, then pbr).
+    void Promise.all([
+      import('./HeroStage'),
+      import('@/components/three/ModelStage'),
+      import('@/lib/three/pbr').then((m) => m.prewarmIndustrialTextures(dark)),
+    ])
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) startTransition(() => setDesktopIdleReady(true));
+      });
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(hud);
-      window.clearTimeout(timer);
-      for (const ev of INTENT_EVENTS) window.removeEventListener(ev, start);
-      if (idleId !== null && typeof win.cancelIdleCallback === 'function') win.cancelIdleCallback(idleId);
     };
   }, [isMobile, persistentReady]);
 
