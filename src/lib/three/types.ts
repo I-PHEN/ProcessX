@@ -184,6 +184,11 @@ export interface PlantBay3dState {
   r100Status: 'in_spec' | 'warning' | 'alarm';
   e100Status: 'in_spec' | 'warning' | 'alarm';
   t101Status: 'in_spec' | 'warning' | 'alarm';
+  /**
+   * Home page tour: every unit keeps the stage's shell, colour and overlays, so moving the
+   * focus from one unit to the next never swaps a cutaway for a closed shell mid-camera-move.
+   */
+  revealAll?: boolean;
 }
 
 export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {
