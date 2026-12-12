@@ -17,6 +17,7 @@ import { getFlangeGeos } from '@/lib/three/pipeBuilder';
 import {
   buildPipeLine,
   buildPipeRack,
+  controlValveLength,
   getPipingMaterials,
   pipePartMaterial,
   pipePointAt,
@@ -125,15 +126,7 @@ export const PipeRack = memo(function PipeRack({ spec, mats, dark = false }: { s
 // Pneumatic globe control valve
 // ---------------------------------------------------------------------------------------------
 
-/** Face-to-face length of a control valve for a pipe of this radius. */
-export function controlValveLength(pipeRadius: number): number {
-  return pipeRadius * 7.2;
-}
-
-/** Face-to-face length of a flanged gate (block) valve, matching HandwheelValve. */
-export function gateValveLength(pipeRadius: number): number {
-  return pipeRadius * 4.4;
-}
+export { controlValveLength, gateValveLength } from '@/lib/three/pipingKit';
 
 interface ControlValveGeos {
   body: THREE.BufferGeometry;
@@ -269,6 +262,7 @@ export const ControlValve = memo(function ControlValve({
   upDir = [0, 1, 0],
   pipeRadius,
   openingPct,
+  readOpening,
   strokeTau = 0.9,
   mats,
   dark = false,
@@ -279,6 +273,11 @@ export const ControlValve = memo(function ControlValve({
   upDir?: [number, number, number];
   pipeRadius: number;
   openingPct: number;
+  /**
+   * Live opening read every frame (for a valve driven by a running simulation, which already
+   * carries the actuator lag); when given it wins over `openingPct` and costs no re-render.
+   */
+  readOpening?: () => number;
   strokeTau?: number;
   mats: IndustrialMaterialSet;
   dark?: boolean;
@@ -302,7 +301,8 @@ export const ControlValve = memo(function ControlValve({
   const target = Math.max(0, Math.min(100, openingPct));
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
-    const next = approach(live.current, target, strokeTau, dt);
+    const goal = readOpening ? Math.max(0, Math.min(100, readOpening())) : target;
+    const next = approach(live.current, goal, readOpening ? 0.15 : strokeTau, dt);
     if (next === live.current && stemRef.current?.userData.placed) return;
     live.current = next;
     const m = stemRef.current;

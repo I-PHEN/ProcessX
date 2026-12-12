@@ -5,8 +5,8 @@ export function getPlantPresets(): CameraPreset[] {
     {
       id: 'overview',
       label: 'Full Plant',
-      position: [-1.3, 6.3, 18.6],
-      target: [-1.3, 2.0, 0.6],
+      position: [1.2, 7.4, 21.4],
+      target: [1.2, 1.9, 0.8],
       fov: 41,
     },
     {
@@ -29,6 +29,20 @@ export function getPlantPresets(): CameraPreset[] {
       position: [6.05, 3.05, 8.65],
       target: [5.15, 2.78, 0],
       fov: 36,
+    },
+    {
+      id: 't100',
+      label: 'T-100 Feed Tank',
+      position: [0.7, 3.3, 8.9],
+      target: [-3.2, 1.5, 2.5],
+      fov: 40,
+    },
+    {
+      id: 't102',
+      label: 'T-102 Product Tank',
+      position: [6.4, 3.2, 8.2],
+      target: [9.6, 1.45, 1.2],
+      fov: 40,
     },
     {
       id: 'rack',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
@@ -13,7 +13,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { OPEN_LAB_EVENT, type OpenLabDetail } from '@/lib/arena/events';
+import { FOCUS_TANK_EVENT, OPEN_LAB_EVENT, type FocusTankDetail, type OpenLabDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
@@ -28,6 +28,8 @@ import {
   type PlantResult,
 } from '@/lib/plant/schema';
 import { resultToPlant3dStates, solvePlant } from '@/lib/plant/solver';
+import { TankSimRunner } from '@/lib/plant/tankRunner';
+import { DEFAULT_DRIVERS, standingAlarms, tankFlowsFromPlant, type TankId } from '@/lib/plant/tanks';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import {
   type ColorMode3D,
@@ -161,10 +163,68 @@ export function PlantArena() {
 
   const plantPresets = useMemo(() => getPlantPresets(), []);
   const result = useMemo(() => solvePlant(input), [input]);
-  const plant3dState = useMemo(
-    () => resultToPlant3dStates(result, focusedUnit),
-    [result, focusedUnit],
+
+  // Tank farm: runs in plant time beside the steady solve, which sets its two boundary flows.
+  const [tankRunner] = useState(
+    () => new TankSimRunner({ ...DEFAULT_DRIVERS, ...tankFlowsFromPlant(solvePlant(BASELINE_PLANT_INPUT)) }),
   );
+  useEffect(() => {
+    tankRunner.setDrivers(tankFlowsFromPlant(result));
+  }, [tankRunner, result]);
+  useEffect(() => {
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      tankRunner.advance((now - last) / 1000);
+      last = now;
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [tankRunner]);
+  const openTank: TankId | null = activePresetId === 't100' || activePresetId === 't102' ? activePresetId : null;
+
+  const plant3dState = useMemo(
+    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, openTank }),
+    [result, focusedUnit, tankRunner, openTank],
+  );
+
+  // Gibbs sees the tanks rounded, so this page re-renders only when a reading moves by a whole unit.
+  const tankDigest = useSyncExternalStore(
+    tankRunner.subscribe,
+    () => {
+      const st = tankRunner.state;
+      const t = (id: TankId) => {
+        const k = st.tanks[id];
+        const l = st.loops[id];
+        return `${Math.round(k.levelPct)}|${l.setPointPct}|${l.mode}|${l.tuning}|${Math.round(k.valvePct)}|${k.inM3h.toFixed(1)}|${k.outM3h.toFixed(1)}`;
+      };
+      const alarms = standingAlarms(st).map((a) => `${a.tag}${a.active ? '' : ' (cleared)'}${a.acked ? '' : ' unacked'}`);
+      return `${Math.floor(st.timeS / 60)}#${tankRunner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}`;
+    },
+    () => '',
+  );
+  const tanksContext = useMemo(() => {
+    if (!tankDigest) return undefined;
+    const [min, speed, a, b, alarms] = tankDigest.split('#');
+    const parse = (row: string) => {
+      const [levelPct, setPointPct, mode, tuning, valvePct, inM3h, outM3h] = row.split('|');
+      return {
+        levelPct: Number(levelPct),
+        setPointPct: Number(setPointPct),
+        mode: mode as 'auto' | 'manual',
+        tuning: tuning as 'tight' | 'standard' | 'averaging',
+        valvePct: Number(valvePct),
+        inM3h: Number(inM3h),
+        outM3h: Number(outM3h),
+      };
+    };
+    return {
+      plantTimeMin: Number(min),
+      speed: Number(speed),
+      t100: parse(a),
+      t102: parse(b),
+      standingAlarms: alarms ? alarms.split(',').slice(0, 8) : [],
+    };
+  }, [tankDigest]);
 
   // The 3D plant asks for a unit's own lab (P-100 has no focus view here).
   const router = useRouter();
@@ -200,10 +260,35 @@ export function PlantArena() {
         if (presetId !== 'overview') {
           setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
         }
+      } else if (presetId === 't100' || presetId === 't102') {
+        // A tank view opens the tank; the process units rest in silhouette.
+        setFocusedUnit('overview');
+        setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
       }
     },
     [],
   );
+
+  const handleViewTank = useCallback(
+    (tank: TankId) => {
+      handleSelectPreset(tank);
+      setWorkbenchTab('tanks');
+    },
+    [handleSelectPreset],
+  );
+
+  // Clicking a tank in the 3D flies to it and opens its controls.
+  useEffect(() => {
+    const onFocusTank = (e: Event) => {
+      const tank = (e as CustomEvent<FocusTankDetail>).detail?.tank;
+      if (tank === 't100' || tank === 't102') {
+        handleViewTank(tank);
+        if (!isMobile) setDrawerOverride(true);
+      }
+    };
+    window.addEventListener(FOCUS_TANK_EVENT, onFocusTank);
+    return () => window.removeEventListener(FOCUS_TANK_EVENT, onFocusTank);
+  }, [handleViewTank, isMobile]);
 
   const handleTriggerScenario = useCallback(
     (id: 'baseline' | 'foul_flood' | 'quench_po' | 'runaway') => {
@@ -305,6 +390,7 @@ export function PlantArena() {
       activeAutopsyId,
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      tanks: tanksContext,
     }),
     [
       mode,
@@ -320,6 +406,7 @@ export function PlantArena() {
       activeAutopsyId,
       revealedCluesByCase,
       autopsySolvedIds,
+      tanksContext,
     ],
   );
 
@@ -380,6 +467,8 @@ export function PlantArena() {
           drawerOpen={drawerOpen}
           onFocusUnit={handleFocusUnit}
           onFocusRack={() => handleSelectPreset('rack')}
+          tankRunner={tankRunner}
+          onViewTank={handleViewTank}
           belowPfdSlot={
             <div className="pointer-events-none hidden flex-wrap items-center gap-1.5 md:flex" data-tour="plant-views">
               <div
@@ -511,6 +600,8 @@ export function PlantArena() {
             setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]))
           }
           onAskGibbs={handleAskGibbs}
+          tankRunner={tankRunner}
+          onViewTank={handleViewTank}
         />
 
         <ArenaBottomDock

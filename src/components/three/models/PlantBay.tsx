@@ -14,7 +14,7 @@
  *   any neighbor smoothly focuses it.
  */
 
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OPEN_LAB_EVENT } from '@/lib/arena/events';
@@ -55,6 +55,7 @@ import { CentrifugalPumpModel } from './CentrifugalPump';
 import { CstrReactorModel } from './CstrReactor';
 import { ControlValve, PipeLine, PipeRack, controlValveLength, gateValveLength } from './Piping';
 import { DistillationColumnModel } from './DistillationColumn';
+import { TankFarm } from './TankFarm';
 import { ShellAndTubeModel } from './ShellAndTube';
 
 const NO_RAYCAST = () => null;
@@ -389,6 +390,11 @@ export const PlantBayModel = memo(function PlantBayModel({
       onPartHover?.(part ? { id: unit, label: `FOCUS ${tag} · Click to inspect` } : null);
     };
 
+  const onTankHover = useCallback(
+    (label: string | null) => onPartHover?.(label ? { id: 'tank_farm', label } : null),
+    [onPartHover],
+  );
+
   const r100Focused = focused === 'r100';
   const e100Focused = focused === 'e100';
   const t101Focused = focused === 't101';
@@ -473,6 +479,15 @@ export const PlantBayModel = memo(function PlantBayModel({
           }
         />
       </group>
+
+      {/* Tank farm: T-100 feeding P-100, T-102 taking T-101 bottoms, P-104 sending out */}
+      <TankFarm
+        sim={plantState?.tankSim}
+        openTank={shellMode === 'assembled' ? null : (plantState?.openTank ?? null)}
+        mats={mats}
+        dark={dark}
+        onHover={onTankHover}
+      />
 
       {/* 2. Pipe rack, E-100 piers and the floor sleeves where the CW mains come up from below grade */}
       <PipeRack spec={RACK} mats={mats} dark={dark} />

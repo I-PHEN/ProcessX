@@ -20,7 +20,39 @@ import {
   S3_CV,
   e100CwrSpec,
 } from '../src/lib/plant/piping';
-import { buildPipeLine, buildPipePath, lineDistanceAt, pipePointAt, type PipeLineSpec, type V3 } from '../src/lib/three/pipingKit';
+import {
+  FILL_R,
+  LV100_AT,
+  LV100_BLOCK_A,
+  LV100_BLOCK_B,
+  LV102_AT,
+  LV102_BLOCK_A,
+  LV102_BLOCK_B,
+  NOZZLE_PROJECTION,
+  P100_SUCTION_STUB,
+  P104_BLOCK_AT,
+  PUMP_SUCTION_R,
+  S5_R,
+  SENDOUT_SPEC,
+  T100_FILL_SPEC,
+  T102_GATE_AT,
+  T102_SUCTION_SPEC,
+  TANK_BASE_Y,
+  TANK_LINES,
+  TANK_PLACEMENTS,
+  TANK_RADIUS,
+} from '../src/lib/plant/tankLayout';
+import { TANK_SPECS } from '../src/lib/plant/tanks';
+import {
+  buildPipeLine,
+  buildPipePath,
+  controlValveLength,
+  gateValveLength,
+  lineDistanceAt,
+  pipePointAt,
+  type PipeLineSpec,
+  type V3,
+} from '../src/lib/three/pipingKit';
 
 let failed = 0;
 let passed = 0;
@@ -46,6 +78,7 @@ const lines: Array<[string, PipeLineSpec]> = [
   ['E-100 CWR (1-pass)', e100CwrSpec(1)],
   ['R-100 CWS', { radius: 0.0365, points: R100_PLANT_ROUTES.cwSupply.map(toPlant) }],
   ['R-100 CWR', { radius: 0.0365, points: R100_PLANT_ROUTES.cwReturn.map(toPlant) }],
+  ...TANK_LINES,
 ];
 
 // 1. Every run is horizontal or vertical (site piping is routed on the plant grid).
@@ -138,6 +171,53 @@ const s3Straight = (s: number) => s3Path.pieces.some((p) => p.kind === 'straight
 check('S-3: block, control, block valves are in flow order', S3_BLOCK_A < S3_CV && S3_CV < S3_BLOCK_B);
 check('S-3: every valve sits on straight pipe', [S3_BLOCK_A, S3_CV, S3_BLOCK_B].every(s3Straight));
 check('S-3: valves do not overlap', S3_CV - S3_BLOCK_A > 0.2 && S3_BLOCK_B - S3_CV > 0.2);
+
+// 6b. Every valve station in the tank farm: each valve on straight pipe, clear of the bends by its
+// whole half-length, in flow order, without overlapping its neighbour.
+for (const [name, spec, items] of [
+  ['LV-100 station', T100_FILL_SPEC, [[LV100_BLOCK_A, gateValveLength(FILL_R)], [LV100_AT, controlValveLength(FILL_R)], [LV100_BLOCK_B, gateValveLength(FILL_R)]]],
+  ['T-102 outlet block', T102_SUCTION_SPEC, [[T102_GATE_AT, gateValveLength(PUMP_SUCTION_R)]]],
+  [
+    'P-104 discharge and LV-102 station',
+    SENDOUT_SPEC,
+    [[P104_BLOCK_AT, gateValveLength(S5_R)], [LV102_BLOCK_A, gateValveLength(S5_R)], [LV102_AT, controlValveLength(S5_R)], [LV102_BLOCK_B, gateValveLength(S5_R)]],
+  ],
+] as Array<[string, PipeLineSpec, Array<[number, number]>]>) {
+  const path = buildPipePath(spec.points, spec.radius * 3);
+  const onStraight = items.every(([at, len]) =>
+    path.pieces.some((p) => p.kind === 'straight' && at - len / 2 >= p.s0 + 0.02 && at + len / 2 <= p.s1 - 0.02),
+  );
+  check(`${name}: every valve sits wholly on straight pipe`, onStraight);
+  const ordered = items.every(([at, len], i) => i === 0 || at - len / 2 > items[i - 1][0] + items[i - 1][1] / 2 + 0.04);
+  check(`${name}: valves in flow order with room between them`, ordered);
+}
+
+// 6c. The tanks: lines keep out of the shells except at their own nozzles, T-100's outlet meets
+// P-100's suction stub face to face, and every nozzle sits on its shell.
+{
+  const t100 = TANK_PLACEMENTS.t100;
+  const outletFace: V3 = [
+    t100.center[0] + t100.outletDir[0] * (TANK_RADIUS.t100 + NOZZLE_PROJECTION),
+    P100_SUCTION_STUB[1],
+    t100.center[1] + t100.outletDir[1] * (TANK_RADIUS.t100 + NOZZLE_PROJECTION),
+  ];
+  const gap = Math.hypot(outletFace[0] - P100_SUCTION_STUB[0], outletFace[1] - P100_SUCTION_STUB[1], outletFace[2] - P100_SUCTION_STUB[2]);
+  check('T-100 outlet flange meets the P-100 suction stub', gap < 1e-6, `${gap.toFixed(4)} m apart`);
+  for (const id of ['t100', 't102'] as const) {
+    const pl = TANK_PLACEMENTS[id];
+    const top = TANK_BASE_Y + TANK_SPECS[id].heightM;
+    check(`${TANK_SPECS[id].tag}: inlet nozzle is below the roof eaves`, pl.inletY < top - 0.12);
+    for (const { name, pts, rOut } of sampled) {
+      let inside = 0;
+      for (const p of pts) {
+        const d = Math.hypot(p.x - pl.center[0], p.z - pl.center[1]);
+        const nearNozzle = d > TANK_RADIUS[id] - 1e-3 && d < TANK_RADIUS[id] + NOZZLE_PROJECTION + 0.05;
+        if (p.y < top + 0.3 && d < TANK_RADIUS[id] + rOut + 0.02 && !nearNozzle) inside += 1;
+      }
+      check(`${name} keeps out of ${TANK_SPECS[id].tag}`, inside === 0, `${inside} sample(s) inside the shell`);
+    }
+  }
+}
 
 // 7. lineDistanceAt finds a point on the line again.
 {

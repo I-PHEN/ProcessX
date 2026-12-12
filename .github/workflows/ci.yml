@@ -24,6 +24,7 @@ jobs:
       - run: npm run validate:plant
       - run: npm run validate:pump
       - run: npm run validate:piping
+      - run: npm run validate:tanks
       - run: npm run validate:missions
       - run: npm run test:poison
       - run: npx next build

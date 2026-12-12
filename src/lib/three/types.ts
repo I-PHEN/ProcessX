@@ -2,6 +2,8 @@
  * Shared types for ProcessX's interactive 3D distillation column viewer.
  */
 
+import type { TankId, TankSimState } from '@/lib/plant/tanks';
+
 export type ShellMode = 'assembled' | 'cutaway' | 'glass';
 
 export const COLOR_MODES_3D = [
@@ -248,6 +250,10 @@ export interface PlantBay3dState {
    * focus from one unit to the next never swaps a cutaway for a closed shell mid-camera-move.
    */
   revealAll?: boolean;
+  /** Running tank farm (T-100, T-102); read every frame by the 3D, never copied. */
+  tankSim?: TankSimState;
+  /** Tank shown opened up (camera on it and a cutaway or glass view). */
+  openTank?: TankId | null;
 }
 
 export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {
