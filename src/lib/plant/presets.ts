@@ -5,9 +5,9 @@ export function getPlantPresets(): CameraPreset[] {
     {
       id: 'overview',
       label: 'Full Plant',
-      position: [0.3, 5.4, 15.8],
-      target: [0.1, 2.25, 0],
-      fov: 40,
+      position: [-1.3, 6.3, 18.6],
+      target: [-1.3, 2.0, 0.6],
+      fov: 41,
     },
     {
       id: 'r100',

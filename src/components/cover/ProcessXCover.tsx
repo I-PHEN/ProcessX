@@ -24,7 +24,7 @@ const HeroStage = dynamic(() => import('./HeroStage'), { ssr: false, loading: ()
 
 
 // Labs are listed in the order the feed travels through the plant.
-const PROCESS_ORDER = ['R-100', 'E-100', 'T-101'];
+const PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'T-101'];
 
 const fmt = (n: number, digits = 0) =>
   n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });

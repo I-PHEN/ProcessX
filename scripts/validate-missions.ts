@@ -8,7 +8,9 @@ import { solveDistillation } from '../src/lib/distillation/solver';
 import { BASELINE_INPUT } from '../src/lib/distillation/schema';
 import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
 import { BASELINE_HX_INPUT } from '../src/lib/heatExchanger/schema';
-import { CSTR_MISSIONS, DISTILLATION_MISSIONS, HX_MISSIONS } from '../src/lib/missions/catalog';
+import { CSTR_MISSIONS, DISTILLATION_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../src/lib/missions/catalog';
+import { solvePump } from '../src/lib/pump/solver';
+import { BASELINE_PUMP_INPUT } from '../src/lib/pump/schema';
 
 let failures = 0;
 function check(id: string, ok: boolean) {
@@ -24,6 +26,9 @@ for (const m of HX_MISSIONS) {
 }
 for (const m of CSTR_MISSIONS) {
   check(m.id, m.verify((p) => solveCstrSteadyState({ ...BASELINE_CSTR_INPUT, ...m.setup, ...p })));
+}
+for (const m of PUMP_MISSIONS) {
+  check(m.id, m.verify((p) => solvePump({ ...BASELINE_PUMP_INPUT, ...m.setup, ...p })));
 }
 
 if (failures > 0) {

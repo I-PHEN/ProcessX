@@ -1,0 +1,179 @@
+{
+  "cases": [
+    {
+      "id": "p100-hot-lift",
+      "caseNumber": "CASE 01",
+      "title": "Gravel in the casing",
+      "symptomHeadline": "Crackling noise, wandering discharge gauge, feed a little short.",
+      "symptomSummary": "After the feed was switched to a hot condensate return, P-100A started to sound like it was pumping gravel. The discharge gauge needle shivers and the feed to R-100 is short. Nothing mechanical has been touched.",
+      "focusPartId": "impeller",
+      "faultLabel": "Cavitation: NPSH available below NPSH required",
+      "faultDiagnosis": "At 88 °C the water's vapour pressure is about 65 kPa, so most of the atmosphere pushing water into the pump is gone. With the tank 2 m below the pump there is not enough pressure at the impeller eye: vapour bubbles form and then collapse against the vanes, which is the gravel noise.",
+      "recommendedFix": "Restore NPSH: cool the feed (or raise the tank above the pump, or pressurise it). Here, bring the feed back below about 45 °C.",
+      "provenanceIds": ["hi_9_6_1", "water_props"],
+      "faultyInput": { "liquidTempC": 88, "tankLevelM": -2 },
+      "fixInput": { "liquidTempC": 40, "tankLevelM": -2 },
+      "clues": [
+        { "id": "c1", "title": "PI-101 reads a vacuum", "detail": "The suction gauge is below atmospheric, as it should be on a 2 m lift, but the liquid is now close to boiling.", "targetPartId": "pi101" },
+        { "id": "c2", "title": "Look at the NPSH lines", "detail": "On the curves tab the NPSHa line has dropped under the NPSHr line at the operating flow.", "targetPartId": "impeller" },
+        { "id": "c3", "title": "The tank is below the pump", "detail": "T-100's level is 2 m under the pump centreline: a suction lift.", "targetPartId": "t100" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Worn wear rings", "correct": false },
+        { "id": "s2", "label": "Hot liquid on a suction lift: cavitation", "correct": true },
+        { "id": "s3", "label": "Motor running backwards", "correct": false }
+      ],
+      "recovery": { "minNpshMarginRatio": 1.5, "minFlowM3h": 13.5 }
+    },
+    {
+      "id": "p100-strainer",
+      "caseNumber": "CASE 02",
+      "title": "Fading a little every week",
+      "symptomHeadline": "Flow falls week by week until the pump starts to rattle.",
+      "symptomSummary": "Since a tank clean-out, R-100's feed has been falling slowly. Now the pump rattles, vibration is up and FV-100 is fully open trying to hold flow. The feed is warm, about 65 °C.",
+      "focusPartId": "strainer",
+      "faultLabel": "Blocked suction strainer",
+      "faultDiagnosis": "Debris from the clean-out is filling the basket strainer. Its loss grows with the square of the blockage, so the last few per cent of open area cost a lot of pressure, right where the warm feed has the least to spare. The pump starts to cavitate.",
+      "recommendedFix": "Switch to the spare, isolate and clean the strainer basket, then watch the strainer ΔP.",
+      "provenanceIds": ["crane_410", "hi_9_6_1"],
+      "faultyInput": { "strainerBlockagePct": 94, "liquidTempC": 65, "tankLevelM": 0.5 },
+      "fixInput": { "strainerBlockagePct": 0, "liquidTempC": 65, "tankLevelM": 0.5 },
+      "clues": [
+        { "id": "c1", "title": "Big ΔP across Y-100", "detail": "The pressure drop across the strainer is many times its clean value.", "targetPartId": "strainer" },
+        { "id": "c2", "title": "Suction gauge keeps falling", "detail": "PI-101 is lower than last week with the same tank level.", "targetPartId": "pi101" },
+        { "id": "c3", "title": "It got worse gradually", "detail": "Nothing changed overnight: it is something that accumulates.", "targetPartId": "suction_line" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Blocked suction strainer", "correct": true },
+        { "id": "s2", "label": "FV-100 stuck closed", "correct": false },
+        { "id": "s3", "label": "Impeller trimmed too small", "correct": false }
+      ],
+      "recovery": { "maxStrainerBlockagePct": 25, "minNpshMarginRatio": 1.5, "minFlowM3h": 13.5 }
+    },
+    {
+      "id": "p100-reverse",
+      "caseNumber": "CASE 03",
+      "title": "New motor, weak pump",
+      "symptomHeadline": "After a motor change the pump runs but barely delivers.",
+      "symptomSummary": "M-100 was replaced over the weekend. P-100A starts, draws current, makes some pressure, but R-100 gets about half its feed and the pump is noisier than before. The old motor tested fine on the bench.",
+      "focusPartId": "motor",
+      "faultLabel": "Reverse rotation",
+      "faultDiagnosis": "Two of the three supply phases were swapped when the new motor was connected, so it turns the impeller backwards. A centrifugal impeller turning the wrong way still makes some head, roughly half, so the pump looks alive but is far down on flow and efficiency.",
+      "recommendedFix": "Swap any two motor phases, and bump-check rotation against the arrow on the casing before running.",
+      "provenanceIds": ["gulich_pumps"],
+      "faultyInput": { "reverseRotation": true },
+      "fixInput": { "reverseRotation": false },
+      "clues": [
+        { "id": "c1", "title": "Head is about half", "detail": "PI-102 minus PI-101 is about half the head the curve promises at this flow.", "targetPartId": "pi102" },
+        { "id": "c2", "title": "Only the motor changed", "detail": "Pipework, valves and the tank are exactly as before the weekend.", "targetPartId": "motor" },
+        { "id": "c3", "title": "Look at the fan", "detail": "Watch which way the motor fan turns compared with the arrow on the volute.", "targetPartId": "coupling" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Cavitation", "correct": false },
+        { "id": "s2", "label": "Motor wired backwards", "correct": true },
+        { "id": "s3", "label": "Wear rings worn", "correct": false }
+      ],
+      "recovery": { "requireForwardRotation": true, "minFlowM3h": 13.5 }
+    },
+    {
+      "id": "p100-rings",
+      "caseNumber": "CASE 04",
+      "title": "Same feed, bigger bill",
+      "symptomHeadline": "Flow is fine, but the pump uses more power than it used to.",
+      "symptomSummary": "Energy monitoring shows P-100A drawing noticeably more power for the same feed than it did when new. It is not noisy and the suction side looks healthy. The pump has run for five years without an overhaul.",
+      "focusPartId": "wear_rings",
+      "faultLabel": "Worn wear rings",
+      "faultDiagnosis": "The ring clearance has opened from 0.30 mm to 1.3 mm. Several cubic metres an hour of discharge water now leak back to the impeller eye. The impeller pumps that water round and round, so it does more work for the same delivered flow and efficiency falls.",
+      "recommendedFix": "Overhaul the pump: renew the casing and impeller wear rings to the new clearance.",
+      "provenanceIds": ["api_610", "gulich_pumps"],
+      "faultyInput": { "wearRingClearanceMm": 1.3, "valveOpeningPct": 66 },
+      "fixInput": { "wearRingClearanceMm": 0.3, "valveOpeningPct": 66 },
+      "clues": [
+        { "id": "c1", "title": "Efficiency is down", "detail": "Hydraulic power over shaft power is several points under the curve at this flow.", "targetPartId": "casing" },
+        { "id": "c2", "title": "Suction is healthy", "detail": "NPSH margin is large, so this is not cavitation.", "targetPartId": "pi101" },
+        { "id": "c3", "title": "Five years without an overhaul", "detail": "Close-running parts wear slowly with every start and every grain of sand.", "targetPartId": "wear_rings" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Worn wear rings", "correct": true },
+        { "id": "s2", "label": "Blocked strainer", "correct": false },
+        { "id": "s3", "label": "Entrained air", "correct": false }
+      ],
+      "recovery": { "maxWearRingClearanceMm": 0.4, "minEfficiencyPct": 60 }
+    },
+    {
+      "id": "p100-suction-throttle",
+      "caseNumber": "CASE 05",
+      "title": "Throttled on the wrong side",
+      "symptomHeadline": "A new operator cut the flow back, and now the pump rattles.",
+      "symptomSummary": "R-100 asked for less feed during a trial. A new operator closed a valve near the pump until the flow came down. Since then the pump has been noisy and vibration is high. The feed is at 60 °C and the tank is level with the pump.",
+      "focusPartId": "hv101",
+      "faultLabel": "Suction valve used to throttle",
+      "faultDiagnosis": "The operator throttled HV-101 on the suction instead of FV-100 on the discharge. The pressure drop is taken right before the impeller eye, where the warm water is closest to boiling, so the pump cavitates.",
+      "recommendedFix": "Open HV-101 fully and control flow with FV-100 or the drive speed.",
+      "provenanceIds": ["hi_9_6_1", "crane_410"],
+      "faultyInput": { "suctionValveOpeningPct": 8, "liquidTempC": 60, "tankLevelM": 0 },
+      "fixInput": { "suctionValveOpeningPct": 100, "liquidTempC": 60, "tankLevelM": 0 },
+      "clues": [
+        { "id": "c1", "title": "Deep vacuum at PI-101", "detail": "The suction gauge reads far below what the tank level alone explains.", "targetPartId": "pi101" },
+        { "id": "c2", "title": "Which valve moved?", "detail": "FV-100 is where it was this morning.", "targetPartId": "fv100" },
+        { "id": "c3", "title": "HV-101 handwheel", "detail": "The suction gate valve is only a few turns open.", "targetPartId": "hv101" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "FV-100 failed open", "correct": false },
+        { "id": "s2", "label": "Suction valve throttled", "correct": true },
+        { "id": "s3", "label": "Reverse rotation", "correct": false }
+      ],
+      "recovery": { "minSuctionValveOpeningPct": 95, "minNpshMarginRatio": 1.5 }
+    },
+    {
+      "id": "p100-both-pumps",
+      "caseNumber": "CASE 06",
+      "title": "Two pumps, hot casings",
+      "symptomHeadline": "Both pumps running, both casings hot, feed still short.",
+      "symptomSummary": "To push more feed into R-100, someone started P-100B alongside P-100A. FV-100 is only 30 % open. Both casings are hot to the touch, both are vibrating and the feed is still nowhere near 4 L/s.",
+      "focusPartId": "p100b",
+      "faultLabel": "Parallel pumps far below minimum flow",
+      "faultDiagnosis": "With FV-100 nearly shut the line takes very little flow, and it is now split between two pumps. Each runs at about a tenth of its BEP flow, below the minimum continuous stable flow: the impellers recirculate, the water churns and heats up, and the rotors shake. A second pump adds flow only if the line can take it.",
+      "recommendedFix": "Stop P-100B and open FV-100 to hold 4 L/s on one pump.",
+      "provenanceIds": ["hi_9_6_3", "doe_pumping"],
+      "faultyInput": { "pumpsRunning": 2, "valveOpeningPct": 30 },
+      "fixInput": { "pumpsRunning": 1, "valveOpeningPct": 63 },
+      "clues": [
+        { "id": "c1", "title": "Each pump is at ~10 % of BEP", "detail": "Flow per pump is far below the 30 % minimum continuous stable flow.", "targetPartId": "casing" },
+        { "id": "c2", "title": "FV-100 is mostly shut", "detail": "The control valve, not the pumps, is setting the flow.", "targetPartId": "fv100" },
+        { "id": "c3", "title": "Two motors, little flow", "detail": "Power doubled while flow hardly moved.", "targetPartId": "p100b" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Both pumps cavitating", "correct": false },
+        { "id": "s2", "label": "Too little flow per pump", "correct": true },
+        { "id": "s3", "label": "Strainer blocked", "correct": false }
+      ],
+      "recovery": { "maxPumpsRunning": 1, "minBepRatio": 0.7, "minFlowM3h": 13.5 }
+    },
+    {
+      "id": "p100-air",
+      "caseNumber": "CASE 07",
+      "title": "Air in the feed",
+      "symptomHeadline": "Low tank, falling flow, surging gauges.",
+      "symptomSummary": "T-100 has been run down to just above the outlet nozzle. The flow to R-100 has dropped by a third, the discharge gauge surges and the pump sounds rough. The suction side shows plenty of pressure margin.",
+      "focusPartId": "t100",
+      "faultLabel": "Air drawn in through a vortex",
+      "faultDiagnosis": "With so little liquid above the outlet, a vortex forms in T-100 and pulls air down the suction line. About 6 % gas by volume collects in the low-pressure impeller eye and robs the pump of a large share of its head. NPSH looks fine because this is gas, not vapour.",
+      "recommendedFix": "Raise the tank level (or fit a vortex breaker) to stop air getting in; vent the casing.",
+      "provenanceIds": ["murakami_gas", "hi_9_6_1"],
+      "faultyInput": { "gasVolPct": 6, "tankLevelM": 0.4 },
+      "fixInput": { "gasVolPct": 0, "tankLevelM": 2.5 },
+      "clues": [
+        { "id": "c1", "title": "NPSH margin is fine", "detail": "NPSHa is well above NPSHr, so this is not cavitation.", "targetPartId": "impeller" },
+        { "id": "c2", "title": "The tank is almost empty", "detail": "There is less than half a metre of liquid above the outlet.", "targetPartId": "t100" },
+        { "id": "c3", "title": "Bubbles in the suction", "detail": "Look for bubbles travelling down the suction line toward the eye.", "targetPartId": "suction_line" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Cavitation", "correct": false },
+        { "id": "s2", "label": "Entrained air from a vortex", "correct": true },
+        { "id": "s3", "label": "Worn wear rings", "correct": false }
+      ],
+      "recovery": { "maxGasVolPct": 1, "minFlowM3h": 13.5 }
+    }
+  ]
+}

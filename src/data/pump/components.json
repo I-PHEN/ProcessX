@@ -1,0 +1,302 @@
+{
+  "components": [
+    {
+      "id": "casing",
+      "tag": "P-100A · Volute Casing",
+      "title": "Single-Volute End-Suction Casing (ISO 2858 40-200)",
+      "subsystem": "casing",
+      "tier": "core",
+      "summary": "Ductile-iron spiral casing that collects water flung off the impeller and slows it down, turning speed into pressure.",
+      "detail": "Liquid enters axially through the DN50 suction nozzle and leaves upward through the DN40 discharge. The volute is sized for the best efficiency point; away from it the pressure round the impeller is uneven and pushes the rotor sideways (radial thrust).",
+      "equation": "H = H_so − (H_so − H_BEP)·(Q/Q_BEP)² ;  F_r = K_r·ρ·g·H·D₂·b₂",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "iso_2858",
+        "stepanoff_radial",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "impeller",
+      "tag": "Impeller · Ø209 mm closed",
+      "title": "Closed Radial Impeller (6 backswept vanes)",
+      "subsystem": "rotor",
+      "tier": "core",
+      "summary": "The only part that adds energy. Six backswept vanes spin at up to 3550 rpm and throw the water outward.",
+      "detail": "Head scales with the square of tip speed, so speed and diameter set the whole curve: Q ∝ N·D, H ∝ N²·D², P ∝ N³·D³. Trimming the impeller is the cheap permanent way to take head off an oversized pump.",
+      "equation": "Q₂/Q₁ = (N₂/N₁)(D₂/D₁) ;  H₂/H₁ = (N₂/N₁)²(D₂/D₁)² ;  P₂/P₁ = (N₂/N₁)³(D₂/D₁)³",
+      "cameraPreset": "impeller",
+      "provenanceIds": [
+        "affinity_laws",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "wear_rings",
+      "tag": "Wear Rings · 0.30 mm new",
+      "title": "Casing and Impeller Wear Rings",
+      "subsystem": "rotor",
+      "tier": "hydraulic",
+      "summary": "A tight running gap between impeller eye and casing that stops discharge-pressure water leaking straight back to suction.",
+      "detail": "As the gap wears open, more water recirculates inside the pump. The impeller still does the work for that water, so delivered flow, head and efficiency all fall while power stays up. API 610 sets the minimum new clearance; common maintenance practice is to renew the rings once it has doubled.",
+      "equation": "Q_L = C_d·π·D_ring·(c/2)·√(2·g·ΔH_ring)",
+      "cameraPreset": "impeller",
+      "provenanceIds": [
+        "api_610",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "mech_seal",
+      "tag": "Mechanical Seal · Plan 11",
+      "title": "Single Cartridge Mechanical Seal",
+      "subsystem": "rotor",
+      "tier": "hydraulic",
+      "summary": "Two lapped faces, one spinning with the shaft and one fixed, keep the water in where the shaft leaves the casing.",
+      "detail": "A Plan 11 line feeds a little discharge water across the faces to cool them. The seal fails first when a pump runs dry, cavitates, vibrates or overheats at low flow, which is why most of those warnings are really seal warnings.",
+      "equation": "Face heat ≈ μ_f · p_face · A_face · v_face",
+      "cameraPreset": "impeller",
+      "provenanceIds": [
+        "api_682"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "bearing_frame",
+      "tag": "Bearing Frame · oil bath",
+      "title": "Bearing Frame and Shaft",
+      "subsystem": "rotor",
+      "tier": "core",
+      "summary": "Carries the overhung impeller on two rolling bearings and takes its radial and axial thrust.",
+      "detail": "Radial thrust is smallest near the best efficiency point and grows as the pump is pushed back to low flow or out to run-out. Bearing life falls roughly with the cube of load, and the vibration probe on this housing is the first to see trouble.",
+      "equation": "L₁₀ ∝ (C/P)³ ;  v_rms zones 2.3 / 4.5 / 7.1 mm/s",
+      "cameraPreset": "drive",
+      "provenanceIds": [
+        "iso_10816",
+        "stepanoff_radial"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "coupling",
+      "tag": "Spacer Coupling + Guard",
+      "title": "Flexible Spacer Coupling",
+      "subsystem": "drive",
+      "tier": "core",
+      "summary": "Links motor and pump shafts. The spacer lets the rotor be pulled out backwards without moving the pipework or the motor.",
+      "detail": "This is the back pull-out design: remove the spacer, unbolt the bearing frame, and the impeller, seal and bearings come out as one unit. The guard is yellow because it covers a shaft turning at up to 3550 rpm.",
+      "equation": "T = P / ω",
+      "cameraPreset": "drive",
+      "provenanceIds": [
+        "iso_2858"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "motor",
+      "tag": "M-100 · 7.5 kW IE3 TEFC",
+      "title": "2-Pole Induction Motor on VFD",
+      "subsystem": "drive",
+      "tier": "core",
+      "summary": "Totally enclosed fan-cooled 7.5 kW motor, 2950 rpm at 50 Hz, driven by variable-speed drive VFD-100.",
+      "detail": "Pump power climbs toward run-out, so a pump that suddenly gets an open line can overload its motor. Efficiency is flat above about half load and falls away below it.",
+      "equation": "P_el = P_shaft / (η_motor·η_VFD) ;  I = P_in / (√3·V·cos φ)",
+      "cameraPreset": "drive",
+      "provenanceIds": [
+        "iec_60034",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "vfd",
+      "tag": "VFD-100 · Variable Speed Drive",
+      "title": "Variable Frequency Drive",
+      "subsystem": "drive",
+      "tier": "instrumentation",
+      "summary": "Sets motor speed by changing supply frequency. Slowing the pump moves the whole curve down by the affinity laws.",
+      "detail": "Throttling a control valve burns pressure the pump has just made. Slowing the pump instead delivers the same flow with the valve open, and power falls roughly with the cube of speed on a friction-dominated system.",
+      "equation": "N = 120·f / p · (1 − s) ;  P ∝ N³",
+      "cameraPreset": "drive",
+      "provenanceIds": [
+        "affinity_laws",
+        "doe_pumping"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "baseplate",
+      "tag": "Baseplate · grouted",
+      "title": "Fabricated Steel Baseplate",
+      "subsystem": "supports",
+      "tier": "core",
+      "summary": "Holds pump and motor in line on a grouted concrete plinth so the coupling stays aligned.",
+      "detail": "Pipe strain and soft feet twist the baseplate and pull the shafts out of line, which shows up as vibration at twice running speed and short seal and bearing life.",
+      "equation": "Alignment: offset < 0.05 mm, angularity < 0.05 mm/100 mm",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "iso_2858"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "t100",
+      "tag": "T-100 · Feed Tank",
+      "title": "Atmospheric Feed Tank",
+      "subsystem": "suction",
+      "tier": "core",
+      "summary": "Supplies the pump. Its pressure and liquid level, less suction-line losses and the vapour pressure, set the NPSH available.",
+      "detail": "Every metre of liquid above the pump centreline is a metre of NPSH. A low level also lets a vortex form at the outlet and pull air into the suction.",
+      "equation": "NPSHa = (P_tank − P_v)/(ρ·g) + z_s − h_f,s",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "hi_9_6_1"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "suction_line",
+      "tag": "3\" Suction Line + Reducer",
+      "title": "Suction Line and Eccentric Reducer",
+      "subsystem": "suction",
+      "tier": "hydraulic",
+      "summary": "Short, straight and one size bigger than the pump nozzle so the water arrives slowly and evenly.",
+      "detail": "The eccentric reducer is fitted flat side up so no air pocket can collect at the pump inlet. Friction here comes straight off the NPSH available.",
+      "equation": "h_f = (f·L/D + ΣK)·v²/(2g) ;  1/√f (Swamee–Jain)",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "darcy_swamee",
+        "crane_410"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "strainer",
+      "tag": "Y-100 · Basket Strainer",
+      "title": "Suction Basket Strainer",
+      "subsystem": "suction",
+      "tier": "hydraulic",
+      "summary": "Catches weld slag and debris before they reach the impeller.",
+      "detail": "As the basket fills, its loss rises with the square of the blockage ratio and eats NPSH margin. Plants watch the differential pressure across it and clean it before the pump starts to cavitate.",
+      "equation": "K = K_clean / (1 − b)²",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "crane_410",
+        "hi_9_6_1"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "hv101",
+      "tag": "HV-101 · Suction Gate Valve",
+      "title": "Suction Isolation Gate Valve",
+      "subsystem": "suction",
+      "tier": "hydraulic",
+      "summary": "For isolating the pump for maintenance only. It should always be fully open while running.",
+      "detail": "Throttling on the suction drops the pressure exactly where the pump can least afford it. Control flow with the discharge valve or the drive speed, never here.",
+      "equation": "K_gate ≈ 0.15 / x³",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "crane_410",
+        "hi_9_6_1"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "pi101",
+      "tag": "PI-101 · Suction Gauge",
+      "title": "Suction Pressure Gauge (compound)",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Reads the static pressure at the pump inlet. It reads below zero (vacuum) on a suction lift.",
+      "detail": "Suction pressure plus velocity head, less vapour pressure, is the NPSH available measured in the field. A falling suction reading with a steady tank level usually means a filling strainer.",
+      "equation": "P_s = P_tank + ρ·g·(z_s − h_f,s) − ρ·v²/2",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "hi_9_6_1"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "pi102",
+      "tag": "PI-102 · Discharge Gauge",
+      "title": "Discharge Pressure Gauge",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Reads the pressure the pump delivers. Discharge minus suction pressure is the head it is making.",
+      "detail": "Compare the two gauges with the pump curve at the measured flow: a pump well below its curve is worn, cavitating, gassed up or running backwards.",
+      "equation": "H = (P_d − P_s)/(ρ·g) + (v_d² − v_s²)/(2g)",
+      "cameraPreset": "discharge",
+      "provenanceIds": [
+        "hi_9_6_1",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "check_valve",
+      "tag": "NRV-100 · Swing Check",
+      "title": "Discharge Check Valve",
+      "subsystem": "discharge",
+      "tier": "hydraulic",
+      "summary": "Stops R-100 back-flowing through the pump and spinning it backwards when it stops.",
+      "detail": "It also decides whether a weak pump delivers anything: if the pump's shut-off head is below the static head beyond, the disc never lifts and the pump churns with no flow.",
+      "equation": "Opens when H_pump(0) > H_static",
+      "cameraPreset": "discharge",
+      "provenanceIds": [
+        "crane_410"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "fv100",
+      "tag": "FV-100 · Flow Control Valve",
+      "title": "Equal-Percentage Globe Control Valve",
+      "subsystem": "discharge",
+      "tier": "core",
+      "summary": "Sets the feed to R-100 by adding pressure drop. Close it and the pump climbs back up its curve.",
+      "detail": "An equal-percentage trim gives about the same percentage change in flow for each step of travel. Every bar dropped across it is energy the pump made and the plant pays for.",
+      "equation": "Q = K_v·f(x)·√(ΔP/SG) ;  f(x) = R^(x−1) − (1−x)/R",
+      "cameraPreset": "discharge",
+      "provenanceIds": [
+        "isa_75",
+        "doe_pumping"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "ft100",
+      "tag": "FT-100 · Magnetic Flowmeter",
+      "title": "Feed Flow Transmitter",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Measures the feed going to R-100. The controller moves FV-100 to hold it at 4.0 L/s.",
+      "detail": "A magmeter has no moving parts and no pressure drop, which is why it reads the same whether the pump is healthy or not: the gauges and the curve tell you why the flow changed.",
+      "equation": "E = B·v·D (Faraday)",
+      "cameraPreset": "discharge",
+      "provenanceIds": [
+        "isa_75"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "p100b",
+      "tag": "P-100B · Standby Pump",
+      "title": "Installed Spare Pump",
+      "subsystem": "casing",
+      "tier": "core",
+      "summary": "An identical pump kept ready. It can take over, or run alongside P-100A in parallel.",
+      "detail": "Two identical pumps in parallel add flow at the same head. On a throttled line the control valve just closes further, so both pumps run far back on their curves and the plant pays for two motors for the same flow.",
+      "equation": "Q_parallel(H) = Q_A(H) + Q_B(H)",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "hi_9_6_3",
+        "gulich_pumps"
+      ],
+      "liveValues": {}
+    }
+  ]
+}

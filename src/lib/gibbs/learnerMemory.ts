@@ -64,7 +64,7 @@ export function detectName(text: string): string | null {
 
 export function recordLabVisit(equipment: string): void {
   if (loadLearner()?.labsVisited[0] === equipment) return;
-  update((p) => ({ ...p, labsVisited: pushFront(p.labsVisited, equipment, 4) }));
+  update((p) => ({ ...p, labsVisited: pushFront(p.labsVisited, equipment, 5) }));
 }
 
 export function recordQuestion(text: string): void {

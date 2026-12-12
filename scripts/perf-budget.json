@@ -1,0 +1,51 @@
+{
+  "home": {
+    "peakCalls": 234,
+    "peakTriangles": 171720,
+    "programs": 32,
+    "geometries": 773,
+    "textures": 30
+  },
+  "plant": {
+    "peakCalls": 221,
+    "peakTriangles": 159230,
+    "programs": 29,
+    "geometries": 773,
+    "textures": 30
+  },
+  "distillation": {
+    "peakCalls": 85,
+    "peakTriangles": 70851,
+    "programs": 25,
+    "geometries": 284,
+    "textures": 19
+  },
+  "heat-exchanger": {
+    "peakCalls": 31,
+    "peakTriangles": 25556,
+    "programs": 17,
+    "geometries": 71,
+    "textures": 15
+  },
+  "cstr": {
+    "peakCalls": 73,
+    "peakTriangles": 52171,
+    "programs": 21,
+    "geometries": 235,
+    "textures": 18
+  },
+  "pump": {
+    "peakCalls": 68,
+    "peakTriangles": 43153,
+    "programs": 14,
+    "geometries": 236,
+    "textures": 19
+  },
+  "plant-phone": {
+    "peakCalls": 215,
+    "peakTriangles": 158922,
+    "programs": 29,
+    "geometries": 749,
+    "textures": 30
+  }
+}

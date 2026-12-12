@@ -11,6 +11,7 @@ import {
   type HxResistanceBreakdown,
 } from '@/lib/heatExchanger/schema';
 import type { Distill3dState, HeatExchanger3dState, PlantBay3dState } from '@/lib/three/types';
+import { pumpStateForPlantFeed } from '@/lib/pump/knowledge';
 import {
   PLANT_MW,
   PLANT_SPEC,
@@ -1318,6 +1319,7 @@ export function resultToPlant3dStates(
     s3MassFlowKgS: res.streams.s3.massFlowKgS,
     s3VaporFrac: res.streams.s3.vaporFrac,
     s3Alarm: res.streams.s3.vaporFrac > 0.005 || res.unitStatus.e100 !== 'in_spec',
+    pumpState: pumpStateForPlantFeed(res.inputs.r100.feedFlowM3s * 3600, res.inputs.r100.feedTempC),
     r100Status: res.unitStatus.r100,
     e100Status: res.unitStatus.e100,
     t101Status: res.unitStatus.t101,

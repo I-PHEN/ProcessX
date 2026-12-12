@@ -1,0 +1,148 @@
+/**
+ * Headless checks for the lab camera guard (src/lib/three/cameraGuard.ts):
+ * the lens never passes through solid steel, never leaves the hall, never loses the unit,
+ * and still slips through liquids, see-through steel and open cutaways.
+ *
+ *   bun scripts/validate-camera-guard.ts
+ */
+
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  collectColliders,
+  collidersBounds,
+  guardCameraStep,
+  isTrapped,
+  SURFACE_MARGIN,
+  TARGET_SLACK_XZ,
+  type HallBounds,
+} from '../src/lib/three/cameraGuard';
+
+const HALL: HallBounds = { minEyeY: 0.15, backWallZ: -8, halfWidthX: 13, frontZ: 60 };
+const steel = () => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+
+/** A 1.4 m wide, 2 m tall closed vessel standing on the floor at the origin. */
+function vessel(material: THREE.Material = steel(), thetaLength = Math.PI * 2) {
+  const root = new THREE.Group();
+  const shell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.7, 0.7, 2, 48, 1, false, 0, thetaLength),
+    material,
+  );
+  shell.position.y = 1.2;
+  root.add(shell);
+  root.updateMatrixWorld(true);
+  return root;
+}
+
+function step(root: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, target = new THREE.Vector3(0, 1.2, 0)) {
+  const colliders = collectColliders(root);
+  const pos = to.clone();
+  const res = guardCameraStep(pos, from.clone(), target, collidersBounds(colliders), colliders, HALL);
+  return { pos, target, res };
+}
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
+
+console.log('camera guard');
+
+check('a dolly into a closed vessel stops short of the wall', () => {
+  const { pos, res } = step(vessel(), new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3));
+  assert.ok(res.blocked);
+  assert.ok(pos.z >= 0.7 + SURFACE_MARGIN * 0.8,  `camera at z=${pos.z.toFixed(3)} is inside the shell`);
+});
+
+check('a glancing move slides along the wall instead of sticking', () => {
+  const from = new THREE.Vector3(-0.8, 1.2, 0.9);
+  const { pos, res } = step(vessel(), from, new THREE.Vector3(0.4, 1.2, 0.5));
+  assert.ok(res.blocked);
+  assert.ok(pos.distanceTo(from) > 0.05, 'camera did not move at all');
+  assert.ok(Math.hypot(pos.x, pos.z) >= 0.7, 'slid into the shell');
+});
+
+check('moving away from a wall is never blocked', () => {
+  const from = new THREE.Vector3(0, 1.2, 0.85);
+  const to = new THREE.Vector3(0, 1.2, 2.5);
+  const { pos, res } = step(vessel(), from, to);
+  assert.equal(res.blocked, false);
+  assert.ok(pos.distanceTo(to) < 1e-6);
+});
+
+check('liquids (no depth write) are passable', () => {
+  const liquid = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const { res } = step(vessel(liquid), new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3));
+  assert.equal(res.blocked, false);
+});
+
+check('see-through ghosted steel is passable, glass that reads as solid is not', () => {
+  const ghost = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.2 });
+  assert.equal(step(vessel(ghost), new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3)).res.blocked, false);
+  const glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.7 });
+  assert.equal(step(vessel(glass), new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3)).res.blocked, true);
+});
+
+check('an open cutaway lets the lens look inside', () => {
+  // CylinderGeometry sweeps theta from +z toward +x, so a 270° shell leaves the -x/+z quarter open.
+  const from = new THREE.Vector3(-1.6, 1.2, 1.6);
+  const to = new THREE.Vector3(-0.3, 1.2, 0.3);
+  assert.equal(step(vessel(steel(), Math.PI * 1.5), from, to).res.blocked, false);
+  assert.equal(step(vessel(), from, to).res.blocked, true, 'the same move into a closed shell must stop');
+});
+
+check('the eye never drops below the floor', () => {
+  const { pos } = step(new THREE.Group(), new THREE.Vector3(3, 0.5, 3), new THREE.Vector3(3, -1.5, 3));
+  assert.ok(pos.y >= HALL.minEyeY);
+});
+
+check('the eye stays in front of the back wall and inside the hall', () => {
+  const { pos } = step(new THREE.Group(), new THREE.Vector3(0, 2, -6), new THREE.Vector3(80, 2, -30));
+  assert.ok(pos.z >= HALL.backWallZ);
+  assert.ok(pos.x <= HALL.halfWidthX);
+});
+
+check('panning far away keeps the target over the unit and keeps the framing', () => {
+  const root = vessel();
+  const from = new THREE.Vector3(0, 1.6, 4);
+  const pan = new THREE.Vector3(12, -3, 0);
+  const target = new THREE.Vector3(0, 1.2, 0).add(pan);
+  const { pos, target: t, res } = step(root, from, from.clone().add(pan), target);
+  assert.ok(res.targetClamped);
+  assert.ok(t.x <= 0.7 + TARGET_SLACK_XZ + 1e-6, `target x=${t.x}`);
+  assert.ok(t.y >= 0.05, `target y=${t.y}`);
+  // Same offset from target as before the clamp: the student's view direction is kept.
+  const before = from.clone().add(pan).sub(new THREE.Vector3(0, 1.2, 0).add(pan));
+  const after = pos.clone().sub(t);
+  assert.ok(before.distanceTo(after) < 0.2, 'framing changed');
+});
+
+check('meshes with picking switched off still collide', () => {
+  const root = vessel();
+  (root.children[0] as THREE.Mesh).raycast = () => {};
+  const { res } = step(root, new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3));
+  assert.ok(res.blocked);
+});
+
+check('hidden parts do not collide', () => {
+  const root = vessel();
+  root.children[0].visible = false;
+  const { res } = step(root, new THREE.Vector3(0, 1.2, 3), new THREE.Vector3(0, 1.2, 0.3));
+  assert.equal(res.blocked, false);
+});
+
+check('a lens left inside a closed shell is reported trapped, and can back out', () => {
+  const root = vessel();
+  const colliders = collectColliders(root);
+  const target = new THREE.Vector3(0, 1.2, 0);
+  assert.equal(isTrapped(colliders, new THREE.Vector3(0, 1.2, 0.4), target), true);
+  assert.equal(isTrapped(colliders, new THREE.Vector3(0, 1.2, 3), target), false);
+  const pos = new THREE.Vector3(0, 1.2, 2.5);
+  const res = guardCameraStep(pos, new THREE.Vector3(0, 1.2, 0.4), target, null, colliders, HALL, false);
+  assert.equal(res.blocked, false);
+  assert.ok(pos.z > 2.4);
+});
+
+console.log(`\n${passed} camera guard checks passed`);

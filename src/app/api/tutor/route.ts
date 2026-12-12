@@ -5,6 +5,7 @@ import type { GibbsExtras } from '@/lib/gibbs/engine';
 import { LearnerProfileSchema } from '@/lib/gibbs/learner';
 import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gibbs';
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
+import { PumpGibbsRequestSchema, streamPumpGibbsTurn } from '@/lib/pump/gibbs';
 import { checkRateLimitDurable, requestClientKey } from '@/lib/server/rateLimit';
 import { readJsonWithLimit } from '@/lib/server/validation';
 
@@ -30,6 +31,12 @@ const HANDLERS: Record<string, UnitHandler> = {
     opening: 'Reading the plant…',
     schema: PlantGibbsRequestSchema,
     run: streamPlantGibbsTurn as UnitHandler['run'],
+  },
+  pump: {
+    label: 'P-100',
+    opening: 'Reading P-100…',
+    schema: PumpGibbsRequestSchema,
+    run: streamPumpGibbsTurn as UnitHandler['run'],
   },
   cstr: {
     label: 'R-100',

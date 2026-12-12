@@ -22,5 +22,16 @@ jobs:
       - run: npm run validate:exchanger
       - run: npm run validate:cstr
       - run: npm run validate:plant
+      - run: npm run validate:pump
+      - run: npm run validate:missions
       - run: npm run test:poison
       - run: npx next build
+      - run: npm run validate:camera
+      - run: npm run validate:batcher
+      # Speed budget: draw calls, triangles and GPU memory per 3D route must stay under
+      # scripts/perf-budget.json (see the script for how to update it on purpose).
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx next start -p 3001 > /tmp/next.log 2>&1 &
+          npx --yes wait-on@8 --timeout 120000 http://localhost:3001
+          npm run perf:budget

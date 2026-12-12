@@ -1,0 +1,140 @@
+{
+  "entries": [
+    {
+      "id": "affinity_laws",
+      "label": "Pump Affinity Laws",
+      "category": "Similarity",
+      "citation": "Karassik, I. J., Messina, J. P., Cooper, P., & Heald, C. C. (2008). Pump Handbook (4th ed.), McGraw-Hill.",
+      "equation": "Q ∝ N·D ;  H ∝ N²·D² ;  P ∝ N³·D³",
+      "scope": "Speed changes on a geometrically similar pump; applied to impeller trims within about 20 % of full diameter, where they slightly overstate the head kept."
+    },
+    {
+      "id": "gulich_pumps",
+      "label": "Centrifugal Pump Performance (Gülich)",
+      "category": "Correlation",
+      "citation": "Gülich, J. F. (2020). Centrifugal Pumps (4th ed.), Springer.",
+      "equation": "n_q = N·√Q_BEP / H_BEP^0.75 ;  η = ρ·g·Q·H / P_shaft",
+      "scope": "Shape of head, power and efficiency curves for a low specific speed (n_q ≈ 12) radial pump; shut-off power about 45 % of BEP power; trim and speed efficiency steps (Moody-type)."
+    },
+    {
+      "id": "iso_2858",
+      "label": "ISO 2858 End-Suction Pump Frame",
+      "category": "Standard",
+      "citation": "ISO 2858:1975, End-suction centrifugal pumps (rating 16 bar): designation, nominal duty point and dimensions.",
+      "equation": "40-200: DN40 discharge, nominal 200 mm impeller",
+      "scope": "Back pull-out, end-suction overhung pump on a common baseplate with a spacer coupling."
+    },
+    {
+      "id": "hi_9_6_1",
+      "label": "NPSH Margin (ANSI/HI 9.6.1)",
+      "category": "Standard",
+      "citation": "ANSI/HI 9.6.1-2017, Rotodynamic Pumps Guideline for NPSH Margin, Hydraulic Institute.",
+      "equation": "NPSHa = (P_tank − P_v)/(ρ·g) + z_s − h_f,s ;  NPSH3 at 3 % head drop ;  margin ratio NPSHa / NPSH3",
+      "scope": "NPSH3 is the NPSH at which head has already fallen 3 %; incipient cavitation starts well above it, so users keep a margin ratio of about 1.1 to 2.5 depending on duty. This lab flags below 1.5 and treats below 1.1 as cavitating."
+    },
+    {
+      "id": "hi_9_6_3",
+      "label": "Operating Regions (ANSI/HI 9.6.3)",
+      "category": "Standard",
+      "citation": "ANSI/HI 9.6.3-2017, Rotodynamic Pumps Guideline for Operating Regions, Hydraulic Institute.",
+      "equation": "POR ≈ 70–120 % of Q_BEP ;  AOR between minimum continuous stable flow and run-out",
+      "scope": "Preferred and allowable operating regions; this lab uses POR 70–120 %, minimum continuous stable flow 30 % and suction recirculation onset 50 % of BEP flow."
+    },
+    {
+      "id": "stepanoff_radial",
+      "label": "Radial Thrust on a Single Volute (Stepanoff)",
+      "category": "Correlation",
+      "citation": "Stepanoff, A. J. (1957). Centrifugal and Axial Flow Pumps (2nd ed.), Wiley.",
+      "equation": "F_r = K_r·ρ·g·H·D₂·b₂ ;  K_r = 0.36·[1 − (Q/Q_BEP)²]",
+      "scope": "Single-volute casings; thrust is near zero at BEP and greatest at shut-off."
+    },
+    {
+      "id": "api_610",
+      "label": "API 610 Centrifugal Pumps",
+      "category": "Standard",
+      "citation": "API Standard 610, 12th ed. (2021), Centrifugal Pumps for Petroleum, Petrochemical and Natural Gas Industries (ISO 13709).",
+      "equation": "Minimum running clearances by ring diameter and material",
+      "scope": "Sets new wear-ring clearances and minimum flow expectations; the lab's leakage model follows an orifice law through the ring gap."
+    },
+    {
+      "id": "api_682",
+      "label": "API 682 Shaft Sealing (Plan 11)",
+      "category": "Standard",
+      "citation": "API Standard 682, 4th ed. (2014), Pumps: Shaft Sealing Systems for Centrifugal and Rotary Pumps.",
+      "equation": "Plan 11: recirculation from discharge to seal chamber",
+      "scope": "Single cartridge seal flushed from the pump discharge."
+    },
+    {
+      "id": "iso_10816",
+      "label": "Vibration Severity Zones",
+      "category": "Standard",
+      "citation": "ISO 10816-3:2009, Mechanical vibration: evaluation of machine vibration by measurements on non-rotating parts, Part 3.",
+      "equation": "Zones A/B/C/D at 2.3 / 4.5 / 7.1 mm/s RMS",
+      "scope": "Boundaries for flexibly mounted group 2 machines, used here as teaching thresholds for the bearing housing. The vibration level itself is a qualitative model of distance from BEP, cavitation, gas and wear."
+    },
+    {
+      "id": "iec_60034",
+      "label": "IE3 Motor Efficiency (IEC 60034-30-1)",
+      "category": "Standard",
+      "citation": "IEC 60034-30-1:2014, Rotating electrical machines, Part 30-1: Efficiency classes of line operated AC motors (IE code).",
+      "equation": "η_IE3(7.5 kW, 2-pole) ≈ 90.1 % ;  losses = fixed + load²",
+      "scope": "7.5 kW 2-pole motor rated about 90 %, with a flat efficiency above half load; VFD efficiency taken as 97 %."
+    },
+    {
+      "id": "doe_pumping",
+      "label": "Improving Pumping System Performance",
+      "category": "Guideline",
+      "citation": "U.S. Department of Energy & Hydraulic Institute (2006). Improving Pumping System Performance: A Sourcebook for Industry (2nd ed.).",
+      "equation": "Throttling loss = ρ·g·Q·h_valve / η_chain",
+      "scope": "Why throttled control valves and parallel pumps on a throttled line waste energy, and when a variable-speed drive pays back."
+    },
+    {
+      "id": "darcy_swamee",
+      "label": "Darcy–Weisbach with Swamee–Jain Friction",
+      "category": "Correlation",
+      "citation": "Swamee, P. K., & Jain, A. K. (1976). Explicit equations for pipe-flow problems. Journal of the Hydraulics Division, ASCE, 102(5), 657–664.",
+      "equation": "h_f = f·(L/D)·v²/(2g) ;  f = 0.25 / [log₁₀(ε/3.7D + 5.74/Re^0.9)]²",
+      "scope": "Turbulent flow in commercial steel pipe (ε = 0.045 mm), within about 1 % of Colebrook–White; laminar 64/Re below Re 2300."
+    },
+    {
+      "id": "crane_410",
+      "label": "Crane TP-410 Resistance Coefficients",
+      "category": "Correlation",
+      "citation": "Crane Co. (2018). Flow of Fluids Through Valves, Fittings and Pipe, Technical Paper No. 410.",
+      "equation": "h = K·v²/(2g)",
+      "scope": "K-factors for the entrance, long-radius elbows, reducer, swing check, gate valves and exit; gate valve throttling follows the Crane trend."
+    },
+    {
+      "id": "isa_75",
+      "label": "Control Valve Sizing (ISA-75.01 / IEC 60534)",
+      "category": "Standard",
+      "citation": "ANSI/ISA-75.01.01 (IEC 60534-2-1), Flow Equations for Sizing Control Valves.",
+      "equation": "Q = K_v·f(x)·√(ΔP/SG)",
+      "scope": "Incompressible, non-choked liquid flow; FV-100 has K_v 36 at full travel, equal-percentage trim with rangeability 40."
+    },
+    {
+      "id": "murakami_gas",
+      "label": "Entrained Gas in Centrifugal Pumps",
+      "category": "Experiment",
+      "citation": "Murakami, M., & Minemura, K. (1974). Effects of entrained air on the performance of a centrifugal pump. Bulletin of JSME, 17(110), 1047–1055.",
+      "equation": "ΔH/H ≈ 0.75·(α/10 %)^1.4, rising steeply past α ≈ 7 %",
+      "scope": "Head degradation trend with free-gas volume fraction for radial impellers; the exact onset of gas lock varies with pump design."
+    },
+    {
+      "id": "water_props",
+      "label": "Water Properties (IAPWS / Antoine)",
+      "category": "Thermodynamics",
+      "citation": "IAPWS-95 reference values; Antoine constants for water, NIST Chemistry WebBook.",
+      "equation": "log₁₀P_v[mmHg] = 8.07131 − 1730.63/(233.426 + T)",
+      "scope": "Density, viscosity, heat capacity and vapour pressure of the aqueous feed, 1 to 99 °C."
+    }
+  ],
+  "modelBoundaries": [
+    "Steady state only: start-up, water hammer and the time taken to vent a gas-locked casing are not simulated.",
+    "One fixed pump (ISO 2858 40-200 class) with curves fitted to typical published data, not one maker's certified test curve.",
+    "Water as the liquid: viscosity corrections (HI 9.6.7) and slurries are outside the model.",
+    "Cavitation uses the 3% head-drop NPSH3 definition with an empirical breakdown shape; erosion rate and noise level are not predicted.",
+    "Vibration is an indicative trend with flow, speed and faults scaled to ISO 10816-7 zones, not a rotor-dynamics model.",
+    "Gas handling follows Murakami's trend for free gas in a radial pump; gas-locking above about 10% is treated as total loss of head."
+  ]
+}
