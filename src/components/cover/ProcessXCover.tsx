@@ -102,6 +102,20 @@ function Poster({ step, active, armed }: { step: StoryStepId; active: boolean; a
   );
 }
 
+/**
+ * Scroll position at which a story card is "on": its centre on the centre line of the screen,
+ * or on phones and tablets (copy at the bottom) its bottom edge just above the bottom of the
+ * screen. Measured from layout offsets so the cards' reveal animation can't shift it.
+ * scripts/capture-hero-posters.mjs uses the same rule.
+ */
+function storyAnchorScrollY(card: HTMLElement): number {
+  let top = 0;
+  for (let el: HTMLElement | null = card; el; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+  const vh = window.innerHeight;
+  if (window.innerWidth < 1024) return top + card.offsetHeight - vh * 0.94;
+  return top + card.offsetHeight / 2 - vh / 2;
+}
+
 export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: CoverCase[] }) {
   const persistentReady = usePersistentStageReady();
   const { isMobile, isConstrained } = useDeviceGraphicsProfile();
@@ -121,6 +135,9 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
 
   const storyRef = useRef<HTMLElement>(null);
   const stepRefs = useRef<Partial<Record<StoryStepId, HTMLElement | null>>>({});
+  const cardRefs = useRef<Partial<Record<StoryStepId, HTMLElement | null>>>({});
+  // 0 = overview … 3 = T-101; the camera follows this as the story scrolls.
+  const progressRef = useRef<number | null>(null);
 
   // ?hud=0 (poster capture) always mounts the live stage, whatever the screen size.
   const mountStage = persistentReady || (!isMobile && desktopIdleReady) || userRequested3d || hideHud;
@@ -191,28 +208,49 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     };
   }, []);
 
-  // Which story step sits on the centre line of the viewport drives the camera.
+  // How far the story has scrolled drives the camera continuously: each card's centre on the
+  // centre of the screen is one whole step, and the camera glides between them in step with
+  // the scroll. The nearest card names the step (rail, posters, highlighted unit).
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = (entry.target as HTMLElement).dataset.step as StoryStepId | undefined;
-          if (!id) continue;
-          setStep((prev) => {
-            if (prev !== id) setFocusNonce((n) => n + 1);
-            return id;
-          });
+    let raf: number | null = null;
+    const anchors = (): number[] => {
+      const ys = [0];
+      for (const id of STORY_STEPS.slice(1)) {
+        const el = cardRefs.current[id];
+        if (!el) return ys;
+        ys.push(Math.max(ys[ys.length - 1] + 1, storyAnchorScrollY(el)));
+      }
+      return ys;
+    };
+    const update = () => {
+      raf = null;
+      const ys = anchors();
+      const y = window.scrollY;
+      let p = 0;
+      if (y >= ys[ys.length - 1]) p = ys.length - 1;
+      else {
+        for (let i = 0; i < ys.length - 1; i++) {
+          if (y < ys[i + 1]) {
+            p = i + Math.max(0, (y - ys[i]) / (ys[i + 1] - ys[i]));
+            break;
+          }
         }
-      },
-      { rootMargin: '-48% 0px -48% 0px' },
-    );
-    for (const id of STORY_STEPS) {
-      const el = stepRefs.current[id];
-      if (el) obs.observe(el);
-    }
-    return () => obs.disconnect();
+      }
+      progressRef.current = p;
+      const id = STORY_STEPS[Math.min(STORY_STEPS.length - 1, Math.round(p))];
+      setStep((prev) => (prev === id ? prev : id));
+    };
+    const schedule = () => {
+      if (raf === null) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      if (raf !== null) window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
   }, []);
 
   // Pause rendering when the story is off-screen or the tab is hidden.
@@ -238,7 +276,14 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   const onStageReady = useCallback(() => setStageReady(true), []);
 
   const scrollToStep = (id: StoryStepId) => {
-    stepRefs.current[id]?.scrollIntoView({ block: 'center' });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reduced ? 'auto' : 'smooth';
+    if (id === 'overview') {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const card = cardRefs.current[id];
+    if (card) window.scrollTo({ top: storyAnchorScrollY(card), behavior });
   };
 
   const liveLabs = EQUIPMENT_REGISTRY.filter((e) => e.status === 'live').sort(
@@ -311,6 +356,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                   paused={!storyInView || !tabVisible}
                   lowPower={isConstrained}
                   onReady={onStageReady}
+                  progressRef={progressRef}
                 />
               )}
             </div>
@@ -357,7 +403,14 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                     Enter the lab
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
-                  <a href="#step-r100" className="px-btn-secondary focus-ring px-5 py-3 text-[15px]">
+                  <a
+                    href="#step-r100"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToStep('r100');
+                    }}
+                    className="px-btn-secondary focus-ring px-5 py-3 text-[15px]"
+                  >
                     Watch the plant run
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </a>
@@ -370,7 +423,8 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
 
             {/* 2–4 · The journey through the plant. Each card sits a fixed gap below the last
                 (17% of the screen on phones, 28% on desktop) so the story reads as one run;
-                T-101 keeps its old space before "Break it on purpose". */}
+                T-101 keeps enough space below it that the stage still fills the screen when its card
+                is centred. */}
             {STORY_COPY.map((s, i) => (
               <div
                 key={s.id}
@@ -381,9 +435,14 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                 data-step={s.id}
                 className={`pointer-events-none mx-auto flex w-full max-w-[1320px] items-end px-5 pb-10 pt-[17svh] sm:px-8 lg:items-center ${
                   s.id === 'r100' ? 'lg:pt-[4svh]' : 'lg:pt-[28svh]'
-                } ${s.id === 't101' ? 'lg:pb-[20svh]' : 'lg:pb-0'}`}
+                } ${s.id === 't101' ? 'lg:pb-[40svh]' : 'lg:pb-0'}`}
               >
-                <article className="px-story-card px-reveal pointer-events-auto w-full max-w-[440px] rounded-[22px] p-6 sm:p-7">
+                <article
+                  ref={(el) => {
+                    cardRefs.current[s.id] = el;
+                  }}
+                  className="px-story-card px-reveal pointer-events-auto w-full max-w-[440px] rounded-[22px] p-6 sm:p-7"
+                >
                   <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em]">
                     <span style={{ color: C.accentPrimary }}>{s.tag}</span>
                     <span style={{ color: C.textMuted }}>·</span>
