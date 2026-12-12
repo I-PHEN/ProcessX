@@ -65,6 +65,12 @@ import {
 import { ProbePins } from './ProbePins';
 import { PidTagsOverlay, SpatialCallout } from './SpatialCallout';
 import { StageLoader } from './StageLoader';
+import {
+  createCameraGuardSignal,
+  StageCameraGuard,
+  type CameraGuardSignal,
+  type HallBounds,
+} from './StageCameraGuard';
 
 const LazyGltfStageModel = lazy(() => import('./GltfStageModel'));
 
@@ -188,6 +194,12 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
   );
 }
 
+const HALL_FLOOR_SIZE = 160;
+const LAB_BACK_WALL_Z = -8.5;
+const PLANT_BACK_WALL_Z = -12.0;
+const LAB_HALL: HallBounds = { minEyeY: 0.15, backWallZ: LAB_BACK_WALL_Z + 0.5, halfExtent: 60 };
+const PLANT_HALL: HallBounds = { minEyeY: 0.15, backWallZ: PLANT_BACK_WALL_Z + 0.5, halfExtent: 60 };
+
 /** Unit-Ops High-Bay floor, raised containment skid pad, safety perimeter, and architectural backdrop. */
 function PilotBayEnvironment({
   dark,
@@ -216,7 +228,8 @@ function PilotBayEnvironment({
     <group>
       {/* Main unit-ops bay concrete floor below skid */}
       <mesh position={[0, -0.052, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={NO_RAYCAST}>
-        <planeGeometry args={[plantMode ? 48 : 30, plantMode ? 36 : 26]} />
+        {/* Wide enough that its edge always sits deep in the fog: the hall never ends in a void. */}
+        <planeGeometry args={[HALL_FLOOR_SIZE, HALL_FLOOR_SIZE]} />
         <meshStandardMaterial
           map={floorTex.map}
           roughness={dark ? 0.88 : 0.9}
@@ -260,13 +273,13 @@ function PilotBayEnvironment({
       </mesh>
 
       {/* Subtle high-bay rear wall + pilasters (front-facing only so rear orbit stays clear) */}
-      <group position={[padCenterX, 0, plantMode ? -12.0 : -8.5]}>
+      <group position={[padCenterX, 0, plantMode ? PLANT_BACK_WALL_Z : LAB_BACK_WALL_Z]}>
         <mesh position={[0, plantMode ? 5.5 : 4.4, 0]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[plantMode ? 48 : 28, plantMode ? 12 : 9.2]} />
+          <planeGeometry args={[HALL_FLOOR_SIZE, plantMode ? 12 : 9.2]} />
           <meshStandardMaterial color={wallColor} roughness={0.94} metalness={0.02} side={THREE.FrontSide} />
         </mesh>
         <mesh position={[0, 1.25, 0.02]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[plantMode ? 48 : 28, 0.14]} />
+          <planeGeometry args={[HALL_FLOOR_SIZE, 0.14]} />
           <meshStandardMaterial color={dadoColor} roughness={0.85} metalness={0.05} side={THREE.FrontSide} />
         </mesh>
         {(plantMode ? [-12, -6, 0, 6, 12] : [-6, -2, 2, 6]).map((px) => (
@@ -330,6 +343,8 @@ interface FrameInsets {
 const DESIGN_FREE_ASPECT = 1.49;
 const DESIGN_FREE_HEIGHT_FRACTION = 0.787;
 const MAX_FIT_FACTOR = 2.6;
+/** How far past the widest preset a student may zoom out. */
+const MAX_ZOOM_OUT_OF_PRESETS = 2;
 
 function arenaFrameInsets(width: number, height: number, drawerOffsetPx: number): FrameInsets {
   if (width < 768) {
@@ -449,8 +464,10 @@ function CameraRig({
   portraitAxis = null,
   portraitMaxAngle = PORTRAIT_MAX_AXIS_ANGLE,
   controlsRef,
+  guardSignalRef,
   onUserInteract,
 }: {
+  guardSignalRef: React.MutableRefObject<CameraGuardSignal>;
   fitFactor?: number;
   /** On a tall screen, swing the view toward this long horizontal axis so the unit fits. */
   portraitAxis?: 'x' | 'z' | null;
@@ -575,6 +592,7 @@ function CameraRig({
         ctrl.update();
       }
       tweenRef.current = null;
+      guardSignalRef.current.reset = true;
       return;
     }
 
@@ -589,7 +607,7 @@ function CameraRig({
       fromFov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 36,
       toFov,
     };
-  }, [activePresetId, focusNonce, cinemaMode, snapKey, portraitAxis, get, controlsRef]);
+  }, [activePresetId, focusNonce, cinemaMode, snapKey, portraitAxis, get, controlsRef, guardSignalRef]);
 
   // When the free area changes (workbench opened, phone rotated), dolly along the current
   // line of sight instead of snapping back to the preset, so a student's own orbit is kept.
@@ -620,7 +638,16 @@ function CameraRig({
 
   useFrame(() => {
     const tw = tweenRef.current;
-    if (!tw) return;
+    const signal = guardSignalRef.current;
+    if (!tw) {
+      if (signal.busy) {
+        // A glide just ended or was cut short by the student: the guard starts from here.
+        signal.busy = false;
+        signal.reset = true;
+      }
+      return;
+    }
+    signal.busy = true;
     const { camera } = get();
     const ctrl = controlsRef.current;
     const u = Math.min(1, (performance.now() - tw.startMs) / tw.durMs);
@@ -687,6 +714,7 @@ function FramedCamera({
   cinemaMode?: boolean;
   snapKey?: string;
   controlsRef: React.RefObject<OrbitHandle | null>;
+  guardSignalRef: React.MutableRefObject<CameraGuardSignal>;
   onUserInteract: () => void;
 }) {
   const width = useThree((s) => s.size.width);
@@ -706,6 +734,23 @@ function FramedCamera({
     insets && contentAspect
       ? Math.round(arenaFitFactor(width, height, insets, contentAspect) * 100) / 100
       : 1;
+
+  // Zooming out stops a little past the widest preset on this screen, so the unit never shrinks
+  // to a speck in the fog. Without presets the stage default applies.
+  const { presets, controlsRef } = rig;
+  const presetReach = useMemo(() => {
+    if (!presets || presets.length === 0) return 0;
+    return Math.max(
+      ...presets.map((p) =>
+        Math.hypot(p.position[0] - p.target[0], p.position[1] - p.target[1], p.position[2] - p.target[2]),
+      ),
+    );
+  }, [presets]);
+  useEffect(() => {
+    const ctrl = controlsRef.current;
+    if (!ctrl || preview || presetReach <= 0) return;
+    ctrl.maxDistance = presetReach * fitFactor * MAX_ZOOM_OUT_OF_PRESETS;
+  }, [controlsRef, preview, presetReach, fitFactor]);
 
   return (
     <>
@@ -936,6 +981,8 @@ export default function ModelStage({
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const isReady = readyModelId === model.id;
   const controlsRef = useRef<OrbitHandle | null>(null);
+  const equipmentRef = useRef<THREE.Group>(null);
+  const guardSignalRef = useRef<CameraGuardSignal>(createCameraGuardSignal());
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const perfHudRef = useRef<HTMLDivElement>(null);
@@ -946,18 +993,26 @@ export default function ModelStage({
 
   useEffect(() => {
     if (!canvasEl) return;
-    const onLost = (e: Event) => {
-      e.preventDefault();
-    };
-    const onRestored = () => {
+    let watchdog: number | undefined;
+    const rebuild = () => {
+      window.clearTimeout(watchdog);
       setReadyModelId(null);
       setContextKey((k) => k + 1);
     };
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      // Show the loader instead of a frozen or black frame, and if the browser never hands the
+      // GPU back (common after a driver reset or on phones under memory pressure), rebuild.
+      setReadyModelId(null);
+      window.clearTimeout(watchdog);
+      watchdog = window.setTimeout(rebuild, 2500);
+    };
     canvasEl.addEventListener('webglcontextlost', onLost, false);
-    canvasEl.addEventListener('webglcontextrestored', onRestored, false);
+    canvasEl.addEventListener('webglcontextrestored', rebuild, false);
     return () => {
+      window.clearTimeout(watchdog);
       canvasEl.removeEventListener('webglcontextlost', onLost, false);
-      canvasEl.removeEventListener('webglcontextrestored', onRestored, false);
+      canvasEl.removeEventListener('webglcontextrestored', rebuild, false);
     };
   }, [canvasEl]);
 
@@ -1030,6 +1085,15 @@ export default function ModelStage({
   const initialCamPos = initialPreset?.position ?? [3.6, 2.3, 4.5];
   const initialFov = initialPreset?.fov ?? 36;
   const isPlantBay = model.component === 'plant-bay';
+  // What the camera can bump into changes with the shell view, teardown, isolate and ghosting.
+  const guardContentKey = [
+    model.id,
+    effectiveShell,
+    overlays.explode,
+    overlays.isolate ? 'iso' : '',
+    overlays.ghost ? 'ghost' : '',
+    selectedPartId ?? '',
+  ].join('|');
   const hasPresets = Boolean(cameraPresets && cameraPresets.length > 0);
   const primaryTags = useMemo(
     () => (spatialTargets ? getDistillationPrimaryTags(spatialTargets) : []),
@@ -1193,7 +1257,7 @@ export default function ModelStage({
               plantMode={isPlantBay}
             />
 
-            {renderEquipment()}
+            <group ref={equipmentRef}>{renderEquipment()}</group>
 
             {!preview && focusTarget && (
               <SpatialCallout
@@ -1258,7 +1322,17 @@ export default function ModelStage({
               cinemaMode={cinemaMode}
               snapKey={`${preview ? 'preview' : 'lab'}:${model.id}`}
               controlsRef={controlsRef}
+              guardSignalRef={guardSignalRef}
               onUserInteract={stopPreviewSpin}
+            />
+
+            <StageCameraGuard
+              enabled={!preview}
+              controlsRef={controlsRef}
+              equipmentRef={equipmentRef}
+              signalRef={guardSignalRef}
+              hall={isPlantBay ? PLANT_HALL : LAB_HALL}
+              contentKey={guardContentKey}
             />
 
             <SceneReadyNotifier
