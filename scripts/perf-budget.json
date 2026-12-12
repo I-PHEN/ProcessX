@@ -1,17 +1,17 @@
 {
   "home": {
-    "peakCalls": 189,
-    "peakTriangles": 128311,
+    "peakCalls": 221,
+    "peakTriangles": 159230,
     "programs": 29,
-    "geometries": 590,
-    "textures": 28
+    "geometries": 773,
+    "textures": 30
   },
   "plant": {
-    "peakCalls": 189,
-    "peakTriangles": 128311,
+    "peakCalls": 221,
+    "peakTriangles": 159230,
     "programs": 29,
-    "geometries": 580,
-    "textures": 28
+    "geometries": 773,
+    "textures": 30
   },
   "distillation": {
     "peakCalls": 85,
@@ -34,11 +34,18 @@
     "geometries": 235,
     "textures": 18
   },
+  "pump": {
+    "peakCalls": 68,
+    "peakTriangles": 43153,
+    "programs": 14,
+    "geometries": 236,
+    "textures": 19
+  },
   "plant-phone": {
-    "peakCalls": 189,
-    "peakTriangles": 128311,
+    "peakCalls": 215,
+    "peakTriangles": 158922,
     "programs": 29,
-    "geometries": 586,
-    "textures": 28
+    "geometries": 749,
+    "textures": 30
   }
 }

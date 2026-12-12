@@ -4,7 +4,17 @@
 
 export type ShellMode = 'assembled' | 'cutaway' | 'glass';
 
-export type ColorMode3D = 'realistic' | 'composition' | 'temperature' | 'fouling' | 'conversion';
+export const COLOR_MODES_3D = [
+  'realistic',
+  'composition',
+  'temperature',
+  'fouling',
+  'conversion',
+  'pressure',
+  'npsh',
+] as const;
+
+export type ColorMode3D = (typeof COLOR_MODES_3D)[number];
 
 export interface CameraPreset {
   id: string;
@@ -45,7 +55,7 @@ export const DEFAULT_OVERLAYS_3D: StageOverlays3D = {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump';
   title: string;
   blurb: string;
   credit: string;
@@ -116,6 +126,53 @@ export interface Cstr3dState {
   warnings: string[];
 }
 
+export const PUMP_MODEL_ENTRY: ModelEntry = {
+  id: 'centrifugal-pump',
+  component: 'centrifugal-pump',
+  title: 'ISO 2858 End-Suction Feed Pump Skid (P-100A/B · T-100 · FV-100)',
+  blurb:
+    'A 1:1 metric back pull-out 40-200 centrifugal pump on a VFD, with an installed spare, feed tank, basket strainer, check valve and equal-percentage control valve, driven by live affinity-law, NPSH and Darcy–Weisbach physics.',
+  credit: 'Procedural PBR pump skid · ductile-iron volute, bronze impeller · live pump/system curve solver',
+  dims: [5.2, 2.7, 2.2],
+  cutaway: true,
+  cutawayCaption: 'END SUCTION · VOLUTE · CLOSED IMPELLER · NPSH & AFFINITY LAWS',
+};
+
+export interface Pump3dState {
+  /** Shaft speed of each pump (rpm, signed: negative turns backwards). */
+  speedRpmA: number;
+  speedRpmB: number;
+  impellerDiaMm: number;
+  flowM3h: number;
+  /** Flow per pump over its BEP flow. */
+  bepRatio: number;
+  headM: number;
+  suctionPressureBarG: number;
+  dischargePressureBarG: number;
+  /** Pressure after FV-100 (bar gauge). */
+  downstreamPressureBarG: number;
+  suctionVelocityMs: number;
+  dischargeVelocityMs: number;
+  npshMarginRatio: number;
+  cavitationIntensity: number;
+  gasVolPct: number;
+  vibrationMmS: number;
+  tankLevelM: number;
+  valveOpeningPct: number;
+  suctionValveOpeningPct: number;
+  strainerBlockagePct: number;
+  wearRingClearanceMm: number;
+  pumpsRunning: 1 | 2;
+  motorLoadPct: number;
+  liquidTempC: number;
+  /** Steady liquid temperature rise through the pump (°C). */
+  temperatureRiseC: number;
+  /** Casing heat-up rate with no flow (°C/min); the model integrates it while deadheaded. */
+  deadheadHeatingCPerMin: number;
+  deadhead: boolean;
+  warnings: string[];
+}
+
 export interface HeatExchanger3dState {
   tHotInC: number;
   tHotOutC: number;
@@ -181,6 +238,8 @@ export interface PlantBay3dState {
   s3MassFlowKgS: number;
   s3VaporFrac: number;
   s3Alarm: boolean;
+  /** P-100 feeding S-1 to R-100; omitted by older callers. */
+  pumpState?: Pump3dState;
   r100Status: 'in_spec' | 'warning' | 'alarm';
   e100Status: 'in_spec' | 'warning' | 'alarm';
   t101Status: 'in_spec' | 'warning' | 'alarm';

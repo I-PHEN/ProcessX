@@ -44,6 +44,7 @@ import {
   type CameraPreset,
   type ColorMode3D,
   type Cstr3dState,
+  type Pump3dState,
   type Distill3dState,
   type HeatExchanger3dState,
   type ModelEntry,
@@ -51,6 +52,7 @@ import {
   type ShellMode,
   type StageOverlays3D,
 } from '@/lib/three/types';
+import { CentrifugalPumpModel } from './models/CentrifugalPump';
 import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
@@ -891,6 +893,7 @@ export interface ModelStageProps {
   distillState?: Distill3dState;
   hxState?: HeatExchanger3dState;
   cstrState?: Cstr3dState;
+  pumpState?: Pump3dState;
   plantState?: PlantBay3dState;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
@@ -1033,6 +1036,7 @@ export default function ModelStage({
   distillState,
   hxState,
   cstrState,
+  pumpState,
   plantState,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
@@ -1258,6 +1262,23 @@ export default function ModelStage({
           shellMode={effectiveShell}
           colorMode={colorMode}
           cstrState={cstrState}
+          overlays={overlays}
+          preview={preview}
+          lowPower={effectiveLowPower}
+          dark={theme.dark}
+          selectedPartId={selectedPartId}
+          highlightedPartId={highlightedPartId}
+          onPartSelect={preview ? undefined : handlePartSelect}
+          onPartHover={preview ? undefined : setHoveredPart}
+        />
+      );
+    }
+    if (model.component === 'centrifugal-pump') {
+      return (
+        <CentrifugalPumpModel
+          shellMode={effectiveShell}
+          colorMode={colorMode}
+          pumpState={pumpState}
           overlays={overlays}
           preview={preview}
           lowPower={effectiveLowPower}

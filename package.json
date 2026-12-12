@@ -13,6 +13,7 @@
     "validate:exchanger": "bun scripts/validate-exchanger.ts",
     "validate:cstr": "bun scripts/validate-cstr.ts",
     "validate:plant": "bun scripts/validate-plant.ts",
+    "validate:pump": "bun scripts/validate-pump.ts",
     "validate:missions": "bun scripts/validate-missions.ts",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",

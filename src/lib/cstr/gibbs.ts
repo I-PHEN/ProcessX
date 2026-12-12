@@ -39,6 +39,7 @@ import {
   type CstrResult,
 } from './schema';
 import { solveCstrSteadyState } from './solver';
+import { COLOR_MODES_3D } from '@/lib/three/types';
 
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
@@ -76,7 +77,7 @@ export const CstrGibbsUiContextSchema = z.object({
   baselineInput: CstrInputSchema.nullable(),
   viewingBaseline: z.boolean(),
   shellMode: z.enum(['assembled', 'cutaway', 'glass']),
-  colorMode: z.enum(['realistic', 'composition', 'temperature', 'fouling', 'conversion']),
+  colorMode: z.enum(COLOR_MODES_3D),
   overlays: z.object({
     flowPath: z.boolean(),
     heatPath: z.boolean(),

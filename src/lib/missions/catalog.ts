@@ -5,6 +5,7 @@
 import type { CstrInput, CstrResult } from '@/lib/cstr/schema';
 import type { DistillationInput, DistillationResult } from '@/lib/distillation/schema';
 import type { HeatExchangerInput, HeatExchangerResult } from '@/lib/heatExchanger/schema';
+import type { PumpInput, PumpResult } from '@/lib/pump/schema';
 import type { MissionDef } from './types';
 
 export const DISTILLATION_MISSIONS: Array<MissionDef<DistillationInput, DistillationResult>> = [
@@ -300,6 +301,143 @@ export const CSTR_MISSIONS: Array<MissionDef<CstrInput, CstrResult>> = [
       const a = solve({});
       const b = solve({ feedFlowM3s: 0.007 });
       return b.residenceTimeSec < a.residenceTimeSec && b.conversion > a.conversion && b.tempC > a.tempC;
+    },
+  },
+];
+
+export const PUMP_MISSIONS: Array<MissionDef<PumpInput, PumpResult>> = [
+  {
+    id: 'p100-throttle',
+    title: 'Throttle the discharge',
+    goal: 'See what a control valve really does to a pump.',
+    predict: {
+      question: 'You close FV-100 from 63 % to 25 % open. Flow drops a lot. What does the motor power do?',
+      options: [
+        { id: 'a', label: 'It drops in step with the flow' },
+        { id: 'b', label: 'It drops, but by much less than the flow' },
+        { id: 'c', label: 'It rises, because the valve is fighting the pump' },
+      ],
+      correct: 'b',
+    },
+    run: {
+      instruction: 'Close FV-100 to 25 % and watch the operating point slide left on the Curves tab.',
+      target: { valveOpeningPct: 25 },
+      isDone: (i) => i.valveOpeningPct <= 26,
+    },
+    metrics: [
+      { key: 'Q', label: 'Flow', unit: 'm³/h', digits: 1, read: (r) => r.flowM3h },
+      { key: 'H', label: 'Head', unit: 'm', digits: 1, read: (r) => r.headM },
+      { key: 'P', label: 'Electrical power', unit: 'kW', digits: 2, read: (r) => r.electricalPowerKW },
+      { key: 'v', label: 'Vibration', unit: 'mm/s', digits: 1, read: (r) => r.vibrationMmS },
+    ],
+    explain:
+      'Closing the valve steepens the system curve, so the pump slides back up its own curve: less flow, a little more head. A radial pump still draws most of its power even at low flow, and the energy goes into churning the liquid. Far below its best point the pump also runs rough, which is why vibration climbs.',
+    takeaway: 'A throttled pump still pays for the pressure the valve throws away.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ valveOpeningPct: 25 });
+      const flowDrop = 1 - b.flowM3h / a.flowM3h;
+      const powerDrop = 1 - b.electricalPowerKW / a.electricalPowerKW;
+      return flowDrop > 0.6 && powerDrop > 0 && powerDrop < flowDrop / 2 && b.headM > a.headM && b.vibrationMmS > a.vibrationMmS;
+    },
+  },
+  {
+    id: 'p100-vfd',
+    title: 'Slow the pump instead',
+    goal: 'Deliver the same flow for less power.',
+    predict: {
+      question: 'You open FV-100 fully and slow the VFD until the flow is back to about 14.5 m³/h. Compared with throttling, the power drawn is…',
+      options: [
+        { id: 'a', label: 'About the same: same flow, same work' },
+        { id: 'b', label: 'Roughly half' },
+        { id: 'c', label: 'Higher, because the pump is off its design speed' },
+      ],
+      correct: 'b',
+    },
+    run: {
+      instruction: 'Set FV-100 to 100 %, then bring Pump speed down to about 2190 rpm.',
+      target: { valveOpeningPct: 100, speedRpm: 2190 },
+      isDone: (i) => i.valveOpeningPct >= 99 && i.speedRpm <= 2250,
+    },
+    metrics: [
+      { key: 'Q', label: 'Flow', unit: 'm³/h', digits: 1, read: (r) => r.flowM3h },
+      { key: 'P', label: 'Electrical power', unit: 'kW', digits: 2, read: (r) => r.electricalPowerKW },
+      { key: 'cost', label: 'Cost per year', unit: '$', digits: 0, read: (r) => r.annualCostUsd },
+    ],
+    explain:
+      'With the valve wide open there is no pressure being thrown away, and the affinity laws say power falls with roughly the cube of speed. The pump still has to lift the liquid 8 m and push it into R-100 at 1.5 barg, so the saving stops short of the full cube law, but it is still close to half.',
+    takeaway: 'Control flow with speed, not with a valve, wherever friction is a large part of the head.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ valveOpeningPct: 100, speedRpm: 2190 });
+      return Math.abs(b.flowM3h - a.flowM3h) < 0.5 && b.electricalPowerKW / a.electricalPowerKW > 0.4 && b.electricalPowerKW / a.electricalPowerKW < 0.6;
+    },
+  },
+  {
+    id: 'p100-hot',
+    title: 'Heat the feed',
+    goal: 'Find where NPSH runs out.',
+    setup: { tankLevelM: -2 },
+    predict: {
+      question: 'T-100 now sits 2 m below the pump. You warm the feed from 20 to 90 °C. What happens?',
+      options: [
+        { id: 'a', label: 'Nothing much: warm water pumps like cold water' },
+        { id: 'b', label: 'Flow creeps down a little as the water thins' },
+        { id: 'c', label: 'The pump cavitates and loses its flow' },
+      ],
+      correct: 'c',
+    },
+    run: {
+      instruction: 'Raise Liquid temperature to 90 °C slowly and watch NPSHa against NPSHr on the Curves tab.',
+      target: { liquidTempC: 90 },
+      isDone: (i) => i.liquidTempC >= 89,
+    },
+    metrics: [
+      { key: 'Q', label: 'Flow', unit: 'm³/h', digits: 1, read: (r) => r.flowM3h },
+      { key: 'npsha', label: 'NPSH available', unit: 'm', digits: 1, read: (r) => r.npshaM },
+      { key: 'ratio', label: 'NPSH margin', unit: '×', digits: 2, read: (r) => r.npshMarginRatio },
+    ],
+    probeHint: 'Probe the impeller eye: it is the lowest pressure anywhere in the system.',
+    explain:
+      'Hot water has a high vapour pressure, so less of the atmosphere is left to push it up into the pump. Nothing changes until NPSH available nears NPSH required; then vapour forms at the impeller eye, the head collapses and the flow goes with it.',
+    takeaway: 'Cavitation is a cliff, not a slope: keep a margin on NPSH, especially for hot liquids on a suction lift.',
+    verify: (solve) => {
+      const a = solve({ tankLevelM: -2 });
+      const mid = solve({ tankLevelM: -2, liquidTempC: 80 });
+      const b = solve({ tankLevelM: -2, liquidTempC: 90 });
+      return Math.abs(mid.flowM3h - a.flowM3h) < 0.2 && b.cavitation !== 'none' && b.flowM3h < a.flowM3h * 0.5;
+    },
+  },
+  {
+    id: 'p100-parallel',
+    title: 'Start the standby pump',
+    goal: 'See why two pumps rarely mean twice the flow.',
+    predict: {
+      question: 'With FV-100 left at 63 %, you start P-100B alongside P-100A. The feed to R-100…',
+      options: [
+        { id: 'a', label: 'Nearly doubles' },
+        { id: 'b', label: 'Rises by about a third' },
+        { id: 'c', label: 'Barely changes' },
+      ],
+      correct: 'c',
+    },
+    run: {
+      instruction: 'Switch to A + B in parallel and compare the flow with one pump.',
+      target: { pumpsRunning: 2 },
+      isDone: (i) => i.pumpsRunning === 2,
+    },
+    metrics: [
+      { key: 'Q', label: 'Total flow', unit: 'm³/h', digits: 1, read: (r) => r.flowM3h },
+      { key: 'Qp', label: 'Flow per pump', unit: 'm³/h', digits: 1, read: (r) => r.flowPerPumpM3h },
+      { key: 'P', label: 'Electrical power', unit: 'kW', digits: 2, read: (r) => r.electricalPowerKW },
+    ],
+    explain:
+      'Parallel pumps add flow at the same head, but the throttled valve makes the system curve steep, so the combined curve meets it only a little further right. Each pump ends up near half its old flow, deep in its low-flow region, while the power almost doubles.',
+    takeaway: 'Adding a pump moves the curve; the system decides how much flow you actually get.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ pumpsRunning: 2 });
+      return b.flowM3h > a.flowM3h && b.flowM3h < a.flowM3h * 1.15 && b.electricalPowerKW > a.electricalPowerKW * 1.4;
     },
   },
 ];

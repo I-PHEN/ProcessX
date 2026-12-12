@@ -17,6 +17,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { OPEN_LAB_EVENT } from '@/lib/arena/events';
 import { approach } from '@/lib/three/motion';
 import { createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { FlangedPipe, HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
@@ -29,6 +30,7 @@ import {
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { CentrifugalPumpModel } from './CentrifugalPump';
 import { CstrReactorModel } from './CstrReactor';
 import { DistillationColumnModel } from './DistillationColumn';
 import { ShellAndTubeModel } from './ShellAndTube';
@@ -44,6 +46,18 @@ const S2_POINTS: ReadonlyArray<[number, number, number]> = [
   [-1.42, 1.78, 0.0],
   [-1.42, 1.145, 0.0],
 ];
+
+/** S-1 from the P-100 discharge header round to R-100's feed skid inlet. */
+const S1_POINTS: ReadonlyArray<[number, number, number]> = [
+  [-7.06, 1.62, 2.15],
+  [-7.62, 1.62, 2.15],
+  [-7.62, 1.62, 0.02],
+  [-7.62, 0.42, 0.02],
+  [-7.18, 0.42, 0.02],
+];
+
+/** P-100 skid origin in the plant; turned half round so its discharge faces R-100's feed side. */
+const P100_ORIGIN: [number, number, number] = [-6.6, 0, 2.15];
 
 const S3_POINTS: ReadonlyArray<[number, number, number]> = [
   [0.42, 0.18, 0.0],
@@ -89,6 +103,14 @@ function buildFilletedCurvePath(
   return path;
 }
 
+const PUMP_ALARMS = new Set(['DEADHEAD', 'NO_FLOW', 'CAVITATION', 'GAS_LOCK', 'REVERSE_ROTATION', 'MOTOR_OVERLOAD']);
+
+function pumpStatus(warnings: string[] | undefined): 'in_spec' | 'warning' | 'alarm' {
+  const real = (warnings ?? []).filter((w) => w !== 'VALVE_WASTE');
+  if (real.length === 0) return 'in_spec';
+  return real.some((w) => PUMP_ALARMS.has(w)) ? 'alarm' : 'warning';
+}
+
 function statusToHex(status: 'in_spec' | 'warning' | 'alarm'): string {
   if (status === 'alarm') return '#ef4444';
   if (status === 'warning') return '#f59e0b';
@@ -120,6 +142,7 @@ export interface PlantBayModelProps {
 
 function BayStatusPad({
   x,
+  z = 0,
   width,
   depth,
   status,
@@ -129,6 +152,7 @@ function BayStatusPad({
   label,
 }: {
   x: number;
+  z?: number;
   width: number;
   depth: number;
   status: 'in_spec' | 'warning' | 'alarm';
@@ -163,7 +187,7 @@ function BayStatusPad({
   const stripW = 0.055;
   return (
     <group
-      position={[x, 0.005, 0]}
+      position={[x, 0.005, z]}
       onClick={(e) => {
         if (!onClick) return;
         e.stopPropagation();
@@ -228,6 +252,11 @@ export const PlantBayModel = memo(function PlantBayModel({
       }),
     [],
   );
+  const s1PipeMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: 0.38, metalness: 0.45 }),
+    [],
+  );
+  useSafeDispose(s1PipeMat, (m) => m.dispose());
   useSafeDispose(s2PipeMat, (m) => m.dispose());
   useSafeDispose(s3PipeMat, (m) => m.dispose());
 
@@ -416,6 +445,29 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
+      {/* P-100 feed pump skid: always a neighbour here; clicking it opens the pump's own lab. */}
+      <group position={P100_ORIGIN} rotation={[0, Math.PI, 0]}>
+        <CentrifugalPumpModel
+          variant="plant"
+          shellMode="assembled"
+          colorMode="realistic"
+          pumpState={plantState?.pumpState}
+          preview={preview}
+          lowPower
+          dark={dark}
+          onPartSelect={(partId) => {
+            if (partId === null) {
+              onPartSelect?.(null);
+              return;
+            }
+            window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'pump' } }));
+          }}
+          onPartHover={(part) =>
+            onPartHover?.(part ? { id: 'p100', label: 'P-100 Feed Pump · Click to open its lab' } : null)
+          }
+        />
+      </group>
+
       {/* 2. Structural H-Frame Pipe Rack Supports */}
       {[-3.4, -1.4, 1.5].map((rx) => (
         <group key={rx} position={[rx, 0, -0.65]}>
@@ -444,7 +496,20 @@ export const PlantBayModel = memo(function PlantBayModel({
         </mesh>
       ))}
 
-      {/* 3. Connecting Flanged Process Pipe Runs (S-2 & S-3) */}
+      {/* 3. Connecting Flanged Process Pipe Runs (S-1, S-2 & S-3) */}
+      <FlangedPipe
+        points={S1_POINTS}
+        radius={0.0302}
+        material={s1PipeMat}
+        mats={mats}
+        xray={false}
+        bendRadius={0.09}
+      />
+      {[2.15, 1.1].map((zz) => (
+        <mesh key={zz} position={[-7.62, 0.8, zz]} material={mats.carbonSteelDark} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.06, 1.6, 0.06]} />
+        </mesh>
+      ))}
       <FlangedPipe
         points={S2_POINTS}
         radius={0.036}
@@ -505,6 +570,17 @@ export const PlantBayModel = memo(function PlantBayModel({
         label="R-100"
         onClick={() => onFocusUnit?.('r100')}
         onHover={(h) => onPartHover?.(h ? { id: 'r100', label: 'FOCUS R-100 · Exothermic CSTR' } : null)}
+      />
+      <BayStatusPad
+        x={-6.05}
+        z={2.85}
+        width={3.3}
+        depth={2.0}
+        status={pumpStatus(plantState?.pumpState?.warnings)}
+        focused={false}
+        label="P-100"
+        onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'pump' } }))}
+        onHover={(h) => onPartHover?.(h ? { id: 'p100', label: 'P-100 Feed Pump · Click to open its lab' } : null)}
       />
       <BayStatusPad
         x={-0.5}

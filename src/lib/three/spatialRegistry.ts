@@ -32,10 +32,20 @@ export type CstrSubsystem =
   | 'safety'
   | 'platform';
 
+export type PumpSubsystem =
+  | 'casing'
+  | 'rotor'
+  | 'drive'
+  | 'suction'
+  | 'discharge'
+  | 'instrumentation'
+  | 'supports';
+
 export type EquipmentSubsystem =
   | DistillationSubsystem
   | HeatExchangerSubsystem
-  | CstrSubsystem;
+  | CstrSubsystem
+  | PumpSubsystem;
 
 export interface SpatialTarget {
   id: string;

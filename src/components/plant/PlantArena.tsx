@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
@@ -12,6 +13,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import { OPEN_LAB_EVENT, type OpenLabDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
@@ -163,6 +165,17 @@ export function PlantArena() {
     () => resultToPlant3dStates(result, focusedUnit),
     [result, focusedUnit],
   );
+
+  // The 3D plant asks for a unit's own lab (P-100 has no focus view here).
+  const router = useRouter();
+  useEffect(() => {
+    const onOpenLab = (e: Event) => {
+      const slug = (e as CustomEvent<OpenLabDetail>).detail?.slug;
+      if (slug === 'pump') router.push('/lab/pump');
+    };
+    window.addEventListener(OPEN_LAB_EVENT, onOpenLab);
+    return () => window.removeEventListener(OPEN_LAB_EVENT, onOpenLab);
+  }, [router]);
 
   const handleFocusUnit = useCallback((unit: PlantFocusId) => {
     setFocusedUnit(unit);

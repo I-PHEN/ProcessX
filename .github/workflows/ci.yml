@@ -22,6 +22,8 @@ jobs:
       - run: npm run validate:exchanger
       - run: npm run validate:cstr
       - run: npm run validate:plant
+      - run: npm run validate:pump
+      - run: npm run validate:missions
       - run: npm run test:poison
       - run: npx next build
       - run: npm run validate:camera

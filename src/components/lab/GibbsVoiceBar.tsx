@@ -101,7 +101,7 @@ export interface GibbsVoiceBarProps<
   TContext extends { mode: ArenaMode } = GibbsUiContext,
   TAction extends CaptionActionSummary = GibbsClientAction,
 > {
-  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant';
+  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump';
   context: TContext;
   pendingPrompt: PendingGibbsPrompt | null;
   onExecuteAction: (action: TAction) => void;
@@ -490,7 +490,9 @@ export function GibbsVoiceBar<
         statusText ??
           (equipment === 'heat-exchanger'
             ? 'Reading E-100…'
-            : equipment === 'cstr'
+            : equipment === 'pump'
+              ? 'Reading P-100…'
+              : equipment === 'cstr'
               ? 'Reading R-100…'
               : equipment === 'plant'
                 ? 'Reading the plant…'
@@ -1056,7 +1058,9 @@ export function GibbsVoiceBar<
                 placeholder ??
                 (equipment === 'heat-exchanger'
                   ? 'Ask about E-100, e.g. "What does fouling do to the outlet?"'
-                  : equipment === 'cstr'
+                  : equipment === 'pump'
+                    ? 'Ask about P-100, e.g. "Why is it cavitating?"'
+                    : equipment === 'cstr'
                     ? 'Ask about R-100, e.g. "Why does it run away without baffles?"'
                     : equipment === 'plant'
                       ? 'Ask about the plant, e.g. "Why is T-101 flooding?"'

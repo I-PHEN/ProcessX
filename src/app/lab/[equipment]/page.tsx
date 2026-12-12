@@ -5,6 +5,7 @@ import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
 import { CstrLabArena } from '@/components/cstr/CstrLabArena';
 import { HeatExchangerLabArena } from '@/components/heatExchanger/HeatExchangerLabArena';
 import { DistillationLabArena } from '@/components/lab/DistillationLabArena';
+import { PumpLabArena } from '@/components/pump/PumpLabArena';
 import { StageLoader } from '@/components/three/StageLoader';
 import { getEquipmentBySlug } from '@/lib/arena/equipmentRegistry';
 
@@ -43,6 +44,14 @@ export default async function EquipmentLabPage({
     return (
       <Suspense fallback={<StageLoader visible label="Loading E-100 Shell & Tube Lab..." />}>
         <HeatExchangerLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'pump') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading P-100 Centrifugal Pump Lab..." />}>
+        <PumpLabArena />
       </Suspense>
     );
   }

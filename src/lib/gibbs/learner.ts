@@ -8,8 +8,8 @@ const shortText = (max: number) => z.string().trim().min(1).max(max);
 
 export const LearnerProfileSchema = z.object({
   name: shortText(40).optional(),
-  /** Labs the student has opened, most recent first: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant'. */
-  labsVisited: z.array(shortText(24)).max(4).default([]),
+  /** Labs the student has opened, most recent first: 'distillation' | 'heat-exchanger' | 'cstr' | 'pump' | 'plant'. */
+  labsVisited: z.array(shortText(24)).max(5).default([]),
   /** The student's last few questions, newest first, trimmed. */
   recentQuestions: z.array(shortText(120)).max(5).default([]),
   /** Check questions the student got wrong, newest first. */
@@ -25,6 +25,7 @@ const LAB_NAMES: Record<string, string> = {
   distillation: 'T-101 distillation column',
   'heat-exchanger': 'E-100 heat exchanger',
   cstr: 'R-100 reactor',
+  pump: 'P-100 feed pump',
   plant: 'connected plant',
 };
 

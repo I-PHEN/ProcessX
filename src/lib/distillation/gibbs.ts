@@ -34,6 +34,7 @@ import {
   type QuizItemsCatalog,
 } from './schema';
 import { solveDistillation } from './solver';
+import { COLOR_MODES_3D } from '@/lib/three/types';
 
 const componentsCatalog = componentsCatalogJson as ComponentsCatalog;
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
@@ -69,7 +70,7 @@ export const GibbsUiContextSchema = z.object({
   baselineInput: DistillationInputSchema.nullable(),
   viewingBaseline: z.boolean(),
   shellMode: z.enum(['assembled', 'cutaway', 'glass']),
-  colorMode: z.enum(['realistic', 'composition', 'temperature', 'fouling', 'conversion']),
+  colorMode: z.enum(COLOR_MODES_3D),
   overlays: z.object({
     flowPath: z.boolean(),
     heatPath: z.boolean(),

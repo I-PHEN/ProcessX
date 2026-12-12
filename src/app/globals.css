@@ -575,6 +575,20 @@
   --px-panel-bg: rgba(22, 22, 24, 0.72);
 }
 
+:root {
+  /* Chart series slots 1-3 (validated all-pairs for CVD and normal vision). */
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-por: rgba(0, 138, 23, 0.09);
+}
+.dark {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-por: rgba(10, 172, 35, 0.12);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html:has(#journey) {
     scroll-behavior: smooth;
