@@ -392,16 +392,21 @@ export const PlantBayModel = memo(function PlantBayModel({
   const r100Focused = focused === 'r100';
   const e100Focused = focused === 'e100';
   const t101Focused = focused === 't101';
+  // On the home page tour every unit stays open, so a focus change only moves the camera.
+  const revealAll = Boolean(plantState?.revealAll);
+  const r100Open = r100Focused || revealAll;
+  const e100Open = e100Focused || revealAll;
+  const t101Open = t101Focused || revealAll;
 
   return (
     <group name="plant_bay_root">
       {/* 1. Persistently Mounted Big-3 Unit Rigs (Smart-LOD via Props Only) */}
       <group position={[-5.4, 0, 0]}>
         <CstrReactorModel
-          shellMode={r100Focused ? shellMode : 'assembled'}
-          colorMode={r100Focused ? colorMode : 'realistic'}
+          shellMode={r100Open ? shellMode : 'assembled'}
+          colorMode={r100Open ? colorMode : 'realistic'}
           cstrState={plantState?.cstrState}
-          overlays={r100Focused ? overlays : DEFAULT_OVERLAYS_3D}
+          overlays={r100Open ? overlays : DEFAULT_OVERLAYS_3D}
           preview={preview}
           lowPower={r100Focused ? lowPower : true}
           dark={dark}
@@ -414,10 +419,10 @@ export const PlantBayModel = memo(function PlantBayModel({
 
       <group position={[-0.5, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <ShellAndTubeModel
-          shellMode={e100Focused ? shellMode : 'assembled'}
-          colorMode={e100Focused ? colorMode : 'realistic'}
+          shellMode={e100Open ? shellMode : 'assembled'}
+          colorMode={e100Open ? colorMode : 'realistic'}
           hxState={plantState?.hxState}
-          overlays={e100Focused ? overlays : DEFAULT_OVERLAYS_3D}
+          overlays={e100Open ? overlays : DEFAULT_OVERLAYS_3D}
           preview={preview}
           lowPower={e100Focused ? lowPower : true}
           dark={dark}
@@ -430,10 +435,10 @@ export const PlantBayModel = memo(function PlantBayModel({
 
       <group position={[4.8, 0, 0]}>
         <DistillationColumnModel
-          shellMode={t101Focused ? shellMode : 'assembled'}
-          colorMode={t101Focused ? colorMode : 'realistic'}
+          shellMode={t101Open ? shellMode : 'assembled'}
+          colorMode={t101Open ? colorMode : 'realistic'}
           distillState={plantState?.distillState}
-          overlays={t101Focused ? overlays : DEFAULT_OVERLAYS_3D}
+          overlays={t101Open ? overlays : DEFAULT_OVERLAYS_3D}
           trayExtractEnabled={t101Focused}
           preview={preview}
           lowPower={t101Focused ? lowPower : true}

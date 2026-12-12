@@ -548,6 +548,27 @@ function CameraViewportOffset({
   return null;
 }
 
+/**
+ * Camera pose at a continuous position along a list of presets (0 = first preset). Each preset
+ * holds for a short stretch on either side so a story card can sit still in front of its unit.
+ */
+function poseAlongPresets(
+  list: CameraPreset[],
+  progress: number,
+  out: { pos: THREE.Vector3; target: THREE.Vector3; fov: number },
+): void {
+  const last = list.length - 1;
+  const p = Math.min(Math.max(progress, 0), last);
+  const i = Math.min(Math.floor(p), Math.max(0, last - 1));
+  const a = list[i];
+  const b = list[Math.min(i + 1, last)];
+  const raw = Math.min(Math.max((p - i - 0.18) / 0.64, 0), 1);
+  const e = raw * raw * (3 - 2 * raw);
+  out.pos.set(...a.position).lerp(new THREE.Vector3(...b.position), e);
+  out.target.set(...a.target).lerp(new THREE.Vector3(...b.target), e);
+  out.fov = (a.fov ?? 36) + ((b.fov ?? 36) - (a.fov ?? 36)) * e;
+}
+
 /** Smooth cubic-smoothstep camera preset & spatial target tween that yields on user input. */
 function CameraRig({
   presets,
@@ -560,11 +581,14 @@ function CameraRig({
   fitFactor = 1,
   portraitAxis = null,
   portraitMaxAngle = PORTRAIT_MAX_AXIS_ANGLE,
+  progressRef,
   controlsRef,
   guardSignalRef,
   onUserInteract,
 }: {
   guardSignalRef: React.MutableRefObject<CameraGuardSignal>;
+  /** When it holds a number, the camera follows that position along the presets. */
+  progressRef?: React.RefObject<number | null>;
   fitFactor?: number;
   /** On a tall screen, swing the view toward this long horizontal axis so the unit fits. */
   portraitAxis?: 'x' | 'z' | null;
@@ -648,9 +672,20 @@ function CameraRig({
       if (!list || list.length === 0) return;
       const targetPreset = list.find((p) => p.id === activePresetId) ?? list[0];
       if (!targetPreset) return;
-      toPos = new THREE.Vector3(...targetPreset.position);
-      toTarget = new THREE.Vector3(...targetPreset.target);
-      toFov = (targetPreset.fov ?? 36) * (cinemaMode ? 0.86 : 1.0);
+      const progress = progressRef?.current;
+      if (typeof progress === 'number') {
+        // Scroll-driven: the frame loop follows the scroll; only the first pose is set here.
+        if (appliedInitialRef.current !== null && lastSnapKeyRef.current === snapKey) return;
+        const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 36 };
+        poseAlongPresets(list, progress, pose);
+        toPos = pose.pos;
+        toTarget = pose.target;
+        toFov = pose.fov * (cinemaMode ? 0.86 : 1.0);
+      } else {
+        toPos = new THREE.Vector3(...targetPreset.position);
+        toTarget = new THREE.Vector3(...targetPreset.target);
+        toFov = (targetPreset.fov ?? 36) * (cinemaMode ? 0.86 : 1.0);
+      }
       appliedKey = targetPreset.id;
     }
 
@@ -704,7 +739,7 @@ function CameraRig({
       fromFov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 36,
       toFov,
     };
-  }, [activePresetId, focusNonce, cinemaMode, snapKey, portraitAxis, get, controlsRef, guardSignalRef]);
+  }, [activePresetId, focusNonce, cinemaMode, snapKey, portraitAxis, get, controlsRef, guardSignalRef, progressRef]);
 
   // When the free area changes (workbench opened, phone rotated), dolly along the current
   // line of sight instead of snapping back to the preset, so a student's own orbit is kept.
@@ -733,7 +768,44 @@ function CameraRig({
     };
   }, [fitFactor, get, controlsRef]);
 
-  useFrame(() => {
+  const followRef = useRef({ pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 36 });
+
+  useFrame((_, delta) => {
+    const progress = progressRef?.current;
+    const list = presetsRef.current;
+    if (
+      typeof progress === 'number' &&
+      list &&
+      list.length > 0 &&
+      !useTargetCameraRef.current &&
+      appliedInitialRef.current !== null
+    ) {
+      tweenRef.current = null;
+      // The scroll owns the camera here, so the collision guard stands aside until it lets go.
+      guardSignalRef.current.busy = true;
+      const pose = followRef.current;
+      poseAlongPresets(list, progress, pose);
+      const fit = fitFactorRef.current;
+      if (fit !== 1) pose.pos.sub(pose.target).multiplyScalar(fit).add(pose.target);
+      const { camera } = get();
+      const ctrl = controlsRef.current;
+      // Ease toward the scroll position so wheel steps and trackpad flicks glide instead of jump.
+      const k = 1 - Math.exp(-Math.min(delta, 0.1) * 6);
+      camera.position.lerp(pose.pos, k);
+      if (ctrl) {
+        ctrl.target.lerp(pose.target, k);
+        ctrl.update();
+      }
+      if (camera instanceof THREE.PerspectiveCamera) {
+        const toFov = pose.fov * (cinemaMode ? 0.86 : 1.0);
+        if (Math.abs(camera.fov - toFov) > 1e-3) {
+          camera.fov += (toFov - camera.fov) * k;
+          camera.updateProjectionMatrix();
+        }
+      }
+      return;
+    }
+
     const tw = tweenRef.current;
     const signal = guardSignalRef.current;
     if (!tw) {
@@ -810,6 +882,7 @@ function FramedCamera({
   focusNonce?: number;
   cinemaMode?: boolean;
   snapKey?: string;
+  progressRef?: React.RefObject<number | null>;
   controlsRef: React.RefObject<OrbitHandle | null>;
   guardSignalRef: React.MutableRefObject<CameraGuardSignal>;
   onUserInteract: () => void;
@@ -928,6 +1001,11 @@ export interface ModelStageProps {
   drawerOffsetPx?: number;
   /** Full-stage unobstructed Cinema view (tightens FOV without changing 1:1 mesh scale) */
   cinemaMode?: boolean;
+  /**
+   * Home page story: a continuous position along `cameraPresets` (0 = first preset), updated on
+   * scroll. While it holds a number the camera follows it instead of tweening between presets.
+   */
+  cameraProgressRef?: React.RefObject<number | null>;
   /**
    * Lab arenas: width / height of what the presets frame. Turns on HUD-aware framing so the unit
    * sits in the free area on every screen shape. Omit for the home page story.
@@ -1066,6 +1144,7 @@ export default function ModelStage({
   spin = false,
   drawerOffsetPx = 0,
   cinemaMode = false,
+  cameraProgressRef,
   frameContentAspect,
   frameLongAxis,
   frameAxisMaxDeg,
@@ -1441,6 +1520,7 @@ export default function ModelStage({
               useTargetCamera={useTargetCamera}
               focusNonce={focusNonce}
               cinemaMode={cinemaMode}
+              progressRef={cameraProgressRef}
               snapKey={`${preview ? 'preview' : 'lab'}:${model.id}`}
               controlsRef={controlsRef}
               guardSignalRef={guardSignalRef}

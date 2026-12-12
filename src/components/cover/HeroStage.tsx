@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import { PersistentStageViewport } from '@/components/three/PersistentStageProvider';
 import { HERO_PRESETS_BY_FRAME, type HeroFrame, type StoryStepId } from '@/lib/cover/story';
 import { BASELINE_PLANT_INPUT } from '@/lib/plant/schema';
@@ -17,15 +17,29 @@ export interface HeroStageProps {
   paused: boolean;
   lowPower: boolean;
   onReady: () => void;
+  /** Continuous story position (0 = overview … 3 = T-101), updated on scroll. */
+  progressRef: RefObject<number | null>;
 }
 
 /**
  * Live connected-plant stage for the cover. Loaded lazily after first paint so
  * the plant solver and three.js never block the headline.
  */
-export default function HeroStage({ step, focusNonce, frame, paused, lowPower, onReady }: HeroStageProps) {
+export default function HeroStage({
+  step,
+  focusNonce,
+  frame,
+  paused,
+  lowPower,
+  onReady,
+  progressRef,
+}: HeroStageProps) {
   const result = useMemo(() => solvePlant(BASELINE_PLANT_INPUT), []);
-  const plantState = useMemo(() => resultToPlant3dStates(result, step), [result, step]);
+  // Every unit stays cut open on the tour, so a new step only moves the camera.
+  const plantState = useMemo(
+    () => ({ ...resultToPlant3dStates(result, step), revealAll: true }),
+    [result, step],
+  );
 
   return (
     <PersistentStageViewport
@@ -42,6 +56,7 @@ export default function HeroStage({ step, focusNonce, frame, paused, lowPower, o
       cameraPresets={HERO_PRESETS_BY_FRAME[frame]}
       activePresetId={step}
       focusNonce={focusNonce}
+      cameraProgressRef={progressRef}
     />
   );
 }

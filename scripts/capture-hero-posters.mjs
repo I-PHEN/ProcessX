@@ -73,12 +73,22 @@ for (const [shape, { suffix = '', prefix = 'plant', steps = STEPS, crop, quality
     await page.waitForTimeout(8_000);
 
     for (const step of steps) {
+      // The camera follows the scroll: a step's pose is reached when its story card sits on the
+      // centre line of the screen, or on phones sits at the bottom (the first screen is the top).
       await page.evaluate((id) => {
-        const el = document.querySelector(`[data-step="${id}"]`);
-        const r = el.getBoundingClientRect();
-        window.scrollTo({ top: window.scrollY + r.top + r.height / 2 - window.innerHeight / 2, behavior: 'instant' });
+        const card = document.querySelector(`[data-step="${id}"] article`);
+        if (!card) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          return;
+        }
+        // Same rule as storyAnchorScrollY in src/components/cover/ProcessXCover.tsx.
+        let top = 0;
+        for (let el = card; el; el = el.offsetParent) top += el.offsetTop;
+        const vh = window.innerHeight;
+        const y = window.innerWidth < 1024 ? top + card.offsetHeight - vh * 0.94 : top + card.offsetHeight / 2 - vh / 2;
+        window.scrollTo({ top: y, behavior: 'instant' });
       }, step);
-      // Camera tweens take 1.1 s; leave time for streaming textures too.
+      // The camera eases in over about a second; leave time for streaming textures too.
       await page.waitForTimeout(4_000);
       const png = await page.screenshot();
       const file = path.join(OUT_DIR, `${prefix}-${step}-${theme}${suffix}.webp`);

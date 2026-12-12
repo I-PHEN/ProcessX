@@ -78,6 +78,7 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.cameraPresets !== b.cameraPresets ||
     a.activePresetId !== b.activePresetId ||
     a.focusNonce !== b.focusNonce ||
+    a.cameraProgressRef !== b.cameraProgressRef ||
     a.selectedPartId !== b.selectedPartId ||
     a.highlightedPartId !== b.highlightedPartId ||
     a.useTargetCamera !== b.useTargetCamera ||
