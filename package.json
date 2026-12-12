@@ -15,6 +15,7 @@
     "validate:plant": "bun scripts/validate-plant.ts",
     "validate:missions": "bun scripts/validate-missions.ts",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
+    "validate:batcher": "bun scripts/validate-static-batcher.ts",
     "test:poison": "bun scripts/poison-test.ts",
     "test:gibbs": "bun scripts/test-gibbs-engine.ts",
     "posters:hero": "node scripts/capture-hero-posters.mjs",

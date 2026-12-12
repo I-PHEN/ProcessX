@@ -25,6 +25,7 @@ jobs:
       - run: npm run test:poison
       - run: npx next build
       - run: npm run validate:camera
+      - run: npm run validate:batcher
       # Speed budget: draw calls, triangles and GPU memory per 3D route must stay under
       # scripts/perf-budget.json (see the script for how to update it on purpose).
       - run: npx playwright install --with-deps chromium

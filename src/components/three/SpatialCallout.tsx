@@ -7,6 +7,7 @@ import { Html, Line } from '@react-three/drei';
 import { Eye, Layers, Sparkles, X } from 'lucide-react';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
 import type { ShellMode } from '@/lib/three/types';
+import { HIDDEN_LAYER } from '@/lib/three/staticBatcher';
 
 const NO_RAYCAST = () => null;
 
@@ -100,7 +101,12 @@ export const SpatialCallout = memo(function SpatialCallout({
 
     const anchorVec = (anchorVecRef.current ??= new THREE.Vector3());
     const dirVec = (dirVecRef.current ??= new THREE.Vector3());
-    const raycaster = (raycasterRef.current ??= new THREE.Raycaster());
+    if (!raycasterRef.current) {
+      raycasterRef.current = new THREE.Raycaster();
+      // Still parts are drawn by merged batches; the real, pickable meshes sit on HIDDEN_LAYER.
+      raycasterRef.current.layers.enable(HIDDEN_LAYER);
+    }
+    const raycaster = raycasterRef.current;
 
     anchorVec.set(target.anchor[0], target.anchor[1], target.anchor[2]);
     dirVec.subVectors(anchorVec, cam.position);

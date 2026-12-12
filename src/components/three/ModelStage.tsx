@@ -78,6 +78,7 @@ import {
   type CameraGuardSignal,
   type HallBounds,
 } from './StageCameraGuard';
+import { StaticBatching } from './StaticBatching';
 
 const LazyGltfStageModel = lazy(() => import('./GltfStageModel'));
 
@@ -1355,6 +1356,7 @@ export default function ModelStage({
             />
 
             <group ref={equipmentRef}>{renderEquipment()}</group>
+            <StaticBatching rootRef={equipmentRef} />
 
             {!preview && focusTarget && (
               <SpatialCallout
