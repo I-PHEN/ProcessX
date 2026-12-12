@@ -11,8 +11,10 @@ export interface HallBounds {
   minEyeY: number;
   /** Smallest z the eye may reach (just in front of the back wall). */
   backWallZ: number;
-  /** Half extent of the walkable floor in x and z. */
-  halfExtent: number;
+  /** The eye stays within this distance of x = 0 (inside the side column lines). */
+  halfWidthX: number;
+  /** Largest z the eye may reach (the front of the hall is open). */
+  frontZ: number;
 }
 
 /** Stand-off kept between the lens and any solid surface (m). */
@@ -60,6 +62,7 @@ export function collectColliders(root: THREE.Object3D): THREE.Mesh[] {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
+    if (mesh.userData.noCollide) return;
     if (!isSolidMaterial(mesh.material)) return;
     if (!isVisibleInWorld(mesh)) return;
     out.push(mesh);
@@ -200,8 +203,8 @@ export function guardCameraStep(
   // 3. Stay above the floor and inside the hall.
   const before = _shift.copy(pos);
   if (pos.y < hall.minEyeY) pos.y = hall.minEyeY;
-  pos.x = THREE.MathUtils.clamp(pos.x, -hall.halfExtent, hall.halfExtent);
-  pos.z = THREE.MathUtils.clamp(pos.z, hall.backWallZ, hall.halfExtent);
+  pos.x = THREE.MathUtils.clamp(pos.x, -hall.halfWidthX, hall.halfWidthX);
+  pos.z = THREE.MathUtils.clamp(pos.z, hall.backWallZ, hall.frontZ);
   result.hallClamped = !before.equals(pos);
 
   return result;

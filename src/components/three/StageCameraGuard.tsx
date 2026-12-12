@@ -55,6 +55,7 @@ export function StageCameraGuard({
   enabled,
   controlsRef,
   equipmentRef,
+  hallRef,
   signalRef,
   hall,
   contentKey,
@@ -62,6 +63,8 @@ export function StageCameraGuard({
   enabled: boolean;
   controlsRef: RefObject<OrbitLike | null>;
   equipmentRef: RefObject<THREE.Group | null>;
+  /** Hall steel the lens also bumps into (columns, pipe rack); not part of the orbit footprint. */
+  hallRef?: RefObject<THREE.Object3D | null>;
   signalRef: MutableRefObject<CameraGuardSignal>;
   hall: HallBounds;
   /** Changes whenever the visible equipment changes (model, shell view, teardown, isolate…). */
@@ -127,8 +130,10 @@ export function StageCameraGuard({
     const root = equipmentRef.current;
     if ((dirtyRef.current || stale) && root) {
       root.updateMatrixWorld(true);
-      collidersRef.current = collectColliders(root);
-      boundsRef.current = collidersBounds(collidersRef.current);
+      const equipment = collectColliders(root);
+      boundsRef.current = collidersBounds(equipment);
+      const hallRoot = hallRef?.current;
+      collidersRef.current = hallRoot ? [...equipment, ...collectColliders(hallRoot)] : equipment;
       refreshedAtRef.current = now;
       dirtyRef.current = false;
     }

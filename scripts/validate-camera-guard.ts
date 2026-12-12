@@ -18,7 +18,7 @@ import {
   type HallBounds,
 } from '../src/lib/three/cameraGuard';
 
-const HALL: HallBounds = { minEyeY: 0.15, backWallZ: -8, halfExtent: 60 };
+const HALL: HallBounds = { minEyeY: 0.15, backWallZ: -8, halfWidthX: 13, frontZ: 60 };
 const steel = () => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
 
 /** A 1.4 m wide, 2 m tall closed vessel standing on the floor at the origin. */
@@ -101,7 +101,7 @@ check('the eye never drops below the floor', () => {
 check('the eye stays in front of the back wall and inside the hall', () => {
   const { pos } = step(new THREE.Group(), new THREE.Vector3(0, 2, -6), new THREE.Vector3(80, 2, -30));
   assert.ok(pos.z >= HALL.backWallZ);
-  assert.ok(pos.x <= HALL.halfExtent);
+  assert.ok(pos.x <= HALL.halfWidthX);
 });
 
 check('panning far away keeps the target over the unit and keeps the framing', () => {

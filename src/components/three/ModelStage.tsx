@@ -65,6 +65,13 @@ import {
 import { ProbePins } from './ProbePins';
 import { PidTagsOverlay, SpatialCallout } from './SpatialCallout';
 import { StageLoader } from './StageLoader';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  buildIndustrialHall,
+  createCladdingTexture,
+  HALL_PALETTE_DARK,
+  HALL_PALETTE_LIGHT,
+} from '@/lib/three/industrialHall';
 import {
   createCameraGuardSignal,
   StageCameraGuard,
@@ -111,7 +118,7 @@ const readPerfParam = () =>
 /**
  * Opt-in zero-allocation ?perf=1 diagnostic sampler: writes live FPS, p95 delta ms,
  * draw calls, and shader program count to an opaque DOM node every 350ms.
- * Skips external screenshot/tab-resume gaps (>150ms) so continuous rendering stays accurate.
+ * Skips tab-resume gaps (>1 s) but keeps slow frames, so a struggling device reports honestly.
  */
 function StagePerfSampler({ hudRef }: { hudRef: RefObject<HTMLDivElement | null> }) {
   const gl = useThree((s) => s.gl);
@@ -120,9 +127,16 @@ function StagePerfSampler({ hudRef }: { hudRef: RefObject<HTMLDivElement | null>
   const idxRef = useRef(0);
   const filledRef = useRef(0);
   const lastEmitRef = useRef(0);
+  const peakRef = useRef({ calls: 0, tris: 0 });
 
   useFrame((_, delta) => {
-    if (delta > 0.15) return;
+    // Renderer counters hold the previous frame (shadow passes only run every few frames, so the
+    // budget script reads the peak over each window rather than one frame).
+    const peak = peakRef.current;
+    peak.calls = Math.max(peak.calls, gl.info.render.calls);
+    peak.tris = Math.max(peak.tris, gl.info.render.triangles);
+    // Skip tab-resume and screenshot gaps, but keep genuinely slow frames: they are the point.
+    if (delta > 1) return;
     const dtMs = Math.max(0.1, delta * 1000);
     const buf = bufRef.current;
     buf[idxRef.current] = dtMs;
@@ -161,7 +175,19 @@ function StagePerfSampler({ hudRef }: { hudRef: RefObject<HTMLDivElement | null>
     const el = hudRef.current;
     if (el) {
       el.textContent = `PERF ${fps} FPS · p95 ${p95Ms.toFixed(1)}ms · DC ${calls} · PROG ${programs}`;
+      // Machine-readable copy for scripts/perf-budget.mjs.
+      el.dataset.perf = JSON.stringify({
+        fps,
+        p95Ms: Math.round(p95Ms * 10) / 10,
+        peakCalls: peak.calls,
+        peakTriangles: peak.tris,
+        programs,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+      });
     }
+    peak.calls = 0;
+    peak.tris = 0;
   });
 
   return null;
@@ -197,25 +223,41 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
 const HALL_FLOOR_SIZE = 160;
 const LAB_BACK_WALL_Z = -8.5;
 const PLANT_BACK_WALL_Z = -12.0;
-const LAB_HALL: HallBounds = { minEyeY: 0.15, backWallZ: LAB_BACK_WALL_Z + 0.5, halfExtent: 60 };
-const PLANT_HALL: HallBounds = { minEyeY: 0.15, backWallZ: PLANT_BACK_WALL_Z + 0.5, halfExtent: 60 };
+const LAB_HALL_HALF_WIDTH = 14;
+const PLANT_HALL_HALF_WIDTH = 22;
+/** The camera stays inside the column lines and in front of the back wall; the front is open. */
+const LAB_HALL: HallBounds = {
+  minEyeY: 0.15,
+  backWallZ: LAB_BACK_WALL_Z + 0.5,
+  halfWidthX: LAB_HALL_HALF_WIDTH - 0.6,
+  frontZ: 60,
+};
+const PLANT_HALL: HallBounds = {
+  minEyeY: 0.15,
+  backWallZ: PLANT_BACK_WALL_Z + 0.5,
+  halfWidthX: PLANT_HALL_HALF_WIDTH - 0.6,
+  frontZ: 60,
+};
+/** Hall meshes the camera guard should ignore (lamp lenses, floor paint). */
+const NO_COLLIDE = { noCollide: true };
 
 /** Unit-Ops High-Bay floor, raised containment skid pad, safety perimeter, and architectural backdrop. */
 function PilotBayEnvironment({
   dark,
   preview = false,
   plantMode = false,
+  hallRef,
 }: {
   dark: boolean;
   preview?: boolean;
   plantMode?: boolean;
+  hallRef?: RefObject<THREE.Group | null>;
 }) {
   const floorTex = useMemo(() => createStudioFloorMaps(dark), [dark]);
   const softShadowTex = useMemo(() => createSoftShadowTexture(), []);
   const padColor = dark ? '#202834' : '#A9B8CB';
   const wallColor = dark ? '#18202A' : '#C8D4E2';
   const dadoColor = dark ? '#242F3D' : '#93A3B8';
-  const pilasterColor = dark ? '#1E2733' : '#B5C3D4';
   const safetyYellow = '#eab308';
 
   const padCenterX = plantMode ? 0 : 0.35;
@@ -223,6 +265,53 @@ function PilotBayEnvironment({
   const padD = plantMode ? 4.4 : 2.5;
   const halfW = padW / 2;
   const halfD = padD / 2;
+
+  const claddingTex = useMemo(() => createCladdingTexture(dark, HALL_FLOOR_SIZE), [dark]);
+  const hall = useMemo(
+    () =>
+      buildIndustrialHall(
+        plantMode
+          ? {
+              wallZ: PLANT_BACK_WALL_Z,
+              halfWidth: PLANT_HALL_HALF_WIDTH,
+              eaveY: 11,
+              frontZ: 18,
+              pad: { cx: padCenterX, halfW, halfD },
+              bollards: false,
+              rackZ: PLANT_BACK_WALL_Z + 2.8,
+            }
+          : {
+              wallZ: LAB_BACK_WALL_Z,
+              halfWidth: LAB_HALL_HALF_WIDTH,
+              eaveY: 9,
+              frontZ: 14,
+              pad: { cx: padCenterX, halfW, halfD },
+              rackZ: LAB_BACK_WALL_Z + 2.6,
+            },
+        dark ? HALL_PALETTE_DARK : HALL_PALETTE_LIGHT,
+      ),
+    [plantMode, dark, padCenterX, halfW, halfD],
+  );
+  const padBorderGeo = useMemo(() => {
+    const strips = [
+      new THREE.BoxGeometry(padW, 0.004, 0.05).translate(padCenterX, 0.002, halfD - 0.025),
+      new THREE.BoxGeometry(padW, 0.004, 0.05).translate(padCenterX, 0.002, -halfD + 0.025),
+      new THREE.BoxGeometry(0.05, 0.004, padD - 0.1).translate(padCenterX - halfW + 0.025, 0.002, 0),
+      new THREE.BoxGeometry(0.05, 0.004, padD - 0.1).translate(padCenterX + halfW - 0.025, 0.002, 0),
+    ];
+    const merged = mergeGeometries(strips, false);
+    strips.forEach((g) => g.dispose());
+    return merged;
+  }, [padW, padD, padCenterX, halfW, halfD]);
+  useEffect(
+    () => () => {
+      hall.solids.dispose();
+      hall.glow.dispose();
+      hall.paint.dispose();
+    },
+    [hall],
+  );
+  useEffect(() => () => padBorderGeo.dispose(), [padBorderGeo]);
 
   return (
     <group>
@@ -254,42 +343,47 @@ function PilotBayEnvironment({
         />
       </mesh>
 
-      {/* OSHA yellow safety perimeter border flush on containment pad edge */}
-      <mesh position={[padCenterX, 0.002, halfD - 0.025]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[padW, 0.004, 0.05]} />
-        <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
-      </mesh>
-      <mesh position={[padCenterX, 0.002, -halfD + 0.025]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[padW, 0.004, 0.05]} />
-        <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
-      </mesh>
-      <mesh position={[padCenterX - halfW + 0.025, 0.002, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.05, 0.004, padD - 0.1]} />
-        <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
-      </mesh>
-      <mesh position={[padCenterX + halfW - 0.025, 0.002, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.05, 0.004, padD - 0.1]} />
+      {/* Yellow safety border on the pad edge: four strips, one draw call. */}
+      <mesh geometry={padBorderGeo} raycast={NO_RAYCAST}>
         <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
       </mesh>
 
-      {/* Subtle high-bay rear wall + pilasters (front-facing only so rear orbit stays clear) */}
+      {/* Back wall in profiled cladding with a dado band (front-facing so a rear orbit stays clear). */}
       <group position={[padCenterX, 0, plantMode ? PLANT_BACK_WALL_Z : LAB_BACK_WALL_Z]}>
         <mesh position={[0, plantMode ? 5.5 : 4.4, 0]} raycast={NO_RAYCAST}>
           <planeGeometry args={[HALL_FLOOR_SIZE, plantMode ? 12 : 9.2]} />
-          <meshStandardMaterial color={wallColor} roughness={0.94} metalness={0.02} side={THREE.FrontSide} />
+          <meshStandardMaterial
+            color={wallColor}
+            map={claddingTex}
+            roughness={0.9}
+            metalness={0.08}
+            side={THREE.FrontSide}
+          />
         </mesh>
         <mesh position={[0, 1.25, 0.02]} raycast={NO_RAYCAST}>
           <planeGeometry args={[HALL_FLOOR_SIZE, 0.14]} />
           <meshStandardMaterial color={dadoColor} roughness={0.85} metalness={0.05} side={THREE.FrontSide} />
         </mesh>
-        {(plantMode ? [-12, -6, 0, 6, 12] : [-6, -2, 2, 6]).map((px) => (
-          <mesh key={px} position={[px, plantMode ? 5.5 : 4.4, 0.04]} raycast={NO_RAYCAST}>
-            <planeGeometry args={[0.34, plantMode ? 12 : 9.2]} />
-            <meshStandardMaterial color={pilasterColor} roughness={0.88} metalness={0.05} side={THREE.FrontSide} />
-          </mesh>
-        ))}
       </group>
 
+      {/* Portal-frame steel, pipe rack, cable tray, lamps, bollards and walkway paint: 3 draw calls. */}
+      <group ref={hallRef}>
+        <mesh geometry={hall.solids} raycast={NO_RAYCAST}>
+          {/* Lambert, not PBR: the hall fills most of the screen, so its per-pixel cost matters most. */}
+          <meshLambertMaterial vertexColors />
+        </mesh>
+        <mesh geometry={hall.glow} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          <meshBasicMaterial color={dark ? '#FFE9C4' : '#FFF6E5'} toneMapped={false} />
+        </mesh>
+        <mesh geometry={hall.paint} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          <meshLambertMaterial
+            color={dark ? '#A8821A' : '#C9A12A'}
+            polygonOffset
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -924,6 +1018,8 @@ function ThreeStateBridge({
   const get = useThree((s) => s.get);
   useEffect(() => {
     stateRef.current = get;
+    // ?perf=1 only: let the budget script inspect what is drawn.
+    if (readPerfParam()) (window as unknown as { __processxStage?: unknown }).__processxStage = get;
   }, [get, stateRef]);
   return null;
 }
@@ -982,6 +1078,7 @@ export default function ModelStage({
   const isReady = readyModelId === model.id;
   const controlsRef = useRef<OrbitHandle | null>(null);
   const equipmentRef = useRef<THREE.Group>(null);
+  const hallRef = useRef<THREE.Group>(null);
   const guardSignalRef = useRef<CameraGuardSignal>(createCameraGuardSignal());
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -1289,6 +1386,7 @@ export default function ModelStage({
             )}
 
             <PilotBayEnvironment
+              hallRef={hallRef}
               dark={theme.dark}
               preview={preview}
               plantMode={isPlantBay}
@@ -1330,6 +1428,7 @@ export default function ModelStage({
               enabled={!preview}
               controlsRef={controlsRef}
               equipmentRef={equipmentRef}
+              hallRef={hallRef}
               signalRef={guardSignalRef}
               hall={isPlantBay ? PLANT_HALL : LAB_HALL}
               contentKey={guardContentKey}
@@ -1340,14 +1439,14 @@ export default function ModelStage({
               readyToSignal
               onReady={handleSceneReady}
             />
-            {perfEnabled && !preview && <StagePerfSampler hudRef={perfHudRef} />}
+            {perfEnabled && <StagePerfSampler hudRef={perfHudRef} />}
           </Canvas>
         </div>
       </StageCanvasErrorBoundary>
 
       {!hideDefaultLoader && <StageLoader visible={!isReady} label="Loading 3D model..." />}
 
-      {perfEnabled && !preview && (
+      {perfEnabled && (
         <div
           ref={perfHudRef}
           data-testid="perf-hud"
