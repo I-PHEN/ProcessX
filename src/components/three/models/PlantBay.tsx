@@ -20,7 +20,28 @@ import { useFrame } from '@react-three/fiber';
 import { OPEN_LAB_EVENT } from '@/lib/arena/events';
 import { approach } from '@/lib/three/motion';
 import { createIndustrialMaterialSet } from '@/lib/three/pbr';
-import { FlangedPipe, HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
+import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
+import { getPipingMaterials } from '@/lib/three/pipingKit';
+import {
+  CWR_HEADER,
+  CWR_Z,
+  CWS_HEADER,
+  CWS_Z,
+  E100_CWS,
+  E100_LIFT,
+  P100_ORIGIN,
+  R100_PLANT_ROUTES,
+  RACK,
+  S1_SPEC,
+  S2_POINTS,
+  S2_SPEC,
+  S3_BASE,
+  S3_BLOCK_A,
+  S3_BLOCK_B,
+  S3_CV,
+  S3_POINTS,
+  e100CwrSpec,
+} from '@/lib/plant/piping';
 import {
   DEFAULT_OVERLAYS_3D,
   type ColorMode3D,
@@ -32,40 +53,12 @@ import type { StageProbeHit } from '@/lib/three/probe';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { CentrifugalPumpModel } from './CentrifugalPump';
 import { CstrReactorModel } from './CstrReactor';
+import { ControlValve, PipeLine, PipeRack, controlValveLength, gateValveLength } from './Piping';
 import { DistillationColumnModel } from './DistillationColumn';
 import { ShellAndTubeModel } from './ShellAndTube';
 
 const NO_RAYCAST = () => null;
 const CHEVRON_COUNT = 20;
-
-const S2_POINTS: ReadonlyArray<[number, number, number]> = [
-  [-3.98, 0.72, 1.08],
-  [-3.38, 0.72, 1.08],
-  [-3.38, 1.78, -0.65],
-  [-1.42, 1.78, -0.65],
-  [-1.42, 1.78, 0.0],
-  [-1.42, 1.145, 0.0],
-];
-
-/** S-1 from the P-100 discharge header round to R-100's feed skid inlet. */
-const S1_POINTS: ReadonlyArray<[number, number, number]> = [
-  [-7.06, 1.62, 2.15],
-  [-7.62, 1.62, 2.15],
-  [-7.62, 1.62, 0.02],
-  [-7.62, 0.42, 0.02],
-  [-7.18, 0.42, 0.02],
-];
-
-/** P-100 skid origin in the plant; turned half round so its discharge faces R-100's feed side. */
-const P100_ORIGIN: [number, number, number] = [-6.6, 0, 2.15];
-
-const S3_POINTS: ReadonlyArray<[number, number, number]> = [
-  [0.42, 0.18, 0.0],
-  [0.42, 0.215, 0.56],
-  [1.52, 0.215, 0.56],
-  [1.52, 0.22, 0.06],
-  [2.62, 0.22, 0.06],
-];
 
 function buildFilletedCurvePath(
   points: ReadonlyArray<[number, number, number]>,
@@ -304,6 +297,12 @@ export const PlantBayModel = memo(function PlantBayModel({
     [],
   );
 
+  const kit = getPipingMaterials(dark);
+  const tubePasses = plantState?.hxState?.tubePasses ?? 2;
+  const e100Cwr = useMemo(() => e100CwrSpec(tubePasses), [tubePasses]);
+  // FV-300 is a flow controller on S-3: with a near-constant drop across it, its opening follows the flow.
+  const fv300Opening = Math.max(5, Math.min(100, 18 + 42 * ((plantState?.s3MassFlowKgS ?? 3.75) / 3.75)));
+
   const focused = plantState?.focusedUnit ?? 'overview';
   const s2TempC = plantState?.s2TempC ?? 74.6;
   const s3TempC = plantState?.s3TempC ?? 52.0;
@@ -365,13 +364,14 @@ export const PlantBayModel = memo(function PlantBayModel({
       mesh.instanceMatrix.needsUpdate = true;
     };
 
-    updateMesh(s2ChevronsRef.current, s2Path, mo.s2Phase, overlays.flowPath ? 1.15 : 0.9);
-    updateMesh(
-      s3ChevronsRef.current,
-      s3Path,
-      mo.s3Phase,
-      s3VaporFrac > 0.005 ? 1.25 : overlays.flowPath ? 1.15 : 0.9,
-    );
+    // Flow markers are a teaching overlay: real pipe shows nothing of its flow. They appear with
+    // the Flow overlay (or a flashing S-3), and cost nothing while hidden.
+    const showS2 = Boolean(overlays.flowPath);
+    const showS3 = showS2 || s3VaporFrac > 0.005;
+    if (s2ChevronsRef.current) s2ChevronsRef.current.visible = showS2;
+    if (s3ChevronsRef.current) s3ChevronsRef.current.visible = showS3;
+    if (showS2) updateMesh(s2ChevronsRef.current, s2Path, mo.s2Phase, 1.15);
+    if (showS3) updateMesh(s3ChevronsRef.current, s3Path, mo.s3Phase, s3VaporFrac > 0.005 ? 1.25 : 1.15);
   });
 
   const handleNeighborSelect =
@@ -414,10 +414,11 @@ export const PlantBayModel = memo(function PlantBayModel({
           highlightedPartId={r100Focused ? highlightedPartId : null}
           onPartSelect={r100Focused ? onPartSelect : handleNeighborSelect('r100')}
           onPartHover={r100Focused ? onPartHover : handleNeighborHover('r100', 'R-100 Jacketed CSTR')}
+          utilityRoutes={R100_PLANT_ROUTES}
         />
       </group>
 
-      <group position={[-0.5, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+      <group position={[-0.5, E100_LIFT, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <ShellAndTubeModel
           shellMode={e100Open ? shellMode : 'assembled'}
           colorMode={e100Open ? colorMode : 'realistic'}
@@ -473,81 +474,60 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
-      {/* 2. Structural H-Frame Pipe Rack Supports */}
-      {[-3.4, -1.4, 1.5].map((rx) => (
-        <group key={rx} position={[rx, 0, -0.65]}>
-          <mesh position={[-0.22, 0.92, 0]} material={mats.carbonSteelDark} castShadow raycast={NO_RAYCAST}>
-            <boxGeometry args={[0.065, 1.84, 0.065]} />
-          </mesh>
-          <mesh position={[0.22, 0.92, 0]} material={mats.carbonSteelDark} castShadow raycast={NO_RAYCAST}>
-            <boxGeometry args={[0.065, 1.84, 0.065]} />
-          </mesh>
-          <mesh position={[0, 1.72, 0]} material={mats.carbonSteelDark} raycast={NO_RAYCAST}>
-            <boxGeometry args={[0.56, 0.06, 0.075]} />
-          </mesh>
-          <mesh position={[-0.22, 0.02, 0]} material={mats.flangeSteel} raycast={NO_RAYCAST}>
-            <boxGeometry args={[0.14, 0.04, 0.14]} />
-          </mesh>
-          <mesh position={[0.22, 0.02, 0]} material={mats.flangeSteel} raycast={NO_RAYCAST}>
-            <boxGeometry args={[0.14, 0.04, 0.14]} />
-          </mesh>
-        </group>
+      {/* 2. Pipe rack, E-100 piers and the floor sleeves where the CW mains come up from below grade */}
+      <PipeRack spec={RACK} mats={mats} dark={dark} />
+      {[-1.08, 0.08].map((px) => (
+        <mesh key={px} position={[px, E100_LIFT / 2, 0]} material={kit.concrete} receiveShadow raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.34, E100_LIFT, 0.78]} />
+        </mesh>
       ))}
-
-      {/* Skid Stanchions under S-3 */}
-      {[0.82, 1.52].map((sx) => (
-        <mesh key={sx} position={[sx, 0.10, 0.56]} material={mats.carbonSteelDark} raycast={NO_RAYCAST}>
-          <cylinderGeometry args={[0.025, 0.032, 0.20, 10]} />
+      {[CWS_Z, CWR_Z].map((z) => (
+        <mesh key={z} position={[2.3, 0.02, z]} material={kit.concrete} receiveShadow raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.1, 0.11, 0.04, 16]} />
         </mesh>
       ))}
 
-      {/* 3. Connecting Flanged Process Pipe Runs (S-1, S-2 & S-3) */}
-      <FlangedPipe
-        points={S1_POINTS}
-        radius={0.0302}
-        material={s1PipeMat}
+      {/* 3. Process lines S-1, S-2, S-3 and the cooling-water mains, built like site piping */}
+      <PipeLine spec={S1_SPEC} mats={mats} dark={dark} />
+      <PipeLine spec={S2_SPEC} mats={mats} dark={dark} xray={overlays.flowPath || s3VaporFrac > 0.005} />
+      <PipeLine
+        spec={S3_BASE}
         mats={mats}
-        xray={false}
-        bendRadius={0.09}
-      />
-      {[2.15, 1.1].map((zz) => (
-        <mesh key={zz} position={[-7.62, 0.8, zz]} material={mats.carbonSteelDark} raycast={NO_RAYCAST}>
-          <boxGeometry args={[0.06, 1.6, 0.06]} />
-        </mesh>
-      ))}
-      <FlangedPipe
-        points={S2_POINTS}
-        radius={0.036}
-        material={s2PipeMat}
-        mats={mats}
+        dark={dark}
         xray={overlays.flowPath || s3VaporFrac > 0.005}
-        bendRadius={0.09}
+        inline={[
+          {
+            at: S3_BLOCK_A,
+            length: gateValveLength(0.034),
+            render: (pos, dir) => <HandwheelValve position={pos} flowDir={dir} pipeRadius={0.034} mats={mats} />,
+          },
+          {
+            at: S3_CV,
+            length: controlValveLength(0.034),
+            render: (pos, dir) => (
+              <ControlValve position={pos} flowDir={dir} pipeRadius={0.034} openingPct={fv300Opening} mats={mats} dark={dark} />
+            ),
+          },
+          {
+            at: S3_BLOCK_B,
+            length: gateValveLength(0.034),
+            render: (pos, dir) => <HandwheelValve position={pos} flowDir={dir} pipeRadius={0.034} mats={mats} />,
+          },
+        ]}
       />
+      <PipeLine spec={CWS_HEADER} mats={mats} dark={dark} />
+      <PipeLine spec={CWR_HEADER} mats={mats} dark={dark} />
+      <PipeLine spec={E100_CWS} mats={mats} dark={dark} />
+      <PipeLine spec={e100Cwr} mats={mats} dark={dark} />
 
-      <FlangedPipe
-        points={S3_POINTS}
-        radius={0.034}
-        material={s3PipeMat}
-        mats={mats}
-        xray={overlays.flowPath || s3VaporFrac > 0.005}
-        bendRadius={0.09}
-      />
-
-      {/* S-3 Inline Control Valve FV-300 & Dial Gauge TI-300 */}
-      <HandwheelValve
-        position={[1.05, 0.215, 0.56]}
-        flowDir={[1, 0, 0]}
-        stemDir={[0, 1, 0]}
-        pipeRadius={0.034}
-        mats={mats}
-      />
+      {/* TI-300 on S-3 downstream of the FV-300 station */}
       <PressureGauge
-        position={[1.32, 0.34, 0.56]}
+        position={[2.02, 0.345, 0.56]}
         label="TI-300"
         valueText={`${s3TempC.toFixed(0)}`}
         unit="°C"
         fraction={Math.max(0.05, Math.min(0.95, (s3TempC - 20) / 70))}
-        radius={0.068}
+        radius={0.06}
         mats={mats}
       />
 

@@ -792,28 +792,29 @@ export function createIndustrialMaterialSet(dark: boolean): IndustrialMaterialSe
     envMapIntensity: 1.0,
   });
 
+  // Service colours are enamel paint on steel, as in a real plant: muted, satin, never neon.
   const cwBlue = new THREE.MeshStandardMaterial({
-    color: '#1d6fa5',
-    metalness: 0.35,
-    roughness: 0.42,
+    color: '#35617f',
+    metalness: 0.25,
+    roughness: 0.5,
   });
 
   const steamAmber = new THREE.MeshStandardMaterial({
-    color: '#c26518',
-    metalness: 0.35,
-    roughness: 0.42,
+    color: '#9c6136',
+    metalness: 0.25,
+    roughness: 0.5,
   });
 
   const feedGreen = new THREE.MeshStandardMaterial({
-    color: '#2b7a4f',
-    metalness: 0.35,
-    roughness: 0.42,
+    color: '#4b7560',
+    metalness: 0.25,
+    roughness: 0.5,
   });
 
   const productEmerald = new THREE.MeshStandardMaterial({
-    color: '#1c8353',
-    metalness: 0.35,
-    roughness: 0.42,
+    color: '#3f7a60',
+    metalness: 0.25,
+    roughness: 0.5,
   });
 
   const safetyYellow = new THREE.MeshStandardMaterial({

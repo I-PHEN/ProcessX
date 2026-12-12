@@ -43,7 +43,7 @@ export const CSTR_DIRECTOR_SCRIPTS: CstrDirectorScript[] = [
         overlays: { flowPath: false, heatPath: false, explode: 0.35 },
         workbenchTab: 'operate',
         buildNarration: () =>
-          'Stage one slides the operator grating mezzanine, feed control skid FV-100, jacket coolant skid TV-100, and bottom transfer pump P-100 clear while unbolting the 24 main flange studs.',
+          'Stage one slides the operator grating mezzanine, feed control skid FV-100, jacket coolant skid TV-100, and bottom transfer pump P-103 clear while unbolting the 24 main flange studs.',
       },
       {
         id: 'beat_03_head_jacket',

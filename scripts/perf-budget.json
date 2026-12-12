@@ -1,23 +1,23 @@
 {
   "home": {
-    "peakCalls": 234,
-    "peakTriangles": 171720,
-    "programs": 32,
-    "geometries": 773,
-    "textures": 30
+    "peakCalls": 275,
+    "peakTriangles": 215706,
+    "programs": 36,
+    "geometries": 876,
+    "textures": 31
   },
   "plant": {
-    "peakCalls": 221,
-    "peakTriangles": 159230,
+    "peakCalls": 233,
+    "peakTriangles": 185718,
     "programs": 29,
-    "geometries": 773,
-    "textures": 30
+    "geometries": 867,
+    "textures": 31
   },
   "distillation": {
-    "peakCalls": 85,
-    "peakTriangles": 70851,
+    "peakCalls": 88,
+    "peakTriangles": 70891,
     "programs": 25,
-    "geometries": 284,
+    "geometries": 286,
     "textures": 19
   },
   "heat-exchanger": {
@@ -28,11 +28,11 @@
     "textures": 15
   },
   "cstr": {
-    "peakCalls": 73,
-    "peakTriangles": 52171,
+    "peakCalls": 81,
+    "peakTriangles": 58802,
     "programs": 21,
-    "geometries": 235,
-    "textures": 18
+    "geometries": 263,
+    "textures": 19
   },
   "pump": {
     "peakCalls": 68,
@@ -42,10 +42,10 @@
     "textures": 19
   },
   "plant-phone": {
-    "peakCalls": 215,
-    "peakTriangles": 158922,
+    "peakCalls": 227,
+    "peakTriangles": 185410,
     "programs": 29,
-    "geometries": 749,
-    "textures": 30
+    "geometries": 840,
+    "textures": 31
   }
 }

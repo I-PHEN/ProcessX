@@ -1454,7 +1454,7 @@ export function buildCstrSpatialTargets(
     },
     {
       id: 'product_pump',
-      tag: 'P-100',
+      tag: 'P-103',
       title: 'Centrifugal PG Product Transfer Pump',
       category: 'valve_instrument',
       subsystem: 'discharge',
@@ -1464,7 +1464,7 @@ export function buildCstrSpatialTargets(
       focusPadding: 1.95,
       fov: 33,
       calloutOffset: [0.24, 0.22, 0.16],
-      aliases: ['p-100', 'p100', 'product pump', 'transfer pump', 'discharge pump', 'pump'],
+      aliases: ['p-103', 'p103', 'product pump', 'transfer pump', 'discharge pump', 'pump'],
       isPrimaryTag: true,
     },
     {

@@ -12,9 +12,11 @@
  * - `<PressureGauge />`: brass siphon stem + chrome bezel + canvas Bourdon dial.
  */
 
-import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeStaticParts } from './geometryMerge';
+import { approach } from './motion';
 import { createGaugeDialTexture, type IndustrialMaterialSet } from './pbr';
 
 const NO_RAYCAST = () => null;
@@ -76,7 +78,7 @@ export function quatFromY(dir: [number, number, number]): THREE.Quaternion {
   return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
 }
 
-interface FlangeGeometryBundle {
+export interface FlangeGeometryBundle {
   flangeSteel: THREE.BufferGeometry;
   gasket: THREE.BufferGeometry;
   bolts: THREE.BufferGeometry;
@@ -84,7 +86,7 @@ interface FlangeGeometryBundle {
 
 const _flangeCache = new Map<string, FlangeGeometryBundle>();
 
-function getFlangeGeos(pipeRadius: number, boltCount: number): FlangeGeometryBundle {
+export function getFlangeGeos(pipeRadius: number, boltCount: number): FlangeGeometryBundle {
   const key = `${pipeRadius.toFixed(4)}|${boltCount}`;
   const cached = _flangeCache.get(key);
   if (cached) return cached;
@@ -516,12 +518,37 @@ function getGaugeGeos(radius: number): PressureGaugeBundle {
   return bundle;
 }
 
-/** Bourdon pressure/temperature dial gauge with cached housing & brass stem. */
+const GAUGE_START_A = Math.PI * 0.75;
+const GAUGE_SPAN_A = Math.PI * 1.5;
+const _needleCache = new Map<string, THREE.BufferGeometry>();
+
+function getNeedleGeo(radius: number): THREE.BufferGeometry {
+  const key = radius.toFixed(4);
+  const hit = _needleCache.get(key);
+  if (hit) return hit;
+  // Pointer along +X from just behind the pivot to the tick ring.
+  const len = radius * 0.9 * 0.74;
+  const g = new THREE.BoxGeometry(len, radius * 0.05, 0.002);
+  g.translate(len / 2 - radius * 0.12, 0, 0);
+  _needleCache.set(key, g);
+  return g;
+}
+
+let _needleMat: THREE.MeshBasicMaterial | null = null;
+function needleMaterial(): THREE.MeshBasicMaterial {
+  if (!_needleMat) _needleMat = new THREE.MeshBasicMaterial({ color: '#dc2626', toneMapped: false });
+  return _needleMat;
+}
+
+/**
+ * Bourdon pressure/temperature dial gauge with cached housing & brass stem. The dial face is drawn
+ * once; the pointer is its own mesh and swings to each new reading with the damping of a
+ * liquid-filled gauge (about half a second), so a changing value costs no canvas redraws.
+ */
 export function PressureGauge({
   position,
   rotation = [0, 0, 0],
   label,
-  valueText,
   unit,
   fraction = 0.55,
   radius = 0.065,
@@ -531,7 +558,8 @@ export function PressureGauge({
   position: [number, number, number];
   rotation?: [number, number, number];
   label: string;
-  valueText: string;
+  /** Kept for callers; the dial reads the value with its pointer. */
+  valueText?: string;
   unit: string;
   fraction?: number;
   radius?: number;
@@ -539,10 +567,21 @@ export function PressureGauge({
   mats: IndustrialMaterialSet;
 }) {
   const geos = useMemo(() => getGaugeGeos(radius), [radius]);
-  const dialTex = useMemo(
-    () => createGaugeDialTexture(label, valueText, unit, fraction),
-    [label, valueText, unit, fraction],
-  );
+  const dialTex = useMemo(() => createGaugeDialTexture(label, '', unit, 0, false), [label, unit]);
+  const needleGeo = useMemo(() => getNeedleGeo(radius), [radius]);
+  const needleRef = useRef<THREE.Mesh>(null);
+  const live = useRef(Math.max(0.03, Math.min(0.97, fraction)));
+  const target = Math.max(0.03, Math.min(0.97, fraction));
+  useFrame((_, rawDt) => {
+    const m = needleRef.current;
+    if (!m) return;
+    const next = approach(live.current, target, 0.5, Math.min(rawDt, 0.05));
+    if (next === live.current && m.userData.placed) return;
+    live.current = next;
+    // Canvas angles run clockwise with y down; on the dial they run the other way.
+    m.rotation.z = -(GAUGE_START_A + next * GAUGE_SPAN_A);
+    m.userData.placed = true;
+  });
 
   return (
     <group position={position} rotation={rotation}>
@@ -551,9 +590,19 @@ export function PressureGauge({
       {ghosted ? (
         <mesh position={[0, 0, 0.019]} geometry={geos.dial} material={mats.ghostAccent} raycast={NO_RAYCAST} />
       ) : (
-        <mesh position={[0, 0, 0.019]} geometry={geos.dial} raycast={NO_RAYCAST}>
-          <meshStandardMaterial map={dialTex} roughness={0.22} metalness={0.04} />
-        </mesh>
+        <>
+          <mesh position={[0, 0, 0.019]} geometry={geos.dial} raycast={NO_RAYCAST}>
+            <meshStandardMaterial map={dialTex} roughness={0.22} metalness={0.04} />
+          </mesh>
+          <mesh
+            ref={needleRef}
+            position={[0, 0, 0.0205]}
+            geometry={needleGeo}
+            material={needleMaterial()}
+            userData={{ noBatch: true }}
+            raycast={NO_RAYCAST}
+          />
+        </>
       )}
     </group>
   );

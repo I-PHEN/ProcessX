@@ -57,8 +57,92 @@ import {
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
+import { ControlValve, PipeLine, controlValveLength } from './Piping';
 
 const NO_RAYCAST: THREE.Object3D['raycast'] = () => null;
+
+/** Cooling-water routes in model coordinates (from the header or grade to the jacket and back). */
+export interface CstrUtilityRoutes {
+  cwSupply: ReadonlyArray<V3>;
+  cwReturn: ReadonlyArray<V3>;
+  /** The supply starts and the return ends inside a header (no flange there). */
+  headerTieIn?: boolean;
+}
+
+/** On its own the reactor's cooling water comes up from below grade beside the skid. */
+export const LAB_UTILITY_ROUTES: CstrUtilityRoutes = {
+  cwSupply: [
+    [1.86, 0.25, -0.38],
+    [1.86, 1.14, -0.38],
+    [0.98, 1.14, -0.38],
+  ],
+  cwReturn: [
+    [0.98, 2.52, -0.38],
+    [1.86, 2.52, -0.38],
+    [1.86, 2.52, -0.72],
+    [1.86, 0.25, -0.72],
+  ],
+};
+
+const TV100_POS: V3 = [1.36, 1.14, -0.38];
+
+const CW_SUPPLY_BASE: Omit<PipeLineSpec, 'points'> = {
+  radius: 0.0365,
+  service: 'water',
+  label: 'CWS  2½"-CW-2011',
+  labelSide: [0, 0, 1],
+};
+
+const CW_RETURN_BASE: Omit<PipeLineSpec, 'points'> = {
+  radius: 0.0365,
+  service: 'water',
+  label: 'CWR  2½"-CW-2012',
+  labelSide: [1, 0, 0],
+};
+
+/** S-1 from the skid battery limit up the riser and into the top head. */
+const FEED_LINE_SPEC: PipeLineSpec = {
+  points: [
+    [-1.78, 0.42, 0.02],
+    [-1.22, 0.42, 0.02],
+    [-1.22, 3.3, 0.02],
+    [-0.46, 3.3, 0.02],
+  ],
+  radius: 0.0302,
+  service: 'flammable',
+  label: 'S-1  2"-P-1001',
+  markers: [1.0, 2.55],
+};
+const FEED_VALVE_AT = lineDistanceAt(FEED_LINE_SPEC.points, FEED_LINE_SPEC.radius, [-1.22, 1.56, 0.02]);
+
+/** Bottom outlet down to the P-103 suction, square to the floor. */
+const PRODUCT_SUCTION_SPEC: PipeLineSpec = {
+  points: [
+    [0, 0.44, 0],
+    [0, 0.24, 0],
+    [0, 0.24, 1.08],
+    [0.2, 0.24, 1.08],
+  ],
+  radius: 0.034,
+  service: 'flammable',
+  label: 'P-103 SUCT',
+  labelSide: [1, 0, 0],
+};
+
+/** P-103 discharge: the start of S-2, insulated (75 °C product). */
+const PRODUCT_DISCHARGE_SPEC: PipeLineSpec = {
+  points: [
+    [0.26, 0.36, 1.08],
+    [0.26, 0.72, 1.08],
+    [1.42, 0.72, 1.08],
+  ],
+  radius: 0.0365,
+  finish: 'insulated',
+  insulation: 0.028,
+  service: 'flammable',
+  label: 'S-2  2½"-P-1002',
+};
 
 // ---- Physical geometry constants (metres, Y-up, floor y = 0.000) ----
 const R_VESSEL_IN = 0.700;
@@ -678,6 +762,8 @@ export interface CstrReactorModelProps {
   highlightedPartId?: string | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
+  /** Cooling-water routes (model coordinates); the plant runs them up to the rack headers. */
+  utilityRoutes?: CstrUtilityRoutes;
 }
 
 export const CstrReactorModel = memo(function CstrReactorModel({
@@ -693,6 +779,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   highlightedPartId = null,
   onPartSelect,
   onPartHover,
+  utilityRoutes = LAB_UTILITY_ROUTES,
 }: CstrReactorModelProps) {
   const mode: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
   const cs = cstrState ?? DEFAULT_CSTR_STATE;
@@ -1213,8 +1300,6 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   const psvSpringRef = useRef<THREE.Mesh>(null);
   const psvLeverRef = useRef<THREE.Mesh>(null);
   const plumeMeshRef = useRef<THREE.Mesh>(null);
-  const tvStemRef = useRef<THREE.Mesh>(null);
-  const fvStemRef = useRef<THREE.Mesh>(null);
   const piNeedleRef = useRef<THREE.Mesh>(null);
   const lgLiquidRef = useRef<THREE.Mesh>(null);
   const foulingMeshRef = useRef<THREE.Mesh>(null);
@@ -1324,6 +1409,22 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       return mats[key] as unknown as THREE.Material;
     },
     [useGhosting, activeHighlight, ghostMats, mats],
+  );
+
+  const ghostFor = (partId: string): THREE.Material | undefined =>
+    useGhosting && activeHighlight !== partId ? ghostMats.ghostSteel : undefined;
+
+  const cwSupplySpec = useMemo<PipeLineSpec>(
+    () => ({ ...CW_SUPPLY_BASE, points: utilityRoutes.cwSupply, flangeStart: !utilityRoutes.headerTieIn }),
+    [utilityRoutes.cwSupply, utilityRoutes.headerTieIn],
+  );
+  const cwReturnSpec = useMemo<PipeLineSpec>(
+    () => ({ ...CW_RETURN_BASE, points: utilityRoutes.cwReturn, flangeEnd: !utilityRoutes.headerTieIn }),
+    [utilityRoutes.cwReturn, utilityRoutes.headerTieIn],
+  );
+  const tvAt = useMemo(
+    () => lineDistanceAt(cwSupplySpec.points, cwSupplySpec.radius, TV100_POS),
+    [cwSupplySpec],
   );
 
   const pickCustomMat = useCallback(
@@ -1485,13 +1586,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       reliefPlumeMat.uniforms.uIntensity.value = s.psvLiftFrac;
     }
 
-    // 5. TV-100, FV-100 valve stems, PI-100 needle & LG-100 level swell
-    if (tvStemRef.current) {
-      tvStemRef.current.position.y = 0.08 + clamp01(s.tv100OpeningPct / 100) * 0.065;
-    }
-    if (fvStemRef.current) {
-      fvStemRef.current.position.x = -0.11 - clamp01(s.fv100OpeningPct / 100) * 0.045;
-    }
+    // 5. PI-100 needle & LG-100 level swell (TV-100 / FV-100 stroke inside ControlValve)
     if (piNeedleRef.current) {
       const pFrac = clamp01((s.vesselPressureBar - 1.5) / 3.5);
       // Sweep from +120° down to -120°
@@ -1985,7 +2080,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
               [0.98, 1.14, -0.38],
             ]}
             radius={0.038}
-            material={pickMat('cooling_jacket', 'cwBlue')}
+            material={pickMat('cooling_jacket', 'flangeSteel')}
             mats={mats}
           />
           <FlangedPipe
@@ -1994,7 +2089,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
               [0.98, 2.52, -0.38],
             ]}
             radius={0.038}
-            material={pickMat('cooling_jacket', 'cwBlue')}
+            material={pickMat('cooling_jacket', 'flangeSteel')}
             mats={mats}
           />
         </group>
@@ -2426,92 +2521,81 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       </group>
 
       {/* 14. Stage 1 Sliding External Skids & Operator Platform */}
-      {/* Feed Skid & FV-100 Control Valve */}
+      {/* Feed Skid: S-1 riser into the top head through FV-100 (air-to-open globe valve) */}
       <group ref={feedSkidGroupRef}>
-        <FlangedPipe
-          points={[
-            [-1.78, 0.42, 0.02],
-            [-1.22, 0.42, 0.02],
-            [-1.22, 3.30, 0.02],
-            [-0.46, 3.30, 0.02],
-          ]}
-          radius={0.028}
-          material={pickMat('feed_valve', 'feedGreen')}
+        <PipeLine
+          spec={FEED_LINE_SPEC}
           mats={mats}
+          dark={dark}
           xray={overlays.flowPath}
+          ghost={ghostFor('feed_valve')}
+          inline={[
+            {
+              at: FEED_VALVE_AT,
+              length: controlValveLength(FEED_LINE_SPEC.radius),
+              render: (pos, dir) => (
+                <group
+                  name="feed_valve"
+                  visible={isPartVisible('feed_valve')}
+                  {...partBind('feed_valve', 'FV-100 · Pneumatic Feed Valve')}
+                >
+                  <ControlValve
+                    position={pos}
+                    flowDir={dir}
+                    upDir={[-1, 0, 0]}
+                    pipeRadius={FEED_LINE_SPEC.radius}
+                    openingPct={cs.fv100OpeningPct}
+                    mats={mats}
+                    dark={dark}
+                    ghost={ghostFor('feed_valve')}
+                  />
+                </group>
+              ),
+            },
+          ]}
         />
-        <group
-          name="feed_valve"
-          position={[-1.22, 1.56, 0.02]}
-          visible={isPartVisible('feed_valve')}
-          {...partBind('feed_valve', 'FV-100 · Pneumatic Feed Valve')}
-        >
-          <mesh material={pickMat('feed_valve', 'castIron')} castShadow>
-            <boxGeometry args={[0.14, 0.14, 0.14]} />
-          </mesh>
-          <mesh ref={fvStemRef} position={[-0.10, 0.08, 0]} rotation={[0, 0, Math.PI / 2]} material={pickMat('feed_valve', 'stainlessMachinedRim')}>
-            <cylinderGeometry args={[0.011, 0.011, 0.16, 10]} />
-          </mesh>
-          <mesh position={[-0.22, 0.08, 0]} rotation={[0, 0, Math.PI / 2]} material={pickMat('feed_valve', 'feedGreen')} castShadow>
-            <cylinderGeometry args={[0.11, 0.11, 0.075, 18]} />
-          </mesh>
-        </group>
       </group>
 
       {/* Coolant Skid & Live-Stroking TV-100 Pneumatic Diaphragm Valve */}
       <group ref={coolantSkidGroupRef}>
-        <FlangedPipe
-          points={[
-            [0.98, 1.14, -0.38],
-            [1.86, 1.14, -0.38],
-            [1.86, 0.25, -0.38],
-          ]}
-          radius={0.036}
-          material={pickMat('coolant_valve', 'cwBlue')}
+        {/* CWS into the jacket bottom through TV-100; CWR from the jacket top back to the header. */}
+        <PipeLine
+          spec={cwSupplySpec}
           mats={mats}
+          dark={dark}
           xray={overlays.flowPath}
-        />
-        <FlangedPipe
-          points={[
-            [0.98, 2.52, -0.38],
-            [1.86, 2.52, -0.38],
-            [1.86, 0.25, -0.72],
+          ghost={ghostFor('coolant_valve')}
+          inline={[
+            {
+              at: tvAt,
+              length: controlValveLength(cwSupplySpec.radius),
+              render: (pos, dir) => (
+                <group
+                  name="coolant_valve"
+                  visible={isPartVisible('coolant_valve')}
+                  {...partBind('coolant_valve', 'TV-100 · Pneumatic Coolant Valve')}
+                >
+                  <ControlValve
+                    position={pos}
+                    flowDir={dir}
+                    pipeRadius={cwSupplySpec.radius}
+                    openingPct={cs.tv100OpeningPct}
+                    mats={mats}
+                    dark={dark}
+                    ghost={ghostFor('coolant_valve')}
+                  />
+                </group>
+              ),
+            },
           ]}
-          radius={0.036}
-          material={pickMat('coolant_valve', 'steamAmber')}
-          mats={mats}
-          xray={overlays.flowPath}
         />
-        <group
-          name="coolant_valve"
-          position={[1.36, 1.14, -0.38]}
-          visible={isPartVisible('coolant_valve')}
-          {...partBind('coolant_valve', 'TV-100 · Pneumatic Coolant Valve')}
-        >
-          <mesh material={pickMat('coolant_valve', 'castIron')} castShadow>
-            <boxGeometry args={[0.18, 0.15, 0.15]} />
-          </mesh>
-          {/* Open diaphragm yoke */}
-          <mesh position={[-0.045, 0.14, 0]} material={pickMat('coolant_valve', 'flangeSteel')}>
-            <cylinderGeometry args={[0.012, 0.012, 0.18, 8]} />
-          </mesh>
-          <mesh position={[0.045, 0.14, 0]} material={pickMat('coolant_valve', 'flangeSteel')}>
-            <cylinderGeometry args={[0.012, 0.012, 0.18, 8]} />
-          </mesh>
-          <mesh ref={tvStemRef} position={[0, 0.12, 0]} material={pickMat('coolant_valve', 'stainlessMachinedRim')}>
-            <cylinderGeometry args={[0.012, 0.012, 0.18, 10]} />
-          </mesh>
-          {/* Pneumatic dome actuator & side I/P positioner */}
-          <mesh position={[0, 0.26, 0]} material={pickMat('coolant_valve', 'cwBlue')} castShadow>
-            <cylinderGeometry args={[0.125, 0.125, 0.075, 22]} />
-          </mesh>
-          <mesh position={[0, 0.30, 0]} material={pickMat('coolant_valve', 'safetyYellow')}>
-            <cylinderGeometry args={[0.036, 0.036, 0.045, 14]} />
-          </mesh>
-          <mesh position={[-0.085, 0.15, 0.04]} material={pickMat('coolant_valve', 'safetyYellow')}>
-            <boxGeometry args={[0.055, 0.075, 0.055]} />
-          </mesh>
-        </group>
+        <PipeLine
+          spec={cwReturnSpec}
+          mats={mats}
+          dark={dark}
+          xray={overlays.flowPath}
+          ghost={ghostFor('coolant_valve')}
+        />
 
         {/* TI-101 Coolant Inlet & TI-102 Coolant Outlet Temperature Indicators */}
         <group position={[1.12, 1.24, -0.34]}>
@@ -2540,36 +2624,27 @@ export const CstrReactorModel = memo(function CstrReactorModel({
         </group>
       </group>
 
-      {/* Product Discharge Pump Skid P-100 */}
+      {/* Product Discharge Pump Skid P-103 */}
       <group ref={pumpSkidGroupRef}>
-        <FlangedPipe
-          points={[
-            [0, 0.44, 0],
-            [0, 0.24, 0.64],
-            [0.26, 0.24, 0.96],
-            [0.26, 0.24, 1.08],
-          ]}
-          radius={0.034}
-          material={pickMat('product_pump', 'productEmerald')}
+        <PipeLine
+          spec={PRODUCT_SUCTION_SPEC}
           mats={mats}
+          dark={dark}
           xray={overlays.flowPath}
+          ghost={ghostFor('product_pump')}
         />
-        <FlangedPipe
-          points={[
-            [0.26, 0.36, 1.08],
-            [0.26, 0.72, 1.08],
-            [1.42, 0.72, 1.08],
-          ]}
-          radius={0.030}
-          material={pickMat('product_pump', 'productEmerald')}
+        <PipeLine
+          spec={PRODUCT_DISCHARGE_SPEC}
           mats={mats}
+          dark={dark}
           xray={overlays.flowPath}
+          ghost={ghostFor('product_pump')}
         />
         <group
           name="product_pump"
           position={[0.36, 0.24, 1.08]}
           visible={isPartVisible('product_pump')}
-          {...partBind('product_pump', 'P-100 · Centrifugal Product Pump')}
+          {...partBind('product_pump', 'P-103 · Centrifugal Product Pump')}
         >
           {/* Grounded steel baseplate */}
           <mesh position={[0, -0.21, 0]} material={pickMat('product_pump', 'carbonSteelDark')} receiveShadow>
