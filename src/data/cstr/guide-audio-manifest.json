@@ -41,7 +41,7 @@
       "audioUrl": null,
       "durationSec": 12.506,
       "textHash": "8be517460e5e6693",
-      "narration": "Stage one slides the operator grating mezzanine, feed control skid FV-100, jacket coolant skid TV-100, and bottom transfer pump P-100 clear while unbolting the 24 main flange studs.",
+      "narration": "Stage one slides the operator grating mezzanine, feed control skid FV-100, jacket coolant skid TV-100, and bottom transfer pump P-103 clear while unbolting the 24 main flange studs.",
       "cues": [
         {
           "id": "cue-0",
@@ -65,7 +65,7 @@
           "startSec": 7.134,
           "endSec": 12.506,
           "lines": [
-            "and bottom transfer pump P-100 clear",
+            "and bottom transfer pump P-103 clear",
             "while unbolting the 24 main flange studs."
           ]
         }

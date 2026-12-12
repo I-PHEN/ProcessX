@@ -19,8 +19,8 @@ export function getPlantPresets(): CameraPreset[] {
     {
       id: 'e100',
       label: 'E-100 Cooler',
-      position: [-0.45, 1.38, 3.35],
-      target: [-0.5, 0.64, 0],
+      position: [-0.45, 1.63, 3.35],
+      target: [-0.5, 0.89, 0],
       fov: 36,
     },
     {
