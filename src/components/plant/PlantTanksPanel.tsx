@@ -6,8 +6,10 @@ import { OperateSlider } from '@/components/lab/OperateSlider';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import { C } from '@/lib/design/tokens';
 import { TANK_SPEEDS, TREND_DT_S, type TankSimRunner } from '@/lib/plant/tankRunner';
+import { E104 } from '@/lib/plant/productCooler';
 import {
   ALARM_LIMITS,
+  TEMP_HIGH_C,
   loopGains,
   standingAlarms,
   TANK_SPECS,
@@ -154,7 +156,8 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
             <span className="text-[12px] font-semibold"> %</span>
           </div>
           <div className="text-[10.5px]" style={{ color: C.textSecondary }}>
-            {((t.levelPct / 100) * tankVolumeM3(spec)).toFixed(2)} m³ held
+            {((t.levelPct / 100) * tankVolumeM3(spec)).toFixed(2)} m³ held ·{' '}
+            <span style={{ color: t.alarms.TAH.active ? C.statusError : C.textSecondary }}>{t.tempC.toFixed(0)} °C</span>
           </div>
           <div className="mt-1.5 grid grid-cols-3 gap-1 text-[10.5px]">
             <div>
@@ -185,6 +188,8 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
       <div className="mt-2.5">
         <LevelTrend samples={runner.trend[id]} sp={loop.setPointPct} />
       </div>
+
+      {id === 't102' && <CoolerSection runner={runner} />}
 
       <div className="mt-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -259,6 +264,69 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
   );
 }
 
+/** E-104 on the S-5 run into T-102: TIC-104 holds the product temperature with a bypass. */
+function CoolerSection({ runner }: { runner: TankSimRunner }) {
+  const c = runner.cooler;
+  const ci = runner.coolerInputs;
+  return (
+    <div className="mt-3 rounded-xl border p-2.5" style={{ borderColor: c.saturated || !ci.cwAvailable ? C.statusWarning : C.glassBorder }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold" style={{ color: C.textPrimary }}>
+          {E104.tag} <span style={{ color: C.textSecondary }}>Product cooler</span>
+        </span>
+        <span className="font-mono text-[10px]" style={{ color: C.textMuted }}>
+          {E104.areaM2} m² · UA {c.uaKWK.toFixed(1)} kW/K
+        </span>
+      </div>
+      <div className="mt-1.5 grid grid-cols-3 gap-1 font-mono text-[10.5px]">
+        <div>
+          <div style={{ color: C.textMuted }}>S-5 in → out</div>
+          <div style={{ color: c.hotOutC > ci.setPointC + 0.5 ? C.statusWarning : C.textPrimary }}>
+            {ci.hotInC.toFixed(0)} → {c.hotOutC.toFixed(1)} °C
+          </div>
+        </div>
+        <div>
+          <div style={{ color: C.textMuted }}>Duty</div>
+          <div style={{ color: C.textPrimary }}>{c.dutyKW.toFixed(0)} kW</div>
+        </div>
+        <div>
+          <div style={{ color: C.textMuted }}>TV-104 bypass</div>
+          <div style={{ color: C.textPrimary }}>{c.valvePct.toFixed(0)} %</div>
+        </div>
+      </div>
+      <div className="mt-0.5 font-mono text-[9.5px]" style={{ color: C.textMuted }}>
+        CW {c.cwKgS.toFixed(0)} kg/s, {ci.cwInC.toFixed(0)} → {c.cwOutC.toFixed(1)} °C (shared header with E-100)
+      </div>
+      {c.saturated && (
+        <div className="mt-1.5 text-[11px] font-semibold" style={{ color: C.statusWarning }}>
+          {ci.cwAvailable ? 'At its limit: bypass shut and the product still runs hot.' : 'No cooling water: S-5 goes to T-102 hot.'}
+        </div>
+      )}
+      <div className="mt-2">
+        <OperateSlider
+          label={<SliderLabel name="Product temperature set point" tag="TIC-104" />}
+          value={ci.setPointC}
+          unit="°C"
+          min={25}
+          max={60}
+          step={1}
+          fmt={(v) => v.toFixed(0)}
+          onChange={(v) => runner.setCooler({ setPointC: v })}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => runner.setCooler({ cwAvailable: !ci.cwAvailable })}
+        aria-pressed={!ci.cwAvailable}
+        className="focus-ring hover-band mt-2 w-full rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] font-semibold"
+        style={{ borderColor: ci.cwAvailable ? C.glassBorder : C.statusWarning, color: ci.cwAvailable ? C.textSecondary : C.statusWarning }}
+      >
+        {ci.cwAvailable ? 'Upset: lose cooling water to E-104' : 'Cooling water to E-104 is lost. Restore it'}
+      </button>
+    </div>
+  );
+}
+
 export function PlantTanksPanel({ runner, onViewTank }: { runner: TankSimRunner; onViewTank: (id: TankId) => void }) {
   useSyncExternalStore(runner.subscribe, runner.getVersion, runner.getVersion);
   const s = runner.state;
@@ -313,12 +381,12 @@ export function PlantTanksPanel({ runner, onViewTank }: { runner: TankSimRunner;
         </div>
         {standing.length === 0 ? (
           <div className="mt-1 text-[11px]" style={{ color: C.textMuted }}>
-            None standing. High at {ALARM_LIMITS.LAH} %, high-high at {ALARM_LIMITS.LAHH} %, low at {ALARM_LIMITS.LAL} %, low-low at {ALARM_LIMITS.LALL} %.
+            None standing. High at {ALARM_LIMITS.LAH} %, high-high at {ALARM_LIMITS.LAHH} %, low at {ALARM_LIMITS.LAL} %, low-low at {ALARM_LIMITS.LALL} %, contents above {TEMP_HIGH_C} °C.
           </div>
         ) : (
           <ul className="mt-1.5 flex flex-wrap gap-1">
             {standing.map((a) => {
-              const trip = a.kind === 'LAHH' || a.kind === 'LALL';
+              const trip = a.kind === 'LAHH' || a.kind === 'LALL' || a.kind === 'TAH';
               const color = a.active ? (trip ? C.statusError : C.statusWarning) : C.textSecondary;
               return (
                 <li
@@ -362,7 +430,7 @@ export function PlantTanksPanel({ runner, onViewTank }: { runner: TankSimRunner;
         <div className="mb-1 text-[12px] font-semibold" style={{ color: C.textPrimary }}>
           How the level loops work
         </div>
-        A level only changes by what goes in minus what comes out, so each tank is an integrator: dL/dt = (Q<sub>in</sub> − Q<sub>out</sub>) / A. LIC-100 fills T-100 to match the S-1 feed you set in Operate. LIC-102 draws T-102 down to match what T-101 sends as S-5. Each PI loop is tuned by the SIMC rule for an integrating process, Kc = 1 / (k·(λ + θ)) and Ti = 4·(λ + θ), with λ of {TUNING_LAMBDA_S.tight} s, {TUNING_LAMBDA_S.standard} s or {TUNING_LAMBDA_S.averaging} s. Tight holds the level close and works the valve hard. Averaging lets the tank swing and passes a smooth flow on.
+        A level only changes by what goes in minus what comes out, so each tank is an integrator: dL/dt = (Q<sub>in</sub> − Q<sub>out</sub>) / A. LIC-100 fills T-100 to match the S-1 feed you set in Operate. LIC-102 draws T-102 down to match what T-101 sends as S-5, after E-104 has cooled it. Each PI loop is tuned by the SIMC rule for an integrating process, Kc = 1 / (k·(λ + θ)) and Ti = 4·(λ + θ), with λ of {TUNING_LAMBDA_S.tight} s, {TUNING_LAMBDA_S.standard} s or {TUNING_LAMBDA_S.averaging} s. Tight holds the level close and works the valve hard. Averaging lets the tank swing and passes a smooth flow on.
       </div>
     </div>
   );

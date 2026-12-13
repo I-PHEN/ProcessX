@@ -5,7 +5,8 @@
  * the pump header. It is filled from the battery limit (a line rising from a floor sleeve)
  * through the LV-100 station, into a nozzle high on the shell with a dip pipe inside.
  *
- * T-102 stands past T-101. S-5 leaves the bottoms rotameter FI-102, rises beside the tank and
+ * T-102 stands past T-101. S-5 leaves the bottoms rotameter FI-102 hot, crosses to product cooler
+ * E-104 in front of the column (with TV-104 on a bypass round it), then rises beside the tank and
  * enters high on the shell; the outlet runs straight into P-104, whose discharge goes through
  * the LV-102 station and down into a floor sleeve to storage.
  */
@@ -128,26 +129,115 @@ export const S5_R = 0.0302; // 2"
 /** Top of the FI-102 bottoms rotameter at T-101's takeoff station (T-101 at x = 4.8). */
 export const FI102_TOP: V3 = [4.8 + 2.56, 0.62, 0.52];
 const T102_INLET = nozzleFace('t102', TANK_PLACEMENTS.t102.inletDir, TANK_PLACEMENTS.t102.inletY);
-const S5_RISER_X = T102_INLET[0] - 0.26;
 
+// E-104: horizontal shell-and-tube on two saddles, axis along X in front of T-101.
+export const E104_Z = 2.2;
+export const E104_AXIS_Y = 0.75;
+export const E104_SHELL_R = 0.27;
+export const E104_SHELL_X: [number, number] = [6.1, 8.1];
+export const E104_CHANNEL_X: [number, number] = [8.1, 8.45];
+export const E104_SADDLE_X = [6.55, 7.7] as const;
+/** Nozzle flange faces: product in on top at the rear, out underneath at the channel end; CW on the channel. */
+export const E104_HOT_IN: V3 = [6.5, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
+export const E104_HOT_OUT: V3 = [7.95, E104_AXIS_Y - E104_SHELL_R - 0.12, E104_Z];
+export const E104_CW_IN: V3 = [8.3, E104_AXIS_Y - E104_SHELL_R - 0.14, E104_Z];
+export const E104_CW_OUT: V3 = [8.3, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
+
+const S5_HOT_Y = 1.45;
+const S5_COOL_Y = 0.2;
+const S5_RISER_X = E104_HOT_OUT[0];
+const BYPASS_Z = 1.55;
+
+/** S-5 hot, from FI-102 over to E-104's product inlet. */
 export const S5_POINTS: ReadonlyArray<V3> = [
   FI102_TOP,
-  [FI102_TOP[0], 0.95, FI102_TOP[2]],
-  [S5_RISER_X, 0.95, FI102_TOP[2]],
-  [S5_RISER_X, T102_INLET[1], FI102_TOP[2]],
-  T102_INLET,
+  [FI102_TOP[0], S5_HOT_Y, FI102_TOP[2]],
+  [FI102_TOP[0], S5_HOT_Y, E104_Z],
+  [E104_HOT_IN[0], S5_HOT_Y, E104_Z],
+  E104_HOT_IN,
 ];
 
 export const S5_SPEC: PipeLineSpec = {
   points: S5_POINTS,
   radius: S5_R,
+  // Hot: insulated for personnel protection.
   finish: 'insulated',
   insulation: 0.025,
   service: 'flammable',
   label: 'S-5  2"-P-1005',
   labelSide: [0, 0, 1],
-  supports: [{ at: [7.75, 0.95, FI102_TOP[2]], baseY: 0, kind: 'post' }],
 };
+
+/** S-5 cooled, from E-104's outlet along grade and up into T-102. */
+export const S5_COOL_POINTS: ReadonlyArray<V3> = [
+  E104_HOT_OUT,
+  [S5_RISER_X, S5_COOL_Y, E104_Z],
+  [S5_RISER_X, S5_COOL_Y, FI102_TOP[2]],
+  [S5_RISER_X, T102_INLET[1], FI102_TOP[2]],
+  T102_INLET,
+];
+
+export const S5_COOL_SPEC: PipeLineSpec = {
+  points: S5_COOL_POINTS,
+  radius: S5_R,
+  service: 'flammable',
+  label: 'S-5  2"-P-1008',
+  labelSide: [1, 0, 0],
+  supports: [{ at: [S5_RISER_X, S5_COOL_Y, 1.0], baseY: 0.15, kind: 'sleeper' }],
+};
+
+/** TV-104 bypass: tees off the hot line and drops into the cooled line. */
+export const S5_BYPASS_POINTS: ReadonlyArray<V3> = [
+  [FI102_TOP[0], S5_HOT_Y, BYPASS_Z],
+  [S5_RISER_X, S5_HOT_Y, BYPASS_Z],
+  [S5_RISER_X, S5_COOL_Y, BYPASS_Z],
+];
+
+export const S5_BYPASS_SPEC: PipeLineSpec = {
+  points: S5_BYPASS_POINTS,
+  radius: S5_R,
+  service: 'flammable',
+  label: 'S-5 BYPASS',
+  flangeStart: false,
+  flangeEnd: false,
+  markers: [],
+};
+
+export const TV104_AT = lineDistanceAt(S5_BYPASS_POINTS, S5_R, [(FI102_TOP[0] + S5_RISER_X) / 2, S5_HOT_Y, BYPASS_Z]);
+/** TI-104 on the cooled line, downstream of where the bypass rejoins. */
+export const TI104_POS: V3 = [S5_RISER_X, S5_COOL_Y + S5_R + 0.13, 1.0 - 0.0];
+
+export const E104_CW_R = 0.0445; // 3"
+const CWR_Y = 1.55;
+const CWR_DROP_Z = 3.3;
+
+export const E104_CWS_SPEC: PipeLineSpec = {
+  points: [[E104_CW_IN[0], 0, E104_Z], E104_CW_IN],
+  radius: E104_CW_R,
+  service: 'water',
+  label: 'CWS  3"-CW-2041',
+  flangeStart: false,
+  markers: [],
+};
+
+export const E104_CWR_POINTS: ReadonlyArray<V3> = [
+  E104_CW_OUT,
+  [E104_CW_OUT[0], CWR_Y, E104_Z],
+  [E104_CW_OUT[0], CWR_Y, CWR_DROP_Z],
+  [E104_CW_OUT[0], 0, CWR_DROP_Z],
+];
+
+export const E104_CWR_SPEC: PipeLineSpec = {
+  points: E104_CWR_POINTS,
+  radius: E104_CW_R,
+  service: 'water',
+  label: 'CWR  3"-CW-2042',
+  flangeEnd: false,
+  labelSide: [1, 0, 0],
+};
+
+/** Balancing valve that sets E-104's design water flow. */
+export const E104_CWR_GATE_AT = lineDistanceAt(E104_CWR_POINTS, E104_CW_R, [E104_CW_OUT[0], CWR_Y, (E104_Z + CWR_DROP_Z) / 2]);
 
 /** P-104 send-out pump: shaft along +Z (motor away from the tank), suction on the tank side. */
 export const P104_AXIS_Y = SUCTION_Y;
@@ -199,12 +289,18 @@ export const LV102_BLOCK_B = lineDistanceAt(SENDOUT_POINTS, S5_R, [P104_ORIGIN[0
 /** Floor sleeves where the battery-limit lines go below grade. */
 export const TANK_SLEEVES: ReadonlyArray<[number, number]> = [
   [T100_FILL_POINTS[0][0], T100_FILL_POINTS[0][2]],
+  [E104_CW_IN[0], E104_Z],
+  [E104_CW_OUT[0], CWR_DROP_Z],
   [SENDOUT_END_X, P104_ORIGIN[2]],
 ];
 
 export const TANK_LINES: ReadonlyArray<[string, PipeLineSpec]> = [
   ['T-100 fill', T100_FILL_SPEC],
-  ['S-5', S5_SPEC],
+  ['S-5 hot', S5_SPEC],
+  ['S-5 cooled', S5_COOL_SPEC],
+  ['S-5 bypass', S5_BYPASS_SPEC],
+  ['E-104 CWS', E104_CWS_SPEC],
+  ['E-104 CWR', E104_CWR_SPEC],
   ['T-102 suction', T102_SUCTION_SPEC],
   ['P-104 send-out', SENDOUT_SPEC],
 ];

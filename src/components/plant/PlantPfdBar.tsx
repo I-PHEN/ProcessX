@@ -32,7 +32,7 @@ function TankPill({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
     () => {
       const t = runner.state.tanks[id];
       const a = t.alarms;
-      const tone = a.LAHH.active || a.LALL.active ? 2 : a.LAH.active || a.LAL.active ? 1 : 0;
+      const tone = a.LAHH.active || a.LALL.active || a.TAH.active ? 2 : a.LAH.active || a.LAL.active ? 1 : 0;
       return Math.round(t.levelPct) * 10 + tone;
     },
     () => 0,

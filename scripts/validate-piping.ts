@@ -37,6 +37,20 @@ import {
   T100_FILL_SPEC,
   T102_GATE_AT,
   T102_SUCTION_SPEC,
+  E104_CWR_GATE_AT,
+  E104_CWR_SPEC,
+  E104_CW_R,
+  S5_BYPASS_SPEC,
+  TV104_AT,
+  E104_AXIS_Y,
+  E104_CHANNEL_X,
+  E104_CW_IN,
+  E104_CW_OUT,
+  E104_HOT_IN,
+  E104_HOT_OUT,
+  E104_SHELL_R,
+  E104_SHELL_X,
+  E104_Z,
   TANK_BASE_Y,
   TANK_LINES,
   TANK_PLACEMENTS,
@@ -177,6 +191,8 @@ check('S-3: valves do not overlap', S3_CV - S3_BLOCK_A > 0.2 && S3_BLOCK_B - S3_
 for (const [name, spec, items] of [
   ['LV-100 station', T100_FILL_SPEC, [[LV100_BLOCK_A, gateValveLength(FILL_R)], [LV100_AT, controlValveLength(FILL_R)], [LV100_BLOCK_B, gateValveLength(FILL_R)]]],
   ['T-102 outlet block', T102_SUCTION_SPEC, [[T102_GATE_AT, gateValveLength(PUMP_SUCTION_R)]]],
+  ['TV-104 on the E-104 bypass', S5_BYPASS_SPEC, [[TV104_AT, controlValveLength(S5_R)]]],
+  ['E-104 cooling water balancing valve', E104_CWR_SPEC, [[E104_CWR_GATE_AT, gateValveLength(E104_CW_R)]]],
   [
     'P-104 discharge and LV-102 station',
     SENDOUT_SPEC,
@@ -216,6 +232,20 @@ for (const [name, spec, items] of [
       }
       check(`${name} keeps out of ${TANK_SPECS[id].tag}`, inside === 0, `${inside} sample(s) inside the shell`);
     }
+  }
+}
+
+// 6d. Lines keep out of E-104's shell and channel except at its four nozzles.
+{
+  const faces = [E104_HOT_IN, E104_HOT_OUT, E104_CW_IN, E104_CW_OUT].map((f) => new THREE.Vector3(...f));
+  for (const { name, pts, rOut } of sampled) {
+    let inside = 0;
+    for (const p of pts) {
+      if (p.x < E104_SHELL_X[0] - 0.2 || p.x > E104_CHANNEL_X[1] + 0.05) continue;
+      if (faces.some((f) => f.distanceTo(p) < 0.17)) continue;
+      if (Math.hypot(p.y - E104_AXIS_Y, p.z - E104_Z) < E104_SHELL_R + 0.03 + rOut) inside += 1;
+    }
+    check(`${name} keeps out of E-104`, inside === 0, `${inside} sample(s) inside`);
   }
 }
 

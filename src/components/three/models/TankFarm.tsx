@@ -19,7 +19,7 @@ import { useFrame } from '@react-three/fiber';
 import { FOCUS_TANK_EVENT, type FocusTankDetail } from '@/lib/arena/events';
 import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 import type { IndustrialMaterialSet } from '@/lib/three/pbr';
-import { HandwheelValve } from '@/lib/three/pipeBuilder';
+import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
 import { controlValveLength, gateValveLength, getPipingMaterials } from '@/lib/three/pipingKit';
 import {
   CUT_FROM_ABOVE_BOTTOM,
@@ -38,6 +38,24 @@ import {
   PUMP_SUCTION_R,
   S5_R,
   S5_SPEC,
+  S5_COOL_SPEC,
+  S5_BYPASS_SPEC,
+  TV104_AT,
+  TI104_POS,
+  E104_AXIS_Y,
+  E104_CHANNEL_X,
+  E104_CWR_GATE_AT,
+  E104_CWR_SPEC,
+  E104_CWS_SPEC,
+  E104_CW_IN,
+  E104_CW_OUT,
+  E104_CW_R,
+  E104_HOT_IN,
+  E104_HOT_OUT,
+  E104_SADDLE_X,
+  E104_SHELL_R,
+  E104_SHELL_X,
+  E104_Z,
   SENDOUT_SPEC,
   T100_FILL_SPEC,
   T102_GATE_AT,
@@ -47,6 +65,7 @@ import {
   TANK_RADIUS,
   TANK_SLEEVES,
 } from '@/lib/plant/tankLayout';
+import type { CoolerResult } from '@/lib/plant/productCooler';
 import { DEFAULT_LOOPS, TANK_SPECS, type TankId, type TankSimState } from '@/lib/plant/tanks';
 import { ControlValve, PipeLine } from './Piping';
 
@@ -602,11 +621,131 @@ const SendOutPump = memo(function SendOutPump({
 });
 
 // ---------------------------------------------------------------------------------------------
+// E-104: product cooler, a horizontal shell-and-tube on saddles
+// ---------------------------------------------------------------------------------------------
+
+interface CoolerGeos {
+  concrete: THREE.BufferGeometry;
+  saddles: THREE.BufferGeometry;
+  body: THREE.BufferGeometry;
+  flanges: THREE.BufferGeometry;
+  bolts: THREE.BufferGeometry;
+}
+
+let _coolerGeos: CoolerGeos | null = null;
+
+function getCoolerGeos(): CoolerGeos {
+  if (_coolerGeos) return _coolerGeos;
+  const y = E104_AXIS_Y;
+  const z = E104_Z;
+  const R = E104_SHELL_R;
+  const alongX: [number, number, number] = [0, 0, Math.PI / 2];
+  const [x0, x1] = E104_SHELL_X;
+  const [c0, c1] = E104_CHANNEL_X;
+  const body: MergePart[] = [
+    { geometry: new THREE.CylinderGeometry(R, R, x1 - x0, 32, 1, true), position: [(x0 + x1) / 2, y, z], rotation: alongX },
+    // Rear bonnet (2:1 ellipsoidal head) and front channel with its flat cover.
+    { geometry: new THREE.SphereGeometry(R, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), position: [x0, y, z], rotation: [0, 0, Math.PI / 2], scale: [1, 0.5, 1] },
+    { geometry: new THREE.CylinderGeometry(R + 0.015, R + 0.015, c1 - c0, 32), position: [(c0 + c1) / 2, y, z], rotation: alongX },
+  ];
+  // Nozzle necks from the shell or channel to their flange faces.
+  const neck = (face: readonly [number, number, number], r: number, up: boolean) => {
+    const from = y + (up ? R - 0.02 : -R + 0.02);
+    const len = Math.abs(face[1] - from) - 0.02;
+    body.push({ geometry: new THREE.CylinderGeometry(r, r, len, 14), position: [face[0], (from + face[1] + (up ? -0.02 : 0.02)) / 2, face[2]] });
+  };
+  neck(E104_HOT_IN, S5_R, true);
+  neck(E104_HOT_OUT, S5_R, false);
+  neck(E104_CW_IN, E104_CW_R, false);
+  neck(E104_CW_OUT, E104_CW_R, true);
+  // Vent and drain bosses on the shell.
+  body.push({ geometry: new THREE.CylinderGeometry(0.018, 0.018, 0.08, 8), position: [7.6, y + R + 0.03, z] });
+  body.push({ geometry: new THREE.CylinderGeometry(0.018, 0.018, 0.08, 8), position: [6.4, y - R - 0.03, z] });
+
+  const flangeParts: MergePart[] = [
+    // Girth flanges: shell to channel, channel to cover.
+    { geometry: new THREE.CylinderGeometry(R + 0.06, R + 0.06, 0.045, 36), position: [c0, y, z], rotation: alongX },
+    { geometry: new THREE.CylinderGeometry(R + 0.06, R + 0.06, 0.045, 36), position: [c1, y, z], rotation: alongX },
+  ];
+  for (const [face, r] of [
+    [E104_HOT_IN, S5_R],
+    [E104_HOT_OUT, S5_R],
+    [E104_CW_IN, E104_CW_R],
+    [E104_CW_OUT, E104_CW_R],
+  ] as Array<[readonly [number, number, number], number]>) {
+    const up = face[1] > y;
+    flangeParts.push({ geometry: new THREE.CylinderGeometry(r * 2.3, r * 2.3, 0.02, 20), position: [face[0], face[1] + (up ? -0.01 : 0.01), face[2]] });
+  }
+  // Bolts round the girth flanges.
+  const boltParts: MergePart[] = [];
+  for (const bx of [c0, c1]) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      boltParts.push({
+        geometry: new THREE.CylinderGeometry(0.009, 0.009, 0.075, 6),
+        position: [bx, y + (R + 0.035) * Math.cos(a), z + (R + 0.035) * Math.sin(a)],
+        rotation: alongX,
+      });
+    }
+  }
+  // Saddles with wear plates, on concrete piers.
+  const saddleParts: MergePart[] = [];
+  const concreteParts: MergePart[] = [];
+  for (const sx of E104_SADDLE_X) {
+    saddleParts.push({ geometry: new THREE.BoxGeometry(0.14, y - R - 0.12 + 0.08, 0.46), position: [sx, (0.12 + y - R + 0.08) / 2, z] });
+    saddleParts.push({ geometry: new THREE.BoxGeometry(0.2, 0.02, 0.56), position: [sx, 0.13, z] });
+    saddleParts.push({
+      geometry: new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.16, 24, 1, true, Math.PI / 2 + 0.5, Math.PI - 1.0),
+      position: [sx, y, z],
+      rotation: alongX,
+    });
+    concreteParts.push({ geometry: new THREE.BoxGeometry(0.34, 0.12, 0.7), position: [sx, 0.06, z] });
+  }
+  _coolerGeos = {
+    concrete: mergeStaticParts(concreteParts),
+    saddles: mergeStaticParts(saddleParts),
+    body: mergeStaticParts(body),
+    flanges: mergeStaticParts(flangeParts),
+    bolts: mergeStaticParts(boltParts),
+  };
+  return _coolerGeos;
+}
+
+const ProductCooler = memo(function ProductCooler({
+  mats,
+  dark,
+  onHover,
+}: {
+  mats: IndustrialMaterialSet;
+  dark: boolean;
+  onHover?: (label: string | null) => void;
+}) {
+  const g = getCoolerGeos();
+  const kit = getPipingMaterials(dark);
+  return (
+    <group
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover?.('E-104 Product cooler');
+      }}
+      onPointerOut={() => onHover?.(null)}
+    >
+      <mesh geometry={g.concrete} material={kit.concrete} receiveShadow />
+      <mesh geometry={g.saddles} material={kit.structure} />
+      <mesh geometry={g.body} material={kit.paint} castShadow />
+      <mesh geometry={g.flanges} material={mats.flangeSteel} />
+      <mesh geometry={g.bolts} material={mats.boltSteel} raycast={NO_RAYCAST} />
+    </group>
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
 // The farm
 // ---------------------------------------------------------------------------------------------
 
 export const TankFarm = memo(function TankFarm({
   sim,
+  cooler,
   openTank,
   mats,
   dark = false,
@@ -614,6 +753,8 @@ export const TankFarm = memo(function TankFarm({
 }: {
   /** Running tank simulation; without one the tanks stand at their set points. */
   sim?: TankSimState;
+  /** E-104 as last solved (TV-104 bypass opening, product temperature). */
+  cooler?: { readonly cooler: CoolerResult };
   openTank?: TankId | null;
   mats: IndustrialMaterialSet;
   dark?: boolean;
@@ -625,6 +766,8 @@ export const TankFarm = memo(function TankFarm({
   const levelT102 = useMemo(() => () => sim?.tanks.t102.levelPct ?? DEFAULT_LOOPS.t102.setPointPct, [sim]);
   const valveT100 = useMemo(() => () => sim?.tanks.t100.valvePct ?? DEFAULT_LOOPS.t100.manualOutPct, [sim]);
   const valveT102 = useMemo(() => () => sim?.tanks.t102.valvePct ?? DEFAULT_LOOPS.t102.manualOutPct, [sim]);
+  const valveTV104 = useMemo(() => () => cooler?.cooler.valvePct ?? 23, [cooler]);
+  const ti104 = cooler?.cooler.hotOutC ?? 40;
 
   const gate = (r: number) => (pos: [number, number, number], dir: [number, number, number]) => (
     <HandwheelValve position={pos} flowDir={dir} pipeRadius={r} mats={mats} />
@@ -652,7 +795,38 @@ export const TankFarm = memo(function TankFarm({
           { at: LV100_BLOCK_B, length: gateValveLength(FILL_R), render: gate(FILL_R) },
         ]}
       />
+      <ProductCooler mats={mats} dark={dark} onHover={onHover} />
       <PipeLine spec={S5_SPEC} mats={mats} dark={dark} />
+      <PipeLine spec={S5_COOL_SPEC} mats={mats} dark={dark} />
+      <PipeLine
+        spec={S5_BYPASS_SPEC}
+        mats={mats}
+        dark={dark}
+        inline={[
+          {
+            at: TV104_AT,
+            length: controlValveLength(S5_R),
+            render: (pos, dir) => (
+              <ControlValve position={pos} flowDir={dir} pipeRadius={S5_R} openingPct={23} readOpening={valveTV104} mats={mats} dark={dark} />
+            ),
+          },
+        ]}
+      />
+      <PipeLine spec={E104_CWS_SPEC} mats={mats} dark={dark} />
+      <PipeLine
+        spec={E104_CWR_SPEC}
+        mats={mats}
+        dark={dark}
+        inline={[{ at: E104_CWR_GATE_AT, length: gateValveLength(E104_CW_R), render: gate(E104_CW_R) }]}
+      />
+      <PressureGauge
+        position={[TI104_POS[0], TI104_POS[1], TI104_POS[2]]}
+        label="TI-104"
+        unit="°C"
+        fraction={Math.max(0.03, Math.min(0.97, ti104 / 120))}
+        radius={0.06}
+        mats={mats}
+      />
       <PipeLine
         spec={T102_SUCTION_SPEC}
         mats={mats}

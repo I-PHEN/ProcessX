@@ -26,10 +26,12 @@ import type { PlantResult, PlantStream } from './schema';
 export type TankId = 't100' | 't102';
 export type LoopMode = 'auto' | 'manual';
 export type LoopTuning = 'tight' | 'standard' | 'averaging';
-export type AlarmKind = 'LAHH' | 'LAH' | 'LAL' | 'LALL';
+export type LevelAlarmKind = 'LAHH' | 'LAH' | 'LAL' | 'LALL';
+export type AlarmKind = LevelAlarmKind | 'TAH';
 
 export const TANK_IDS: readonly TankId[] = ['t100', 't102'];
-export const ALARM_KINDS: readonly AlarmKind[] = ['LAHH', 'LAH', 'LAL', 'LALL'];
+export const LEVEL_ALARM_KINDS: readonly LevelAlarmKind[] = ['LAHH', 'LAH', 'LAL', 'LALL'];
+export const ALARM_KINDS: readonly AlarmKind[] = [...LEVEL_ALARM_KINDS, 'TAH'];
 
 export interface TankSpec {
   id: TankId;
@@ -87,8 +89,14 @@ export const TANK_SPECS: Record<TankId, TankSpec> = {
 };
 
 /** Alarm trip points (% of span) and the deadband an alarm needs to clear. */
-export const ALARM_LIMITS: Record<AlarmKind, number> = { LAHH: 90, LAH: 80, LAL: 20, LALL: 10 };
+export const ALARM_LIMITS: Record<LevelAlarmKind, number> = { LAHH: 90, LAH: 80, LAL: 20, LALL: 10 };
 export const ALARM_DEADBAND_PCT = 2;
+/** TAH: contents too hot for an atmospheric tank of aqueous product (°C), with its deadband. */
+export const TEMP_HIGH_C = 50;
+export const TEMP_DEADBAND_C = 2;
+/** Shell heat loss to a 20 °C hall: a full tank cools with about this time constant (s). */
+const HEAT_LOSS_TAU_S = 8 * 3600;
+const AMBIENT_C = 20;
 /** Overflow nozzle: the level cannot rise above this. */
 export const OVERFLOW_PCT = 98;
 
@@ -112,6 +120,9 @@ export interface TankDrivers {
   fillSupply: number;
   /** Send-out route from P-104 to storage open. */
   sendOutOpen: boolean;
+  /** Temperature of what flows in: battery-limit feed to T-100, E-104 outlet to T-102 (°C). */
+  t100InTempC: number;
+  t102InTempC: number;
 }
 
 export interface AlarmState {
@@ -129,6 +140,8 @@ export interface TankState {
   integral: number;
   inM3h: number;
   outM3h: number;
+  /** Contents temperature, well mixed (°C). */
+  tempC: number;
   /** Outlet pump has lost suction. */
   starved: boolean;
   overflowing: boolean;
@@ -199,6 +212,7 @@ function emptyAlarms(): Record<AlarmKind, AlarmState> {
     LAH: { active: false, acked: true },
     LAL: { active: false, acked: true },
     LALL: { active: false, acked: true },
+    TAH: { active: false, acked: true },
   };
 }
 
@@ -218,6 +232,8 @@ export const DEFAULT_DRIVERS: TankDrivers = {
   t102InM3h: 9.3,
   fillSupply: 1,
   sendOutOpen: true,
+  t100InTempC: 20,
+  t102InTempC: 40,
 };
 
 export const DEFAULT_LOOPS: Record<TankId, LevelLoopSettings> = {
@@ -247,6 +263,7 @@ export function createTankSim(drivers: TankDrivers = DEFAULT_DRIVERS): TankSimSt
       integral: u / 100 / kc,
       inM3h: 0,
       outM3h: 0,
+      tempC: id === 't100' ? drivers.t100InTempC : drivers.t102InTempC,
       starved: false,
       overflowing: false,
       spilledM3: 0,
@@ -284,10 +301,17 @@ function updateAlarms(s: TankSimState, id: TankId): void {
   const L = t.levelPct;
   for (const kind of ALARM_KINDS) {
     const a = t.alarms[kind];
-    const limit = ALARM_LIMITS[kind];
-    const high = kind === 'LAH' || kind === 'LAHH';
-    const tripped = high ? L >= limit : L <= limit;
-    const clear = high ? L < limit - ALARM_DEADBAND_PCT : L > limit + ALARM_DEADBAND_PCT;
+    let tripped: boolean;
+    let clear: boolean;
+    if (kind === 'TAH') {
+      tripped = t.tempC >= TEMP_HIGH_C;
+      clear = t.tempC < TEMP_HIGH_C - TEMP_DEADBAND_C;
+    } else {
+      const limit = ALARM_LIMITS[kind];
+      const high = kind === 'LAH' || kind === 'LAHH';
+      tripped = high ? L >= limit : L <= limit;
+      clear = high ? L < limit - ALARM_DEADBAND_PCT : L > limit + ALARM_DEADBAND_PCT;
+    }
     if (!a.active && tripped) {
       a.active = true;
       a.acked = false;
@@ -333,6 +357,19 @@ function stepOnce(s: TankSimState, id: TankId, dt: number): void {
     next = OVERFLOW_PCT;
     t.overflowing = true;
   }
+  // 4. Contents temperature: well-mixed energy balance on the liquid held, plus shell losses.
+  const heldM3 = (t.levelPct / 100) * area * spec.heightM;
+  const tin = id === 't100' ? s.drivers.t100InTempC : s.drivers.t102InTempC;
+  const qIn = t.inM3h / 3600;
+  if (heldM3 < 0.02) {
+    if (qIn > 0) t.tempC = tin;
+  } else {
+    // Exact step of dT/dt = (qIn/V)(Tin - T) - (T - Tamb)/τ over dt at the current hold-up.
+    const a = qIn / heldM3 + 1 / HEAT_LOSS_TAU_S;
+    const tEq = ((qIn / heldM3) * tin + AMBIENT_C / HEAT_LOSS_TAU_S) / a;
+    t.tempC = tEq + (t.tempC - tEq) * Math.exp(-a * dt);
+  }
+
   t.levelPct = Math.max(0, next);
   updateFlows(s, id);
   updateAlarms(s, id);
@@ -414,10 +451,11 @@ export function liquidDensityKgM3(stream: Pick<PlantStream, 'moleFrac'>): number
 }
 
 /** The two flows the plant solve sets: S-1 out of T-100 and S-5 into T-102. */
-export function tankFlowsFromPlant(res: PlantResult): Pick<TankDrivers, 't100OutM3h' | 't102InM3h'> {
+export function tankFlowsFromPlant(res: PlantResult): Pick<TankDrivers, 't100OutM3h' | 't102InM3h' | 't100InTempC'> {
   const s5 = res.streams.s5;
   return {
     t100OutM3h: res.inputs.r100.feedFlowM3s * 3600,
     t102InM3h: s5.massFlowKgH / liquidDensityKgM3(s5),
+    t100InTempC: res.inputs.r100.feedTempC,
   };
 }

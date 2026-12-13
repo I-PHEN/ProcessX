@@ -29,7 +29,7 @@ import {
 } from '@/lib/plant/schema';
 import { resultToPlant3dStates, solvePlant } from '@/lib/plant/solver';
 import { TankSimRunner } from '@/lib/plant/tankRunner';
-import { DEFAULT_DRIVERS, standingAlarms, tankFlowsFromPlant, type TankId } from '@/lib/plant/tanks';
+import { DEFAULT_DRIVERS, standingAlarms, type TankId } from '@/lib/plant/tanks';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import {
   type ColorMode3D,
@@ -165,11 +165,9 @@ export function PlantArena() {
   const result = useMemo(() => solvePlant(input), [input]);
 
   // Tank farm: runs in plant time beside the steady solve, which sets its two boundary flows.
-  const [tankRunner] = useState(
-    () => new TankSimRunner({ ...DEFAULT_DRIVERS, ...tankFlowsFromPlant(solvePlant(BASELINE_PLANT_INPUT)) }),
-  );
+  const [tankRunner] = useState(() => new TankSimRunner(DEFAULT_DRIVERS, solvePlant(BASELINE_PLANT_INPUT)));
   useEffect(() => {
-    tankRunner.setDrivers(tankFlowsFromPlant(result));
+    tankRunner.setPlant(result);
   }, [tankRunner, result]);
   useEffect(() => {
     let last = performance.now();
@@ -183,7 +181,7 @@ export function PlantArena() {
   const openTank: TankId | null = activePresetId === 't100' || activePresetId === 't102' ? activePresetId : null;
 
   const plant3dState = useMemo(
-    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, openTank }),
+    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, productCooler: tankRunner, openTank }),
     [result, focusedUnit, tankRunner, openTank],
   );
 
@@ -195,18 +193,21 @@ export function PlantArena() {
       const t = (id: TankId) => {
         const k = st.tanks[id];
         const l = st.loops[id];
-        return `${Math.round(k.levelPct)}|${l.setPointPct}|${l.mode}|${l.tuning}|${Math.round(k.valvePct)}|${k.inM3h.toFixed(1)}|${k.outM3h.toFixed(1)}`;
+        return `${Math.round(k.levelPct)}|${l.setPointPct}|${l.mode}|${l.tuning}|${Math.round(k.valvePct)}|${k.inM3h.toFixed(1)}|${k.outM3h.toFixed(1)}|${Math.round(k.tempC)}`;
       };
       const alarms = standingAlarms(st).map((a) => `${a.tag}${a.active ? '' : ' (cleared)'}${a.acked ? '' : ' unacked'}`);
-      return `${Math.floor(st.timeS / 60)}#${tankRunner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}`;
+      const c = tankRunner.cooler;
+      const ci = tankRunner.coolerInputs;
+      const e104 = `${c.hotOutC.toFixed(1)}|${ci.setPointC}|${Math.round(c.valvePct)}|${Math.round(c.dutyKW)}|${c.saturated ? 1 : 0}|${ci.cwAvailable ? 1 : 0}`;
+      return `${Math.floor(st.timeS / 60)}#${tankRunner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}#${e104}`;
     },
     () => '',
   );
   const tanksContext = useMemo(() => {
     if (!tankDigest) return undefined;
-    const [min, speed, a, b, alarms] = tankDigest.split('#');
+    const [min, speed, a, b, alarms, cool] = tankDigest.split('#');
     const parse = (row: string) => {
-      const [levelPct, setPointPct, mode, tuning, valvePct, inM3h, outM3h] = row.split('|');
+      const [levelPct, setPointPct, mode, tuning, valvePct, inM3h, outM3h, tempC] = row.split('|');
       return {
         levelPct: Number(levelPct),
         setPointPct: Number(setPointPct),
@@ -215,14 +216,24 @@ export function PlantArena() {
         valvePct: Number(valvePct),
         inM3h: Number(inM3h),
         outM3h: Number(outM3h),
+        tempC: Number(tempC),
       };
     };
+    const [outC, spC, bypass, duty, atLimit, cwOn] = cool.split('|');
     return {
       plantTimeMin: Number(min),
       speed: Number(speed),
       t100: parse(a),
       t102: parse(b),
       standingAlarms: alarms ? alarms.split(',').slice(0, 8) : [],
+      e104: {
+        productOutC: Number(outC),
+        setPointC: Number(spC),
+        tv104BypassPct: Number(bypass),
+        dutyKW: Number(duty),
+        atLimit: atLimit === '1',
+        cwInService: cwOn === '1',
+      },
     };
   }, [tankDigest]);
 

@@ -40,8 +40,8 @@ export function getPlantPresets(): CameraPreset[] {
     {
       id: 't102',
       label: 'T-102 Product Tank',
-      position: [6.4, 3.2, 8.2],
-      target: [9.6, 1.45, 1.2],
+      position: [9.4, 3.9, 8.9],
+      target: [8.7, 1.25, 1.3],
       fov: 40,
     },
     {

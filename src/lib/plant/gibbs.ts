@@ -42,6 +42,7 @@ const TankContextSchema = z.object({
   valvePct: z.number(),
   inM3h: z.number(),
   outM3h: z.number(),
+  tempC: z.number().optional(),
 });
 
 export const PlantGibbsUiContextSchema = z.object({
@@ -74,6 +75,16 @@ export const PlantGibbsUiContextSchema = z.object({
       t100: TankContextSchema,
       t102: TankContextSchema,
       standingAlarms: z.array(z.string().max(24)).max(8),
+      e104: z
+        .object({
+          productOutC: z.number(),
+          setPointC: z.number(),
+          tv104BypassPct: z.number(),
+          dutyKW: z.number(),
+          atLimit: z.boolean(),
+          cwInService: z.boolean(),
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -222,7 +233,7 @@ export function buildPlantGibbsSystemPrompt(
   if (ctx.tanks) {
     sections.push(
       `## TANK FARM (LIVE, DYNAMIC)
-T-100 feed tank: LIC-100 fills it through LV-100 to match the S-1 draw by P-100. T-102 product tank: takes S-5 from T-101; LIC-102 draws it down through P-104 and LV-102 to storage. Levels integrate (in − out)/A; PI loops are SIMC-tuned. Alarms: LAHH 90 %, LAH 80 %, LAL 20 %, LALL 10 %.
+T-100 feed tank: LIC-100 fills it through LV-100 to match the S-1 draw by P-100. T-102 product tank: takes S-5 from T-101 after product cooler E-104 (cooling water at design flow; TIC-104 holds the product temperature with TV-104 on a bypass round E-104; TAH-102 at 50 °C); LIC-102 draws it down through P-104 and LV-102 to storage. Levels integrate (in − out)/A; PI loops are SIMC-tuned. Alarms: LAHH 90 %, LAH 80 %, LAL 20 %, LALL 10 %.
 Snapshot: ${JSON.stringify(ctx.tanks)}`,
     );
   }

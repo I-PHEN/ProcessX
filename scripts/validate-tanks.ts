@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict';
 import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
 import { solvePlant } from '../src/lib/plant/solver';
+import { E104, e104UaKWK, liquidCpKJkgK, rateE104, solveProductCooler } from '../src/lib/plant/productCooler';
+import { coolerFeedFromPlant, TankSimRunner } from '../src/lib/plant/tankRunner';
 import {
   ackAlarms,
   ALARM_LIMITS,
@@ -23,6 +25,7 @@ import {
   standingAlarms,
   stepTankSim,
   TANK_SPECS,
+  TEMP_HIGH_C,
   tankAreaM2,
   tankFlowsFromPlant,
   tankVolumeM3,
@@ -289,6 +292,86 @@ check('fast enough for a browser tick: 24 h of plant time in under 400 ms', () =
   stepTankSim(s, 24 * 3600);
   const ms = performance.now() - t0;
   assert.ok(ms < 400, `${ms.toFixed(0)} ms`);
+});
+
+// ---------------------------------------------------------------------------------------------
+// E-104 product cooler and tank temperatures
+// ---------------------------------------------------------------------------------------------
+
+const coolerAt = (feedM3s: number, cwInC: number, setPointC = 40, cwAvailable = true) => {
+  const input = structuredClone(BASELINE_PLANT_INPUT);
+  input.r100.feedFlowM3s = feedM3s;
+  input.e100.tColdInC = cwInC;
+  const res = solvePlant(input);
+  const feed = coolerFeedFromPlant(res);
+  return { feed, c: solveProductCooler({ ...feed, setPointC, cwAvailable }) };
+};
+
+check('E-104 closes its energy balance: product loses what the water gains', () => {
+  for (const f of [0, 0.4, 0.77, 1]) {
+    const { feed } = coolerAt(0.004, 18);
+    const r = rateE104({ ...feed, cwAvailable: true }, f);
+    const hot = (feed.hotKgH / 3600) * feed.cpHotKJkgK * (feed.hotInC - r.hotOutC);
+    const cold = E104.cwDesignKgS * E104.cpWaterKJkgK * (r.cwOutC - feed.cwInC);
+    near(hot, r.dutyKW, 1e-6 * Math.max(1, r.dutyKW), `product side at f = ${f}`);
+    near(cold, r.dutyKW, 1e-6 * Math.max(1, r.dutyKW), `water side at f = ${f}`);
+  }
+});
+
+check('E-104 ε-NTU agrees with UA·LMTD for counter-current flow', () => {
+  const { feed } = coolerAt(0.004, 18);
+  const r = rateE104({ ...feed, cwAvailable: true }, 1);
+  const d1 = feed.hotInC - r.cwOutC;
+  const d2 = r.exchangerOutC - feed.cwInC;
+  const lmtd = (d1 - d2) / Math.log(d1 / d2);
+  near(r.dutyKW, e104UaKWK() * lmtd, 0.002 * r.dutyKW, 'Q = UA·LMTD');
+  near(liquidCpKJkgK({ moleFrac: { po: 0, meoh: 0, h2o: 1, pg: 0 } }), 4.18, 1e-9, 'water cp');
+});
+
+check('TIC-104 holds 40 °C from turndown to full feed on design cooling water (18 °C)', () => {
+  for (const feed of [0.0015, 0.004, 0.008]) {
+    const { c } = coolerAt(feed, 18);
+    assert.equal(c.saturated, false, `feed ${feed} saturated`);
+    near(c.hotOutC, 40, 0.05, `outlet at feed ${feed}`);
+    assert.ok(c.cwOutC < 45, `CW return ${c.cwOutC.toFixed(1)} °C`);
+  }
+  const base = coolerAt(0.004, 18).c;
+  assert.ok(base.valvePct > 10 && base.valvePct < 50, `base bypass ${base.valvePct.toFixed(0)} %`);
+});
+
+check('hot cooling water or none: E-104 runs out of capacity and says so', () => {
+  const hot = coolerAt(0.008, 30).c;
+  assert.ok(hot.saturated && hot.valvePct === 0 && hot.hotOutC > 40, `30 °C CW at full feed: ${hot.hotOutC.toFixed(1)} °C`);
+  const lost = coolerAt(0.004, 18, 40, false);
+  assert.ok(lost.c.saturated && lost.c.dutyKW === 0);
+  near(lost.c.hotOutC, lost.feed.hotInC, 1e-9, 'no water, no cooling');
+});
+
+check('T-102 heats up when E-104 loses its water, trips TAH-102, and recovers once it is back', () => {
+  const res = solvePlant(BASELINE_PLANT_INPUT);
+  const r = new TankSimRunner(DEFAULT_DRIVERS, res);
+  near(r.state.tanks.t102.tempC, 40, 0.05, 'lined out at the cooler outlet');
+  r.setCooler({ cwAvailable: false });
+  let tripAtS = -1;
+  for (let i = 0; i < 4 * 3600 && tripAtS < 0; i++) {
+    stepTankSim(r.state, 1);
+    if (r.state.tanks.t102.alarms.TAH.active) tripAtS = r.state.timeS;
+  }
+  // 2.6 m³ at 40 °C mixed with 9 m³/h at 99 °C passes 50 °C in about 3 minutes.
+  assert.ok(tripAtS > 60 && tripAtS < 600, `TAH-102 after ${tripAtS.toFixed(0)} s`);
+  r.setCooler({ cwAvailable: true });
+  for (let i = 0; i < 4 * 3600; i++) stepTankSim(r.state, 1);
+  assert.equal(r.state.tanks.t102.alarms.TAH.active, false);
+  assert.ok(r.state.tanks.t102.tempC < TEMP_HIGH_C - 5, `back to ${r.state.tanks.t102.tempC.toFixed(1)} °C`);
+});
+
+check('tank temperature mixes exactly: a full tank cools by shell loss alone when nothing flows', () => {
+  const s = createTankSim({ ...DEFAULT_DRIVERS, t102InTempC: 60 });
+  setLoop(s, 't102', { mode: 'manual', manualOutPct: 0 });
+  setDrivers(s, { t102InM3h: 0 });
+  stepTankSim(s, 8 * 3600);
+  // One loss time constant: 20 + (60 - 20)/e.
+  near(s.tanks.t102.tempC, 20 + 40 / Math.E, 0.01, 'after 8 h');
 });
 
 console.log(`\nAll ${passed} tank checks passed.`);

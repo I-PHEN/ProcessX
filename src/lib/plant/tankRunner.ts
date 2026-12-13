@@ -4,12 +4,15 @@
  * counter that ticks a few times a second.
  */
 
+import type { PlantResult } from './schema';
+import { liquidCpKJkgK, solveProductCooler, type CoolerInputs, type CoolerResult } from './productCooler';
 import {
   ackAlarms,
   createTankSim,
   setDrivers,
   setLoop,
   stepTankSim,
+  tankFlowsFromPlant,
   type LevelLoopSettings,
   type TankDrivers,
   type TankId,
@@ -40,9 +43,39 @@ export class TankSimRunner {
   private version = 0;
   private listeners = new Set<() => void>();
 
-  constructor(drivers?: TankDrivers) {
-    this.state = createTankSim(drivers);
+  /** E-104 product cooler between T-101 and T-102 (steady: it settles in seconds). */
+  coolerInputs: CoolerInputs = {
+    hotKgH: 9233,
+    hotInC: 99,
+    cpHotKJkgK: 3.64,
+    cwInC: 18,
+    setPointC: 40,
+    cwAvailable: true,
+  };
+  cooler: CoolerResult = solveProductCooler(this.coolerInputs);
+
+  constructor(drivers?: TankDrivers, plant?: PlantResult) {
+    if (plant) this.coolerInputs = { ...this.coolerInputs, ...coolerFeedFromPlant(plant) };
+    this.cooler = solveProductCooler(this.coolerInputs);
+    this.state = createTankSim(
+      drivers ? { ...drivers, ...(plant ? tankFlowsFromPlant(plant) : {}), t102InTempC: this.cooler.hotOutC } : undefined,
+    );
     this.sample();
+  }
+
+  /** The steady plant moved: new boundary flows for the tanks and a new S-5 into E-104. */
+  setPlant(res: PlantResult): void {
+    this.coolerInputs = { ...this.coolerInputs, ...coolerFeedFromPlant(res) };
+    this.cooler = solveProductCooler(this.coolerInputs);
+    setDrivers(this.state, { ...tankFlowsFromPlant(res), t102InTempC: this.cooler.hotOutC });
+    this.bump();
+  }
+
+  setCooler(patch: Partial<Pick<CoolerInputs, 'setPointC' | 'cwAvailable'>>): void {
+    this.coolerInputs = { ...this.coolerInputs, ...patch };
+    this.cooler = solveProductCooler(this.coolerInputs);
+    setDrivers(this.state, { t102InTempC: this.cooler.hotOutC });
+    this.bump();
   }
 
   /** Advance by this much wall time (s), scaled by the speed; the trend samples on plant time. */
@@ -105,4 +138,10 @@ export class TankSimRunner {
     this.version += 1;
     for (const fn of this.listeners) fn();
   }
+}
+
+/** S-5 as E-104 sees it, and the cooling water it shares with E-100 (one CW header). */
+export function coolerFeedFromPlant(res: PlantResult): Pick<CoolerInputs, 'hotKgH' | 'hotInC' | 'cpHotKJkgK' | 'cwInC'> {
+  const s5 = res.streams.s5;
+  return { hotKgH: s5.massFlowKgH, hotInC: s5.tempC, cpHotKJkgK: liquidCpKJkgK(s5), cwInC: res.inputs.e100.tColdInC };
 }

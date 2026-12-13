@@ -483,6 +483,7 @@ export const PlantBayModel = memo(function PlantBayModel({
       {/* Tank farm: T-100 feeding P-100, T-102 taking T-101 bottoms, P-104 sending out */}
       <TankFarm
         sim={plantState?.tankSim}
+        cooler={plantState?.productCooler}
         openTank={shellMode === 'assembled' ? null : (plantState?.openTank ?? null)}
         mats={mats}
         dark={dark}
