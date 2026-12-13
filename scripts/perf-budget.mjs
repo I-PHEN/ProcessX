@@ -34,6 +34,7 @@ const ROUTES = [
   { id: 'heat-exchanger', path: '/lab/heat-exchanger', viewport: { width: 1440, height: 900 } },
   { id: 'cstr', path: '/lab/cstr', viewport: { width: 1440, height: 900 } },
   { id: 'pump', path: '/lab/pump', viewport: { width: 1440, height: 900 } },
+  { id: 'flash-drum', path: '/lab/flash-drum', viewport: { width: 1440, height: 900 } },
   { id: 'plant-phone', path: '/plant', viewport: { width: 390, height: 844 }, mobile: true },
 ];
 
@@ -49,7 +50,7 @@ async function measure(browser, route) {
       window.localStorage.setItem('processx.tour.v1', JSON.stringify({ seen: ['lab', 'plant'] }));
       window.localStorage.setItem(
         'processx.missions.v1',
-        JSON.stringify({ done: [], seenLabs: ['cstr', 'distillation', 'heat-exchanger', 'plant', 'pump'] }),
+        JSON.stringify({ done: [], seenLabs: ['cstr', 'distillation', 'heat-exchanger', 'plant', 'pump', 'flash-drum'] }),
       );
     } catch {
       /* storage blocked */

@@ -15,6 +15,7 @@ export const COLOR_MODES_3D = [
   'conversion',
   'pressure',
   'npsh',
+  'load',
 ] as const;
 
 export type ColorMode3D = (typeof COLOR_MODES_3D)[number];
@@ -58,7 +59,7 @@ export const DEFAULT_OVERLAYS_3D: StageOverlays3D = {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum';
   title: string;
   blurb: string;
   credit: string;
@@ -229,6 +230,52 @@ export interface Distill3dState {
   hydraulicRegime?: string;
 }
 
+export const FLASH_MODEL_ENTRY: ModelEntry = {
+  id: 'flash-drum',
+  component: 'flash-drum',
+  title: 'Vertical Vacuum Flash Drum (V-102 · E-106 · P-101)',
+  blurb:
+    'A 1.2 m by 3.0 m vertical knock-out drum on a 1.8 m skirt with a vane inlet device, knitted wire mesh pad and vortex breaker, held under vacuum by PIC-105 and level-controlled by LIC-105, driven by live Rachford–Rice, adiabatic flash and Souders–Brown physics.',
+  credit: 'Procedural PBR drum · SA-516-70 shell, 316L mesh pad · live adiabatic flash and carry-over solver',
+  dims: [4.2, 6.2, 2.6],
+  cutaway: true,
+  cutawayCaption: 'VANE INLET · MESH PAD · VORTEX BREAKER · RACHFORD–RICE & SOUDERS–BROWN',
+};
+
+export interface Flash3dState {
+  /** V-102 in the line (plant); always true in the lab. */
+  inService: boolean;
+  levelPct: number;
+  /** Liquid height above the bottom tangent line (m). */
+  levelM: number;
+  foamHeightM: number;
+  tempC: number;
+  feedTempC: number;
+  pressureBar: number;
+  vacuumOn: boolean;
+  /** Vapour leaving as a fraction of the feed (mol %). */
+  vapourMolPct: number;
+  vapourVelocityMs: number;
+  loadFrac: number;
+  /** Liquid lifted towards the mesh pad (kg/h). */
+  entrainedKgH: number;
+  /** Liquid leaving with the vapour (kg/h). */
+  carryOverKgH: number;
+  demister: 'mesh' | 'plugged' | 'damaged' | 'none';
+  inletDevice: 'vane' | 'none';
+  flashing: boolean;
+  /** PO mole fraction in the vapour (0..1), for the vapour tint. */
+  yPo: number;
+  poRecoveryPct: number;
+  meshDpMbar: number;
+  pv105OpeningPct: number;
+  lv105OpeningPct: number;
+  fv300OpeningPct: number;
+  npshMarginRatio: number;
+  liquidM3h: number;
+  warnings: string[];
+}
+
 export interface PlantBay3dState {
   focusedUnit: 'overview' | 'r100' | 'e100' | 't101';
   cstrState: Cstr3dState;
@@ -243,6 +290,9 @@ export interface PlantBay3dState {
   s3Alarm: boolean;
   /** P-100 feeding S-1 to R-100; omitted by older callers. */
   pumpState?: Pump3dState;
+  /** V-102 on S-3; omitted by older callers. */
+  flashState?: Flash3dState;
+  v102Status?: 'in_spec' | 'warning' | 'alarm';
   r100Status: 'in_spec' | 'warning' | 'alarm';
   e100Status: 'in_spec' | 'warning' | 'alarm';
   t101Status: 'in_spec' | 'warning' | 'alarm';
@@ -257,6 +307,8 @@ export interface PlantBay3dState {
   productCooler?: { readonly cooler: CoolerResult };
   /** Tank shown opened up (camera on it and a cutaway or glass view). */
   openTank?: TankId | null;
+  /** V-102 view: open the drum in cutaway or glass like a tank view. */
+  openV102?: boolean;
 }
 
 export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {

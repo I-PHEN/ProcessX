@@ -76,8 +76,8 @@ function assertStreamValid(stream: PlantStream, label: string): void {
 export function assertPlantResultInvariants(res: PlantResult, label = 'plant'): void {
   assertCstrResultInvariants(res.r100, `${label}:r100`);
 
-  const { s1, s2, s3, s4, s5, sVent } = res.streams;
-  for (const stream of [s1, s2, s3, s4, s5, sVent]) {
+  const { s1, s2, s3, s4, s5, s6, s7, sVent } = res.streams;
+  for (const stream of [s1, s2, s3, s4, s5, s6, s7, sVent]) {
     assertStreamValid(stream, label);
   }
 
@@ -100,10 +100,26 @@ export function assertPlantResultInvariants(res: PlantResult, label = 'plant'): 
     `[${label}] E-100 mass changed between S-2 and S-3`,
   );
 
-  // Unit 3 4-species & total mass balance: S-3 === S-4 + S-5
+  // Unit 3 V-102 species balance: S-3 === S-6 + S-7, and the drum is adiabatic: H_S3 === H_S6 + H_S7
+  for (const sp of ['po', 'meoh', 'h2o', 'pg'] as const) {
+    const spDiff = Math.abs(s3.speciesKmolH[sp] - (s6.speciesKmolH[sp] + s7.speciesKmolH[sp]));
+    assert(spDiff < 1e-8, `[${label}] V-102 species ${sp} balance error ${spDiff.toExponential(3)}`);
+  }
+  assert(
+    Math.abs(s3.enthalpyKW - (s6.enthalpyKW + s7.enthalpyKW)) < 1e-8 * Math.max(1, Math.abs(s3.enthalpyKW)),
+    `[${label}] V-102 enthalpy not conserved: H_S3=${s3.enthalpyKW}, H_S6+H_S7=${s6.enthalpyKW + s7.enthalpyKW}`,
+  );
+  if (res.v102) {
+    assert(s6.tempC === s7.tempC, `[${label}] V-102 vapour and liquid leave at different temperatures`);
+    assert(s7.tempC <= s3.tempC + 1e-9, `[${label}] V-102 liquid hotter than its feed (adiabatic flash only cools)`);
+  } else {
+    assert(s6.molarFlowKmolH === 0, `[${label}] V-102 bypassed but S-6 flows`);
+  }
+
+  // Unit 4 4-species & total mass balance: S-7 === S-4 + S-5
   for (const sp of ['po', 'meoh', 'h2o', 'pg'] as const) {
     const spDiff = Math.abs(
-      s3.speciesKmolH[sp] - (s4.speciesKmolH[sp] + s5.speciesKmolH[sp]),
+      s7.speciesKmolH[sp] - (s4.speciesKmolH[sp] + s5.speciesKmolH[sp]),
     );
     assert(
       spDiff < 1e-8,
@@ -111,7 +127,7 @@ export function assertPlantResultInvariants(res: PlantResult, label = 'plant'): 
     );
   }
   assert(
-    Math.abs(s3.massFlowKgH - (s4.massFlowKgH + s5.massFlowKgH)) / Math.max(1, s3.massFlowKgH) <
+    Math.abs(s7.massFlowKgH - (s4.massFlowKgH + s5.massFlowKgH)) / Math.max(1, s7.massFlowKgH) <
       1e-10,
     `[${label}] T-101 overall mass mismatch`,
   );

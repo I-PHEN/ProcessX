@@ -5,6 +5,7 @@
 import type { CstrInput, CstrResult } from '@/lib/cstr/schema';
 import type { DistillationInput, DistillationResult } from '@/lib/distillation/schema';
 import type { HeatExchangerInput, HeatExchangerResult } from '@/lib/heatExchanger/schema';
+import type { FlashInput, FlashResult } from '@/lib/flash/schema';
 import type { PumpInput, PumpResult } from '@/lib/pump/schema';
 import type { MissionDef } from './types';
 
@@ -438,6 +439,140 @@ export const PUMP_MISSIONS: Array<MissionDef<PumpInput, PumpResult>> = [
       const a = solve({});
       const b = solve({ pumpsRunning: 2 });
       return b.flowM3h > a.flowM3h && b.flowM3h < a.flowM3h * 1.15 && b.electricalPowerKW > a.electricalPowerKW * 1.4;
+    },
+  },
+];
+
+export const FLASH_MISSIONS: Array<MissionDef<FlashInput, FlashResult>> = [
+  {
+    id: 'v102-deeper-vacuum',
+    title: 'Pull a deeper vacuum',
+    goal: 'See where the heat for a flash comes from.',
+    predict: {
+      question: 'You lower PIC-105 from 0.15 to 0.10 bar. More of the feed boils. What does the drum temperature do?',
+      options: [
+        { id: 'a', label: "Stays at the feed's 52 °C" },
+        { id: 'b', label: 'Rises, because more is boiling' },
+        { id: 'c', label: 'Falls by several degrees' },
+      ],
+      correct: 'c',
+    },
+    run: {
+      instruction: 'Bring the drum pressure set point down to 0.10 bar and watch TI-105.',
+      target: { drumPressureBar: 0.1 },
+      isDone: (i) => i.drumPressureBar <= 0.101,
+    },
+    metrics: [
+      { key: 'T', label: 'Drum temperature', unit: '°C', digits: 1, read: (r) => r.core.tempC },
+      { key: 'rec', label: 'PO taken overhead', unit: '%', digits: 1, read: (r) => r.poRecoveryPct },
+      { key: 'load', label: 'Vapour load', unit: '%', digits: 0, read: (r) => r.loadFrac * 100 },
+    ],
+    probeHint: 'Probe the liquid just under the surface: it sits exactly at its boiling point.',
+    explain:
+      'Nothing heats V-102. The latent heat of the extra vapour comes out of the feed itself, so the liquid cools until it is at its bubble point at the new, lower pressure. The vapour is also lighter at 0.10 bar, so the same mass takes more volume and the load on the mesh pad rises.',
+    takeaway: 'An adiabatic flash pays for its vapour with its own temperature.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ drumPressureBar: 0.1 });
+      return b.core.tempC < a.core.tempC - 5 && b.poRecoveryPct > a.poRecoveryPct && b.loadFrac > a.loadFrac;
+    },
+  },
+  {
+    id: 'v102-hot-feed',
+    title: 'Send it in hotter',
+    goal: 'Find out why one flash stage cannot do a clean split.',
+    predict: {
+      question: 'You take the feed to 80 °C and the PO flashed off doubles. What does the methanol lost overhead do?',
+      options: [
+        { id: 'a', label: 'Stays about the same: methanol boils higher than PO' },
+        { id: 'b', label: 'Rises even faster than the PO' },
+        { id: 'c', label: 'Falls, because the PO takes the extra heat' },
+      ],
+      correct: 'b',
+    },
+    run: {
+      instruction: 'Raise the feed temperature to 80 °C and compare PO and methanol on the Flash tab.',
+      target: { feedTempC: 80 },
+      isDone: (i) => i.feedTempC >= 79.5,
+    },
+    metrics: [
+      { key: 'rec', label: 'PO taken overhead', unit: '%', digits: 1, read: (r) => r.poRecoveryPct },
+      { key: 'meoh', label: 'Methanol taken overhead', unit: '%', digits: 1, read: (r) => r.meohToVapourPct },
+      { key: 'V', label: 'Vapour', unit: 'kg/h', digits: 0, read: (r) => r.vapourKgH },
+    ],
+    explain:
+      'PO is only about 1 % of the feed. The extra heat has to boil something, and there is far more methanol and water to boil than PO. The drum ends up barely warmer, so each species splits by its K value at almost the same conditions, and the bulk components take most of the new vapour.',
+    takeaway: 'One equilibrium stage trades recovery for purity; a clean split needs a column.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ feedTempC: 80 });
+      const poGain = b.poRecoveryPct / a.poRecoveryPct;
+      return poGain > 1.8 && b.meohToVapourPct / a.meohToVapourPct > poGain;
+    },
+  },
+  {
+    id: 'v102-no-mesh',
+    title: 'Pull the mesh pad',
+    goal: 'See how much work a 150 mm pad of wire does.',
+    setup: { feedTempC: 80 },
+    predict: {
+      question: 'With the feed at 80 °C, the mesh pad is taken out. The liquid carried into S-6…',
+      options: [
+        { id: 'a', label: 'Stays near zero: gravity does the job' },
+        { id: 'b', label: 'Jumps by hundreds of times' },
+        { id: 'c', label: 'Becomes most of the feed' },
+      ],
+      correct: 'b',
+    },
+    run: {
+      instruction: 'Open Internals, faults and what-ifs, and set the mesh pad to Removed.',
+      target: { demister: 'none' },
+      isDone: (i) => i.demister === 'none',
+    },
+    metrics: [
+      { key: 'co', label: 'Carry-over to S-6', unit: 'kg/h', digits: 2, read: (r) => r.carryOverKgH },
+      { key: 'load', label: 'Vapour load', unit: '%', digits: 0, read: (r) => r.loadFrac * 100 },
+      { key: 'pg', label: 'PG lost overhead', unit: 'kg/h', digits: 2, read: (r) => r.pgLossKgH },
+    ],
+    explain:
+      'The vapour still carries the same droplets off the surface and the inlet. With the pad in place it caught nearly all of them; without it only gravity works, and its allowable velocity is about a third of the pad’s, so the load jumps too. Every droplet that leaves takes propylene glycol to the PO recovery section.',
+    takeaway: 'A mesh pad turns a marginal drum into a dry one, as long as it stays clean and whole.',
+    verify: (solve) => {
+      const a = solve({ feedTempC: 80 });
+      const b = solve({ feedTempC: 80, demister: 'none' });
+      return b.carryOverKgH > 100 * a.carryOverKgH && b.carryOverKgH < 0.01 * b.feedKgH && b.loadFrac > a.loadFrac;
+    },
+  },
+  {
+    id: 'v102-vacuum-trip',
+    title: 'Trip the vacuum',
+    goal: 'See what V-102 does when nothing pulls on it.',
+    predict: {
+      question: 'VP-106 stops. PIC-105 opens PV-105 fully. The drum…',
+      options: [
+        { id: 'a', label: 'Holds 0.15 bar on the valve' },
+        { id: 'b', label: 'Rises until nothing flashes, and all the PO goes to T-101' },
+        { id: 'c', label: 'Climbs all the way to atmospheric' },
+      ],
+      correct: 'b',
+    },
+    run: {
+      instruction: 'Switch the vacuum system to Tripped and read PI-105, TI-105 and PV-105.',
+      target: { vacuumOn: false },
+      isDone: (i) => !i.vacuumOn,
+    },
+    metrics: [
+      { key: 'P', label: 'Drum pressure', unit: 'bar', digits: 3, read: (r) => r.actualPressureBar },
+      { key: 'T', label: 'Drum temperature', unit: '°C', digits: 1, read: (r) => r.core.tempC },
+      { key: 'po', label: 'PO to T-101', unit: 'kg/h', digits: 0, read: (r) => r.poToColumnKgH },
+    ],
+    explain:
+      'Vapour keeps arriving with nowhere to go, so the pressure rises. As it rises, less of the feed can boil, until at the feed’s own bubble pressure (about 0.31 bar here) nothing flashes at all and the drum stops filling with vapour. It settles there, well short of one atmosphere, as warm as its feed.',
+    takeaway: 'A flash drum floats to its feed’s bubble pressure when the vacuum is lost.',
+    verify: (solve) => {
+      const a = solve({});
+      const b = solve({ vacuumOn: false });
+      return b.vapourKgH < 1 && b.actualPressureBar < 0.5 && b.actualPressureBar > a.actualPressureBar && b.poToColumnKgH > 1.3 * a.poToColumnKgH;
     },
   },
 ];

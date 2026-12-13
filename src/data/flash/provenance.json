@@ -1,0 +1,91 @@
+{
+  "entries": [
+    {
+      "id": "rachford_rice",
+      "label": "Isothermal Flash: Rachford–Rice",
+      "category": "Phase equilibrium",
+      "citation": "Rachford, H. H., & Rice, J. D. (1952). Procedure for use of electronic digital computers in calculating flash vaporization hydrocarbon equilibrium. Journal of Petroleum Technology, 4(10), 19–20.",
+      "equation": "Σ zᵢ(Kᵢ − 1) / (1 + β(Kᵢ − 1)) = 0 ;  xᵢ = zᵢ / (1 + β(Kᵢ − 1)) ;  yᵢ = Kᵢ·xᵢ",
+      "scope": "Solved for the vapour fraction β by bisection, which cannot miss the root; the hand-calculation view shows the Newton steps from β = 0.5 for comparison."
+    },
+    {
+      "id": "modified_raoult",
+      "label": "Modified Raoult's Law with Antoine Vapour Pressures",
+      "category": "Thermodynamics",
+      "citation": "Smith, J. M., Van Ness, H. C., & Abbott, M. M. (2018). Introduction to Chemical Engineering Thermodynamics (8th ed.), McGraw-Hill, ch. 10 and 13. Antoine constants from the NIST Chemistry WebBook.",
+      "equation": "Kᵢ = γᵢ·Pᵢˢᵃᵗ(T) / P ;  log₁₀ Pˢᵃᵗ = A − B / (C + T)",
+      "scope": "Ideal vapour (fine under vacuum); constant infinite-dilution-style activity coefficients for PO (1.45) and methanol (1.28) in the water-rich liquid, the same values the plant solver uses for T-101."
+    },
+    {
+      "id": "adiabatic_flash",
+      "label": "Adiabatic Flash Energy Balance",
+      "category": "Energy balance",
+      "citation": "Seader, J. D., Henley, E. J., & Roper, D. K. (2016). Separation Process Principles (4th ed.), Wiley, §4.4. Latent heats by the Watson correlation: Watson, K. M. (1943), Ind. Eng. Chem. 35, 398.",
+      "equation": "Σ Fᵢ·c_p,ᵢ·(T_f − T) = Σ Vᵢ·λᵢ(T) ;  λ(T) = λ_b·((1 − T_r)/(1 − T_rb))^0.38",
+      "scope": "No heat added or lost: the liquid's sensible heat pays for the vapour, so the drum runs colder than the feed. Solved for T by bisection between the bubble point at drum pressure and the feed temperature."
+    },
+    {
+      "id": "souders_brown",
+      "label": "Souders–Brown Allowable Vapour Velocity",
+      "category": "Separator sizing",
+      "citation": "Souders, M., & Brown, G. G. (1934). Design of fractionating columns. Ind. Eng. Chem. 26(1), 98–103. K values: GPSA Engineering Data Book (14th ed.), Section 7; API 12J (2008).",
+      "equation": "v_max = K·√((ρ_L − ρ_V)/ρ_V) ;  K = 0.107 m/s × 0.6 (mesh pad, vacuum) ;  K = 0.035 m/s (gravity only)",
+      "scope": "Vertical drum with a horizontal mesh pad. GPSA derates K under vacuum; foaming derates it further. Load = v / v_max; design for 85 % or less."
+    },
+    {
+      "id": "mesh_pad",
+      "label": "Knitted Wire Mesh Mist Eliminators",
+      "category": "Internals",
+      "citation": "York, O. H., & Poppele, E. W. (1963). Wire mesh mist eliminators. Chem. Eng. Prog. 59(6), 45–50. Fabian, P., Cusack, R., et al. (1993). Demystifying the selection of mist eliminators. Chem. Eng. 100(11).",
+      "equation": "η ≈ 99.8 % above ~10 µm, falling at low load and collapsing above flooding (load > 1) ;  ΔP_dry = C·½ρ_V·v²",
+      "scope": "Efficiency modelled against the Souders–Brown load; a plugged pad passes the vapour through a third of its face; a torn pad lets about half the droplets bypass."
+    },
+    {
+      "id": "inlet_momentum",
+      "label": "Feed Inlet Momentum and Inlet Devices",
+      "category": "Internals",
+      "citation": "Bothamley, M. (2013). Gas/liquid separators: quantifying separation performance, parts 1–3. Oil and Gas Facilities, SPE. Shell DEP 31.22.05.11 inlet momentum guidance.",
+      "equation": "ρ_m·v_m² ≤ 1400 Pa (bare nozzle) ;  ≤ 6000 Pa (vane inlet device)",
+      "scope": "A jet above its momentum limit shatters liquid into fine droplets and short-circuits the gravity section. Two-phase mixture density from the flashed vapour and liquid volumes."
+    },
+    {
+      "id": "liquid_holdup",
+      "label": "Liquid Residence and Surge Time",
+      "category": "Separator sizing",
+      "citation": "Svrcek, W. Y., & Monnery, W. D. (1993). Design two-phase separators within the right limits. Chem. Eng. Prog. 89(10), 53–60.",
+      "equation": "τ = V_liquid / Q_L ;  V from the cylinder plus the 2:1 ellipsoidal bottom head",
+      "scope": "Five minutes of liquid between LAL and the set point gives LIC-105 time to ride out a feed or pump upset."
+    },
+    {
+      "id": "npsh_saturated",
+      "label": "NPSH from a Drum at its Boiling Point",
+      "category": "Pump suction",
+      "citation": "ANSI/HI 9.6.1-2017, Rotodynamic Pumps: Guideline for NPSH Margin. Kister, H. Z. (1990), Distillation Operation, ch. 13 on bottoms and drum-fed pumps.",
+      "equation": "NPSHa = z_static − h_friction  (P_drum = P_vapour, so pressure terms cancel)",
+      "scope": "Liquid leaves V-102 saturated, so the skirt height and the level are the only NPSH P-101 gets. Margin ratio 1.3 or more is treated as healthy."
+    },
+    {
+      "id": "control_valves",
+      "label": "Control Valve Sizing (Kv, Equal Percentage)",
+      "category": "Control",
+      "citation": "ANSI/ISA-75.01.01-2012 (IEC 60534-2-1 Mod), Flow Equations for Sizing Control Valves.",
+      "equation": "Kv = Q·√(ρ/ρ_w / ΔP) ;  opening = 1 + ln(Kv/Kv_max) / ln(R), R = 50",
+      "scope": "PV-105 on the vapour line to the vacuum header at 0.085 bar, LV-105 on the P-101 discharge with 1.6 bar across it. Valve openings are reported for the steady state."
+    },
+    {
+      "id": "foaming",
+      "label": "Foaming in Gas–Liquid Separators",
+      "category": "Operations",
+      "citation": "Arnold, K., & Stewart, M. (2008). Surface Production Operations, Vol. 1 (3rd ed.), Gulf, ch. 4. Kister, H. Z. (1990), Distillation Operation, ch. 15.",
+      "equation": "K_foam = K·(1 − 0.5·f) ;  froth height ∝ f·√v",
+      "scope": "Foam is a tendency of the liquid, not computed from first principles: the slider sets it. Antifoam injection is the usual cure."
+    }
+  ],
+  "modelBoundaries": [
+    "One equilibrium stage at steady state: no dynamics, no kinetics, no heat loss to the shell.",
+    "Four species (PO, methanol, water, propylene glycol) with constant activity coefficients; non-condensables and air in-leakage are not modelled.",
+    "Entrainment, froth height and mesh efficiency are engineering correlations tuned to published ranges, not CFD.",
+    "LIC-105 and PIC-105 are assumed to hold their set points perfectly unless the vacuum is lost.",
+    "The vacuum system (E-106, VP-106) is shown but its capacity is represented only by PV-105 saturating."
+  ]
+}

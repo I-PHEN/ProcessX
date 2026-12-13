@@ -540,7 +540,7 @@ const StorageTank = memo(function StorageTank({
 // P-104: end-suction send-out pump on a baseplate
 // ---------------------------------------------------------------------------------------------
 
-interface PumpGeos {
+export interface PumpGeos {
   concrete: THREE.BufferGeometry;
   base: THREE.BufferGeometry;
   casing: THREE.BufferGeometry;
@@ -551,7 +551,8 @@ interface PumpGeos {
 
 let _pumpGeos: PumpGeos | null = null;
 
-function getPumpGeos(): PumpGeos {
+/** End-suction pump on a baseplate, suction flange at x = -0.229, discharge flange on top. */
+export function getEndSuctionPumpGeos(): PumpGeos {
   if (_pumpGeos) return _pumpGeos;
   const a = P104_AXIS_Y;
   const alongX: [number, number, number] = [0, 0, Math.PI / 2];
@@ -597,7 +598,7 @@ const SendOutPump = memo(function SendOutPump({
   dark: boolean;
   onHover?: (label: string | null) => void;
 }) {
-  const g = getPumpGeos();
+  const g = getEndSuctionPumpGeos();
   const kit = getPipingMaterials(dark);
   return (
     // Shaft along +Z: the suction faces the tank, the motor away from it.

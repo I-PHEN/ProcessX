@@ -11,6 +11,7 @@ import {
 import { composeGibbsSystemPrompt } from '@/lib/gibbs/learner';
 import { retrievePlantContext, retrievePlantTopics } from './rag';
 import {
+  BASELINE_V102_INPUT,
   type PlantAutopsyCasesCatalog,
   type PlantFocusId,
   type PlantInput,
@@ -164,6 +165,15 @@ function summarizeSolvedPlant(solved: PlantResult) {
         T_C: Number(solved.streams.s3.tempC.toFixed(1)),
         q: Number(solved.streams.s3.q.toFixed(3)),
         vaporPct: Number((solved.streams.s3.vaporFrac * 100).toFixed(1)),
+      },
+      s6: {
+        massKgH: Number(solved.streams.s6.massFlowKgH.toFixed(0)),
+        poKgH: Number((solved.streams.s6.speciesKmolH.po * 58.08).toFixed(1)),
+      },
+      s7: {
+        T_C: Number(solved.streams.s7.tempC.toFixed(1)),
+        q: Number(solved.streams.s7.q.toFixed(3)),
+        poKgH: Number((solved.streams.s7.speciesKmolH.po * 58.08).toFixed(1)),
         T_bub_C: Number(solved.t101.bubblePointFeedC.toFixed(1)),
       },
       s4: {
@@ -183,6 +193,20 @@ function summarizeSolvedPlant(solved: PlantResult) {
       P_bar: Number(solved.r100.safety.vesselPressureBar.toFixed(2)),
       qJacketKW: Number(solved.r100.qJacketKW.toFixed(0)),
     },
+    v102: solved.v102
+      ? {
+          inService: true,
+          P_bar: Number(solved.v102.actualPressureBar.toFixed(3)),
+          T_C: Number(solved.v102.core.tempC.toFixed(1)),
+          vacuumOn: solved.v102.inputs.vacuumOn,
+          poRecoveryPct: Number(solved.v102.poRecoveryPct.toFixed(1)),
+          poToT101KgH: Number(solved.v102.poToColumnKgH.toFixed(0)),
+          loadPct: Math.round(solved.v102.loadFrac * 100),
+          carryOverKgH: Number(solved.v102.carryOverKgH.toFixed(2)),
+          levelPct: Math.round(solved.v102.levelPct),
+          p101NpshMargin: Number(solved.v102.npshMarginRatio.toFixed(2)),
+        }
+      : { inService: false },
     e100: {
       dutyKW: Number(solved.e100.dutyKW.toFixed(0)),
       uOverall: Number(solved.e100.uOverallWm2K.toFixed(0)),
@@ -218,7 +242,7 @@ export function buildPlantGibbsSystemPrompt(
   });
 
   const sections: string[] = [
-    `You are **Gibbs**, ProcessX's voice-first plant engineering copilot for the **Connected Propylene Glycol Plant** (S-1 Fresh Feed -> R-100 Exothermic CSTR -> S-2 -> E-100 Cooler -> S-3 -> T-101 Vacuum Product Recovery Column -> S-4 Distillate & S-5 PG Bottoms).
+    `You are **Gibbs**, ProcessX's voice-first plant engineering copilot for the **Connected Propylene Glycol Plant** (S-1 Fresh Feed -> R-100 Exothermic CSTR -> S-2 -> E-100 Cooler -> S-3 -> V-102 Vacuum Flash Drum (S-6 PO-rich vapour to recovery) -> S-7 -> T-101 Vacuum Product Recovery Column -> S-4 Distillate & S-5 PG Bottoms). V-102 strips unreacted PO before T-101 and soaks up any vapour E-100 lets through; it can be bypassed, in which case S-3 goes straight to T-101.
 
 ## NON-NEGOTIABLE RULES
 1. NEVER calculate or invent numbers. Read every value strictly from Live Plant Telemetry or tool outputs.
@@ -278,7 +302,7 @@ const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'update_plant_controls',
     description:
-      'Adjust R-100, E-100, or T-101 plant operating parameters simultaneously in the connected train.',
+      'Adjust R-100, E-100, V-102 or T-101 plant operating parameters simultaneously in the connected train.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -294,6 +318,10 @@ const PLANT_FUNCTION_DECLARATIONS = [
         e100FoulingFactor: { type: 'NUMBER' },
         e100PluggedTubePct: { type: 'NUMBER' },
         e100FlowArrangement: { type: 'STRING', description: 'counter-current or co-current' },
+        v102InService: { type: 'BOOLEAN', description: 'V-102 in service (false bypasses it)' },
+        v102DrumPressureBar: { type: 'NUMBER', description: 'PIC-105 set point, 0.1 to 1.0 bar abs' },
+        v102VacuumOn: { type: 'BOOLEAN' },
+        v102LevelSetPct: { type: 'NUMBER', description: 'LIC-105 set point, 10 to 95 %' },
         t101BoilupKmolH: { type: 'NUMBER' },
         t101TopPressureBar: { type: 'NUMBER' },
         t101ColumnDiameterM: { type: 'NUMBER' },
@@ -454,6 +482,19 @@ function executePlantToolCall(
     }
     if (args.e100FlowArrangement === 'counter-current' || args.e100FlowArrangement === 'co-current') {
       next.e100.flowArrangement = args.e100FlowArrangement;
+    }
+    if (
+      typeof args.v102InService === 'boolean' ||
+      typeof args.v102DrumPressureBar === 'number' ||
+      typeof args.v102VacuumOn === 'boolean' ||
+      typeof args.v102LevelSetPct === 'number'
+    ) {
+      const v = { ...(next.v102 ?? BASELINE_V102_INPUT) };
+      if (typeof args.v102InService === 'boolean') v.inService = args.v102InService;
+      if (typeof args.v102DrumPressureBar === 'number') v.drumPressureBar = Number(clamp(args.v102DrumPressureBar, 0.1, 1.0).toFixed(3));
+      if (typeof args.v102VacuumOn === 'boolean') v.vacuumOn = args.v102VacuumOn;
+      if (typeof args.v102LevelSetPct === 'number') v.levelSetPct = Math.round(clamp(args.v102LevelSetPct, 10, 95));
+      next.v102 = v;
     }
     if (typeof args.t101BoilupKmolH === 'number') {
       next.t101.boilupKmolH = clamp(args.t101BoilupKmolH, 140, 520);

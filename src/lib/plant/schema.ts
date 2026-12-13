@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FlashResult } from '@/lib/flash/schema';
 import {
   BASELINE_CSTR_INPUT,
   type CstrInput,
@@ -47,10 +48,35 @@ export const PlantColumnInputSchema = z
 
 export type PlantColumnInput = z.infer<typeof PlantColumnInputSchema>;
 
+/** V-102 vacuum flash drum on S-3. Diameter and internals geometry are fixed in the plant. */
+export const PlantFlashInputSchema = z.object({
+  inService: z.boolean(),
+  drumPressureBar: z.number().min(0.1).max(1.0),
+  vacuumOn: z.boolean(),
+  levelSetPct: z.number().min(10).max(95),
+  demister: z.enum(['mesh', 'plugged', 'damaged', 'none']),
+  inletDevice: z.enum(['vane', 'none']),
+  foamingPct: z.number().min(0).max(100),
+});
+
+export type PlantFlashInput = z.infer<typeof PlantFlashInputSchema>;
+
+export const BASELINE_V102_INPUT: PlantFlashInput = {
+  inService: true,
+  drumPressureBar: 0.15,
+  vacuumOn: true,
+  levelSetPct: 50,
+  demister: 'mesh',
+  inletDevice: 'vane',
+  foamingPct: 0,
+};
+
 export const PlantInputSchema = z.object({
   r100: CstrInputSchema,
   e100: PlantExchangerInputSchema,
   t101: PlantColumnInputSchema,
+  /** Optional so older saved inputs still parse; missing means V-102 at its design point. */
+  v102: PlantFlashInputSchema.optional(),
 });
 
 export type PlantInput = z.infer<typeof PlantInputSchema>;
@@ -95,6 +121,7 @@ export const BASELINE_PLANT_INPUT: PlantInput = {
     topPressureBar: 0.32,
     columnDiameterM: 1.45,
   },
+  v102: { ...BASELINE_V102_INPUT },
 };
 
 export interface PlantSpeciesMolar {
@@ -105,7 +132,7 @@ export interface PlantSpeciesMolar {
 }
 
 export interface PlantStream {
-  id: 'S-1' | 'S-2' | 'S-3' | 'S-4' | 'S-5' | 'S-VENT';
+  id: 'S-1' | 'S-2' | 'S-3' | 'S-4' | 'S-5' | 'S-6' | 'S-7' | 'S-VENT';
   label: string;
   phase: 'liquid' | 'two-phase' | 'vapor';
   tempC: number;
@@ -206,7 +233,12 @@ export type PlantWarningCode =
   | 'T101_JET_FLOODING'
   | 'T101_DOWNCOMER_FLOOD'
   | 'T101_WEEPING'
-  | 'PG_PURITY_DROP';
+  | 'PG_PURITY_DROP'
+  | 'V102_VACUUM_LOST'
+  | 'V102_PO_SLIP'
+  | 'V102_CARRY_OVER'
+  | 'V102_VAPOUR_OVERLOAD'
+  | 'V102_NPSH_LOW';
 
 export interface PlantResult {
   inputs: PlantInput;
@@ -216,14 +248,21 @@ export interface PlantResult {
     s3: PlantStream;
     s4: PlantStream;
     s5: PlantStream;
+    /** V-102 overhead: flashed PO/MeOH vapour (and any carried-over liquid) to the vacuum condenser. */
+    s6: PlantStream;
+    /** V-102 liquid pumped by P-101 to T-101. Equals S-3 when V-102 is bypassed. */
+    s7: PlantStream;
     sVent: PlantStream;
   };
   r100: CstrResult;
   e100: PlantExchangerResult;
+  /** V-102 solved on S-3; null when it is bypassed. */
+  v102: FlashResult | null;
   t101: PlantColumnResult;
   unitStatus: {
     r100: PlantUnitStatus;
     e100: PlantUnitStatus;
+    v102: PlantUnitStatus;
     t101: PlantUnitStatus;
   };
   overallStatus: PlantUnitStatus;

@@ -5,6 +5,14 @@
  * (scripts/validate-piping.ts) holds that, along with clearances between lines.
  */
 
+import {
+  INLET_FLANGE_X as V102_INLET_FLANGE_X,
+  INLET_Y as V102_INLET_Y,
+  LIQUID_FLANGE_Y as V102_LIQUID_FLANGE_Y,
+  P101_AXIS_Y as V102_P101_AXIS_Y,
+  s6Spec,
+  V102_PLANT_ORIGIN,
+} from '@/lib/flash/layout';
 import { lineDistanceAt, type PipeLineSpec, type PipeRackSpec, type V3 } from '@/lib/three/pipingKit';
 
 /** Cooling-water routes for R-100 in its own coordinates (matches CstrUtilityRoutes). */
@@ -45,13 +53,37 @@ export const S2_POINTS: ReadonlyArray<[number, number, number]> = [
   [-1.42, 1.145 + E100_LIFT, 0.0],
 ];
 
-/** S-3 from E-100's N-2 along grade sleepers, through the FV-300 station, to P-101's suction. */
+/**
+ * S-3 from E-100's N-2 along a grade sleeper through TI-300 and the FV-300 station (2½"), then
+ * through a 3" × 2½" reducing flange pair up the riser into V-102's feed nozzle N1. The let-down
+ * valve sits at grade where it can be reached; the static head of the riser keeps the liquid
+ * from flashing until it nears the drum.
+ */
 export const S3_POINTS: ReadonlyArray<[number, number, number]> = [
   [0.42, 0.175 + E100_LIFT, 0.0],
   [0.42, 0.22, 0.0],
-  [0.42, 0.22, 0.56],
-  [2.3, 0.22, 0.56],
-  [2.3, 0.22, 0.06],
+  [0.42, 0.22, 1.62],
+];
+export const S3_RISER_R = 0.0445;
+export const S3_RISER_POINTS: ReadonlyArray<[number, number, number]> = [
+  [0.42, 0.22, 1.62],
+  [0.42, 0.22, V102_PLANT_ORIGIN[2]],
+  [0.42, V102_INLET_Y, V102_PLANT_ORIGIN[2]],
+  [V102_PLANT_ORIGIN[0] + V102_INLET_FLANGE_X, V102_INLET_Y, V102_PLANT_ORIGIN[2]],
+];
+
+/**
+ * S-7 from V-102's bottom nozzle N3 down through the skirt opening and along grade to P-101's
+ * suction at T-101's feed skid. It falls all the way: a pump suction on boiling liquid must not
+ * have a high point where vapour can collect.
+ */
+export const S7_R = 0.0445;
+export const S7_POINTS: ReadonlyArray<[number, number, number]> = [
+  [V102_PLANT_ORIGIN[0], V102_LIQUID_FLANGE_Y, V102_PLANT_ORIGIN[2]],
+  [V102_PLANT_ORIGIN[0], V102_P101_AXIS_Y, V102_PLANT_ORIGIN[2]],
+  [2.4, V102_P101_AXIS_Y, V102_PLANT_ORIGIN[2]],
+  [2.4, V102_P101_AXIS_Y, 0.06],
+  [2.4, 0.22, 0.06],
   [2.58, 0.22, 0.06],
 ];
 
@@ -105,16 +137,40 @@ export const S3_BASE: PipeLineSpec = {
   radius: 0.034,
   service: 'flammable',
   label: 'S-3  2½"-P-1003',
-  markers: [0.62],
+  labelSide: [1, 0, 0],
+  markers: [0.42],
+  supports: [{ at: [0.42, 0.22, 0.45], baseY: 0.15, kind: 'sleeper' }],
+};
+export const S3_TI300_AT: [number, number, number] = [0.42, 0.345, 0.3];
+export const S3_BLOCK_A = lineDistanceAt(S3_POINTS, 0.034, [0.42, 0.22, 0.64]);
+export const S3_CV = lineDistanceAt(S3_POINTS, 0.034, [0.42, 0.22, 1.0]);
+export const S3_BLOCK_B = lineDistanceAt(S3_POINTS, 0.034, [0.42, 0.22, 1.36]);
+
+export const S3_RISER_SPEC: PipeLineSpec = {
+  points: S3_RISER_POINTS,
+  radius: S3_RISER_R,
+  service: 'flammable',
+  label: 'S-3  3"-P-1003',
+  labelSide: [1, 0, 0],
+  markers: [2.2],
+  supports: [{ at: [0.42, 0.22, 1.86], baseY: 0.15, kind: 'sleeper' }],
+};
+
+export const S7_SPEC: PipeLineSpec = {
+  points: S7_POINTS,
+  radius: S7_R,
+  service: 'flammable',
+  label: 'S-7  3"-P-1007',
+  labelSide: [0, 1, 0],
+  markers: [2.1],
   supports: [
-    { at: [0.42, 0.22, 0.32], baseY: 0.15, kind: 'sleeper' },
-    { at: [2.1, 0.22, 0.56], baseY: 0.15, kind: 'sleeper' },
-    { at: [2.3, 0.22, 0.3], baseY: 0.15, kind: 'sleeper' },
+    { at: [2.4, V102_P101_AXIS_Y, 1.5], baseY: 0, kind: 'post' },
+    { at: [2.4, V102_P101_AXIS_Y, 0.7], baseY: 0, kind: 'post' },
   ],
 };
-export const S3_BLOCK_A = lineDistanceAt(S3_POINTS, 0.034, [0.86, 0.22, 0.56]);
-export const S3_CV = lineDistanceAt(S3_POINTS, 0.034, [1.3, 0.22, 0.56]);
-export const S3_BLOCK_B = lineDistanceAt(S3_POINTS, 0.034, [1.74, 0.22, 0.56]);
+
+/** S-6 vapour off V-102, in plant coordinates (the drum model draws it). */
+export const S6_PLANT_SPEC: PipeLineSpec = s6Spec(V102_PLANT_ORIGIN);
 
 export const CWS_HEADER: PipeLineSpec = {
   points: [

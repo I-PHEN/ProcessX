@@ -8,7 +8,9 @@ import { solveDistillation } from '../src/lib/distillation/solver';
 import { BASELINE_INPUT } from '../src/lib/distillation/schema';
 import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
 import { BASELINE_HX_INPUT } from '../src/lib/heatExchanger/schema';
-import { CSTR_MISSIONS, DISTILLATION_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../src/lib/missions/catalog';
+import { BASELINE_FLASH_INPUT } from '../src/lib/flash/schema';
+import { solveFlash } from '../src/lib/flash/solver';
+import { CSTR_MISSIONS, DISTILLATION_MISSIONS, FLASH_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../src/lib/missions/catalog';
 import { solvePump } from '../src/lib/pump/solver';
 import { BASELINE_PUMP_INPUT } from '../src/lib/pump/schema';
 
@@ -29,6 +31,9 @@ for (const m of CSTR_MISSIONS) {
 }
 for (const m of PUMP_MISSIONS) {
   check(m.id, m.verify((p) => solvePump({ ...BASELINE_PUMP_INPUT, ...m.setup, ...p })));
+}
+for (const m of FLASH_MISSIONS) {
+  check(m.id, m.verify((p) => solveFlash({ ...BASELINE_FLASH_INPUT, ...m.setup, ...p })));
 }
 
 if (failures > 0) {

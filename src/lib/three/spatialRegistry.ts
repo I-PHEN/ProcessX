@@ -41,11 +41,21 @@ export type PumpSubsystem =
   | 'instrumentation'
   | 'supports';
 
+export type FlashSubsystem =
+  | 'vessel'
+  | 'internals'
+  | 'feed'
+  | 'vapour'
+  | 'liquid'
+  | 'instrumentation'
+  | 'supports';
+
 export type EquipmentSubsystem =
   | DistillationSubsystem
   | HeatExchangerSubsystem
   | CstrSubsystem
-  | PumpSubsystem;
+  | PumpSubsystem
+  | FlashSubsystem;
 
 export interface SpatialTarget {
   id: string;

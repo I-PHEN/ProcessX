@@ -3,6 +3,7 @@ import { CstrGibbsRequestSchema, streamCstrGibbsTurn } from '@/lib/cstr/gibbs';
 import { GibbsRequestSchema, streamGibbsTurn } from '@/lib/distillation/gibbs';
 import type { GibbsExtras } from '@/lib/gibbs/engine';
 import { LearnerProfileSchema } from '@/lib/gibbs/learner';
+import { FlashGibbsRequestSchema, streamFlashGibbsTurn } from '@/lib/flash/gibbs';
 import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gibbs';
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
 import { PumpGibbsRequestSchema, streamPumpGibbsTurn } from '@/lib/pump/gibbs';
@@ -37,6 +38,12 @@ const HANDLERS: Record<string, UnitHandler> = {
     opening: 'Reading P-100…',
     schema: PumpGibbsRequestSchema,
     run: streamPumpGibbsTurn as UnitHandler['run'],
+  },
+  'flash-drum': {
+    label: 'V-102',
+    opening: 'Reading V-102…',
+    schema: FlashGibbsRequestSchema,
+    run: streamFlashGibbsTurn as UnitHandler['run'],
   },
   cstr: {
     label: 'R-100',

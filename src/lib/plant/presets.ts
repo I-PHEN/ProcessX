@@ -31,6 +31,13 @@ export function getPlantPresets(): CameraPreset[] {
       fov: 36,
     },
     {
+      id: 'v102',
+      label: 'V-102 Flash Drum',
+      position: [6.6, 4.8, 9.2],
+      target: [1.75, 2.9, 2.1],
+      fov: 40,
+    },
+    {
       id: 't100',
       label: 'T-100 Feed Tank',
       position: [0.7, 3.3, 8.9],

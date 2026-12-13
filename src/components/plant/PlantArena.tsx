@@ -179,10 +179,11 @@ export function PlantArena() {
     return () => window.clearInterval(id);
   }, [tankRunner]);
   const openTank: TankId | null = activePresetId === 't100' || activePresetId === 't102' ? activePresetId : null;
+  const openV102 = activePresetId === 'v102';
 
   const plant3dState = useMemo(
-    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, productCooler: tankRunner, openTank }),
-    [result, focusedUnit, tankRunner, openTank],
+    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, productCooler: tankRunner, openTank, openV102 }),
+    [result, focusedUnit, tankRunner, openTank, openV102],
   );
 
   // Gibbs sees the tanks rounded, so this page re-renders only when a reading moves by a whole unit.
@@ -243,6 +244,7 @@ export function PlantArena() {
     const onOpenLab = (e: Event) => {
       const slug = (e as CustomEvent<OpenLabDetail>).detail?.slug;
       if (slug === 'pump') router.push('/lab/pump');
+      else if (slug === 'flash-drum') router.push('/lab/flash-drum');
     };
     window.addEventListener(OPEN_LAB_EVENT, onOpenLab);
     return () => window.removeEventListener(OPEN_LAB_EVENT, onOpenLab);
@@ -271,7 +273,7 @@ export function PlantArena() {
         if (presetId !== 'overview') {
           setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
         }
-      } else if (presetId === 't100' || presetId === 't102') {
+      } else if (presetId === 't100' || presetId === 't102' || presetId === 'v102') {
         // A tank view opens the tank; the process units rest in silhouette.
         setFocusedUnit('overview');
         setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
@@ -480,6 +482,7 @@ export function PlantArena() {
           onFocusRack={() => handleSelectPreset('rack')}
           tankRunner={tankRunner}
           onViewTank={handleViewTank}
+          onViewV102={() => handleSelectPreset('v102')}
           belowPfdSlot={
             <div className="pointer-events-none hidden flex-wrap items-center gap-1.5 md:flex" data-tour="plant-views">
               <div
@@ -613,6 +616,7 @@ export function PlantArena() {
           onAskGibbs={handleAskGibbs}
           tankRunner={tankRunner}
           onViewTank={handleViewTank}
+          onViewV102={() => handleSelectPreset('v102')}
         />
 
         <ArenaBottomDock

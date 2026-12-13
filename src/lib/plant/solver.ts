@@ -12,9 +12,15 @@ import {
 } from '@/lib/heatExchanger/schema';
 import type { Distill3dState, HeatExchanger3dState, PlantBay3dState } from '@/lib/three/types';
 import { pumpStateForPlantFeed } from '@/lib/pump/knowledge';
+import { BASELINE_FLASH_INPUT, type FlashResult } from '@/lib/flash/schema';
+import { solveFlashForFeed } from '@/lib/flash/solver';
+import { bypassedFlash3dState, resultToFlash3dState } from '@/lib/flash/state3d';
+import { FLASH_SPECIES, latentKJkmol, SPECIES_DATA } from '@/lib/flash/thermo';
 import {
+  BASELINE_V102_INPUT,
   PLANT_MW,
   PLANT_SPEC,
+  type PlantFlashInput,
   type PlantColumnResult,
   type PlantExchangerResult,
   type PlantFocusId,
@@ -72,7 +78,33 @@ function inputCacheKey(inp: PlantInput): string {
     t101.feedStage,
     roundKey(t101.topPressureBar, 4),
     roundKey(t101.columnDiameterM, 4),
+    v102Key(inp.v102 ?? BASELINE_V102_INPUT),
   ].join('|');
+}
+
+function v102Key(v: PlantFlashInput): string {
+  return [
+    v.inService ? 1 : 0,
+    roundKey(v.drumPressureBar, 4),
+    v.vacuumOn ? 1 : 0,
+    roundKey(v.levelSetPct, 2),
+    v.demister,
+    v.inletDevice,
+    roundKey(v.foamingPct, 2),
+  ].join(',');
+}
+
+/** V-102 vessel diameter in the plant (m). */
+export const PLANT_V102_DIAMETER_M = 1.2;
+/** P-101 discharge pressure at the T-101 feed control valve (bar abs). */
+const P101_DISCHARGE_BAR = 2.0;
+
+function speciesEnthalpyKW(n: PlantSpeciesMolar, tempC: number, vapour: boolean): number {
+  let kj = 0;
+  for (const sp of FLASH_SPECIES) {
+    kj += n[sp] * (SPECIES_DATA[sp].cpLKJkmolK * (tempC - 20) + (vapour ? latentKJkmol(sp, tempC) : 0));
+  }
+  return kj / 3600;
 }
 
 function makeSpeciesStream(args: {
@@ -1099,12 +1131,92 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     enthalpyKW: hS3KW,
   });
 
-  // ---- Unit 3: Coupled T-101 Recovery Column -> S-4 + S-5 ----
-  const { s3, s4, s5, col: t101Res } = solveCoupledColumn(input, s3Pre, r100Res.conversion);
+  // ---- Unit 3: V-102 vacuum flash drum on S-3 -> S-6 vapour + S-7 liquid ----
+  const v102In = input.v102 ?? BASELINE_V102_INPUT;
+  let v102Res: FlashResult | null = null;
+  let columnFeedRaw = s3Pre;
+  let s6Sp: PlantSpeciesMolar = { po: 0, meoh: 0, h2o: 0, pg: 0 };
+  let s6TempC = s3Pre.tempC;
+  let s6PressureBar = v102In.drumPressureBar;
+  let s6EnthalpyKW = 0;
+  let s6VaporFrac = 1;
+  if (v102In.inService) {
+    v102Res = solveFlashForFeed(
+      {
+        ...BASELINE_FLASH_INPUT,
+        drumPressureBar: v102In.drumPressureBar,
+        vacuumOn: v102In.vacuumOn,
+        levelSetPct: v102In.levelSetPct,
+        demister: v102In.demister,
+        inletDevice: v102In.inletDevice,
+        foamingPct: v102In.foamingPct,
+        drumDiameterM: PLANT_V102_DIAMETER_M,
+        feedTempC: s3Pre.tempC,
+      },
+      s3Pre.speciesKmolH,
+    );
+    const core = v102Res.core;
+    // Droplets that carry over leave with the vapour at the drum liquid's composition
+    const coFrac = v102Res.liquidKgH > 1e-9 ? Math.min(0.5, v102Res.carryOverKgH / v102Res.liquidKgH) : 0;
+    const carried: PlantSpeciesMolar = {
+      po: core.liquid.po * coFrac,
+      meoh: core.liquid.meoh * coFrac,
+      h2o: core.liquid.h2o * coFrac,
+      pg: core.liquid.pg * coFrac,
+    };
+    s6Sp = {
+      po: core.vapour.po + carried.po,
+      meoh: core.vapour.meoh + carried.meoh,
+      h2o: core.vapour.h2o + carried.h2o,
+      pg: core.vapour.pg + carried.pg,
+    };
+    const s7Sp: PlantSpeciesMolar = {
+      po: Math.max(0, s3Pre.speciesKmolH.po - s6Sp.po),
+      meoh: Math.max(0, s3Pre.speciesKmolH.meoh - s6Sp.meoh),
+      h2o: Math.max(0, s3Pre.speciesKmolH.h2o - s6Sp.h2o),
+      pg: Math.max(0, s3Pre.speciesKmolH.pg - s6Sp.pg),
+    };
+    s6TempC = core.tempC;
+    s6PressureBar = v102Res.actualPressureBar;
+    s6EnthalpyKW = speciesEnthalpyKW(core.vapour, core.tempC, true) + speciesEnthalpyKW(carried, core.tempC, false);
+    const s6Total = s6Sp.po + s6Sp.meoh + s6Sp.h2o + s6Sp.pg;
+    s6VaporFrac = s6Total > 1e-12 ? v102Res.vapourKmolH / s6Total : 1;
+    // Adiabatic drum: whatever enthalpy the vapour takes, the liquid loses (exact First Law closure)
+    columnFeedRaw = makeSpeciesStream({
+      id: 'S-7',
+      label: 'S-7 · V-102 Liquid to T-101 (P-101)',
+      phase: 'liquid',
+      tempC: core.tempC,
+      pressureBar: P101_DISCHARGE_BAR,
+      speciesKmolH: s7Sp,
+      q: 1.0,
+      vaporFrac: 0,
+      enthalpyKW: hS3KW - s6EnthalpyKW,
+    });
+  }
+
+  const s6 = makeSpeciesStream({
+    id: 'S-6',
+    label: 'S-6 · V-102 Flash Vapour to Vacuum Condenser',
+    phase: s6VaporFrac < 0.999 ? 'two-phase' : 'vapor',
+    tempC: s6TempC,
+    pressureBar: s6PressureBar,
+    speciesKmolH: s6Sp,
+    q: 0,
+    vaporFrac: s6VaporFrac,
+    enthalpyKW: s6EnthalpyKW,
+  });
+
+  // ---- Unit 4: Coupled T-101 Recovery Column -> S-4 + S-5 ----
+  const { s3: columnFeed, s4, s5, col: t101Res } = solveCoupledColumn(input, columnFeedRaw, r100Res.conversion);
+  const s3: PlantStream = v102In.inService ? s3Pre : columnFeed;
+  const s7: PlantStream = v102In.inService
+    ? columnFeed
+    : { ...columnFeed, id: 'S-7', label: 'S-7 · T-101 Feed (V-102 bypassed)' };
 
   // ---- Plant-wide conservation residuals ----
   const massInKgH = s1.massFlowKgH;
-  const massOutKgH = s4.massFlowKgH + s5.massFlowKgH + sVent.massFlowKgH;
+  const massOutKgH = s4.massFlowKgH + s5.massFlowKgH + s6.massFlowKgH + sVent.massFlowKgH;
   const massBalanceErrRel = Math.abs(massInKgH - massOutKgH) / Math.max(1, massInKgH);
 
   const qPlantIn =
@@ -1115,6 +1227,7 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     t101Res.qcKW +
     s4.enthalpyKW +
     s5.enthalpyKW +
+    s6.enthalpyKW +
     sVent.enthalpyKW;
   const energyBalanceErrRel =
     Math.abs(qPlantIn - qPlantOut) / Math.max(1, Math.abs(qPlantIn));
@@ -1163,12 +1276,19 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     t101Status = 'warning';
   }
 
+  let v102Status: PlantUnitStatus = 'in_spec';
+  if (v102Res) {
+    if (v102Res.warnings.some((w) => w.severity === 'critical')) v102Status = 'alarm';
+    else if (v102Res.warnings.some((w) => w.severity === 'warning')) v102Status = 'warning';
+  }
+
   let overallStatus: PlantUnitStatus = 'in_spec';
-  if (r100Status === 'alarm' || e100Status === 'alarm' || t101Status === 'alarm') {
+  if (r100Status === 'alarm' || e100Status === 'alarm' || v102Status === 'alarm' || t101Status === 'alarm') {
     overallStatus = 'alarm';
   } else if (
     r100Status === 'warning' ||
     e100Status === 'warning' ||
+    v102Status === 'warning' ||
     t101Status === 'warning'
   ) {
     overallStatus = 'warning';
@@ -1211,6 +1331,30 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
   } else if (t101Res.hydraulicRegime === 'weeping') {
     warnings.push('T101_WEEPING');
   }
+  if (v102Res) {
+    const codes = new Set(v102Res.warnings.map((w) => w.code));
+    if (codes.has('VACUUM_LOST')) {
+      warnings.push('V102_VACUUM_LOST');
+      cascadeChain.push(
+        `V-102 vacuum lost → drum floats to ${v102Res.actualPressureBar.toFixed(2)} bar and stops flashing → ${v102Res.poToColumnKgH.toFixed(0)} kg/h PO goes on to T-101 (${t101Res.poSlipOverheadKgH.toFixed(0)} kg/h in its overhead)`,
+      );
+    } else if (codes.has('PO_SLIP')) {
+      warnings.push('V102_PO_SLIP');
+    }
+    if (codes.has('CARRY_OVER') || codes.has('FROTH_HIGH')) {
+      warnings.push('V102_CARRY_OVER');
+      cascadeChain.push(
+        `V-102 carry-over: ${v102Res.carryOverKgH.toFixed(1)} kg/h of liquid leaves in S-6 with ${v102Res.pgLossKgH.toFixed(1)} kg/h of PG product`,
+      );
+    }
+    if (codes.has('VAPOUR_OVERLOAD') && v102Res.loadFrac > 1) warnings.push('V102_VAPOUR_OVERLOAD');
+    if (codes.has('NPSH_LOW')) {
+      warnings.push('V102_NPSH_LOW');
+      cascadeChain.push(
+        `V-102 liquid is at its boiling point → P-101 has only ${v102Res.npshaM.toFixed(2)} m NPSHa against ${v102Res.npshrM.toFixed(2)} m required`,
+      );
+    }
+  }
   if (t101Res.xB > PLANT_SPEC.t101MaxXb || t101Res.xD < PLANT_SPEC.t101MinXd) {
     warnings.push('PG_PURITY_DROP');
   }
@@ -1220,11 +1364,12 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
 
   const res: PlantResult = {
     inputs: input,
-    streams: { s1, s2, s3, s4, s5, sVent },
+    streams: { s1, s2, s3, s4, s5, s6, s7, sVent },
     r100: r100Res,
     e100: e100Res,
+    v102: v102Res,
     t101: t101Res,
-    unitStatus: { r100: r100Status, e100: e100Status, t101: t101Status },
+    unitStatus: { r100: r100Status, e100: e100Status, v102: v102Status, t101: t101Status },
     overallStatus,
     warnings,
     cascadeChain,
@@ -1296,7 +1441,7 @@ export function resultToPlant3dStates(
     stageX: col.stageProfiles.map((s) => s.xLight),
     stageY: col.stageProfiles.map((s) => s.yLight),
     stageTempC: col.stageProfiles.map((s) => s.tempC),
-    heaterTC: res.streams.s3.tempC,
+    heaterTC: res.streams.s7.tempC,
     feedBenzene: col.zFeedLight,
     topPressureBar: col.topPressureBar,
     columnDeltaPBar: col.columnDeltaPBar,
@@ -1323,5 +1468,7 @@ export function resultToPlant3dStates(
     r100Status: res.unitStatus.r100,
     e100Status: res.unitStatus.e100,
     t101Status: res.unitStatus.t101,
+    flashState: res.v102 ? resultToFlash3dState(res.v102, true) : bypassedFlash3dState(),
+    v102Status: res.unitStatus.v102,
   };
 }
