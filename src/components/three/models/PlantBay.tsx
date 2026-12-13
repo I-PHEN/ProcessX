@@ -18,6 +18,7 @@ import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OPEN_LAB_EVENT } from '@/lib/arena/events';
+import { V102_PLANT_ORIGIN } from '@/lib/flash/layout';
 import { approach } from '@/lib/three/motion';
 import { createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
@@ -40,6 +41,10 @@ import {
   S3_BLOCK_B,
   S3_CV,
   S3_POINTS,
+  S3_RISER_POINTS,
+  S3_RISER_SPEC,
+  S3_TI300_AT,
+  S7_SPEC,
   e100CwrSpec,
 } from '@/lib/plant/piping';
 import {
@@ -53,6 +58,7 @@ import type { StageProbeHit } from '@/lib/three/probe';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { CentrifugalPumpModel } from './CentrifugalPump';
 import { CstrReactorModel } from './CstrReactor';
+import { FlashDrumModel } from './FlashDrum';
 import { ControlValve, PipeLine, PipeRack, controlValveLength, gateValveLength } from './Piping';
 import { DistillationColumnModel } from './DistillationColumn';
 import { TankFarm } from './TankFarm';
@@ -280,7 +286,7 @@ export const PlantBayModel = memo(function PlantBayModel({
   useSafeDispose(s3ChevronMat, (m) => m.dispose());
 
   const s2Path = useMemo(() => buildFilletedCurvePath(S2_POINTS, 0.09), []);
-  const s3Path = useMemo(() => buildFilletedCurvePath(S3_POINTS, 0.09), []);
+  const s3Path = useMemo(() => buildFilletedCurvePath([...S3_POINTS, ...S3_RISER_POINTS.slice(1)], 0.09), []);
 
   const s2ChevronsRef = useRef<THREE.InstancedMesh>(null);
   const s3ChevronsRef = useRef<THREE.InstancedMesh>(null);
@@ -480,6 +486,28 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
+      {/* V-102 vacuum flash drum between E-100 and T-101: always a neighbour here; clicking it opens its own lab. */}
+      <FlashDrumModel
+        variant="plant"
+        origin={V102_PLANT_ORIGIN}
+        mats={mats}
+        dark={dark}
+        flashState={plantState?.flashState}
+        shellMode={plantState?.openV102 && shellMode !== 'assembled' ? shellMode : 'assembled'}
+        preview={preview}
+        lowPower
+        onPartSelect={(partId) => {
+          if (partId === null) {
+            onPartSelect?.(null);
+            return;
+          }
+          window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'flash-drum' } }));
+        }}
+        onPartHover={(part) =>
+          onPartHover?.(part ? { id: 'v102', label: 'V-102 Flash Drum · Click to open its lab' } : null)
+        }
+      />
+
       {/* Tank farm: T-100 feeding P-100, T-102 taking T-101 bottoms, P-104 sending out */}
       <TankFarm
         sim={plantState?.tankSim}
@@ -531,14 +559,16 @@ export const PlantBayModel = memo(function PlantBayModel({
           },
         ]}
       />
+      <PipeLine spec={S3_RISER_SPEC} mats={mats} dark={dark} xray={overlays.flowPath || s3VaporFrac > 0.005} />
+      <PipeLine spec={S7_SPEC} mats={mats} dark={dark} xray={overlays.flowPath} />
       <PipeLine spec={CWS_HEADER} mats={mats} dark={dark} />
       <PipeLine spec={CWR_HEADER} mats={mats} dark={dark} />
       <PipeLine spec={E100_CWS} mats={mats} dark={dark} />
       <PipeLine spec={e100Cwr} mats={mats} dark={dark} />
 
-      {/* TI-300 on S-3 downstream of the FV-300 station */}
+      {/* TI-300 on S-3 leaving E-100, ahead of the FV-300 station */}
       <PressureGauge
-        position={[2.02, 0.345, 0.56]}
+        position={S3_TI300_AT}
         label="TI-300"
         valueText={`${s3TempC.toFixed(0)}`}
         unit="°C"
@@ -592,6 +622,17 @@ export const PlantBayModel = memo(function PlantBayModel({
         label="E-100"
         onClick={() => onFocusUnit?.('e100')}
         onHover={(h) => onPartHover?.(h ? { id: 'e100', label: 'FOCUS E-100 · Effluent Cooler' } : null)}
+      />
+      <BayStatusPad
+        x={V102_PLANT_ORIGIN[0]}
+        z={V102_PLANT_ORIGIN[2]}
+        width={2.0}
+        depth={2.0}
+        status={plantState?.v102Status ?? 'in_spec'}
+        focused={false}
+        label="V-102"
+        onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'flash-drum' } }))}
+        onHover={(h) => onPartHover?.(h ? { id: 'v102', label: 'V-102 Flash Drum · Click to open its lab' } : null)}
       />
       <BayStatusPad
         x={5.2}

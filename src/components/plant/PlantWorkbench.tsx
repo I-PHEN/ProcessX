@@ -15,7 +15,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
@@ -23,6 +23,7 @@ import autopsyCatalogJson from '@/data/plant/autopsy-cases.json';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
 import {
+  BASELINE_V102_INPUT,
   PLANT_MW,
   PLANT_SPEC,
   type PlantAutopsyCase,
@@ -129,6 +130,8 @@ export interface PlantWorkbenchProps {
   /** Running tank farm behind the Tanks tab. */
   tankRunner?: TankSimRunner;
   onViewTank?: (id: TankId) => void;
+  /** Fly the camera to V-102. */
+  onViewV102?: () => void;
 }
 
 /** Re-renders only when the count of alarms an operator has not acknowledged changes. */
@@ -159,20 +162,28 @@ const PLANT_PROVENANCE_CARDS = [
       'Accepts live S-2 effluent flow and temperature directly from R-100; computes Jc, Jl, Jb, Jr, Js crossflow, fouling share, and conditions S-3 temperature before T-101.',
   },
   {
+    id: 'v102_flash',
+    title: 'V-102 vacuum flash and Souders–Brown',
+    source: 'Modified Raoult (NIST Antoine, γ) · Rachford–Rice · GPSA Souders–Brown with mesh pad',
+    equation: 'Σ z_i(K_i − 1)/(1 + V(K_i − 1)) = 0,   u_max = K·√[(ρ_L − ρ_V)/ρ_V]',
+    detail:
+      'Flashes S-3 adiabatically at the PIC-105 setpoint, sends S-6 vapour to E-106 and S-7 liquid through P-101 to T-101; checks vapour load, carry-over, residence time and P-101 NPSH.',
+  },
+  {
     id: 't101_vacuum_fair',
     title: 'T-101 equilibrium and Fair vacuum hydraulics',
     source: 'NIST Antoine (PO/MeOH/H2O/PG) · Lewis–Sorel CMO · Fair (1961) & Kister',
     equation: 'q = (H_V − H_F)/λ_avg,   u_f = C_sb·F_sys·(σ/0.020)^0.2·√[(ρ_L − ρ_V)/ρ_V]',
     detail:
-      'Computes feed bubble point T_bub and quality q from S-3 enthalpy, plus Fair sieve-tray jet flooding with Kister glycol foaming F_sys = 0.85 and flash-feed derating.',
+      'Computes feed bubble point T_bub and quality q from S-7 enthalpy, plus Fair sieve-tray jet flooding with Kister glycol foaming F_sys = 0.85 and flash-feed derating.',
   },
   {
     id: 'plant_closure',
     title: 'Exact four-species plant closure',
     source: 'MW(PO) + MW(H2O) = 58.080 + 18.015 = 76.095 g/mol = MW(PG)',
-    equation: 'm_S1 = m_S4 + m_S5 + m_vent,   ΣH_in + ΣQ_in = ΣH_out + ΣQ_out',
+    equation: 'm_S1 = m_S4 + m_S5 + m_S6 + m_vent,   ΣH_in + ΣQ_in = ΣH_out + ΣQ_out',
     detail:
-      'Sequential conservation verified every solve: S-1 → S-4 + S-5 + S-VENT (<1e-10 relative mass and energy closure).',
+      'Sequential conservation verified every solve: S-1 → S-4 + S-5 + S-6 + S-VENT (<1e-10 relative mass and energy closure).',
   },
 ];
 
@@ -201,12 +212,47 @@ function buildCascadeSteps(res: PlantResult): CascadeStep[] {
       detail: `Conversion fell to ${(res.r100.conversion * 100).toFixed(1)}%, sweeping ${res.t101.poSlipOverheadKgH.toFixed(0)} kg/h unreacted PO through S-2/S-3 into T-101 overhead.`,
     });
   }
-  if (res.streams.s3.vaporFrac > 0.005) {
+  if (res.v102) {
+    const v = res.v102;
+    if (res.warnings.includes('V102_VACUUM_LOST')) {
+      steps.push({
+        unit: 'V-102',
+        severity: 'critical',
+        title: 'Vacuum lost, drum stops flashing',
+        detail: `With no vacuum V-102 floats to ${v.actualPressureBar.toFixed(2)} bar, so only ${v.poRecoveryPct.toFixed(0)}% of the PO flashes off and ${v.poToColumnKgH.toFixed(0)} kg/h goes on to T-101 in S-7.`,
+      });
+    } else if (res.warnings.includes('V102_PO_SLIP')) {
+      steps.push({
+        unit: 'V-102 → S-7',
+        severity: 'warning',
+        title: 'Too much PO reaches the column',
+        detail: `V-102 at ${v.actualPressureBar.toFixed(2)} bar and ${v.core.tempC.toFixed(1)} °C leaves ${v.poToColumnKgH.toFixed(0)} kg/h PO in S-7 for T-101 to strip.`,
+      });
+    }
+    if (res.warnings.includes('V102_CARRY_OVER')) {
+      steps.push({
+        unit: 'V-102 → S-6',
+        severity: 'warning',
+        title: 'Liquid carries over to the vacuum system',
+        detail: `${v.carryOverKgH.toFixed(1)} kg/h of drum liquid leaves with the vapour (load ${(v.loadFrac * 100).toFixed(0)}% of Souders–Brown), taking ${v.pgLossKgH.toFixed(1)} kg/h PG with it.`,
+      });
+    }
+    if (res.warnings.includes('V102_NPSH_LOW')) {
+      steps.push({
+        unit: 'V-102 → P-101',
+        severity: 'critical',
+        title: 'P-101 short of NPSH',
+        detail: `Saturated drum liquid gives P-101 only ${v.npshaM.toFixed(2)} m NPSHa against ${v.npshrM.toFixed(2)} m required.`,
+      });
+    }
+  }
+  const colFeed = res.streams.s7;
+  if (colFeed.vaporFrac > 0.005) {
     steps.push({
-      unit: 'E-100 → S-3',
+      unit: res.v102 ? 'V-102 → S-7' : 'E-100 → S-3',
       severity: 'critical',
       title: 'Feed flashes to vapour',
-      detail: `E-100 outlet (${res.streams.s3.tempC.toFixed(1)} °C) exceeds T_bub (${res.t101.bubblePointFeedC.toFixed(1)} °C), flashing ${(res.streams.s3.vaporFrac * 100).toFixed(1)}% vapor into T-101.`,
+      detail: `Column feed (${colFeed.tempC.toFixed(1)} °C) exceeds T_bub (${res.t101.bubblePointFeedC.toFixed(1)} °C), flashing ${(colFeed.vaporFrac * 100).toFixed(1)}% vapor into T-101.`,
     });
   }
   if (res.t101.hydraulicRegime === 'jet_flooding') {
@@ -235,6 +281,37 @@ function buildCascadeSteps(res: PlantResult): CascadeStep[] {
   return steps;
 }
 
+function V102Toggle({
+  label,
+  on,
+  onText,
+  offText,
+  onChange,
+}: {
+  label: string;
+  on: boolean;
+  onText: string;
+  offText: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-[11px]">
+      <span style={{ color: C.textSecondary }}>{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={() => onChange(!on)}
+        className="focus-ring rounded-full border px-2.5 py-0.5 font-mono text-[9.5px] font-extrabold"
+        style={{ borderColor: C.glassBorder, color: on ? C.accentPrimary : C.statusWarning }}
+      >
+        {on ? onText : offText}
+      </button>
+    </div>
+  );
+}
+
 export function PlantWorkbench({
   open,
   onClose,
@@ -261,15 +338,26 @@ export function PlantWorkbench({
   onAskGibbs,
   tankRunner,
   onViewTank,
+  onViewV102,
 }: PlantWorkbenchProps) {
   const unackedTankAlarms = useUnackedTankAlarms(tankRunner);
+  // V-102 is not a camera focus unit (it views like a tank), so its control pick is local.
+  const [v102Picked, setV102Picked] = useState(false);
   if (!open) return null;
 
   const activeAutopsy = activeAutopsyId
     ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null
     : null;
-  const controlUnit: 'r100' | 'e100' | 't101' =
-    focusedUnit === 'overview' ? 'r100' : focusedUnit;
+  const showV102 = v102Picked && focusedUnit === 'overview';
+  const controlUnit: 'r100' | 'e100' | 'v102' | 't101' = showV102
+    ? 'v102'
+    : focusedUnit === 'overview'
+      ? 'r100'
+      : focusedUnit;
+  const v102In = input.v102 ?? BASELINE_V102_INPUT;
+  const updateV102 = <K extends keyof typeof v102In>(k: K, v: (typeof v102In)[K]) => {
+    onInputChange({ ...input, v102: { ...v102In, [k]: v } });
+  };
 
   const updateR100 = <K extends keyof PlantInput['r100']>(k: K, v: PlantInput['r100'][K]) => {
     onInputChange({ ...input, r100: { ...input.r100, [k]: v } });
@@ -368,13 +456,13 @@ export function PlantWorkbench({
         </div>
         <div>
           <div className="text-[10px]" style={{ color: C.textMuted }}>
-            S-3 <MathText text="T / q" mode="equation" />
+            S-7 <MathText text="T / q" mode="equation" />
           </div>
           <div
             className="text-[12px] font-extrabold"
-            style={{ color: result.streams.s3.vaporFrac > 0.005 ? C.statusWarning : C.textPrimary }}
+            style={{ color: result.streams.s7.vaporFrac > 0.005 ? C.statusWarning : C.textPrimary }}
           >
-            {result.streams.s3.tempC.toFixed(0)}°/{result.streams.s3.q.toFixed(2)}
+            {result.streams.s7.tempC.toFixed(0)}°/{result.streams.s7.q.toFixed(2)}
           </div>
         </div>
         <div>
@@ -572,7 +660,9 @@ export function PlantWorkbench({
                       ? '/lab/cstr'
                       : controlUnit === 'e100'
                         ? '/lab/heat-exchanger'
-                        : '/lab/distillation'
+                        : controlUnit === 'v102'
+                          ? '/lab/flash-drum'
+                          : '/lab/distillation'
                   }
                   className="inline-flex items-center gap-1 text-[12px] font-medium hover:underline"
                   style={{ color: C.accentPrimary }}
@@ -582,7 +672,7 @@ export function PlantWorkbench({
               </div>
 
               <div
-                className="grid grid-cols-3 overflow-hidden rounded-full border font-mono text-[10px] font-extrabold"
+                className="grid grid-cols-4 overflow-hidden rounded-full border font-mono text-[10px] font-extrabold"
                 style={{ borderColor: C.glassBorder }}
                 role="group"
                 aria-label="Select plant unit controls"
@@ -591,13 +681,24 @@ export function PlantWorkbench({
                   [
                     ['r100', 'R-100'],
                     ['e100', 'E-100'],
+                    ['v102', 'V-102'],
                     ['t101', 'T-101'],
                   ] as const
                 ).map(([uid, label], idx) => (
                   <button
                     key={uid}
                     type="button"
-                    onClick={() => onFocusUnit(uid)}
+                    aria-pressed={controlUnit === uid}
+                    onClick={() => {
+                      if (uid === 'v102') {
+                        setV102Picked(true);
+                        if (onViewV102) onViewV102();
+                        else onFocusUnit('overview');
+                      } else {
+                        setV102Picked(false);
+                        onFocusUnit(uid);
+                      }
+                    }}
                     className={`focus-ring py-1.5 transition-colors ${idx > 0 ? 'border-l' : ''}`}
                     style={{
                       borderColor: C.glassBorder,
@@ -773,6 +874,118 @@ export function PlantWorkbench({
               </div>
             )}
 
+            {/* V-102 Controls */}
+            {controlUnit === 'v102' && (
+              <div className="space-y-3">
+                <V102Toggle
+                  label="V-102 in service"
+                  on={v102In.inService}
+                  onText="IN SERVICE"
+                  offText="BYPASSED"
+                  onChange={(v) => updateV102('inService', v)}
+                />
+                {v102In.inService && (
+                  <>
+                    <V102Toggle
+                      label="Vacuum system (E-106)"
+                      on={v102In.vacuumOn}
+                      onText="ON"
+                      offText="TRIPPED"
+                      onChange={(v) => updateV102('vacuumOn', v)}
+                    />
+                    <OperateSlider
+                      label={<SliderLabel name="Drum pressure" tag="PIC-105" />}
+                      ariaLabel="V-102 drum pressure set point"
+                      value={v102In.drumPressureBar}
+                      unit="bar a"
+                      min={0.1}
+                      max={1.0}
+                      step={0.01}
+                      fmt={(v) => v.toFixed(2)}
+                      onChange={(v) => updateV102('drumPressureBar', Math.round(v * 100) / 100)}
+                    />
+                    <OperateSlider
+                      label={<SliderLabel name="Drum level" tag="LIC-105" />}
+                      ariaLabel="V-102 level set point"
+                      value={v102In.levelSetPct}
+                      unit="%"
+                      min={10}
+                      max={95}
+                      step={1}
+                      fmt={(v) => Math.round(v).toString()}
+                      onChange={(v) => updateV102('levelSetPct', Math.round(v))}
+                    />
+                    <OperateSlider
+                      label={<SliderLabel name="Foaming tendency" />}
+                      ariaLabel="V-102 foaming tendency"
+                      value={v102In.foamingPct}
+                      unit="%"
+                      min={0}
+                      max={100}
+                      step={1}
+                      fmt={(v) => Math.round(v).toString()}
+                      onChange={(v) => updateV102('foamingPct', Math.round(v))}
+                    />
+                    <div className="space-y-1.5 text-[11px]">
+                      <span style={{ color: C.textSecondary }}>Mist eliminator</span>
+                      <div
+                        className="grid grid-cols-4 overflow-hidden rounded-full border font-mono text-[9.5px] font-extrabold"
+                        style={{ borderColor: C.glassBorder }}
+                        role="radiogroup"
+                        aria-label="V-102 mist eliminator condition"
+                      >
+                        {(
+                          [
+                            ['mesh', 'MESH'],
+                            ['plugged', 'PLUGGED'],
+                            ['damaged', 'TORN'],
+                            ['none', 'NONE'],
+                          ] as const
+                        ).map(([id, text], idx) => (
+                          <button
+                            key={id}
+                            type="button"
+                            role="radio"
+                            aria-checked={v102In.demister === id}
+                            onClick={() => updateV102('demister', id)}
+                            className={`focus-ring py-1 transition-colors ${idx > 0 ? 'border-l' : ''}`}
+                            style={{
+                              borderColor: C.glassBorder,
+                              backgroundColor: v102In.demister === id ? C.bgElevated : 'transparent',
+                              color:
+                                v102In.demister === id
+                                  ? id === 'mesh'
+                                    ? C.accentPrimary
+                                    : C.statusWarning
+                                  : C.textSecondary,
+                            }}
+                          >
+                            {text}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {result.v102 && (
+                      <div className="grid grid-cols-2 gap-2 font-mono text-[10.5px]" style={{ color: C.textSecondary }}>
+                        <span>
+                          T drum <b style={{ color: C.textPrimary }}>{result.v102.core.tempC.toFixed(1)} °C</b>
+                        </span>
+                        <span>
+                          PO → T-101 <b style={{ color: C.textPrimary }}>{result.v102.poToColumnKgH.toFixed(0)} kg/h</b>
+                        </span>
+                        <span>
+                          Load <b style={{ color: C.textPrimary }}>{(result.v102.loadFrac * 100).toFixed(0)}%</b>
+                        </span>
+                        <span>
+                          NPSH ratio <b style={{ color: C.textPrimary }}>{result.v102.npshMarginRatio.toFixed(2)}</b>
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
             {/* T-101 Sliders */}
             {controlUnit === 't101' && (
               <div className="space-y-3">
@@ -862,6 +1075,8 @@ export function PlantWorkbench({
                 result.streams.s1,
                 result.streams.s2,
                 result.streams.s3,
+                ...(result.streams.s6.massFlowKgH > 0.1 ? [result.streams.s6] : []),
+                result.streams.s7,
                 result.streams.s4,
                 result.streams.s5,
                 ...(result.streams.sVent.massFlowKgH > 0.1 ? [result.streams.sVent] : []),

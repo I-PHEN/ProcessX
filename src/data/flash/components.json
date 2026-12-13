@@ -1,0 +1,235 @@
+{
+  "components": [
+    {
+      "id": "shell",
+      "tag": "V-102 · Flash Drum",
+      "title": "Vertical Vacuum Flash Drum (1.2 m ID × 3.0 m T/T)",
+      "subsystem": "vessel",
+      "tier": "core",
+      "summary": "Where the feed is let down into a vacuum and part of it boils. The vapour rises, the liquid falls, and the drum keeps them apart.",
+      "detail": "SA-516-70 shell with 2:1 ellipsoidal heads, rated for full vacuum. The feed arrives warmer than its boiling point at drum pressure, so some of it flashes and the rest cools: one equilibrium stage with no heater and no cooler.",
+      "equation": "Σ zᵢ(Kᵢ − 1)/(1 + β(Kᵢ − 1)) = 0 ;  Σ F c_p (T_f − T) = Σ V λ(T)",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "rachford_rice",
+        "adiabatic_flash",
+        "modified_raoult"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "skirt",
+      "tag": "V-102 · Skirt",
+      "title": "Fire-proofed Support Skirt (1.8 m)",
+      "subsystem": "supports",
+      "tier": "hydraulic",
+      "summary": "Lifts the drum so that P-101 has static head on a liquid at its boiling point.",
+      "detail": "The liquid in V-102 is saturated: any pressure drop on the way to the pump would make it boil. The only thing that keeps P-101 from cavitating is the height of liquid above its eye, so the skirt sets the NPSH.",
+      "equation": "NPSHa = z_skirt + z_level − z_pump − h_f",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "npsh_saturated"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "inlet_device",
+      "tag": "Vane Inlet Device",
+      "title": "Schoepentoeter-type Vane Inlet",
+      "subsystem": "internals",
+      "tier": "core",
+      "summary": "Breaks the two-phase jet from the feed nozzle and spreads it gently across the drum.",
+      "detail": "A row of curved vanes turns the flashing feed sideways so the liquid drops out early and the vapour leaves evenly. Without it, a jet above about 1400 Pa of momentum shatters into mist that the gravity section cannot settle.",
+      "equation": "ρ_m·v_m² ≤ 6000 Pa (vane) ;  ≤ 1400 Pa (bare)",
+      "cameraPreset": "inlet",
+      "provenanceIds": [
+        "inlet_momentum"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "mesh_pad",
+      "tag": "Mesh Pad",
+      "title": "Knitted Wire Mesh Demister (150 mm, 316L)",
+      "subsystem": "internals",
+      "tier": "core",
+      "summary": "Catches the droplets that gravity cannot, so the vapour leaves dry.",
+      "detail": "Droplets hit the wires, coalesce and drain back down. It works best between about 30 % and 100 % of its Souders–Brown limit: too slow and fine mist slips through, too fast and the pad floods and throws liquid out of its top face.",
+      "equation": "v_max = K·√((ρ_L − ρ_V)/ρ_V), K = 0.107 × 0.6 m/s",
+      "cameraPreset": "mesh",
+      "provenanceIds": [
+        "mesh_pad",
+        "souders_brown"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "vortex_breaker",
+      "tag": "Vortex Breaker",
+      "title": "Cross-plate Vortex Breaker",
+      "subsystem": "internals",
+      "tier": "hydraulic",
+      "summary": "Stops the liquid swirling into a funnel at the outlet, which would pull vapour into P-101.",
+      "detail": "Two plates in a cross over the bottom nozzle. Even so, at low level the outlet can draw vapour, which is why LAL-105 sits at 20 %.",
+      "equation": "Submergence S ≥ d·(1 + 2.3·Fr), Fr = v/√(g·d)  (ANSI/HI 9.8)",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "npsh_saturated"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "lt105",
+      "tag": "LT-105 / LG-105",
+      "title": "Level Bridle: DP Transmitter and Gauge Glass",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Measures the liquid level for LIC-105, which moves LV-105 to hold it.",
+      "detail": "The bridle spans 1.6 m of the drum. Foam makes the level read low on a DP transmitter, because froth is light, while the gauge glass shows the froth itself.",
+      "equation": "level % = (h − h₀) / span × 100",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "liquid_holdup"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "ti105",
+      "tag": "TI-105",
+      "title": "Drum Temperature",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "The drum runs colder than its feed: that drop is the heat the flash used to boil the vapour.",
+      "detail": "Compare TI-105 with the feed temperature. No drop means nothing flashed.",
+      "equation": "ΔT = T_feed − T_drum",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "adiabatic_flash"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "pi105",
+      "tag": "PI-105",
+      "title": "Drum Vacuum Gauge",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Local reading of the drum pressure in bar absolute.",
+      "detail": "Under vacuum the needle sits well below 1 bar. If the vacuum system trips, the pressure climbs until the feed stops boiling.",
+      "equation": "K = γ·P_sat / P",
+      "cameraPreset": "vacuum",
+      "provenanceIds": [
+        "modified_raoult"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "pt105",
+      "tag": "PT-105 / PIC-105",
+      "title": "Drum Pressure Transmitter",
+      "subsystem": "instrumentation",
+      "tier": "instrumentation",
+      "summary": "Feeds PIC-105, which throttles PV-105 to hold the drum at its set point.",
+      "detail": "Lower pressure means more flashing and a colder drum, but more vapour volume for the vacuum system and the mesh pad to handle.",
+      "equation": "P_drum = P_SP while PV-105 has range",
+      "cameraPreset": "vacuum",
+      "provenanceIds": [
+        "control_valves"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "psv105",
+      "tag": "PSV-105",
+      "title": "Pressure Relief Valve",
+      "subsystem": "vessel",
+      "tier": "instrumentation",
+      "summary": "Protects the drum from overpressure, for example a fire under it with the outlets blocked in.",
+      "detail": "The drum is designed for full vacuum and 3.5 barg; PSV-105 lifts at the design pressure.",
+      "equation": "API 520: A = W / (C·K_d·P₁·K_b)·√(T·Z/M)",
+      "cameraPreset": "mesh",
+      "provenanceIds": [
+        "control_valves"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "pv105",
+      "tag": "PV-105",
+      "title": "Vacuum Control Valve",
+      "subsystem": "vapour",
+      "tier": "hydraulic",
+      "summary": "Throttles the vapour into the vacuum header to hold the drum pressure.",
+      "detail": "Equal-percentage trim, Kv 520. Wide open means the vacuum system is at its limit; shut means the drum is above its set point and nothing is flashing.",
+      "equation": "Kv = Q_V·√(ρ_V / (1000·ΔP))",
+      "cameraPreset": "vacuum",
+      "provenanceIds": [
+        "control_valves"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "e106",
+      "tag": "E-106 / VP-106",
+      "title": "Vacuum Condenser and Liquid-Ring Pump",
+      "subsystem": "vapour",
+      "tier": "hydraulic",
+      "summary": "Condenses the PO-rich vapour on cooling water and pulls the vacuum.",
+      "detail": "The condensate goes to PO recovery. Any liquid the mesh pad lets through ends up here too, which is how propylene glycol shows up where it should never be.",
+      "equation": "Q = m_V·λ",
+      "cameraPreset": "vacuum",
+      "provenanceIds": [
+        "adiabatic_flash",
+        "mesh_pad"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "fv300",
+      "tag": "FV-300",
+      "title": "Feed Let-down Valve",
+      "subsystem": "feed",
+      "tier": "hydraulic",
+      "summary": "Drops S-3 from the cooler's pressure to the drum's vacuum; the feed starts boiling just downstream.",
+      "detail": "The flashing feed leaves the valve as a fast two-phase mix, which is why the inlet nozzle is 8\" and carries a vane device.",
+      "equation": "Kv = Q·√(ρ/ρ_w/ΔP)",
+      "cameraPreset": "inlet",
+      "provenanceIds": [
+        "control_valves",
+        "inlet_momentum"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "p101",
+      "tag": "P-101",
+      "title": "Column Feed Pump",
+      "subsystem": "liquid",
+      "tier": "core",
+      "summary": "Takes the saturated liquid from V-102 and pushes it to T-101.",
+      "detail": "It needs about 1.2 m of NPSH at design flow. A low drum level or a rate increase eats the margin quickly, because there is no pressure term to help.",
+      "equation": "NPSHa / NPSHr ≥ 1.3",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "npsh_saturated"
+      ],
+      "liveValues": {}
+    },
+    {
+      "id": "lv105",
+      "tag": "LV-105",
+      "title": "Level Control Valve",
+      "subsystem": "liquid",
+      "tier": "hydraulic",
+      "summary": "Moves to hold the drum level at the LIC-105 set point.",
+      "detail": "Equal-percentage trim, Kv 32, with about 1.6 bar across it on the way to T-101.",
+      "equation": "Kv = Q_L·√(ρ_L / (1000·ΔP))",
+      "cameraPreset": "liquid",
+      "provenanceIds": [
+        "control_valves",
+        "liquid_holdup"
+      ],
+      "liveValues": {}
+    }
+  ]
+}

@@ -18,8 +18,23 @@ import {
   S3_BLOCK_A,
   S3_BLOCK_B,
   S3_CV,
+  S3_RISER_SPEC,
+  S6_PLANT_SPEC,
+  S7_SPEC,
   e100CwrSpec,
 } from '../src/lib/plant/piping';
+import {
+  BTL_Y as V102_BTL_Y,
+  HEAD_BOTTOM_Y as V102_HEAD_BOTTOM_Y,
+  HEAD_TOP_Y as V102_HEAD_TOP_Y,
+  INLET_FLANGE_X as V102_INLET_FLANGE_X,
+  INLET_Y as V102_INLET_Y,
+  LIQUID_FLANGE_Y as V102_LIQUID_FLANGE_Y,
+  SHELL_RO as V102_SHELL_RO,
+  TTL_Y as V102_TTL_Y,
+  V102_PLANT_ORIGIN,
+  VAPOUR_FLANGE_Y as V102_VAPOUR_FLANGE_Y,
+} from '../src/lib/flash/layout';
 import {
   FILL_R,
   LV100_AT,
@@ -85,6 +100,9 @@ const lines: Array<[string, PipeLineSpec]> = [
   ['S-1', S1_SPEC],
   ['S-2', S2_SPEC],
   ['S-3', S3_BASE],
+  ['S-3 riser', S3_RISER_SPEC],
+  ['S-6', S6_PLANT_SPEC],
+  ['S-7', S7_SPEC],
   ['CWS header', CWS_HEADER],
   ['CWR header', CWR_HEADER],
   ['E-100 CWS', E100_CWS],
@@ -249,11 +267,50 @@ for (const [name, spec, items] of [
   }
 }
 
+// 6e. V-102: its three lines land on its nozzles, S-7 falls all the way to P-101 (no pocket for
+// vapour on a boiling-liquid suction), and every line keeps out of the drum and its skirt except
+// at its own nozzle.
+{
+  const [ox, , oz] = V102_PLANT_ORIGIN;
+  const near = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-6;
+  const s3End = S3_BASE.points[S3_BASE.points.length - 1];
+  check('S-3 meets its riser at the reducing flanges', near(s3End, S3_RISER_SPEC.points[0]));
+  check('S-3 riser lands on V-102 N1', near(S3_RISER_SPEC.points[S3_RISER_SPEC.points.length - 1], [ox + V102_INLET_FLANGE_X, V102_INLET_Y, oz]));
+  check('S-7 leaves from V-102 N3', near(S7_SPEC.points[0], [ox, V102_LIQUID_FLANGE_Y, oz]));
+  check('S-6 leaves from V-102 N2', near(S6_PLANT_SPEC.points[0], [ox, V102_VAPOUR_FLANGE_Y, oz]));
+  check('S-7 ends where S-3 used to: at P-101 suction', near(S7_SPEC.points[S7_SPEC.points.length - 1], [2.58, 0.22, 0.06]));
+  const rises = S7_SPEC.points.slice(1).filter((p, i) => p[1] > S7_SPEC.points[i][1] + 1e-9).length;
+  check('S-7 never rises on its way to P-101', rises === 0, `${rises} rising run(s)`);
+  const own: Record<string, V3> = {
+    'S-3 riser': [ox + V102_INLET_FLANGE_X, V102_INLET_Y, oz],
+    'S-6': [ox, V102_VAPOUR_FLANGE_Y, oz],
+    'S-7': [ox, V102_LIQUID_FLANGE_Y, oz],
+  };
+  for (const { name, pts, rOut } of sampled) {
+    const nozzle = own[name];
+    let inside = 0;
+    for (const p of pts) {
+      if (nozzle) {
+        // A line may pass through its own nozzle, and S-7 through the skirt opening below N3.
+        const dn = Math.hypot(p.x - nozzle[0], p.y - nozzle[1], p.z - nozzle[2]);
+        if (dn < 0.45) continue;
+        if (name === 'S-7' && p.y < V102_BTL_Y) continue;
+        if (name === 'S-6' && p.y > V102_HEAD_TOP_Y) continue;
+      }
+      if (p.y < 0 || p.y > V102_HEAD_TOP_Y + 0.05) continue;
+      const r = Math.hypot(p.x - ox, p.z - oz);
+      const shellR = p.y > V102_TTL_Y || p.y < V102_HEAD_BOTTOM_Y ? V102_SHELL_RO * 0.9 : V102_SHELL_RO;
+      if (r < shellR + rOut + 0.02) inside += 1;
+    }
+    check(`${name} keeps out of V-102`, inside === 0, `${inside} sample(s) inside`);
+  }
+}
+
 // 7. lineDistanceAt finds a point on the line again.
 {
-  const s = lineDistanceAt(S3_BASE.points, S3_BASE.radius, [1.3, 0.22, 0.56]);
+  const s = lineDistanceAt(S3_BASE.points, S3_BASE.radius, [0.42, 0.22, 1.0]);
   const p = pipePointAt(s3Path, s).pos;
-  check('lineDistanceAt round-trips a point on the line', p.distanceTo(new THREE.Vector3(1.3, 0.22, 0.56)) < 1e-6);
+  check('lineDistanceAt round-trips a point on the line', p.distanceTo(new THREE.Vector3(0.42, 0.22, 1.0)) < 1e-6);
 }
 
 if (failed) {

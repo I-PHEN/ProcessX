@@ -16,6 +16,7 @@
     "validate:pump": "bun scripts/validate-pump.ts",
     "validate:piping": "bun scripts/validate-piping.ts",
     "validate:tanks": "bun scripts/validate-tanks.ts",
+    "validate:flash": "bun scripts/validate-flash.ts",
     "validate:missions": "bun scripts/validate-missions.ts",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",

@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "id": "v102-vacuum-trip",
+      "caseNumber": "CASE 01",
+      "title": "The drum went quiet",
+      "symptomHeadline": "T-101 overhead off spec on PO, V-102 as warm as its feed.",
+      "symptomSummary": "Night shift reports the PO recovery condensate stopped flowing. TI-105 now reads the same as the feed, PV-105 shows wide open, and the T-101 analyser is alarming on PO in the distillate.",
+      "focusPartId": "pi105",
+      "faultLabel": "Vacuum system tripped",
+      "faultDiagnosis": "With VP-106 stopped there is nothing pulling on the vacuum header. PIC-105 opens PV-105 fully trying to hold 0.15 bar, but the drum floats up to about 0.31 bar, the feed's own bubble pressure at 52 °C. At that pressure nothing boils, so all the PO goes on to T-101.",
+      "recommendedFix": "Restart the vacuum system so PIC-105 can pull the drum back to 0.15 bar.",
+      "provenanceIds": ["modified_raoult", "adiabatic_flash"],
+      "faultyInput": { "vacuumOn": false },
+      "fixInput": { "vacuumOn": true },
+      "clues": [
+        { "id": "c1", "title": "No temperature drop", "detail": "TI-105 reads the feed temperature: no heat is going into boiling anything.", "targetPartId": "ti105" },
+        { "id": "c2", "title": "PI-105 has climbed", "detail": "The drum is at about 0.31 bar absolute, twice its set point.", "targetPartId": "pi105" },
+        { "id": "c3", "title": "PV-105 is wide open", "detail": "The controller is asking for more vacuum than the header can give.", "targetPartId": "pv105" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "PIC-105 set point raised by mistake", "correct": false },
+        { "id": "s2", "label": "Vacuum system tripped", "correct": true },
+        { "id": "s3", "label": "Mesh pad plugged", "correct": false }
+      ],
+      "recovery": { "requireVacuum": true, "maxPoToColumnKgH": 280 }
+    },
+    {
+      "id": "v102-setpoint-drift",
+      "caseNumber": "CASE 02",
+      "title": "Everything looks calm",
+      "symptomHeadline": "No alarms on V-102, but PO is back in the T-101 overhead.",
+      "symptomSummary": "After a controls handover, PO in the distillate has crept back up. The vacuum package is running, V-102 is quiet and its level is steady. The panel operator says nothing changed on V-102.",
+      "focusPartId": "pt105",
+      "faultLabel": "PIC-105 set point at 0.30 bar instead of 0.15 bar",
+      "faultDiagnosis": "At 0.30 bar the feed is only just at its bubble point, so almost nothing flashes. PV-105 has closed because the drum is already at its set point; the vacuum system is fine, it is simply not being asked to work.",
+      "recommendedFix": "Put PIC-105 back to 0.15 bar.",
+      "provenanceIds": ["modified_raoult", "control_valves"],
+      "faultyInput": { "drumPressureBar": 0.3 },
+      "fixInput": { "drumPressureBar": 0.15 },
+      "clues": [
+        { "id": "c1", "title": "PV-105 is shut", "detail": "Compare with a tripped vacuum, where it would be wide open.", "targetPartId": "pv105" },
+        { "id": "c2", "title": "Drum barely colder than feed", "detail": "TI-105 is only a fraction of a degree below the feed.", "targetPartId": "ti105" },
+        { "id": "c3", "title": "Read the flash curve", "detail": "On the Flash tab, find where PO recovery falls to zero.", "targetPartId": "shell" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Vacuum system tripped", "correct": false },
+        { "id": "s2", "label": "Feed too cold to flash", "correct": false },
+        { "id": "s3", "label": "Pressure set point too high", "correct": true }
+      ],
+      "recovery": { "requireVacuum": true, "maxPoToColumnKgH": 280 }
+    },
+    {
+      "id": "v102-foam-over",
+      "caseNumber": "CASE 03",
+      "title": "Glycol in the PO",
+      "symptomHeadline": "PO recovery condensate cloudy and heavy, gauge glass full of froth.",
+      "symptomSummary": "Since the new catalyst batch, the condensate from E-106 has turned cloudy and its density is up. LG-105 shows froth almost to the top of the glass while LT-105 still reads normal.",
+      "focusPartId": "lt105",
+      "faultLabel": "Foam-over: the liquid is foaming up into the mesh pad",
+      "faultDiagnosis": "A surface-active impurity makes the liquid foam. The froth climbs past the feed nozzle and into the mesh pad, which cannot drain liquid that arrives as bulk froth, so liquid with its propylene glycol is swept into S-6. The DP level transmitter reads low because froth is light.",
+      "recommendedFix": "Start antifoam injection to bring the foaming tendency under about 20 %.",
+      "provenanceIds": ["foaming", "mesh_pad"],
+      "faultyInput": { "foamingPct": 90 },
+      "fixInput": { "foamingPct": 10 },
+      "clues": [
+        { "id": "c1", "title": "Gauge glass vs transmitter", "detail": "LG-105 shows froth near the top; LT-105 says the level is at set point.", "targetPartId": "lt105" },
+        { "id": "c2", "title": "Look inside", "detail": "In the cutaway, follow the froth up past the vane inlet.", "targetPartId": "inlet_device" },
+        { "id": "c3", "title": "Mesh pad wet", "detail": "The pad is catching far more liquid than it can drain.", "targetPartId": "mesh_pad" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Mesh pad torn", "correct": false },
+        { "id": "s2", "label": "Liquid foaming up into the pad", "correct": true },
+        { "id": "s3", "label": "LIC-105 set point too high", "correct": false }
+      ],
+      "recovery": { "maxCarryOverKgH": 2, "maxFoamingPct": 30 }
+    },
+    {
+      "id": "v102-torn-mesh",
+      "caseNumber": "CASE 04",
+      "title": "Since the summer push",
+      "symptomHeadline": "More PO recovered, but PG turns up in the vacuum condensate.",
+      "symptomSummary": "To recover more PO, the feed was run hotter at 80 °C. PO into T-101 dropped as hoped, but propylene glycol now shows up in the E-106 condensate. Mesh pad ΔP is lower than it used to be.",
+      "focusPartId": "mesh_pad",
+      "faultLabel": "Mesh pad torn",
+      "faultDiagnosis": "A hotter feed flashes more vapour and lifts more droplets. An intact pad would still catch them, but this one has a hole: about half the droplets go straight through it, and the drop in ΔP gives it away.",
+      "recommendedFix": "Replace the mesh pad at the next opportunity; here, swap the damaged pad for a new one.",
+      "provenanceIds": ["mesh_pad", "souders_brown"],
+      "faultyInput": { "demister": "damaged", "feedTempC": 80 },
+      "fixInput": { "demister": "mesh" },
+      "clues": [
+        { "id": "c1", "title": "ΔP has fallen", "detail": "A loaded pad should show more ΔP, not less.", "targetPartId": "mesh_pad" },
+        { "id": "c2", "title": "Load is fine", "detail": "Vapour is well under the Souders–Brown limit, so this is not flooding.", "targetPartId": "shell" },
+        { "id": "c3", "title": "Follow the PG", "detail": "The glycol cannot boil at these conditions: it must be travelling as droplets.", "targetPartId": "e106" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Mesh pad torn", "correct": true },
+        { "id": "s2", "label": "Vapour flooding the pad", "correct": false },
+        { "id": "s3", "label": "Glycol boiling off in the drum", "correct": false }
+      ],
+      "recovery": { "requireDemister": true, "maxCarryOverKgH": 2 }
+    },
+    {
+      "id": "v102-plugged-mesh",
+      "caseNumber": "CASE 05",
+      "title": "Rising ΔP",
+      "symptomHeadline": "Mesh pad ΔP up tenfold over three months, PV-105 opening more.",
+      "symptomSummary": "Feed has been held at 70 °C for PO recovery. Over the last quarter, mesh pad ΔP has climbed from about 0.1 to over 1 mbar and the shift log notes occasional slugs of liquid in S-6.",
+      "focusPartId": "mesh_pad",
+      "faultLabel": "Mesh pad fouled with polymer",
+      "faultDiagnosis": "Polyglycol deposits have blinded two thirds of the pad. The vapour squeezes through the open third at three times the velocity, so locally the pad runs near its flooding limit even though the drum as a whole is lightly loaded.",
+      "recommendedFix": "Clean or replace the mesh pad.",
+      "provenanceIds": ["mesh_pad", "souders_brown"],
+      "faultyInput": { "demister": "plugged", "feedTempC": 70 },
+      "fixInput": { "demister": "mesh" },
+      "clues": [
+        { "id": "c1", "title": "ΔP history", "detail": "Mesh ΔP climbed steadily with no change in vapour rate.", "targetPartId": "mesh_pad" },
+        { "id": "c2", "title": "Load near the limit", "detail": "Check the vapour load on the Separation tab.", "targetPartId": "shell" },
+        { "id": "c3", "title": "Feed unchanged", "detail": "FV-300 and the feed temperature have been steady for months.", "targetPartId": "fv300" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "Feed rate creeping up", "correct": false },
+        { "id": "s2", "label": "Mesh pad partly blocked", "correct": true },
+        { "id": "s3", "label": "Vane inlet device damaged", "correct": false }
+      ],
+      "recovery": { "requireDemister": true, "maxLoadFrac": 0.85 }
+    },
+    {
+      "id": "v102-low-level",
+      "caseNumber": "CASE 06",
+      "title": "P-101 sounds like gravel",
+      "symptomHeadline": "Column feed pump crackling, its discharge pressure wandering.",
+      "symptomSummary": "Someone lowered the LIC-105 set point to free up surge volume. Since then P-101 has been noisy and its discharge gauge shivers, although the flow to T-101 is right.",
+      "focusPartId": "p101",
+      "faultLabel": "Level too low: P-101 short of NPSH",
+      "faultDiagnosis": "V-102's liquid is at its boiling point, so the only NPSH P-101 gets is the height of liquid above it. Dropping the level to 12 % cut that height, and with it the margin over NPSHr. It also leaves under three minutes of liquid for LIC-105 to work with.",
+      "recommendedFix": "Raise the LIC-105 set point back to about 50 %.",
+      "provenanceIds": ["npsh_saturated", "liquid_holdup"],
+      "faultyInput": { "levelSetPct": 12 },
+      "fixInput": { "levelSetPct": 50 },
+      "clues": [
+        { "id": "c1", "title": "Level near LAL", "detail": "LT-105 reads 12 %, below LAL-105 at 20 %.", "targetPartId": "lt105" },
+        { "id": "c2", "title": "Saturated liquid", "detail": "Drum and pump suction are at the same temperature as the boiling liquid.", "targetPartId": "ti105" },
+        { "id": "c3", "title": "Short holdup", "detail": "Residence time is well under five minutes.", "targetPartId": "shell" }
+      ],
+      "suspects": [
+        { "id": "s1", "label": "P-101 impeller worn", "correct": false },
+        { "id": "s2", "label": "Drum level too low for NPSH", "correct": true },
+        { "id": "s3", "label": "Vacuum too deep", "correct": false }
+      ],
+      "recovery": { "minNpshMarginRatio": 1.3, "minResidenceMin": 5, "minLevelPct": 30 }
+    }
+  ]
+}

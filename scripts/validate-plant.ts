@@ -54,6 +54,12 @@ console.log(
 // ── Suite 2: Cross-Unit Physical Monotonicity & Cascading Upsets ─────────────
 console.log('\n━━ Suite 2: Cross-Unit Cascading Physics Sweeps ━━');
 
+// The classic E-100 -> T-101 cascades run with V-102 bypassed: in service, the drum takes the flash.
+const BYPASSED: typeof BASELINE_PLANT_INPUT = {
+  ...BASELINE_PLANT_INPUT,
+  v102: { ...BASELINE_PLANT_INPUT.v102!, inService: false },
+};
+
 // 2a. Single-knob E-100 fouling sweep -> S-3 rises -> q drops -> T-101 jet flooding
 const rfValues = [0.00015, 0.0008, 0.0016, 0.0026];
 let prevS3T = -Infinity;
@@ -62,7 +68,7 @@ let prevFlood = -Infinity;
 let fouledRes!: PlantResult;
 for (const rf of rfValues) {
   const r = solvePlant({
-    ...BASELINE_PLANT_INPUT,
+    ...BYPASSED,
     e100: { ...BASELINE_PLANT_INPUT.e100, foulingFactor: rf },
   });
   assertPlantResultInvariants(r, `rf-${rf}`);
@@ -91,7 +97,7 @@ assert(washout.pgProdKgH < 500, 'PG bottoms output must drop below 500 kg/h');
 
 // 2c. R-100 coolant-loss runaway -> PSV venting + E-100 overload + T-101 jet flooding
 const runaway = solvePlant({
-  ...BASELINE_PLANT_INPUT,
+  ...BYPASSED,
   r100: {
     ...BASELINE_PLANT_INPUT.r100,
     feedConcMolM3: 4600,
@@ -109,7 +115,7 @@ assert(
 
 // 2d. E-100 co-current vs counter-current arrangement
 const cocurrent = solvePlant({
-  ...BASELINE_PLANT_INPUT,
+  ...BYPASSED,
   e100: {
     ...BASELINE_PLANT_INPUT.e100,
     flowArrangement: 'co-current',
@@ -123,6 +129,37 @@ const cocurrent = solvePlant({
 assertPlantResultInvariants(cocurrent, 'cocurrent');
 assert(cocurrent.streams.s3.tempC > base.streams.s3.tempC + 10);
 assert(cocurrent.t101.hydraulicRegime === 'jet_flooding');
+
+// 2e. V-102 in service shields T-101: the same fouled E-100 flashes in the drum, not on the trays,
+// and the cost moves to methanol lost overhead (lower xD) instead of flooding.
+const shielded = solvePlant({
+  ...BASELINE_PLANT_INPUT,
+  e100: { ...BASELINE_PLANT_INPUT.e100, foulingFactor: 0.0026 },
+});
+assertPlantResultInvariants(shielded, 'v102-shield');
+assert(shielded.v102 !== null, 'V-102 must be in service at baseline');
+assert(shielded.t101.maxFloodFrac < 0.8, `V-102 must keep T-101 off flooding, got ${(shielded.t101.maxFloodFrac * 100).toFixed(1)}%`);
+assert(shielded.streams.s7.vaporFrac < 1e-6, 'T-101 feed from V-102 must be all liquid');
+assert(shielded.v102!.vapourKgH > base.v102!.vapourKgH * 1.5, 'Hotter S-3 must flash more in V-102');
+assert(shielded.t101.xD < base.t101.xD, 'Methanol flashed off in V-102 must lower T-101 distillate purity');
+assert(base.t101.poSlipOverheadKgH < 300, `V-102 must cut PO into T-101 overhead below 300 kg/h, got ${base.t101.poSlipOverheadKgH.toFixed(0)}`);
+
+// 2f. V-102 vacuum lost: nothing flashes, so all the PO goes on to the column
+const noVac = solvePlant({ ...BASELINE_PLANT_INPUT, v102: { ...BASELINE_PLANT_INPUT.v102!, vacuumOn: false } });
+assertPlantResultInvariants(noVac, 'v102-vacuum-lost');
+assert(noVac.streams.s6.massFlowKgH < 1e-6, 'No vacuum, no flash');
+assert(noVac.warnings.includes('V102_VACUUM_LOST'), 'Vacuum loss must raise V102_VACUUM_LOST');
+assert(noVac.t101.poSlipOverheadKgH > base.t101.poSlipOverheadKgH + 50, 'Losing V-102 vacuum must raise PO slip');
+
+// 2g. Bypassed V-102 reproduces the drum-less plant exactly (S-7 === S-3)
+const bypassed = solvePlant(BYPASSED);
+assertPlantResultInvariants(bypassed, 'v102-bypassed');
+for (const sp of ['po', 'meoh', 'h2o', 'pg'] as const) {
+  assert(bypassed.streams.s7.speciesKmolH[sp] === bypassed.streams.s3.speciesKmolH[sp], 'Bypass must pass S-3 straight to T-101');
+}
+console.log(
+  `✓ V-102 verified: shields T-101 at Rf=0.0026 (flood ${(shielded.t101.maxFloodFrac * 100).toFixed(1)}%, xD ${shielded.t101.xD.toFixed(3)}), PO slip ${base.t101.poSlipOverheadKgH.toFixed(0)} kg/h in service vs ${bypassed.t101.poSlipOverheadKgH.toFixed(0)} bypassed, ${noVac.t101.poSlipOverheadKgH.toFixed(0)} on vacuum loss`,
+);
 
 console.log(
   `✓ Cascades verified: Rf=0.0026 flood=${(fouledRes.t101.rectFloodFrac * 100).toFixed(1)}%, washout PO slip=${washout.t101.poSlipOverheadKgH.toFixed(0)} kg/h, runaway vent=${runaway.streams.sVent.massFlowKgH.toFixed(0)} kg/h -> flood=${(runaway.t101.rectFloodFrac * 100).toFixed(1)}%`,

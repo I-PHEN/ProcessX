@@ -6,7 +6,7 @@
       "title": "E-100 Fouling Surge → T-101 Jet Flooding",
       "severity": "critical",
       "faultUnit": "e100",
-      "symptomSummary": "T-101 overhead rectifying trays just entered severe jet flooding (>93%), differential pressure is spiking, and S-3 feed temperature has climbed past 67 °C even though R-100 is steady at 74.6 °C and T-101 boilup was never changed.",
+      "symptomSummary": "T-101 overhead rectifying trays just entered severe jet flooding (>93%), differential pressure is spiking, and S-3 feed temperature has climbed past 67 °C even though R-100 is steady at 74.6 °C and T-101 boilup was never changed. V-102 is bypassed this shift while its mesh pad is replaced, so nothing takes the flash before the column.",
       "clues": [
         "Check S-3 quality (q) and vapor fraction between E-100 and T-101: S-3 has crossed its vacuum bubble point (~57 °C) and is flashing 3% vapor directly onto tray 6.",
         "Compare E-100 overall heat-transfer coefficient U and fouling resistance share in the Operate drawer against clean design (~614 W/m²·K).",
@@ -45,6 +45,15 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "recoveryInput": {
@@ -80,10 +89,19 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "faultLabel": "Severe E-100 Fouling & Tube Plugging",
-      "faultDiagnosis": "Scale fouling (Rf = 0.0026 m²·K/W), 30% plugged tubes, and throttled CW starved E-100 duty, sending 68 °C flashing S-3 into vacuum column T-101 and overloading the rectifying section past 93% jet flooding.",
+      "faultDiagnosis": "Scale fouling (Rf = 0.0026 m²·K/W), 30% plugged tubes, and throttled CW starved E-100 duty, sending 68 °C flashing S-3 into vacuum column T-101 and overloading the rectifying section past 93% jet flooding. With V-102 bypassed, no flash drum stands between E-100 and T-101 to take that vapour.",
       "recommendedFix": "Reduce E-100 fouling Rf back to ≤ 0.0002 m²·K/W, clear plugged tubes to 0%, and restore cooling water flow to ≥ 4.8 kg/s at ≤ 20 °C.",
       "recoveryCriteria": {
         "maxS3TempC": 55.0,
@@ -188,7 +206,7 @@
       "title": "R-100 Thermal Runaway → Downstream Train Overload",
       "severity": "critical",
       "faultUnit": "r100",
-      "symptomSummary": "Plant-wide red alarms: PSV-100 on R-100 is venting >1,500 kg/h vapor, S-2 effluent exceeds 120 °C, E-100 is thermally saturated, and T-101 is jet-flooding on flashing S-3 feed.",
+      "symptomSummary": "Plant-wide red alarms: PSV-100 on R-100 is venting >1,500 kg/h vapor, S-2 effluent exceeds 120 °C, E-100 is thermally saturated, and T-101 is jet-flooding on flashing S-3 feed. V-102 is bypassed for a mesh-pad change, so the surge goes straight to the column.",
       "clues": [
         "Look at R-100 pressure (>3.6 bar) and coolant flow TV-100 (nearly shut at 0.25 kg/s) while feed PO concentration is elevated (4,600 mol/m³).",
         "Because S-2 enters E-100 >45 °C hotter than design, clean E-100 cannot condense S-3 below T_bub, causing downstream flooding in T-101 too.",
@@ -227,6 +245,15 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "recoveryInput": {
@@ -262,10 +289,19 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "faultLabel": "R-100 Coolant Loss Thermal Runaway",
-      "faultDiagnosis": "Loss of R-100 jacket coolant at high PO concentration drove reactor temperature past 121 °C and pressure to 3.69 bar, lifting PSV-100 and thermally overloading both E-100 and T-101.",
+      "faultDiagnosis": "Loss of R-100 jacket coolant at high PO concentration drove reactor temperature past 121 °C and pressure to 3.69 bar, lifting PSV-100 and thermally overloading both E-100 and T-101. With V-102 bypassed, no flash drum stands between E-100 and T-101 to take that vapour.",
       "recommendedFix": "Open R-100 coolant valve TV-100 to ≥ 7.0 kg/s and return PO feed concentration/temperature back within baseline limits.",
       "recoveryCriteria": {
         "maxR100PressureBar": 3.5,
@@ -279,7 +315,7 @@
       "title": "E-100 Co-Current Tie-In Pinch → Column Flood",
       "severity": "high",
       "faultUnit": "e100",
-      "symptomSummary": "E-100 fouling Rf is completely clean (0.00015), yet S-3 exits above 69 °C and trips T-101 jet flooding.",
+      "symptomSummary": "E-100 fouling Rf is completely clean (0.00015), yet S-3 exits above 69 °C and trips T-101 jet flooding. V-102 is bypassed for a mesh-pad change, so S-3 goes straight to the column.",
       "clues": [
         "Notice E-100 has zero scale fouling, yet shell-side effectiveness and Bell-Delaware crossflow heat transfer are unusually low.",
         "Check E-100 flow arrangement and baffle geometry: cooling water is piped co-current with wide 40% baffle cuts across only 4 baffles.",
@@ -318,6 +354,15 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "recoveryInput": {
@@ -353,10 +398,19 @@
           "feedStage": 6,
           "topPressureBar": 0.32,
           "columnDiameterM": 1.45
+        },
+        "v102": {
+          "inService": false,
+          "drumPressureBar": 0.15,
+          "vacuumOn": true,
+          "levelSetPct": 50,
+          "demister": "mesh",
+          "inletDevice": "vane",
+          "foamingPct": 0
         }
       },
       "faultLabel": "E-100 Co-Current Utility Pinch & Sparse Baffles",
-      "faultDiagnosis": "Co-current utility piping creates an internal thermodynamic pinch that caps heat recovery while 4 wide-cut baffles bypass shell crossflow, overheating S-3 into T-101.",
+      "faultDiagnosis": "Co-current utility piping creates an internal thermodynamic pinch that caps heat recovery while 4 wide-cut baffles bypass shell crossflow, overheating S-3 into T-101. With V-102 bypassed, no flash drum stands between E-100 and T-101 to take that vapour.",
       "recommendedFix": "Re-pipe E-100 to 2-pass counter-current, restore 10 segmental baffles at 25% cut, and restore 4.8 kg/s CW at 18 °C.",
       "recoveryCriteria": {
         "maxS3TempC": 55.0,

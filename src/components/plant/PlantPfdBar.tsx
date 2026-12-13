@@ -23,6 +23,8 @@ export interface PlantPfdBarProps {
   belowPfdSlot?: ReactNode;
   tankRunner?: TankSimRunner;
   onViewTank?: (id: TankId) => void;
+  /** Fly the camera to V-102. */
+  onViewV102?: () => void;
 }
 
 /** A tank on the flow strip: its live level (whole percent, so it re-renders only on a change of 1 %). */
@@ -153,10 +155,12 @@ export function PlantPfdBar({
   belowPfdSlot,
   tankRunner,
   onViewTank,
+  onViewV102,
 }: PlantPfdBarProps) {
-  const [inspectStream, setInspectStream] = useState<'S-2' | 'S-3' | null>(null);
-  const { s1, s2, s3, s4, s5, sVent } = result.streams;
+  const [inspectStream, setInspectStream] = useState<'S-2' | 'S-3' | 'S-7' | null>(null);
+  const { s1, s2, s3, s4, s5, s7, sVent } = result.streams;
   const s3Flashing = s3.vaporFrac > 0.005;
+  const v102 = result.v102;
 
   return (
     <div
@@ -294,6 +298,50 @@ export function PlantPfdBar({
 
         <ArrowRight className="h-2.5 w-2.5 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
 
+        {/* V-102 Unit Node */}
+        <button
+          type="button"
+          onClick={() => onViewV102?.()}
+          className="focus-ring hover-band inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 transition-colors"
+          style={{ borderColor: C.glassBorder, color: v102 ? C.textPrimary : C.textMuted }}
+          aria-label={
+            v102
+              ? `V-102 flash drum at ${v102.actualPressureBar.toFixed(2)} bar, ${Math.round(v102.poToColumnKgH)} kilograms per hour of PO on to T-101`
+              : 'V-102 flash drum, bypassed'
+          }
+        >
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: v102 ? statusDotColor(result.unitStatus.v102) : C.textMuted }}
+            aria-hidden="true"
+          />
+          <span>V-102</span>
+          <span style={{ color: C.textSecondary }}>
+            {v102 ? `${v102.actualPressureBar.toFixed(2)} bar · PO ${Math.round(v102.poToColumnKgH)}` : 'bypassed'}
+          </span>
+        </button>
+
+        <ArrowRight className="h-2.5 w-2.5 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
+
+        {/* S-7 Stream Pill */}
+        <button
+          type="button"
+          onClick={() => setInspectStream((prev) => (prev === 'S-7' ? null : 'S-7'))}
+          aria-expanded={inspectStream === 'S-7'}
+          className="focus-ring hover-band inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 transition-colors"
+          style={{
+            borderColor: inspectStream === 'S-7' ? C.accentPrimary : C.glassBorder,
+            color: s7.vaporFrac > 0.005 ? C.statusWarning : C.textSecondary,
+          }}
+        >
+          <span>
+            S-7 {s7.tempC.toFixed(0)} °C · <i className="italic">q</i>={s7.q.toFixed(2)}
+          </span>
+          <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
+        </button>
+
+        <ArrowRight className="h-2.5 w-2.5 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
+
         {/* T-101 Unit Node */}
         <button
           type="button"
@@ -350,9 +398,10 @@ export function PlantPfdBar({
       {inspectStream === 'S-2' && (
         <StreamCompositionCard stream={s2} onClose={() => setInspectStream(null)} />
       )}
-      {inspectStream === 'S-3' && (
+      {inspectStream === 'S-3' && <StreamCompositionCard stream={s3} onClose={() => setInspectStream(null)} />}
+      {inspectStream === 'S-7' && (
         <StreamCompositionCard
-          stream={s3}
+          stream={s7}
           bubblePointC={result.t101.bubblePointFeedC}
           onClose={() => setInspectStream(null)}
         />
