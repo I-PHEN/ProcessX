@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
+import { InstallAppButton } from '@/components/app/InstallAppButton';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { usePersistentStageReady } from '@/components/three/PersistentStageProvider';
@@ -56,6 +57,14 @@ const STORY_COPY: StoryCopy[] = [
     stat: (s) => `${fmt(s.dutyKW)} kW removed · leaves at ${fmt(s.coolerOutC, 1)} °C`,
   },
   {
+    id: 'v102',
+    tag: 'V-102',
+    unit: 'Vacuum flash drum',
+    title: 'Under vacuum, the leftovers boil off.',
+    body: 'At a sixth of an atmosphere the unreacted PO flashes away before the column.',
+    stat: (s) => `${fmt(s.poFlashedPct)}% of the PO flashed at ${fmt(s.flashBar, 2)} bar`,
+  },
+  {
     id: 't101',
     tag: 'T-101',
     unit: 'Distillation column',
@@ -81,7 +90,7 @@ const METHODS = [
 ];
 
 // Close-up picture used on each lab card (public/hero/card-*.webp).
-const LAB_ART: Record<string, StoryStepId> = { 'R-100': 'r100', 'E-100': 'e100', 'T-101': 't101' };
+const LAB_ART: Record<string, StoryStepId> = { 'R-100': 'r100', 'E-100': 'e100', 'V-102': 'v102', 'T-101': 't101' };
 
 const SEVERITY_COLOR: Record<CoverCase['severity'], string> = {
   critical: C.statusError,
@@ -331,6 +340,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
             </button>
+            <InstallAppButton />
             <ThemeToggle />
             <Link href="/plant" className="px-btn-primary focus-ring ml-1 hidden px-4 py-2 text-[13px] lg:inline-flex">
               Enter the lab
@@ -452,7 +462,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                       {s.unit}
                     </span>
                     <span className="ml-auto" style={{ color: C.textMuted }}>
-                      {i + 1}/3
+                      {i + 1}/{STORY_COPY.length}
                     </span>
                   </div>
                   <h2 className="font-display mt-3 text-[2rem] font-medium leading-[1.08] tracking-[-0.02em] sm:text-[2.35rem]">

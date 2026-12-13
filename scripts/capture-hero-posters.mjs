@@ -19,7 +19,7 @@ import sharp from 'sharp';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3001';
 const OUT_DIR = path.resolve(process.env.OUT_DIR ?? 'public/hero');
-const STEPS = ['overview', 'r100', 'e100', 't101'];
+const STEPS = ['overview', 'r100', 'e100', 'v102', 't101'];
 const THEMES = ['dark', 'light'];
 
 // Screen shapes match HERO_FRAME_QUERIES in src/lib/cover/story.ts.
@@ -40,7 +40,7 @@ const SHAPES = {
     viewport: { width: 1000, height: 750 },
     deviceScaleFactor: 2,
     prefix: 'card',
-    steps: ['r100', 'e100', 't101'],
+    steps: ['r100', 'e100', 'v102', 't101'],
     crop: { top: 0, height: 0.62 },
     quality: 74,
   },

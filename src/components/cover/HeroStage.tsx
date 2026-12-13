@@ -17,7 +17,7 @@ export interface HeroStageProps {
   paused: boolean;
   lowPower: boolean;
   onReady: () => void;
-  /** Continuous story position (0 = overview … 3 = T-101), updated on scroll. */
+  /** Continuous story position (0 = overview … 4 = T-101), updated on scroll. */
   progressRef: RefObject<number | null>;
 }
 
@@ -37,7 +37,8 @@ export default function HeroStage({
   const result = useMemo(() => solvePlant(BASELINE_PLANT_INPUT), []);
   // Every unit stays cut open on the tour, so a new step only moves the camera.
   const plantState = useMemo(
-    () => ({ ...resultToPlant3dStates(result, step), revealAll: true }),
+    // V-102 opens only on its own chapter, so the opening view keeps the draw calls it had.
+    () => ({ ...resultToPlant3dStates(result, step === 'v102' ? 'overview' : step), revealAll: true, openV102: step === 'v102' }),
     [result, step],
   );
 

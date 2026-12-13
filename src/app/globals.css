@@ -836,6 +836,8 @@ html:has(#journey) {
 .dark .px-poster-r100 { background-image: url(/hero/plant-r100-dark.webp); }
 .px-poster-e100 { background-image: url(/hero/plant-e100-light.webp); }
 .dark .px-poster-e100 { background-image: url(/hero/plant-e100-dark.webp); }
+.px-poster-v102 { background-image: url(/hero/plant-v102-light.webp); }
+.dark .px-poster-v102 { background-image: url(/hero/plant-v102-dark.webp); }
 .px-poster-t101 { background-image: url(/hero/plant-t101-light.webp); }
 .dark .px-poster-t101 { background-image: url(/hero/plant-t101-dark.webp); }
 @media (min-width: 1024px) and (max-aspect-ratio: 3/2) {
@@ -845,6 +847,8 @@ html:has(#journey) {
   .dark .px-poster-r100 { background-image: url(/hero/plant-r100-dark-narrow.webp); }
   .px-poster-e100 { background-image: url(/hero/plant-e100-light-narrow.webp); }
   .dark .px-poster-e100 { background-image: url(/hero/plant-e100-dark-narrow.webp); }
+  .px-poster-v102 { background-image: url(/hero/plant-v102-light-narrow.webp); }
+  .dark .px-poster-v102 { background-image: url(/hero/plant-v102-dark-narrow.webp); }
   .px-poster-t101 { background-image: url(/hero/plant-t101-light-narrow.webp); }
   .dark .px-poster-t101 { background-image: url(/hero/plant-t101-dark-narrow.webp); }
 }
@@ -858,6 +862,8 @@ html:has(#journey) {
   .dark .px-poster-r100 { background-image: url(/hero/plant-r100-dark-portrait.webp); }
   .px-poster-e100 { background-image: url(/hero/plant-e100-light-portrait.webp); }
   .dark .px-poster-e100 { background-image: url(/hero/plant-e100-dark-portrait.webp); }
+  .px-poster-v102 { background-image: url(/hero/plant-v102-light-portrait.webp); }
+  .dark .px-poster-v102 { background-image: url(/hero/plant-v102-dark-portrait.webp); }
   .px-poster-t101 { background-image: url(/hero/plant-t101-light-portrait.webp); }
   .dark .px-poster-t101 { background-image: url(/hero/plant-t101-dark-portrait.webp); }
 }
@@ -867,6 +873,8 @@ html:has(#journey) {
 .dark .px-card-r100 { background-image: url(/hero/card-r100-dark.webp); }
 .px-card-e100 { background-image: url(/hero/card-e100-light.webp); }
 .dark .px-card-e100 { background-image: url(/hero/card-e100-dark.webp); }
+.px-card-v102 { background-image: url(/hero/card-v102-light.webp); }
+.dark .px-card-v102 { background-image: url(/hero/card-v102-dark.webp); }
 .px-card-t101 { background-image: url(/hero/card-t101-light.webp); }
 .dark .px-card-t101 { background-image: url(/hero/card-t101-dark.webp); }
 
