@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ArrowRight, ChevronDown, Flame, Layers } from 'lucide-react';
 import { MathText } from '@/components/ui/MathText';
 import { C } from '@/lib/design/tokens';
@@ -11,6 +11,8 @@ import {
   type PlantStream,
   type PlantUnitStatus,
 } from '@/lib/plant/schema';
+import type { TankSimRunner } from '@/lib/plant/tankRunner';
+import { TANK_SPECS, type TankId } from '@/lib/plant/tanks';
 
 export interface PlantPfdBarProps {
   result: PlantResult;
@@ -19,6 +21,38 @@ export interface PlantPfdBarProps {
   onFocusUnit: (unit: PlantFocusId) => void;
   onFocusRack: () => void;
   belowPfdSlot?: ReactNode;
+  tankRunner?: TankSimRunner;
+  onViewTank?: (id: TankId) => void;
+}
+
+/** A tank on the flow strip: its live level (whole percent, so it re-renders only on a change of 1 %). */
+function TankPill({ runner, id, onView }: { runner: TankSimRunner; id: TankId; onView?: (id: TankId) => void }) {
+  const snap = useSyncExternalStore(
+    runner.subscribe,
+    () => {
+      const t = runner.state.tanks[id];
+      const a = t.alarms;
+      const tone = a.LAHH.active || a.LALL.active || a.TAH.active ? 2 : a.LAH.active || a.LAL.active ? 1 : 0;
+      return Math.round(t.levelPct) * 10 + tone;
+    },
+    () => 0,
+  );
+  const level = Math.floor(snap / 10);
+  const tone = snap % 10;
+  const color = tone === 2 ? C.statusError : tone === 1 ? C.statusWarning : C.statusSuccess;
+  return (
+    <button
+      type="button"
+      onClick={() => onView?.(id)}
+      className="focus-ring hover-band inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 transition-colors"
+      style={{ borderColor: C.glassBorder, color: C.textPrimary }}
+      aria-label={`${TANK_SPECS[id].tag} ${TANK_SPECS[id].service}, level ${level} percent`}
+    >
+      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+      <span>{TANK_SPECS[id].tag}</span>
+      <span style={{ color: tone ? color : C.textSecondary }}>{level}%</span>
+    </button>
+  );
 }
 
 function statusDotColor(status: PlantUnitStatus): string {
@@ -117,6 +151,8 @@ export function PlantPfdBar({
   onFocusUnit,
   onFocusRack,
   belowPfdSlot,
+  tankRunner,
+  onViewTank,
 }: PlantPfdBarProps) {
   const [inspectStream, setInspectStream] = useState<'S-2' | 'S-3' | null>(null);
   const { s1, s2, s3, s4, s5, sVent } = result.streams;
@@ -134,6 +170,13 @@ export function PlantPfdBar({
         aria-label="Interactive process flow diagram train"
         data-tour="pfd"
       >
+        {tankRunner && (
+          <>
+            <TankPill runner={tankRunner} id="t100" onView={onViewTank} />
+            <ArrowRight className="h-2.5 w-2.5 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
+          </>
+        )}
+
         {/* S-1 Fresh Feed Pill */}
         <button
           type="button"
@@ -275,6 +318,13 @@ export function PlantPfdBar({
         </button>
 
         <ArrowRight className="h-2.5 w-2.5 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
+
+        {tankRunner && (
+          <>
+            <TankPill runner={tankRunner} id="t102" onView={onViewTank} />
+            <ArrowRight className="hidden h-2.5 w-2.5 shrink-0 2xl:inline" style={{ color: C.textMuted }} aria-hidden="true" />
+          </>
+        )}
 
         {/* S-4 / S-5 Outputs Summary */}
         <div

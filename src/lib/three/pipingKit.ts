@@ -239,6 +239,16 @@ export interface PipingMaterials {
 
 const _pipingMats: Partial<Record<'dark' | 'light', PipingMaterials>> = {};
 
+/** Face-to-face length of a control valve for a pipe of this radius. */
+export function controlValveLength(pipeRadius: number): number {
+  return pipeRadius * 7.2;
+}
+
+/** Face-to-face length of a flanged gate (block) valve, matching HandwheelValve. */
+export function gateValveLength(pipeRadius: number): number {
+  return pipeRadius * 4.4;
+}
+
 export function getPipingMaterials(dark: boolean): PipingMaterials {
   const key = dark ? 'dark' : 'light';
   const hit = _pipingMats[key];

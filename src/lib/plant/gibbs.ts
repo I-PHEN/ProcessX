@@ -34,9 +34,20 @@ export const PlantGibbsChatMessageSchema = z.object({
   content: z.string().min(1).max(6000),
 });
 
+const TankContextSchema = z.object({
+  levelPct: z.number(),
+  setPointPct: z.number(),
+  mode: z.enum(['auto', 'manual']),
+  tuning: z.enum(['tight', 'standard', 'averaging']),
+  valvePct: z.number(),
+  inM3h: z.number(),
+  outM3h: z.number(),
+  tempC: z.number().optional(),
+});
+
 export const PlantGibbsUiContextSchema = z.object({
   mode: z.enum(['guide', 'lab', 'autopsy', 'quiz']),
-  workbenchTab: z.enum(['operate', 'streams', 'autopsy', 'sources']),
+  workbenchTab: z.enum(['operate', 'tanks', 'streams', 'autopsy', 'sources']),
   focusedUnit: z.enum(['overview', 'r100', 'e100', 't101']),
   drawerOpen: z.boolean(),
   input: PlantInputSchema,
@@ -56,6 +67,26 @@ export const PlantGibbsUiContextSchema = z.object({
   activeAutopsyId: z.string().nullable().default(null),
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsySolved: z.boolean().default(false),
+  /** Live tank farm, rounded: the dynamic part of the plant the steady solve does not hold. */
+  tanks: z
+    .object({
+      plantTimeMin: z.number().min(0),
+      speed: z.number().min(0).max(600),
+      t100: TankContextSchema,
+      t102: TankContextSchema,
+      standingAlarms: z.array(z.string().max(24)).max(8),
+      e104: z
+        .object({
+          productOutC: z.number(),
+          setPointC: z.number(),
+          tv104BypassPct: z.number(),
+          dutyKW: z.number(),
+          atLimit: z.boolean(),
+          cwInService: z.boolean(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 
 export const PlantGibbsRequestSchema = z.object({
@@ -74,7 +105,7 @@ export type PlantGibbsClientAction =
       focusedUnit: PlantFocusId;
       cameraPreset?: string;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
-      workbenchTab?: 'operate' | 'streams' | 'autopsy' | 'sources';
+      workbenchTab?: 'operate' | 'tanks' | 'streams' | 'autopsy' | 'sources';
     }
   | {
       kind: 'update_plant_controls';
@@ -199,6 +230,14 @@ export function buildPlantGibbsSystemPrompt(
 - Solved Plant Telemetry: ${JSON.stringify(summarizeSolvedPlant(solved))}`,
   ];
 
+  if (ctx.tanks) {
+    sections.push(
+      `## TANK FARM (LIVE, DYNAMIC)
+T-100 feed tank: LIC-100 fills it through LV-100 to match the S-1 draw by P-100. T-102 product tank: takes S-5 from T-101 after product cooler E-104 (cooling water at design flow; TIC-104 holds the product temperature with TV-104 on a bypass round E-104; TAH-102 at 50 °C); LIC-102 draws it down through P-104 and LV-102 to storage. Levels integrate (in − out)/A; PI loops are SIMC-tuned. Alarms: LAHH 90 %, LAH 80 %, LAL 20 %, LALL 10 %.
+Snapshot: ${JSON.stringify(ctx.tanks)}`,
+    );
+  }
+
   if (ctx.mode === 'autopsy' && activeAutopsy) {
     if (ctx.autopsySolved) {
       sections.push(
@@ -231,7 +270,7 @@ const PLANT_FUNCTION_DECLARATIONS = [
         narration: { type: 'STRING' },
         focusedUnit: { type: 'STRING', description: 'overview, r100, e100, or t101' },
         shellMode: { type: 'STRING', description: 'assembled, cutaway, or glass' },
-        workbenchTab: { type: 'STRING', description: 'operate, streams, autopsy, or sources' },
+        workbenchTab: { type: 'STRING', description: 'operate, tanks, streams, autopsy, or sources' },
       },
       required: ['narration', 'focusedUnit'],
     },
@@ -362,6 +401,7 @@ function executePlantToolCall(
         : undefined;
     const tab =
       args.workbenchTab === 'operate' ||
+      args.workbenchTab === 'tanks' ||
       args.workbenchTab === 'streams' ||
       args.workbenchTab === 'autopsy' ||
       args.workbenchTab === 'sources'

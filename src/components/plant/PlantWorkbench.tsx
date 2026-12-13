@@ -15,6 +15,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
@@ -30,8 +31,11 @@ import {
   type PlantInput,
   type PlantResult,
 } from '@/lib/plant/schema';
+import type { TankSimRunner } from '@/lib/plant/tankRunner';
+import { standingAlarms, type TankId } from '@/lib/plant/tanks';
+import { PlantTanksPanel } from './PlantTanksPanel';
 
-export type PlantWorkbenchTab = 'operate' | 'streams' | 'autopsy' | 'sources';
+export type PlantWorkbenchTab = 'operate' | 'tanks' | 'streams' | 'autopsy' | 'sources';
 
 const autopsyCatalog = autopsyCatalogJson as PlantAutopsyCasesCatalog;
 
@@ -122,7 +126,20 @@ export interface PlantWorkbenchProps {
   autopsySolvedIds: string[];
   onMarkAutopsySolved: (caseId: string) => void;
   onAskGibbs: (prompt: string) => void;
+  /** Running tank farm behind the Tanks tab. */
+  tankRunner?: TankSimRunner;
+  onViewTank?: (id: TankId) => void;
 }
+
+/** Re-renders only when the count of alarms an operator has not acknowledged changes. */
+function useUnackedTankAlarms(runner?: TankSimRunner): number {
+  return useSyncExternalStore(
+    runner?.subscribe ?? noopSubscribe,
+    () => (runner ? standingAlarms(runner.state).filter((a) => !a.acked).length : 0),
+    () => 0,
+  );
+}
+const noopSubscribe = () => () => {};
 
 const PLANT_PROVENANCE_CARDS = [
   {
@@ -242,7 +259,10 @@ export function PlantWorkbench({
   autopsySolvedIds,
   onMarkAutopsySolved,
   onAskGibbs,
+  tankRunner,
+  onViewTank,
 }: PlantWorkbenchProps) {
+  const unackedTankAlarms = useUnackedTankAlarms(tankRunner);
   if (!open) return null;
 
   const activeAutopsy = activeAutopsyId
@@ -279,6 +299,7 @@ export function PlantWorkbench({
           {(
             [
               ['operate', 'Operate'],
+              ['tanks', 'Tanks'],
               ['streams', 'Streams'],
               ['autopsy', 'Autopsy'],
               ['sources', 'Sources'],
@@ -299,6 +320,15 @@ export function PlantWorkbench({
                 }}
               >
                 {label}
+                {id === 'tanks' && unackedTankAlarms > 0 && (
+                  <span
+                    className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-bold"
+                    style={{ backgroundColor: C.statusError, color: '#fff' }}
+                    aria-label={`${unackedTankAlarms} unacknowledged tank alarms`}
+                  >
+                    {unackedTankAlarms}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -802,6 +832,10 @@ export function PlantWorkbench({
               </div>
             )}
           </div>
+        )}
+
+        {tab === 'tanks' && tankRunner && (
+          <PlantTanksPanel runner={tankRunner} onViewTank={(id) => onViewTank?.(id)} />
         )}
 
         {tab === 'streams' && (
