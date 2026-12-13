@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -48,6 +48,8 @@ export const metadata: Metadata = {
     "WebXR",
   ],
   authors: [{ name: "ProcessX" }],
+  applicationName: "ProcessX",
+  appleWebApp: { capable: true, title: "ProcessX", statusBarStyle: "black" },
   openGraph: {
     title: "ProcessX — See inside the plant",
     description:
@@ -70,6 +72,13 @@ export const metadata: Metadata = {
       "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, diagnose plant upsets in Equipment Autopsy, and interrogate live engineering telemetry with Gibbs.",
     images: ["/og-processx.png"],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0B111C" },
+    { media: "(prefers-color-scheme: light)", color: "#0B111C" },
+  ],
 };
 
 export default function RootLayout({

@@ -12,6 +12,9 @@ function coverData(): { stats: CoverStats; cases: CoverCase[] } {
     reactorTempC: r.r100.tempC,
     dutyKW: r.e100.dutyKW,
     coolerOutC: r.streams.s3.tempC,
+    flashBar: r.v102?.actualPressureBar ?? 0,
+    poToColumnKgH: r.v102?.poToColumnKgH ?? 0,
+    poFlashedPct: r.v102?.poRecoveryPct ?? 0,
     pgKgH: r.pgProdKgH,
     floodPct: r.t101.maxFloodFrac * 100,
   };
