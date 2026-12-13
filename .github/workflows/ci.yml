@@ -8,6 +8,16 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      # Throwaway database for the accounts suite. Wiped by the test; never a real one.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: processx_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +37,10 @@ jobs:
       - run: npm run validate:tanks
       - run: npm run validate:flash
       - run: npm run validate:missions
+      - run: npm run validate:guides
+      - run: npm run validate:accounts
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/processx_test
       - run: npm run test:poison
       - run: npx next build
       - run: npm run validate:camera

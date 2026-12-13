@@ -29,6 +29,12 @@ import {
   type CaptionActionSummary,
   type CaptionSocraticCard,
 } from '@/components/arena/CinematicCaptionOverlay';
+import {
+  accountHint,
+  accountHintServer,
+  openAccountPanel,
+  subscribeAccountHint,
+} from '@/lib/account/state';
 import type { ArenaMode } from '@/lib/arena/types';
 import { gibbsVoice } from '@/lib/audio/gibbsVoice';
 import {
@@ -430,6 +436,7 @@ export function GibbsVoiceBar<
     setStatusLabel(null);
   }, [stopListening]);
 
+  const awaitingSignInRef = useRef<string | null>(null);
   const sendTurn = useCallback(
     async (rawText: string, isVoice = false) => {
       const userText = rawText.trim();
@@ -587,6 +594,12 @@ export function GibbsVoiceBar<
           if (res.status === 429 && errJson?.code === 'TUTOR_CAP') {
             exhaustTutorQuota();
             stopLiveLoop(msg);
+          }
+          if (res.status === 401 && errJson?.code === 'SIGN_IN_REQUIRED') {
+            // Free questions used up: ask them to sign in, then ask this same question for them.
+            stopLiveLoop(msg);
+            awaitingSignInRef.current = userText;
+            openAccountPanel('gibbs');
           }
           setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)));
           return;
@@ -846,6 +859,15 @@ export function GibbsVoiceBar<
   useEffect(() => {
     startListeningRef.current = startListening;
   }, [startListening]);
+
+  // Signed in from the "free questions used" prompt: carry on with the question they asked.
+  const accountName = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer)?.name;
+  useEffect(() => {
+    const question = awaitingSignInRef.current;
+    if (!accountName || !question) return;
+    awaitingSignInRef.current = null;
+    void sendTurn(question, false);
+  }, [accountName, sendTurn]);
 
   useEffect(() => {
     if (pendingPrompt && pendingPrompt.nonce !== handledNonceRef.current) {

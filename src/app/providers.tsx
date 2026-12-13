@@ -1,6 +1,7 @@
 'use client';
 
 import { ThemeProvider } from 'next-themes';
+import { AccountHost } from '@/components/account/AccountHost';
 import { ServiceWorkerRegister } from '@/components/app/ServiceWorkerRegister';
 import { PersistentStageProvider } from '@/components/three/PersistentStageProvider';
 
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
       <PersistentStageProvider>{children}</PersistentStageProvider>
       <ServiceWorkerRegister />
+      <AccountHost />
     </ThemeProvider>
   );
 }

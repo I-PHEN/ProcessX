@@ -11,7 +11,8 @@
  *
  * Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
  * Set BASE_URL to capture from another server, OUT_DIR to write elsewhere and
- * SHAPES=wide,narrow,portrait,cards to render only some of the sets.
+ * SHAPES=wide,narrow,portrait to render only some of the sets. Lab card pictures come from
+ * scripts/capture-lab-cards.mjs.
  */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -33,16 +34,6 @@ const SHAPES = {
     hasTouch: true,
     suffix: '-portrait',
     quality: 70,
-  },
-  // Lab card pictures: phone framing (unit centred, upper half) rendered on a
-  // 4:3 screen, then cropped to a 4:3 close-up around the unit.
-  cards: {
-    viewport: { width: 1000, height: 750 },
-    deviceScaleFactor: 2,
-    prefix: 'card',
-    steps: ['r100', 'e100', 'v102', 't101'],
-    crop: { top: 0, height: 0.62 },
-    quality: 74,
   },
 };
 

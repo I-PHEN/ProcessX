@@ -840,13 +840,45 @@ function CameraRig({
   return null;
 }
 
+/** When the camera last moved (performance.now ms), shared by the stage's frame-pacing helpers. */
+interface CameraMotion {
+  lastMoveMs: number;
+}
+
+/** A camera that moved within this window counts as moving (ms). */
+const CAMERA_SETTLE_MS = 260;
+
+const cameraMoving = (motion: CameraMotion, now = performance.now()) => now - motion.lastMoveMs < CAMERA_SETTLE_MS;
+
+/** Notes every camera move the controls make (drags, wheel, damping glide, auto-rotate). */
+function CameraMotionTracker({ motionRef }: { motionRef: React.MutableRefObject<CameraMotion> }) {
+  const controls = useThree((s) => s.controls) as unknown as {
+    addEventListener?: (type: 'change', fn: () => void) => void;
+    removeEventListener?: (type: 'change', fn: () => void) => void;
+  } | null;
+  useEffect(() => {
+    if (!controls?.addEventListener) return;
+    const onChange = () => {
+      motionRef.current.lastMoveMs = performance.now();
+    };
+    controls.addEventListener('change', onChange);
+    return () => controls.removeEventListener?.('change', onChange);
+  }, [controls, motionRef]);
+  return null;
+}
+
 /**
  * The lights and most of the plant never move, so shadows are redrawn at about 15 Hz instead of
  * every frame. Moving parts (impellers, valves) still cast live-looking shadows.
+ *
+ * The light is fixed in the world, so moving the camera never changes a shadow. While the student
+ * orbits or zooms the redraw is held back (at most once a second), so every frame of the move costs
+ * the same and the motion stays even instead of hitching on every fourth frame.
  */
-function ShadowThrottle({ enabled }: { enabled: boolean }) {
+function ShadowThrottle({ enabled, motionRef }: { enabled: boolean; motionRef: React.MutableRefObject<CameraMotion> }) {
   const gl = useThree((s) => s.gl);
   const frameRef = useRef(0);
+  const lastDrawMs = useRef(0);
   useEffect(() => {
     if (!enabled) return;
     gl.shadowMap.autoUpdate = false;
@@ -858,7 +890,11 @@ function ShadowThrottle({ enabled }: { enabled: boolean }) {
   useFrame(() => {
     if (!enabled) return;
     frameRef.current = (frameRef.current + 1) % 4;
-    if (frameRef.current === 0) gl.shadowMap.needsUpdate = true;
+    if (frameRef.current !== 0) return;
+    const now = performance.now();
+    if (cameraMoving(motionRef.current, now) && now - lastDrawMs.current < 1000) return;
+    lastDrawMs.current = now;
+    gl.shadowMap.needsUpdate = true;
   });
   return null;
 }
@@ -935,6 +971,54 @@ function FramedCamera({
       <CameraViewportOffset preview={preview} drawerOffsetPx={drawerOffsetPx} insets={insets} />
     </>
   );
+}
+
+/**
+ * Compiles every shader of the scene off the main thread (KHR_parallel_shader_compile) before the
+ * first frame is drawn. Without it the first render links 20 to 30 programs synchronously, which
+ * on Windows (ANGLE to Direct3D) freezes the page for a second or more right after it opens.
+ * The poster or loader stays up meanwhile; a timeout keeps a stuck driver from hiding the stage.
+ */
+function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      onWarm();
+    };
+    const safety = window.setTimeout(finish, 6_000);
+    // Let lazily mounted children commit first, so they are compiled too.
+    const start = window.setTimeout(() => {
+      // three.js compiles hidden objects too; set them aside for the moment so only what the first
+      // frame draws is compiled (hidden views compile when first shown, as before).
+      const hidden: Array<[THREE.Object3D, THREE.Object3D, number]> = [];
+      const collect = (o: THREE.Object3D) => {
+        o.children.forEach((child, i) => {
+          if (!child.visible) hidden.push([child, o, i]);
+          else collect(child);
+        });
+      };
+      collect(scene);
+      for (let i = hidden.length - 1; i >= 0; i -= 1) hidden[i][1].children.splice(hidden[i][2], 1);
+      let pending: Promise<unknown>;
+      try {
+        // The compile itself runs synchronously here; only the wait for the driver is async.
+        pending = gl.compileAsync(scene, camera);
+      } finally {
+        for (const [child, parent, index] of hidden) parent.children.splice(index, 0, child);
+      }
+      pending.then(finish, finish);
+    }, 0);
+    return () => {
+      window.clearTimeout(safety);
+      window.clearTimeout(start);
+    };
+  }, [gl, scene, camera, onWarm]);
+  return null;
 }
 
 function SceneReadyNotifier({
@@ -1164,6 +1248,11 @@ export default function ModelStage({
   const [contextKey, setContextKey] = useState(0);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const isReady = readyModelId === model.id;
+  // Which model and GL context have their shaders compiled; nothing is drawn until they do.
+  const warmKey = `${contextKey}:${model.id}`;
+  const [warmedKey, setWarmedKey] = useState<string | null>(null);
+  const shadersWarm = warmedKey === warmKey;
+  const handleWarm = useCallback(() => setWarmedKey(warmKey), [warmKey]);
   const controlsRef = useRef<OrbitHandle | null>(null);
   const equipmentRef = useRef<THREE.Group>(null);
   const hallRef = useRef<THREE.Group>(null);
@@ -1175,6 +1264,23 @@ export default function ModelStage({
   // Resolution follows the measured frame rate: sharper on fast machines, steady on slow ones.
   const maxDpr = typeof window === 'undefined' ? 1.35 : Math.min(window.devicePixelRatio || 1, 1.6);
   const [adaptiveDpr, setAdaptiveDpr] = useState(() => Math.min(maxDpr, 1.35));
+  // A resolution change reallocates the canvas, which shows as a pop. The frame-rate monitor's
+  // verdicts wait until the camera is still, so an orbit or a zoom never changes the sharpness.
+  const cameraMotionRef = useRef<CameraMotion>({ lastMoveMs: 0 });
+  const pendingDprRef = useRef<((d: number) => number) | null>(null);
+  const queueDpr = useCallback((next: (d: number) => number) => {
+    const prev = pendingDprRef.current;
+    pendingDprRef.current = prev ? (d) => next(prev(d)) : next;
+  }, []);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = pendingDprRef.current;
+      if (!next || cameraMoving(cameraMotionRef.current)) return;
+      pendingDprRef.current = null;
+      setAdaptiveDpr(next);
+    }, 300);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!canvasEl) return;
@@ -1421,7 +1527,7 @@ export default function ModelStage({
           <Canvas
             key={contextKey}
             shadows={!effectiveLowPower && !preview ? 'percentage' : false}
-            frameloop={paused && isReady ? 'never' : 'always'}
+            frameloop={!shadersWarm || (paused && isReady) ? 'never' : 'always'}
             dpr={effectiveLowPower ? 1 : preview ? [1, 1.2] : adaptiveDpr}
             camera={{ fov: initialFov, position: initialCamPos, near: 0.05, far: 120 }}
             gl={{
@@ -1433,7 +1539,12 @@ export default function ModelStage({
               outputColorSpace: THREE.SRGBColorSpace,
             }}
             style={{ touchAction: preview ? 'pan-y' : 'none' }}
-            onCreated={({ gl }) => setCanvasEl(gl.domElement)}
+            onCreated={({ gl }) => {
+              // Reading shader logs after every link forces the browser to wait for the GPU driver.
+              // Shaders are fixed and tested, so production skips it (three.js's own advice).
+              gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
+              setCanvasEl(gl.domElement);
+            }}
             onPointerDown={stopPreviewSpin}
             onWheel={preview ? undefined : stopPreviewSpin}
             onPointerMissed={(e) => {
@@ -1462,12 +1573,13 @@ export default function ModelStage({
             {!effectiveLowPower && !preview && (
               <PerformanceMonitor
                 flipflops={4}
-                onIncline={() => setAdaptiveDpr((d) => Math.min(maxDpr, Math.round((d + 0.15) * 100) / 100))}
-                onDecline={() => setAdaptiveDpr((d) => Math.max(1, Math.round((d - 0.2) * 100) / 100))}
-                onFallback={() => setAdaptiveDpr(1)}
+                onIncline={() => queueDpr((d) => Math.min(maxDpr, Math.round((d + 0.15) * 100) / 100))}
+                onDecline={() => queueDpr((d) => Math.max(1, Math.round((d - 0.2) * 100) / 100))}
+                onFallback={() => queueDpr(() => 1)}
               />
             )}
-            <ShadowThrottle enabled={!effectiveLowPower && !preview} />
+            <CameraMotionTracker motionRef={cameraMotionRef} />
+            <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
             <StudioEnvironment dark={theme.dark} plantMode={isPlantBay} />
             <StudioLights
@@ -1558,6 +1670,7 @@ export default function ModelStage({
               contentKey={guardContentKey}
             />
 
+            {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} />}
             <SceneReadyNotifier
               key={model.id}
               readyToSignal

@@ -7,11 +7,14 @@ import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
+import { LabGuideCard, LabQuizCard } from '@/components/lab/LabGuideQuizCards';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
 import autopsyCatalogJson from '@/data/pump/autopsy-cases.json';
+import { PUMP_GUIDE } from '@/data/pump/guide';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
+import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
 import { C } from '@/lib/design/tokens';
 import { PUMP_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
@@ -45,11 +48,6 @@ import { PUMP_REGION_LABEL, PumpWorkbench, type PumpWorkbenchTab } from './PumpW
 const autopsyCatalog = autopsyCatalogJson as PumpAutopsyCatalog;
 const provenanceCatalog = provenanceCatalogJson as PumpProvenanceCatalog;
 
-const PUMP_MODES: Array<{ id: ArenaMode; label: string }> = [
-  { id: 'lab', label: 'Lab' },
-  { id: 'autopsy', label: 'Autopsy' },
-];
-
 const PUMP_COLOR_OPTIONS: ArenaColorOption[] = [
   { id: 'realistic', label: 'Real' },
   { id: 'pressure', label: 'Pressure' },
@@ -72,11 +70,14 @@ const PUMP_TEARDOWN_CONFIG: ArenaTeardownConfig = {
 };
 
 const PUMP_QUICK_CHIPS: Record<ArenaMode, string[]> = {
-  guide: [],
+  guide: ['Why does the volute make pressure?', 'Show me where it could cavitate', 'Pause and explain this step'],
   lab: ['Why does throttling waste energy?', 'Show me where it could cavitate', 'What are the affinity laws?'],
   autopsy: ['Give me a hint without spoiling it', 'Which gauge should I read first?', 'Compare with the healthy pump'],
-  quiz: [],
+  quiz: ['Give me a hint without the answer', 'Show me this on the curves'],
 };
+
+const PUMP_TABS: readonly PumpWorkbenchTab[] = ['operate', 'curves', 'energy', 'provenance'];
+const isPumpTab = (t: string): t is PumpWorkbenchTab => (PUMP_TABS as readonly string[]).includes(t);
 
 const NUM_KEYS = [
   'speedRpm',
@@ -94,7 +95,7 @@ const NUM_KEYS = [
 ] as const;
 
 function parseInitialMode(raw: string | null): ArenaMode {
-  return raw === 'autopsy' ? 'autopsy' : 'lab';
+  return raw === 'guide' || raw === 'autopsy' || raw === 'quiz' ? raw : 'lab';
 }
 
 function PumpTelemetryStrip({ result, viewingBaseline }: { result: PumpResult; viewingBaseline: boolean }) {
@@ -165,7 +166,8 @@ export function PumpLabArena() {
 
   const [shellMode, setShellMode] = useState<ShellMode>('cutaway');
   const [colorMode, setColorMode] = useState<ColorMode3D>('realistic');
-  const [overlays, setOverlays] = useState<StageOverlays3D>(DEFAULT_OVERLAYS_3D);
+  // The pump lab opens with the water showing: moving liquid is the point of a pump.
+  const [overlays, setOverlays] = useState<StageOverlays3D>(() => ({ ...DEFAULT_OVERLAYS_3D, flowPath: true }));
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
@@ -283,13 +285,41 @@ export function PumpLabArena() {
     setOverlays((prev) => ({ ...prev, ghost: false, isolate: false, pidTags: false }));
   }, []);
 
-  const handleModeChange = useCallback((nextMode: ArenaMode) => {
-    setCinemaMode(false);
-    setMode(nextMode);
-    setDrawerOverride(true);
-    setViewingBaseline(false);
-    setWorkbenchTab('operate');
-  }, []);
+  const bumpFocus = useCallback(() => setFocusNonce((n) => n + 1), []);
+  const guide = useLabGuideQuiz(PUMP_GUIDE, solvePump, {
+    baseline: BASELINE_PUMP_INPUT,
+    inputRef,
+    isMobileRef,
+    muted: voiceMuted,
+    animateInputsTo,
+    isWorkbenchTab: isPumpTab,
+    setWorkbenchTab,
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    setMode,
+    setDrawerOverride,
+    setInspectorOpen,
+    setViewingBaseline,
+    selectPart: handleSelectPart,
+    setSelectedPartId,
+    setUseTargetCamera,
+    setActivePresetId,
+    bumpFocus,
+  });
+  const guideOnEnterMode = guide.onEnterMode;
+
+  const handleModeChange = useCallback(
+    (nextMode: ArenaMode) => {
+      setCinemaMode(false);
+      setMode(nextMode);
+      setDrawerOverride(true);
+      setViewingBaseline(false);
+      setWorkbenchTab('operate');
+      guideOnEnterMode(nextMode);
+    },
+    [guideOnEnterMode],
+  );
 
   const handleToggleCinemaMode = useCallback(() => {
     setCinemaMode((prev) => {
@@ -509,7 +539,6 @@ export function PumpLabArena() {
         headerProps={{
           mode,
           onModeChange: handleModeChange,
-          modes: PUMP_MODES,
           equipmentTag: 'P-100 · Centrifugal Pump',
           telemetrySlot: <PumpTelemetryStrip result={liveResult} viewingBaseline={viewingBaseline} />,
           drawerOpen,
@@ -585,6 +614,32 @@ export function PumpLabArena() {
             onPickSuspect={(cid, sid) => setSuspectPicks((p) => ({ ...p, [cid]: sid }))}
             autopsySolvedIds={autopsySolvedIds}
             onMarkAutopsySolved={(cid) => setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))}
+            modeSlot={
+              mode === 'guide' ? (
+                <LabGuideCard
+                  tag={PUMP_GUIDE.tag}
+                  chapters={PUMP_GUIDE.chapters}
+                  chapterIndex={guide.chapterIndex}
+                  onSelectChapter={guide.selectChapter}
+                  directorStatus={guide.director.status}
+                  directorScriptId={guide.director.script?.id ?? null}
+                  directorBeatIndex={guide.director.beatIndex}
+                  onPlay={guide.playChapter}
+                  onPause={() => guide.director.pause(false)}
+                  onResume={guide.director.resume}
+                />
+              ) : mode === 'quiz' ? (
+                <LabQuizCard
+                  tag={PUMP_GUIDE.tag}
+                  items={PUMP_GUIDE.quiz}
+                  activeQuizId={guide.activeQuizId}
+                  onLoadQuizItem={guide.loadQuiz}
+                  completedIds={guide.quizCompletedIds}
+                  onMarkCompleted={guide.markQuizCompleted}
+                  onAskGibbs={handleAskGibbs}
+                />
+              ) : null
+            }
           />
         }
         inspectorSlot={
@@ -607,6 +662,7 @@ export function PumpLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
+        captionSlot={guide.captionSlot}
         phaseLegendSlot={legendSlot}
         copilotSlot={
           <GibbsVoiceBar<PumpGibbsUiContext, PumpGibbsClientAction>
@@ -624,6 +680,7 @@ export function PumpLabArena() {
             quickChipsByMode={PUMP_QUICK_CHIPS}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
+            {...guide.gibbsDirectorProps}
           />
         }
         cameraPresets={cameraPresets}

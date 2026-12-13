@@ -1,0 +1,64 @@
+/** Everything ProcessX keeps about the signed-in person, as one JSON download. */
+import { isPlaceholderEmail } from '@/lib/server/auth';
+import { json, requireAccount } from '@/lib/server/accountRoute';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request) {
+  const ctx = await requireAccount(req);
+  if (ctx instanceof Response) return ctx;
+  const { db, user } = ctx;
+  const [u, accounts, passkeys, sessions, progress, plants, days] = await Promise.all([
+    db.query('select id, name, email, image, "createdAt" from "user" where id = $1', [user.id]),
+    db.query('select "providerId", "createdAt" from account where "userId" = $1 order by "createdAt"', [user.id]),
+    db.query(
+      'select name, "deviceType", "backedUp", "createdAt" from passkey where "userId" = $1 order by "createdAt"',
+      [user.id],
+    ),
+    db.query(
+      'select "createdAt", "expiresAt", "userAgent" from session where "userId" = $1 order by "createdAt"',
+      [user.id],
+    ),
+    db.query('select data, updated_at from px_progress where user_id = $1', [user.id]),
+    db.query(
+      'select id, name, input, created_at, updated_at from px_saved_plant where user_id = $1 order by created_at',
+      [user.id],
+    ),
+    db.query(`select to_char(day, 'YYYY-MM-DD') as day from px_active_day where user_id = $1 order by day`, [
+      user.id,
+    ]),
+  ]);
+  const me = u.rows[0];
+  if (!me) return json({ error: 'Please sign in.' }, 401);
+  const out = {
+    exportedAt: new Date().toISOString(),
+    about:
+      'Everything ProcessX stores about you. Voice recordings are never stored. Sign-in secrets (tokens, passkey keys) are left out on purpose.',
+    user: {
+      id: me.id,
+      name: me.name,
+      email: isPlaceholderEmail(me.email) ? null : me.email,
+      image: me.image,
+      createdAt: me.createdAt,
+    },
+    signInMethods: accounts.rows.map((a) => ({
+      method: a.providerId === 'credential' ? 'email' : a.providerId,
+      addedAt: a.createdAt,
+    })),
+    passkeys: passkeys.rows,
+    sessions: sessions.rows,
+    progress: progress.rows[0] ?? null,
+    savedPlants: plants.rows,
+    activeDays: days.rows.map((d) => d.day),
+  };
+  const day = new Date().toISOString().slice(0, 10);
+  return new Response(JSON.stringify(out, null, 2), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="processx-my-data-${day}.json"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}

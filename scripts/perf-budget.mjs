@@ -52,10 +52,14 @@ async function measure(browser, route) {
         'processx.missions.v1',
         JSON.stringify({ done: [], seenLabs: ['cstr', 'distillation', 'heat-exchanger', 'plant', 'pump', 'flash-drum'] }),
       );
+      // Labs that open after sign-in are measured as a signed-in visitor sees them.
+      window.localStorage.setItem('processx.account.v1', JSON.stringify({ name: 'Perf' }));
     } catch {
       /* storage blocked */
     }
   });
+  // The pretend sign-in above has no real session; keep cloud sync from signing it out mid-run.
+  await context.route('**/api/account/**', (r) => r.fulfill({ status: 503, body: '{}' }));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

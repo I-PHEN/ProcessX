@@ -62,6 +62,8 @@ export function resultToPump3dState(res: PumpResult): Pump3dState {
     suctionVelocityMs: res.suctionVelocityMs,
     dischargeVelocityMs: res.dischargeVelocityMs,
     npshMarginRatio: res.npshMarginRatio,
+    npshaM: res.npshaM,
+    npshrM: res.npshrM,
     cavitationIntensity: res.cavitationIntensity,
     gasVolPct: inp.gasVolPct,
     vibrationMmS: res.vibrationMmS,

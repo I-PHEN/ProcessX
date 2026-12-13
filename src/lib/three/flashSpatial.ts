@@ -68,6 +68,14 @@ export function buildFlashSpatialTargets(opts: FlashSpatialOptions = {}): Spatia
   });
 
   const bridleMid = polar(BRIDLE_YAW, BRIDLE_RADIUS, (BRIDLE_LO_Y + BRIDLE_HI_Y) / 2);
+  /** Look at a shell-mounted instrument square on, leaning a little towards the front of the hall. */
+  const faceOn = (yaw: number): [number, number, number] => {
+    const x = Math.sin(yaw);
+    const z = Math.cos(yaw) + 0.35;
+    const y = 0.18;
+    const len = Math.hypot(x, y, z);
+    return [x / len, y / len, z / len];
+  };
   return [
     t('shell', 'V-102', 'Vacuum Flash Drum', 'vessel', 'vessel', [0, (BTL_Y + TTL_Y) / 2, 0], [1.3, 3.6, 1.3], [0.3, 0.2, 0.93],
       ['shell', 'drum', 'v-102', 'v102', 'flash drum', 'flash', 'vessel', 'knock-out drum', 'separator'], { focusPadding: 1.25, fov: 40, isPrimaryTag: true }),
@@ -79,11 +87,11 @@ export function buildFlashSpatialTargets(opts: FlashSpatialOptions = {}): Spatia
       ['mesh pad', 'mesh', 'demister', 'mist eliminator', 'pad', 'wire mesh'], { focusPadding: 1.8, isPrimaryTag: true }),
     t('vortex_breaker', 'Vortex Breaker', 'Cross-plate Vortex Breaker', 'internal', 'internals', [0, BTL_Y - 0.12, 0], [0.4, 0.2, 0.4], [0.2, 0.4, 0.9],
       ['vortex breaker', 'vortex', 'outlet', 'n3'], { focusPadding: 2.6 }),
-    t('lt105', 'LT-105', 'Level Bridle and Gauge Glass', 'valve_instrument', 'instrumentation', bridleMid, [0.25, BRIDLE_HI_Y - BRIDLE_LO_Y + 0.2, 0.25], [0.55, 0.15, 0.82],
+    t('lt105', 'LT-105', 'Level Bridle and Gauge Glass', 'valve_instrument', 'instrumentation', bridleMid, [0.25, BRIDLE_HI_Y - BRIDLE_LO_Y + 0.2, 0.25], faceOn(BRIDLE_YAW),
       ['lt-105', 'lt105', 'lg-105', 'level', 'level transmitter', 'gauge glass', 'lic-105', 'bridle'], { isPrimaryTag: true }),
-    t('ti105', 'TI-105', 'Drum Temperature', 'valve_instrument', 'instrumentation', polar(TI_YAW, SHELL_RO + 0.15, TI_Y), [0.12, 0.12, 0.2], [0.2, 0.2, 0.96],
+    t('ti105', 'TI-105', 'Drum Temperature', 'valve_instrument', 'instrumentation', polar(TI_YAW, SHELL_RO + 0.15, TI_Y), [0.12, 0.12, 0.2], faceOn(TI_YAW),
       ['ti-105', 'ti105', 'temperature', 'drum temperature', 'thermowell'], { focusPadding: 2.8, isPrimaryTag: true }),
-    t('pi105', 'PI-105', 'Drum Vacuum Gauge', 'valve_instrument', 'instrumentation', polar(PI_YAW, SHELL_RO + 0.18, PI_Y), [0.14, 0.14, 0.14], [0.2, 0.15, 0.97],
+    t('pi105', 'PI-105', 'Drum Vacuum Gauge', 'valve_instrument', 'instrumentation', polar(PI_YAW, SHELL_RO + 0.18, PI_Y), [0.14, 0.14, 0.14], faceOn(PI_YAW),
       ['pi-105', 'pi105', 'vacuum gauge', 'pressure gauge', 'drum pressure', 'gauge'], { focusPadding: 2.8, isPrimaryTag: true }),
     t('pt105', 'PT-105', 'Pressure Transmitter (PIC-105)', 'valve_instrument', 'instrumentation', [PT_AT[0], HEAD_TOP_Y + 0.2 + headDy, PT_AT[1]], [0.15, 0.3, 0.15], [0.3, 0.45, 0.84],
       ['pt-105', 'pt105', 'pic-105', 'pic105', 'pressure controller', 'pressure set point', 'set point']),

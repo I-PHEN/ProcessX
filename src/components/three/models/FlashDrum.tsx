@@ -143,6 +143,14 @@ function headGeometry(up: boolean, cut: boolean): THREE.BufferGeometry {
   return g;
 }
 
+/** A unit-height column (y 0 to 1) with a top disc and no bottom, for liquids scaled to a level. */
+function openBottomColumn(r: number): THREE.BufferGeometry {
+  return mergeStaticParts([
+    { geometry: new THREE.CylinderGeometry(r, r, 1, SEG, 1, true), position: [0, 0.5, 0] },
+    { geometry: new THREE.CircleGeometry(r, SEG), position: [0, 1, 0], rotation: [-Math.PI / 2, 0, 0] },
+  ]);
+}
+
 function cylinderOpen(r: number, y0: number, y1: number, cut: boolean): MergePart {
   return {
     geometry: cut
@@ -186,7 +194,7 @@ function getDrumMaterials(dark: boolean): DrumMaterials {
     fireproof: new THREE.MeshStandardMaterial({ color: dark ? '#8e908a' : '#a9aaa3', roughness: 0.96, metalness: 0 }),
     mesh: new THREE.MeshStandardMaterial({ color: '#9aa3ab', roughness: 0.75, metalness: 0.6 }),
     liquid: new THREE.MeshStandardMaterial({ color: '#6d9f86', roughness: 0.14, metalness: 0.05, transparent: true, opacity: 0.84 }),
-    froth: new THREE.MeshStandardMaterial({ color: '#eef3ef', roughness: 0.9, metalness: 0, transparent: true, opacity: 0.72 }),
+    froth: new THREE.MeshStandardMaterial({ color: '#eef3ef', roughness: 0.9, metalness: 0, transparent: true, opacity: 0.72, depthWrite: false }),
     droplet: new THREE.MeshStandardMaterial({ color: '#9fd3be', roughness: 0.2, metalness: 0.05, emissive: '#2f6f55', emissiveIntensity: 0.35 }),
     vapourSpace: new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.6, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
     flagOn: new THREE.MeshStandardMaterial({ color: '#e8590c', roughness: 0.5, metalness: 0.05 }),
@@ -417,6 +425,8 @@ function getDrumGeos(): DrumGeos {
   // Level bridle: a 2" standpipe on two side connections, LT-105 on top, LG-105 flag rail facing out.
   const by = BRIDLE_YAW;
   const chamberLen = BRIDLE_HI_Y - BRIDLE_LO_Y + 0.4;
+  const chamberTop = (BRIDLE_LO_Y + BRIDLE_HI_Y) / 2 + chamberLen / 2;
+  const chamberBottom = chamberTop - chamberLen;
   const bridle = mergeStaticParts([
     { geometry: new THREE.CylinderGeometry(0.03, 0.03, chamberLen, 12), position: polar(by, BRIDLE_RADIUS, (BRIDLE_LO_Y + BRIDLE_HI_Y) / 2) },
     { geometry: new THREE.CylinderGeometry(0.02, 0.02, BRIDLE_RADIUS - SHELL_RO + 0.02, 8), position: polar(by, (BRIDLE_RADIUS + SHELL_RO) / 2, BRIDLE_LO_Y), quaternion: radialQuat(by) },
@@ -424,10 +434,10 @@ function getDrumGeos(): DrumGeos {
     { geometry: new THREE.CylinderGeometry(0.045, 0.045, 0.03, 14), position: polar(by, (BRIDLE_RADIUS + SHELL_RO) / 2, BRIDLE_LO_Y), quaternion: radialQuat(by) },
     { geometry: new THREE.CylinderGeometry(0.045, 0.045, 0.03, 14), position: polar(by, (BRIDLE_RADIUS + SHELL_RO) / 2, BRIDLE_HI_Y), quaternion: radialQuat(by) },
     // LT-105 guided-wave radar head on top of the standpipe.
-    { geometry: new THREE.CylinderGeometry(0.05, 0.05, 0.1, 14), position: polar(by, BRIDLE_RADIUS, BRIDLE_HI_Y + chamberLen / 2 - 0.1) },
-    { geometry: new THREE.SphereGeometry(0.068, 14, 10), position: polar(by, BRIDLE_RADIUS, BRIDLE_HI_Y + chamberLen / 2 + 0.02), scale: [1, 0.75, 1] },
+    { geometry: new THREE.CylinderGeometry(0.05, 0.05, 0.1, 14), position: polar(by, BRIDLE_RADIUS, chamberTop + 0.05) },
+    { geometry: new THREE.SphereGeometry(0.068, 14, 10), position: polar(by, BRIDLE_RADIUS, chamberTop + 0.14), scale: [1, 0.75, 1] },
     // Drain valve body at the bottom.
-    { geometry: new THREE.BoxGeometry(0.06, 0.07, 0.06), position: polar(by, BRIDLE_RADIUS, BRIDLE_LO_Y - chamberLen / 2 + 0.12) },
+    { geometry: new THREE.BoxGeometry(0.06, 0.07, 0.06), position: polar(by, BRIDLE_RADIUS, chamberBottom - 0.035) },
   ]);
   const flagQuat = new THREE.Quaternion().setFromAxisAngle(UP, by);
   const backPos = polar(by, BRIDLE_RADIUS + 0.042, 0);
@@ -500,17 +510,18 @@ function getDrumGeos(): DrumGeos {
     const n = 12;
     for (let i = 0; i <= n; i++) {
       const t = (i / n) * (Math.PI / 2);
-      pts.push(new THREE.Vector2((SHELL_R - 0.006) * Math.sin(t), -HEAD_D * Math.cos(t) + 0.004));
+      pts.push(new THREE.Vector2((SHELL_R - 0.006) * Math.sin(t), -HEAD_D * Math.cos(t)));
     }
-    pts.push(new THREE.Vector2(0, 0.004));
+    // Open at the top: it meets the level cylinder's open bottom edge to edge, so the liquid is one
+    // body with no inner disc to show through it or to flicker against the cylinder's wall.
     const g = new THREE.LatheGeometry(pts, SEG);
     g.translate(0, BTL_Y, 0);
     return g;
   })();
-  const liquidUnit = new THREE.CylinderGeometry(SHELL_R - 0.006, SHELL_R - 0.006, 1, SEG);
-  liquidUnit.translate(0, 0.5, 0);
-  const frothUnit = new THREE.CylinderGeometry(SHELL_R - 0.008, SHELL_R - 0.008, 1, SEG, 1, false);
-  frothUnit.translate(0, 0.5, 0);
+  // Level and froth columns have a top but no bottom: a bottom disc would sit exactly on the face
+  // below it (the head's rim, the liquid surface) and the two would fight for the same pixels.
+  const liquidUnit = openBottomColumn(SHELL_R - 0.006);
+  const frothUnit = openBottomColumn(SHELL_R - 0.008);
   const vapourColumn = new THREE.CylinderGeometry(SHELL_R - 0.02, SHELL_R - 0.02, 1, SEG, 1, true);
   vapourColumn.translate(0, 0.5, 0);
 
@@ -1077,12 +1088,15 @@ export const FlashDrumModel = memo(function FlashDrumModel({
           <group visible={visibleFor('vortex_breaker')} {...partBind('vortex_breaker', 'Vortex Breaker')}>
             <mesh geometry={geos.vortexBreaker} material={pick('vortex_breaker', mats.stainlessShell)} />
           </group>
-          <mesh ref={liquidRef} geometry={geos.liquidUnit} material={dm.liquid} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
-          <mesh geometry={geos.liquidHead} material={dm.liquid} raycast={NO_RAYCAST} />
-          <mesh ref={frothRef} geometry={geos.frothUnit} material={dm.froth} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
-          <mesh ref={vapourSpaceRef} geometry={geos.vapourColumn} material={dm.vapourSpace} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
+          {/* See-through layers draw in a fixed order (liquid, froth, spray, vapour tint) instead of
+              being re-sorted by distance every frame, which made them swap and flicker as the
+              camera orbited. */}
+          <mesh ref={liquidRef} geometry={geos.liquidUnit} material={dm.liquid} renderOrder={1} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
+          <mesh geometry={geos.liquidHead} material={dm.liquid} renderOrder={1} raycast={NO_RAYCAST} />
+          <mesh ref={frothRef} geometry={geos.frothUnit} material={dm.froth} renderOrder={2} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
+          <mesh ref={vapourSpaceRef} geometry={geos.vapourColumn} material={dm.vapourSpace} renderOrder={4} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
           <instancedMesh ref={dropsRef} args={[dropGeo, dm.droplet, dropN]} frustumCulled={false} raycast={NO_RAYCAST} />
-          <instancedMesh ref={sprayRef} args={[dropGeo, dm.liquid, sprayN]} frustumCulled={false} raycast={NO_RAYCAST} />
+          <instancedMesh ref={sprayRef} args={[dropGeo, dm.liquid, sprayN]} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
         </group>
         <points ref={wispsRef} geometry={wispGeo} material={mistMat} frustumCulled={false} raycast={NO_RAYCAST} />
 

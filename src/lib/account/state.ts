@@ -1,0 +1,79 @@
+/**
+ * Tiny, always-loaded account state for the browser. Holds no secrets: the session itself lives in
+ * an http-only cookie. This only remembers that this device signed in (and the first name to show),
+ * so the header can show the right button with no request, and first-time visitors make none.
+ */
+
+const KEY = 'processx.account.v1';
+
+export interface AccountHint {
+  name: string;
+}
+
+/** Query flag a Google sign-in comes back with, so the page knows a session was just made. */
+export const AUTH_RETURN_PARAM = 'px_auth';
+
+export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab';
+
+/** Set at build time from the deployment's settings (next.config.ts). */
+export const ACCOUNTS_ENABLED = process.env.NEXT_PUBLIC_ACCOUNTS === '1';
+export const GOOGLE_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
+
+const listeners = new Set<() => void>();
+let cache: AccountHint | null | undefined;
+
+function emit() {
+  listeners.forEach((fn) => fn());
+}
+
+export function accountHint(): AccountHint | null {
+  if (typeof window === 'undefined') return null;
+  if (cache !== undefined) return cache;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { name?: unknown } | null;
+    cache = raw && typeof raw.name === 'string' ? { name: raw.name.slice(0, 40) } : null;
+  } catch {
+    cache = null;
+  }
+  return cache;
+}
+
+export const accountHintServer = () => null;
+
+export function setAccountHint(hint: AccountHint | null): void {
+  cache = hint;
+  try {
+    if (hint) window.localStorage.setItem(KEY, JSON.stringify(hint));
+    else window.localStorage.removeItem(KEY);
+  } catch {
+    // storage blocked: the header just shows "Sign in" next visit
+  }
+  emit();
+}
+
+export function subscribeAccountHint(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+// The panel is one per page, owned by AccountHost; anything can ask it to open.
+type PanelListener = (reason: PanelReason) => void;
+const panelListeners = new Set<PanelListener>();
+
+export function openAccountPanel(reason: PanelReason = 'header'): void {
+  panelListeners.forEach((fn) => fn(reason));
+}
+
+export function onOpenAccountPanel(fn: PanelListener): () => void {
+  panelListeners.add(fn);
+  return () => panelListeners.delete(fn);
+}
+
+/** Two letters for the avatar: "Ama Owusu" -> "AO", "Kofi" -> "K". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '';
+  return (first + last).toUpperCase();
+}

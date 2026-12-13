@@ -26,6 +26,8 @@ export const TARGET_MIN_Y = 0.05;
 
 const _ray = new THREE.Raycaster();
 const _hits: THREE.Intersection[] = [];
+const _box = new THREE.Box3();
+const _boxHit = new THREE.Vector3();
 const _move = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _normal = new THREE.Vector3();
@@ -84,6 +86,16 @@ export function collidersBounds(colliders: THREE.Mesh[]): THREE.Box3 | null {
 function raycastSolids(colliders: THREE.Mesh[], ray: THREE.Raycaster): THREE.Intersection | null {
   _hits.length = 0;
   for (const mesh of colliders) {
+    // Cheap reject first: the move is a short segment, but Mesh.raycast only tests the infinite
+    // ray against the bounding sphere, so a big merged part anywhere along the line of sight
+    // would otherwise cost a test of every one of its triangles, every frame of an orbit.
+    const geo = mesh.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    _box.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
+    if (!_box.containsPoint(ray.ray.origin)) {
+      const at = ray.ray.intersectBox(_box, _boxHit);
+      if (!at || at.distanceTo(ray.ray.origin) > ray.far) continue;
+    }
     const proto = Object.getPrototypeOf(mesh) as { raycast: THREE.Mesh['raycast'] };
     proto.raycast.call(mesh, ray, _hits);
   }
