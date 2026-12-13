@@ -21,8 +21,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { approach } from '@/lib/three/motion';
+import { createWaterFlowMaterial } from '@/lib/three/flowShaders';
 import { createGaugeDialTexture, createGhostMaterialSet, createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { buildPumpSpatialTargets, computePumpHighlightRing } from '@/lib/three/pumpSpatial';
 import { computeTeardownFactors } from '@/lib/three/spatialRegistry';
@@ -90,9 +92,14 @@ const NO_RAYCAST: THREE.Object3D['raycast'] = () => null;
 /** Visual spin rate: real speed is far too fast to read, so the impeller turns at ~2 rev/s at 2950 rpm. */
 const SPIN_REV_PER_S_AT_RATED = 2.0;
 const RATED_RPM = 2950;
-const FLOW_COUNT = 26;
+const FLOW_COUNT = 36;
 const CAV_COUNT = 40;
 const GAS_COUNT = 28;
+/** NPSH column on the suction line (NPSH view): where it stands, how tall, metres of column per metre of head. */
+const NPSH_X = -1.06;
+const NPSH_BASE_Y = SUCTION_Y + SUCTION_PIPE_R;
+const NPSH_COLUMN_H = 1.05;
+const NPSH_SCALE = 0.07;
 /** Cutaway leaves this arc of the casing (degrees in the casing plane; the camera side is open). */
 const CUT_KEEP: [number, number] = [-95, 112];
 
@@ -228,13 +235,15 @@ export function CentrifugalPumpModel({
       metalness: 0.05,
       depthWrite: false,
     });
+    // Water swirling through the impeller in the cutaway.
     const flow = new THREE.MeshStandardMaterial({
-      color: '#e0f2fe',
-      emissive: '#0ea5e9',
-      emissiveIntensity: 0.55,
-      roughness: 0.3,
+      color: '#9fd4f7',
+      emissive: '#1f7fc8',
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.88,
+      depthWrite: false,
     });
     const vapour = new THREE.MeshStandardMaterial({
       color: '#ffffff',
@@ -279,7 +288,22 @@ export function CentrifugalPumpModel({
       metalness: 0.05,
     });
     const sign = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const npshLabel = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const npshWater = new THREE.MeshStandardMaterial({ color: '#2f8fd8', emissive: '#0b4f86', emissiveIntensity: 0.35, roughness: 0.15, metalness: 0 });
+    const npshRing = new THREE.MeshBasicMaterial({ color: '#ef4444', toneMapped: false });
+    // Water seen through the x-ray pipes, one material per side so each moves at its own speed.
+    const waterSuction = createWaterFlowMaterial();
+    const waterSuctionB = createWaterFlowMaterial();
+    const waterDischarge = createWaterFlowMaterial();
+    const waterDischargeB = createWaterFlowMaterial();
     return {
+      npshLabel,
+      npshWater,
+      npshRing,
+      waterSuction,
+      waterSuctionB,
+      waterDischarge,
+      waterDischargeB,
       casingA,
       casingB,
       motor,
@@ -443,8 +467,62 @@ export function CentrifugalPumpModel({
       return g;
     };
 
-    const flowParticle = new THREE.SphereGeometry(0.011, 8, 6);
-    flowParticle.scale(1, 1, 2.2);
+    // Water cores: the same routes as the pipes (same bends), a little narrower, so the water sits
+    // inside the x-ray pipe at every elbow. Each side of each pump is one mesh (one draw call).
+    const coreS = SUCTION_PIPE_R * 0.8;
+    const coreD = DISCHARGE_PIPE_R * 0.78;
+    const eyeR = PUMP_SUCTION_R * 0.72;
+    const suctionRun = (z: number): Array<[number, number, number]> => [
+      [SUCTION_HEADER_X, SUCTION_Y, TANK_Z],
+      [SUCTION_HEADER_X, SUCTION_Y, z],
+      [REDUCER_START_X, SUCTION_Y, z],
+      [REDUCER_START_X + 0.01, SUCTION_Y, z],
+    ];
+    // Through the eccentric reducer and the suction nozzle up to the impeller eye (seen in cutaway).
+    const eyeRun = (z: number): Array<[number, number, number]> => [
+      [REDUCER_START_X, SUCTION_Y, z],
+      [SUCTION_FLANGE_X, AXIS_Y, z],
+      [IMPELLER_X + 0.03, AXIS_Y, z],
+    ];
+    const tankRun: Array<[number, number, number]> = [
+      [TANK_X + TANK_R - 0.03, SUCTION_Y, TANK_Z],
+      [SUCTION_HEADER_X, SUCTION_Y, TANK_Z],
+    ];
+    const waterSuctionA = waterCoreGeometry([
+      { points: tankRun, r: coreS },
+      { points: suctionRun(0), r: coreS, bend: 0.13 },
+      { points: eyeRun(0), r: eyeR, bend: 0.02, eye: true },
+    ]);
+    const waterSuctionB = waterCoreGeometry([
+      { points: suctionRun(PUMP_B_Z), r: coreS, bend: 0.13, startAt: 0.8 },
+      { points: eyeRun(PUMP_B_Z), r: eyeR, bend: 0.02, eye: true },
+    ]);
+    const waterDischargeA = waterCoreGeometry([
+      {
+        points: [
+          [CASING_X, AXIS_Y + IMPELLER_R + 0.02, 0],
+          [CASING_X, DISCHARGE_Y, 0],
+          [FV100_X - 0.1, DISCHARGE_Y, 0],
+          [LINE_END_X, DISCHARGE_Y, 0],
+          [LINE_END_X, 2.36, 0],
+        ],
+        r: coreD,
+      },
+    ]);
+    const waterDischargeB = waterCoreGeometry([
+      {
+        points: [
+          [CASING_X, AXIS_Y + IMPELLER_R + 0.02, PUMP_B_Z],
+          [CASING_X, DISCHARGE_Y, PUMP_B_Z],
+          [CASING_X, DISCHARGE_Y, -0.05],
+        ],
+        r: coreD,
+        bend: 0.12,
+      },
+    ]);
+
+    const flowParticle = new THREE.SphereGeometry(0.0085, 8, 6);
+    flowParticle.scale(1, 1, 2.6);
     const bubble = new THREE.SphereGeometry(0.006, 8, 6);
     const ringGeo = new THREE.TorusGeometry(0.34, 0.01, 10, 48);
 
@@ -472,6 +550,10 @@ export function CentrifugalPumpModel({
       tankShell,
       tankTop: dish(true),
       tankBottom: dish(false),
+      waterSuctionA,
+      waterSuctionB,
+      waterDischargeA,
+      waterDischargeB,
       flowParticle,
       bubble,
       ringGeo,
@@ -540,6 +622,29 @@ export function CentrifugalPumpModel({
       }),
     [],
   );
+  // NPSH column (NPSH view, lab only): a sight tube on the suction line whose water height is the
+  // NPSH available, with a red ring at the NPSH required. Scale: 1 m of head = 7 cm of column.
+  const npshView = colorMode === 'npsh' && !inPlant && !preview;
+  const npsha = Math.round((s.npshaM ?? 0) * 10) / 10;
+  const npshr = Math.round((s.npshrM ?? 0) * 10) / 10;
+  const npshLabelTex = useMemo(
+    () =>
+      npshView
+        ? createLabelTexture([`NPSHa ${npsha.toFixed(1)} m`, `NPSHr ${npshr.toFixed(1)} m`, npsha >= npshr * 1.3 ? 'MARGIN OK' : npsha >= npshr ? 'MARGIN THIN' : 'CAVITATING'], {
+            bg: '#04121f',
+            accent: npsha >= npshr * 1.3 ? '#38bdf8' : npsha >= npshr ? '#fbbf24' : '#f87171',
+            w: 256,
+            h: 150,
+          })
+        : null,
+    [npshView, npsha, npshr],
+  );
+  useEffect(() => {
+    if (!npshLabelTex) return;
+    own.npshLabel.map = npshLabelTex;
+    own.npshLabel.needsUpdate = true;
+  }, [npshLabelTex, own]);
+
   useEffect(() => {
     own.dialPI101.map = piSuctionTex;
     own.dialPI101.needsUpdate = true;
@@ -574,6 +679,21 @@ export function CentrifugalPumpModel({
       own.pipeDownstream.color.set(neutral);
       own.casingA.color.set('#1d4f8f');
     }
+    // Water: blue in the real view; in the analysis views it carries the same colour as its line.
+    const ws = own.waterSuction.uniforms.uColor.value as THREE.Color;
+    const wd = own.waterDischarge.uniforms.uColor.value as THREE.Color;
+    if (colorMode === 'pressure') {
+      ws.copy(pressureColor(s.suctionPressureBarG, c));
+      wd.copy(pressureColor(s.dischargePressureBarG, c));
+    } else if (colorMode === 'npsh') {
+      ws.copy(npshColor(s.npshMarginRatio, c));
+      wd.set('#3aa0e8');
+    } else {
+      ws.set('#2f8fd8');
+      wd.set('#3aa0e8');
+    }
+    (own.waterSuctionB.uniforms.uColor.value as THREE.Color).copy(ws);
+    (own.waterDischargeB.uniforms.uColor.value as THREE.Color).copy(wd);
   }, [colorMode, own, s.suctionPressureBarG, s.dischargePressureBarG, s.downstreamPressureBarG, s.npshMarginRatio]);
 
   /* ---------------------------------------------------------------- selection helpers */
@@ -588,7 +708,10 @@ export function CentrifugalPumpModel({
   const cut = shellMode === 'cutaway';
   const casingMat = (partId: string, m: THREE.Material) =>
     glass ? (ghosted(partId) ? mats.ghostAccent : mats.glassShell) : pickOwn(partId, m);
-  const suctionPipeMat = (partId: string) => (glass ? mats.xrayPipeGlass : pickOwn(partId, own.pipeSuction));
+  // With the flow view on, the lines turn x-ray (as in the plant) so the water inside shows.
+  const flowView = Boolean(overlays.flowPath);
+  const suctionPipeMat = (partId: string) =>
+    glass || flowView ? mats.xrayPipeGlass : pickOwn(partId, own.pipeSuction);
 
   const partBind = (id: string, label: string) => {
     if (preview) return {};
@@ -627,6 +750,8 @@ export function CentrifugalPumpModel({
   const vapourRef = useRef<THREE.InstancedMesh>(null);
   const gasRef = useRef<THREE.InstancedMesh>(null);
   const selRingRef = useRef<THREE.Mesh>(null);
+  const npshColRef = useRef<THREE.Mesh>(null);
+  const npshRingRef = useRef<THREE.Mesh>(null);
 
   const live = useRef({
     explode: overlays.explode,
@@ -640,6 +765,9 @@ export function CentrifugalPumpModel({
     heat: 0,
     phaseS: 0,
     phaseD: 0,
+    swirl: 0,
+    swirlR: 0,
+    npsha: s.npshaM ?? 0,
     angleA: 0,
     angleB: 0,
   });
@@ -650,6 +778,7 @@ export function CentrifugalPumpModel({
       t: new THREE.Vector3(),
       q: new THREE.Quaternion(),
       zAxis: new THREE.Vector3(0, 0, 1),
+      c: new THREE.Color(),
     }),
     [],
   );
@@ -670,7 +799,7 @@ export function CentrifugalPumpModel({
 
   const flowOn = Boolean(overlays.flowPath);
   const showInterior = cut || glass;
-  const flowN = lowPower ? 14 : FLOW_COUNT;
+  const flowN = lowPower ? 18 : FLOW_COUNT;
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -718,42 +847,68 @@ export function CentrifugalPumpModel({
     }
     if (sightRef.current) sightRef.current.scale.set(1, Math.max(0.01, fill), 1);
 
-    // Flow particles along the suction and discharge centrelines.
+    // Water in the x-ray lines: streaks travel at the line velocity (shown at 0.55×), so they race
+    // when the valve opens, crawl when it is throttled and stand still when the pump is deadheaded.
+    // The pipes stay full either way.
+    const VIS = 0.55;
+    const two = s.pumpsRunning === 2;
+    L.phaseS = (L.phaseS + dt * L.vS * VIS) % 4096;
+    L.phaseD = (L.phaseD + dt * L.vD * VIS) % 4096;
+    const gas = clamp01(s.gasVolPct / 8);
+    // At the eye the stream breaks into vapour as NPSH runs out.
+    const cav = clamp01(L.cav * 1.2);
+    const setWater = (m: THREE.ShaderMaterial, phase: number, gasAmt: number, cavAmt: number) => {
+      m.uniforms.uPhase.value = phase;
+      m.uniforms.uGas.value = gasAmt;
+      m.uniforms.uCav.value = cavAmt;
+    };
+    setWater(own.waterSuction, L.phaseS, gas, cav);
+    setWater(own.waterSuctionB, two ? L.phaseS : 0, two ? gas : 0, two ? cav : 0);
+    setWater(own.waterDischarge, L.phaseD, 0, 0);
+    setWater(own.waterDischargeB, two ? L.phaseD : 0, 0, 0);
+
+    // Inside the cutaway: water spirals out through the impeller of P-100A. It turns with the
+    // impeller and moves outward as fast as the pump is delivering; with no flow it only churns.
     const flowMesh = flowRef.current;
     if (flowMesh) {
-      const on = flowOn && s.flowM3h > 0.05;
+      const spinning = Math.abs(L.spinA) > 60;
+      const on = flowOn && showInterior && u2 < 0.05 && spinning;
       flowMesh.visible = on;
       if (on) {
-        const two = s.pumpsRunning === 2;
-        L.phaseS = (L.phaseS + dt * Math.max(0.05, L.vS) * 0.42) % 1;
-        L.phaseD = (L.phaseD + dt * Math.max(0.05, L.vD) * 0.2) % 1;
-        const half = Math.floor(flowN / 2);
-        let k = 0;
+        L.swirl += L.spinA * rev * Math.PI * 2 * dt * 0.72;
+        L.swirlR = (L.swirlR + dt * (0.04 + 0.85 * Math.min(1.3, s.bepRatio))) % 1;
+        // The shrouds hide the vane passages, so the water shows where it leaves the impeller tip
+        // and is collected round the volute towards the discharge nozzle.
+        const rIn = IMPELLER_R * 1.02;
+        const rOut = CASING_R_MAX * 0.9;
         for (let i = 0; i < flowN; i++) {
-          const onB = two && i % 2 === 1;
-          const isSuction = i < half;
-          const curve = isSuction
-            ? onB
-              ? geo.flowSuctionB
-              : geo.flowSuctionA
-            : onB
-              ? geo.flowDischargeB
-              : geo.flowDischargeA;
-          const local = isSuction ? i : i - half;
-          const count = isSuction ? half : flowN - half;
-          const u = ((isSuction ? L.phaseS : L.phaseD) + local / count) % 1;
-          curve.getPointAt(u, scratch.p);
-          curve.getTangentAt(u, scratch.t);
-          scratch.q.setFromUnitVectors(scratch.zAxis, scratch.t.normalize());
-          scratch.obj.position.copy(scratch.p);
+          const l = (L.swirlR + i / flowN) % 1;
+          const r = rIn + (rOut - rIn) * l;
+          const phi = i * 2.399 + L.swirl + l * 2.4;
+          const cy = Math.cos(phi);
+          const sz = Math.sin(phi);
+          scratch.obj.position.set(IMPELLER_X + 0.006 * Math.sin(i * 1.3), AXIS_Y + r * cy, -r * sz);
+          // Heading: mostly round with the impeller, partly outward.
+          scratch.t.set(0, -sz * Math.sign(L.spinA) + cy * 0.45, -cy * Math.sign(L.spinA) - sz * 0.45).normalize();
+          scratch.q.setFromUnitVectors(scratch.zAxis, scratch.t);
           scratch.obj.quaternion.copy(scratch.q);
-          scratch.obj.scale.setScalar(1);
+          scratch.obj.scale.setScalar(Math.max(0.05, Math.sin(Math.PI * l)) * (lowPower ? 1.2 : 1));
           scratch.obj.updateMatrix();
-          flowMesh.setMatrixAt(k++, scratch.obj.matrix);
+          flowMesh.setMatrixAt(i, scratch.obj.matrix);
         }
-        flowMesh.count = k;
+        flowMesh.count = flowN;
         flowMesh.instanceMatrix.needsUpdate = true;
       }
+    }
+
+    // NPSH column: the water rises and falls smoothly to the NPSH available.
+    if (npshColRef.current) {
+      L.npsha = approach(L.npsha, s.npshaM ?? 0, 0.5, dt);
+      npshColRef.current.scale.y = Math.max(0.001, Math.min(NPSH_COLUMN_H, Math.max(0, L.npsha) * NPSH_SCALE));
+      own.npshWater.color.copy(npshColor(s.npshMarginRatio, scratch.c));
+    }
+    if (npshRingRef.current) {
+      npshRingRef.current.position.y = NPSH_BASE_Y + Math.min(NPSH_COLUMN_H, (s.npshrM ?? 0) * NPSH_SCALE);
     }
 
     // Vapour at the impeller eye: bubbles form at the vane inlets and collapse further out.
@@ -1331,8 +1486,8 @@ export function CentrifugalPumpModel({
     );
   };
 
-  const dischargeMat = (pid: string) => pickOwn(pid, own.pipeDischarge);
-  const downstreamMat = (pid: string) => pickOwn(pid, own.pipeDownstream);
+  const dischargeMat = (pid: string) => (flowView ? mats.xrayPipeGlass : pickOwn(pid, own.pipeDischarge));
+  const downstreamMat = (pid: string) => (flowView ? mats.xrayPipeGlass : pickOwn(pid, own.pipeDownstream));
   const fill = clamp01((s.tankLevelM + 4) / 12) * 0.92 + 0.04;
 
   return (
@@ -1632,6 +1787,48 @@ export function CentrifugalPumpModel({
         </>
       )}
 
+      {npshView && visibleFor('suction_line') && (
+        <group>
+          {/* Glass sight tube, the water column, the NPSHr ring and the reading. */}
+          <mesh position={[NPSH_X, NPSH_BASE_Y + NPSH_COLUMN_H / 2, 0]} material={mats.glassShell} raycast={NO_RAYCAST}>
+            <cylinderGeometry args={[0.016, 0.016, NPSH_COLUMN_H, 16, 1, true]} />
+          </mesh>
+          <mesh position={[NPSH_X, NPSH_BASE_Y + NPSH_COLUMN_H + 0.01, 0]} material={mats.flangeSteel} raycast={NO_RAYCAST}>
+            <cylinderGeometry args={[0.02, 0.02, 0.02, 16]} />
+          </mesh>
+          <mesh position={[NPSH_X, NPSH_BASE_Y - 0.005, 0]} material={mats.flangeSteel} raycast={NO_RAYCAST}>
+            <cylinderGeometry args={[0.022, 0.022, 0.03, 16]} />
+          </mesh>
+          <mesh ref={npshColRef} position={[NPSH_X, NPSH_BASE_Y, 0]} material={own.npshWater} raycast={NO_RAYCAST} userData={{ noBatch: true }}>
+            <primitive object={NPSH_UNIT_COLUMN} attach="geometry" />
+          </mesh>
+          <mesh ref={npshRingRef} position={[NPSH_X, NPSH_BASE_Y, 0]} rotation={[Math.PI / 2, 0, 0]} material={own.npshRing} raycast={NO_RAYCAST} userData={{ noBatch: true }}>
+            <torusGeometry args={[0.024, 0.005, 8, 28]} />
+          </mesh>
+          <mesh position={[NPSH_X - 0.2, NPSH_BASE_Y + NPSH_COLUMN_H + 0.12, 0]} material={own.npshLabel} raycast={NO_RAYCAST}>
+            <planeGeometry args={[0.36, 0.21]} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Water inside the x-ray lines (flow view). Not drawn once the pump is being taken apart. */}
+      {flowOn && overlays.explode < 0.04 && (
+        <group>
+          {visibleFor('suction_line') && (
+            <>
+              <mesh geometry={geo.waterSuctionA} material={own.waterSuction} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
+              <mesh geometry={geo.waterSuctionB} material={own.waterSuctionB} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
+            </>
+          )}
+          {visibleFor('discharge_line') && (
+            <>
+              <mesh geometry={geo.waterDischargeA} material={own.waterDischarge} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
+              <mesh geometry={geo.waterDischargeB} material={own.waterDischargeB} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
+            </>
+          )}
+        </group>
+      )}
+
       {/* Live effects */}
       <instancedMesh
         ref={flowRef}
@@ -1658,6 +1855,35 @@ export function CentrifugalPumpModel({
     </group>
   );
 }
+
+/**
+ * One water-core mesh from several pipe runs: uv.x becomes the distance along the line in metres
+ * (continuing from run to run) and `aEye` marks the piece that ends at an impeller eye.
+ */
+function waterCoreGeometry(
+  runs: Array<{ points: Array<[number, number, number]>; r: number; bend?: number; eye?: boolean; startAt?: number }>,
+): THREE.BufferGeometry {
+  let along = runs[0]?.startAt ?? 0;
+  const parts = runs.map((run) => {
+    const { geometry, curve } = createPipeRun(run.points, run.r, run.bend, 12);
+    const len = curve.getLength();
+    const uv = geometry.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, along + uv.getX(i) * len);
+    along += len;
+    geometry.setAttribute('aEye', new THREE.Float32BufferAttribute(new Float32Array(uv.count).fill(run.eye ? 1 : 0), 1));
+    return geometry;
+  });
+  const merged = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
+/** Unit-height water column standing on y = 0, scaled to the NPSH available. */
+const NPSH_UNIT_COLUMN = (() => {
+  const g = new THREE.CylinderGeometry(0.0115, 0.0115, 1, 14);
+  g.translate(0, 0.5, 0);
+  return g;
+})();
 
 /* ---------------------------------------------------------------- cached geometry */
 

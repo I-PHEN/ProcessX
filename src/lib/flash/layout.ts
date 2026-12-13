@@ -54,16 +54,20 @@ export const LIQUID_R = 0.0445;
 export const LIQUID_FLANGE_Y = HEAD_BOTTOM_Y - 0.14;
 
 /** Level bridle LT-105 / LG-105 (compass yaw from +Z towards +X). */
-export const BRIDLE_YAW = 0.55;
+/**
+ * Instruments sit beside the cutaway window (±55° about +Z), never in it, so none of them is left
+ * floating where the shell has been cut away.
+ */
+export const BRIDLE_YAW = 1.12;
 export const BRIDLE_RADIUS = SHELL_RO + 0.26;
 export const BRIDLE_LO_Y = BTL_Y + V102.levelZeroM;
 export const BRIDLE_HI_Y = BTL_Y + V102.levelZeroM + V102.levelSpanM;
 /** Manway on the back-left, out of the cutaway window and clear of the S-3 riser. */
 export const MANWAY_YAW = -2.2;
 export const MANWAY_Y = BTL_Y + 0.8;
-export const TI_YAW = 0.18;
+export const TI_YAW = 1.45;
 export const TI_Y = BTL_Y + 0.55;
-export const PI_YAW = 0.2;
+export const PI_YAW = 1.45;
 export const PI_Y = TTL_Y - 0.35;
 export const LADDER_YAW = 2.45;
 export const PLATFORM_Y = TTL_Y - 0.05;

@@ -840,13 +840,45 @@ function CameraRig({
   return null;
 }
 
+/** When the camera last moved (performance.now ms), shared by the stage's frame-pacing helpers. */
+interface CameraMotion {
+  lastMoveMs: number;
+}
+
+/** A camera that moved within this window counts as moving (ms). */
+const CAMERA_SETTLE_MS = 260;
+
+const cameraMoving = (motion: CameraMotion, now = performance.now()) => now - motion.lastMoveMs < CAMERA_SETTLE_MS;
+
+/** Notes every camera move the controls make (drags, wheel, damping glide, auto-rotate). */
+function CameraMotionTracker({ motionRef }: { motionRef: React.MutableRefObject<CameraMotion> }) {
+  const controls = useThree((s) => s.controls) as unknown as {
+    addEventListener?: (type: 'change', fn: () => void) => void;
+    removeEventListener?: (type: 'change', fn: () => void) => void;
+  } | null;
+  useEffect(() => {
+    if (!controls?.addEventListener) return;
+    const onChange = () => {
+      motionRef.current.lastMoveMs = performance.now();
+    };
+    controls.addEventListener('change', onChange);
+    return () => controls.removeEventListener?.('change', onChange);
+  }, [controls, motionRef]);
+  return null;
+}
+
 /**
  * The lights and most of the plant never move, so shadows are redrawn at about 15 Hz instead of
  * every frame. Moving parts (impellers, valves) still cast live-looking shadows.
+ *
+ * The light is fixed in the world, so moving the camera never changes a shadow. While the student
+ * orbits or zooms the redraw is held back (at most once a second), so every frame of the move costs
+ * the same and the motion stays even instead of hitching on every fourth frame.
  */
-function ShadowThrottle({ enabled }: { enabled: boolean }) {
+function ShadowThrottle({ enabled, motionRef }: { enabled: boolean; motionRef: React.MutableRefObject<CameraMotion> }) {
   const gl = useThree((s) => s.gl);
   const frameRef = useRef(0);
+  const lastDrawMs = useRef(0);
   useEffect(() => {
     if (!enabled) return;
     gl.shadowMap.autoUpdate = false;
@@ -858,7 +890,11 @@ function ShadowThrottle({ enabled }: { enabled: boolean }) {
   useFrame(() => {
     if (!enabled) return;
     frameRef.current = (frameRef.current + 1) % 4;
-    if (frameRef.current === 0) gl.shadowMap.needsUpdate = true;
+    if (frameRef.current !== 0) return;
+    const now = performance.now();
+    if (cameraMoving(motionRef.current, now) && now - lastDrawMs.current < 1000) return;
+    lastDrawMs.current = now;
+    gl.shadowMap.needsUpdate = true;
   });
   return null;
 }
@@ -1228,6 +1264,23 @@ export default function ModelStage({
   // Resolution follows the measured frame rate: sharper on fast machines, steady on slow ones.
   const maxDpr = typeof window === 'undefined' ? 1.35 : Math.min(window.devicePixelRatio || 1, 1.6);
   const [adaptiveDpr, setAdaptiveDpr] = useState(() => Math.min(maxDpr, 1.35));
+  // A resolution change reallocates the canvas, which shows as a pop. The frame-rate monitor's
+  // verdicts wait until the camera is still, so an orbit or a zoom never changes the sharpness.
+  const cameraMotionRef = useRef<CameraMotion>({ lastMoveMs: 0 });
+  const pendingDprRef = useRef<((d: number) => number) | null>(null);
+  const queueDpr = useCallback((next: (d: number) => number) => {
+    const prev = pendingDprRef.current;
+    pendingDprRef.current = prev ? (d) => next(prev(d)) : next;
+  }, []);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = pendingDprRef.current;
+      if (!next || cameraMoving(cameraMotionRef.current)) return;
+      pendingDprRef.current = null;
+      setAdaptiveDpr(next);
+    }, 300);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!canvasEl) return;
@@ -1520,12 +1573,13 @@ export default function ModelStage({
             {!effectiveLowPower && !preview && (
               <PerformanceMonitor
                 flipflops={4}
-                onIncline={() => setAdaptiveDpr((d) => Math.min(maxDpr, Math.round((d + 0.15) * 100) / 100))}
-                onDecline={() => setAdaptiveDpr((d) => Math.max(1, Math.round((d - 0.2) * 100) / 100))}
-                onFallback={() => setAdaptiveDpr(1)}
+                onIncline={() => queueDpr((d) => Math.min(maxDpr, Math.round((d + 0.15) * 100) / 100))}
+                onDecline={() => queueDpr((d) => Math.max(1, Math.round((d - 0.2) * 100) / 100))}
+                onFallback={() => queueDpr(() => 1)}
               />
             )}
-            <ShadowThrottle enabled={!effectiveLowPower && !preview} />
+            <CameraMotionTracker motionRef={cameraMotionRef} />
+            <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
             <StudioEnvironment dark={theme.dark} plantMode={isPlantBay} />
             <StudioLights

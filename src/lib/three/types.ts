@@ -158,6 +158,9 @@ export interface Pump3dState {
   suctionVelocityMs: number;
   dischargeVelocityMs: number;
   npshMarginRatio: number;
+  /** NPSH available and required at this flow (m); drive the NPSH column in the NPSH view. */
+  npshaM?: number;
+  npshrM?: number;
   cavitationIntensity: number;
   gasVolPct: number;
   vibrationMmS: number;

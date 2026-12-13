@@ -7,11 +7,14 @@ import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
+import { LabGuideCard, LabQuizCard } from '@/components/lab/LabGuideQuizCards';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
 import autopsyCatalogJson from '@/data/flash/autopsy-cases.json';
+import { FLASH_GUIDE } from '@/data/flash/guide';
 import provenanceCatalogJson from '@/data/flash/provenance.json';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
+import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
 import { C } from '@/lib/design/tokens';
 import { flashStatusBadge, FLASH_SPEC } from '@/lib/flash/compare';
 import type { FlashGibbsClientAction, FlashGibbsUiContext } from '@/lib/flash/gibbs';
@@ -45,11 +48,6 @@ import { FlashWorkbench, type FlashWorkbenchTab } from './FlashWorkbench';
 const autopsyCatalog = autopsyCatalogJson as FlashAutopsyCatalog;
 const provenanceCatalog = provenanceCatalogJson as FlashProvenanceCatalog;
 
-const FLASH_MODES: Array<{ id: ArenaMode; label: string }> = [
-  { id: 'lab', label: 'Lab' },
-  { id: 'autopsy', label: 'Autopsy' },
-];
-
 const FLASH_COLOR_OPTIONS: ArenaColorOption[] = [
   { id: 'realistic', label: 'Real' },
   { id: 'load', label: 'Vapour load' },
@@ -71,17 +69,20 @@ const FLASH_TEARDOWN_CONFIG: ArenaTeardownConfig = {
 };
 
 const FLASH_QUICK_CHIPS: Record<ArenaMode, string[]> = {
-  guide: [],
+  guide: ['Why does the drum cool as it flashes?', 'What does the mesh pad catch?', 'Pause and explain this step'],
   lab: ['Why is the drum colder than its feed?', 'Why not just heat the feed more?', 'What does the mesh pad do?'],
   autopsy: ['Give me a hint without spoiling it', 'Which instrument should I read first?', 'Compare with the healthy drum'],
-  quiz: [],
+  quiz: ['Give me a hint without the answer', 'Show me this on the flash curve'],
 };
+
+const FLASH_TABS: readonly FlashWorkbenchTab[] = ['operate', 'flash', 'separation', 'provenance'];
+const isFlashTab = (t: string): t is FlashWorkbenchTab => (FLASH_TABS as readonly string[]).includes(t);
 
 const NUM_KEYS = ['feedFlowKgH', 'feedTempC', 'feedPoMolPct', 'drumPressureBar', 'levelSetPct', 'drumDiameterM', 'foamingPct'] as const;
 const SWITCH_KEYS = ['vacuumOn', 'demister', 'inletDevice'] as const;
 
 function parseInitialMode(raw: string | null): ArenaMode {
-  return raw === 'autopsy' ? 'autopsy' : 'lab';
+  return raw === 'guide' || raw === 'autopsy' || raw === 'quiz' ? raw : 'lab';
 }
 
 function FlashTelemetryStrip({ result, viewingBaseline }: { result: FlashResult; viewingBaseline: boolean }) {
@@ -255,13 +256,41 @@ export function FlashLabArena() {
     setOverlays((prev) => ({ ...prev, ghost: false, isolate: false, pidTags: false }));
   }, []);
 
-  const handleModeChange = useCallback((nextMode: ArenaMode) => {
-    setCinemaMode(false);
-    setMode(nextMode);
-    setDrawerOverride(true);
-    setViewingBaseline(false);
-    setWorkbenchTab('operate');
-  }, []);
+  const bumpFocus = useCallback(() => setFocusNonce((n) => n + 1), []);
+  const guide = useLabGuideQuiz(FLASH_GUIDE, solveFlash, {
+    baseline: BASELINE_FLASH_INPUT,
+    inputRef,
+    isMobileRef,
+    muted: voiceMuted,
+    animateInputsTo,
+    isWorkbenchTab: isFlashTab,
+    setWorkbenchTab,
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    setMode,
+    setDrawerOverride,
+    setInspectorOpen,
+    setViewingBaseline,
+    selectPart: handleSelectPart,
+    setSelectedPartId,
+    setUseTargetCamera,
+    setActivePresetId,
+    bumpFocus,
+  });
+  const guideOnEnterMode = guide.onEnterMode;
+
+  const handleModeChange = useCallback(
+    (nextMode: ArenaMode) => {
+      setCinemaMode(false);
+      setMode(nextMode);
+      setDrawerOverride(true);
+      setViewingBaseline(false);
+      setWorkbenchTab('operate');
+      guideOnEnterMode(nextMode);
+    },
+    [guideOnEnterMode],
+  );
 
   const handleToggleCinemaMode = useCallback(() => {
     setCinemaMode((prev) => {
@@ -481,7 +510,6 @@ export function FlashLabArena() {
         headerProps={{
           mode,
           onModeChange: handleModeChange,
-          modes: FLASH_MODES,
           equipmentTag: 'V-102 · Vacuum Flash Drum',
           telemetrySlot: <FlashTelemetryStrip result={liveResult} viewingBaseline={viewingBaseline} />,
           drawerOpen,
@@ -557,6 +585,32 @@ export function FlashLabArena() {
             onPickSuspect={(cid, sid) => setSuspectPicks((p) => ({ ...p, [cid]: sid }))}
             autopsySolvedIds={autopsySolvedIds}
             onMarkAutopsySolved={(cid) => setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))}
+            modeSlot={
+              mode === 'guide' ? (
+                <LabGuideCard
+                  tag={FLASH_GUIDE.tag}
+                  chapters={FLASH_GUIDE.chapters}
+                  chapterIndex={guide.chapterIndex}
+                  onSelectChapter={guide.selectChapter}
+                  directorStatus={guide.director.status}
+                  directorScriptId={guide.director.script?.id ?? null}
+                  directorBeatIndex={guide.director.beatIndex}
+                  onPlay={guide.playChapter}
+                  onPause={() => guide.director.pause(false)}
+                  onResume={guide.director.resume}
+                />
+              ) : mode === 'quiz' ? (
+                <LabQuizCard
+                  tag={FLASH_GUIDE.tag}
+                  items={FLASH_GUIDE.quiz}
+                  activeQuizId={guide.activeQuizId}
+                  onLoadQuizItem={guide.loadQuiz}
+                  completedIds={guide.quizCompletedIds}
+                  onMarkCompleted={guide.markQuizCompleted}
+                  onAskGibbs={handleAskGibbs}
+                />
+              ) : null
+            }
           />
         }
         inspectorSlot={
@@ -579,6 +633,7 @@ export function FlashLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
+        captionSlot={guide.captionSlot}
         phaseLegendSlot={legendSlot}
         copilotSlot={
           <GibbsVoiceBar<FlashGibbsUiContext, FlashGibbsClientAction>
@@ -596,6 +651,7 @@ export function FlashLabArena() {
             quickChipsByMode={FLASH_QUICK_CHIPS}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
+            {...guide.gibbsDirectorProps}
           />
         }
         cameraPresets={cameraPresets}

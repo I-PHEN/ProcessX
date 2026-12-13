@@ -393,3 +393,86 @@ export function createPhaseStreamlineMaterial(): THREE.ShaderMaterial {
     `,
   });
 }
+
+/**
+ * Water moving through see-through pipes: core tubes inside the x-ray pipes with soft streaks that
+ * travel at the line's own speed. One cheap unlit pass, no textures.
+ *
+ * Geometry contract (see `waterCoreGeometry` in the pump model): `uv.x` is the distance along the
+ * run in metres and `aEye` is 1 on the short piece that ends at a pump's impeller eye, 0 elsewhere,
+ * so several runs share one mesh and one draw call.
+ *
+ * - `uPhase` is advanced by the caller in metres travelled (real velocity × a visual scale), so
+ *   the streaks stop dead when the flow stops while the pipe stays full.
+ * - `uGas` (0..1) sprinkles white gas flecks along the whole stream; `uCav` (0..1) breaks the eye
+ *   section into vapour as NPSH runs out.
+ */
+export function createWaterFlowMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color('#2f8fd8') },
+      uPhase: { value: 0 },
+      uSpacing: { value: 0.16 },
+      uOpacity: { value: 0.78 },
+      uGas: { value: 0 },
+      uCav: { value: 0 },
+    },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute float aEye;
+      varying vec2 vUv;
+      varying float vRim;
+      varying float vEye;
+      void main() {
+        vUv = uv;
+        vEye = aEye;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        vRim = 1.0 - abs(dot(n, normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uPhase;
+      uniform float uSpacing;
+      uniform float uOpacity;
+      uniform float uGas;
+      uniform float uCav;
+      varying vec2 vUv;
+      varying float vRim;
+      varying float vEye;
+
+      float hash(float n) { return fract(sin(n * 91.345) * 47453.21); }
+
+      void main() {
+        // Six lanes around the pipe, each with its own offset, so the streaks never line up.
+        float lane = floor(vUv.y * 6.0);
+        float s = (vUv.x - uPhase) / uSpacing + hash(lane) * 3.7;
+        float f = fract(s);
+        float streak = smoothstep(0.0, 0.18, f) * (1.0 - smoothstep(0.18, 0.62, f));
+        float laneEdge = abs(fract(vUv.y * 6.0) - 0.5) * 2.0;
+        streak *= 1.0 - laneEdge * laneEdge;
+
+        vec3 col = uColor * (0.72 + 0.55 * streak) + vec3(0.18) * vRim;
+        float a = uOpacity * (0.55 + 0.3 * streak + 0.25 * vRim);
+
+        // Gas anywhere, vapour only at the eye: white flecks riding the stream.
+        float bubbles = max(uGas, uCav * vEye);
+        if (bubbles > 0.001) {
+          float cell = floor(s * 2.0) + lane * 17.0;
+          float fleck = step(1.0 - bubbles * 0.75, hash(cell));
+          float dotShape = 1.0 - smoothstep(0.15, 0.35, abs(fract(s * 2.0) - 0.5));
+          float b = fleck * dotShape;
+          col = mix(col, vec3(0.97), b);
+          a = max(a, b * 0.95);
+        }
+
+        gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}

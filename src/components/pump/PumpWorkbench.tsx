@@ -93,6 +93,8 @@ export interface PumpWorkbenchProps {
   onPickSuspect: (caseId: string, suspectId: string) => void;
   autopsySolvedIds: string[];
   onMarkAutopsySolved: (caseId: string) => void;
+  /** Guide chapters or the quiz card, shown at the top of the Operate tab in those modes. */
+  modeSlot?: React.ReactNode;
 }
 
 function Kpi({ label, value, ok = true, tone }: { label: string; value: string; ok?: boolean; tone?: string }) {
@@ -163,6 +165,7 @@ export function PumpWorkbench({
   onPickSuspect,
   autopsySolvedIds,
   onMarkAutopsySolved,
+  modeSlot,
 }: PumpWorkbenchProps) {
   const [faultsOpen, setFaultsOpen] = useState(false);
   const comparison = useMemo(
@@ -241,6 +244,7 @@ export function PumpWorkbench({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {tab === 'operate' && (
           <>
+            {modeSlot}
             {mode === 'autopsy' && (
               <div className="space-y-2 rounded-[16px] border p-2.5" style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}>
                 <div className="flex items-center justify-between text-[12px] font-medium">
