@@ -39,4 +39,9 @@ export interface EquipmentCatalogEntry {
   autopsySummary: string;
   href: string;
   availableInLab: boolean;
+  /**
+   * 'free': open to everyone and featured on the home page.
+   * 'account': opens after a free sign-in (only once accounts are switched on).
+   */
+  access: 'free' | 'account';
 }

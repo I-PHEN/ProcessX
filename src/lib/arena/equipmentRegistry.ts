@@ -15,6 +15,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: '4 live process upsets + 8 interactive mastery challenges',
     href: '/lab/distillation',
     availableInLab: true,
+    access: 'free',
   },
   {
     id: 'heat-exchanger',
@@ -30,6 +31,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Fouling Rf, baffle bypass, plugged tubes & co-current pinch upsets',
     href: '/lab/heat-exchanger',
     availableInLab: true,
+    access: 'free',
   },
   {
     id: 'pump',
@@ -45,6 +47,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Hot-lift cavitation, blocked strainer, reverse rotation, worn rings, gas lock & more',
     href: '/lab/pump',
     availableInLab: true,
+    access: 'account',
   },
   {
     id: 'cstr',
@@ -60,6 +63,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Runaway relief, agitator trip, unbaffled vortex, fouling, washout & PID hunting',
     href: '/lab/cstr',
     availableInLab: true,
+    access: 'free',
   },
   {
     id: 'flash-drum',
@@ -75,6 +79,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Vacuum trip, set-point drift, foam-over, torn and plugged mesh pads, low level',
     href: '/lab/flash-drum',
     availableInLab: true,
+    access: 'account',
   },
   {
     id: 'vr-bay',
@@ -90,9 +95,20 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Walk-up spatial teardown and live fault rescue inside headsets',
     href: '/lab/vr-bay',
     availableInLab: false,
+    access: 'account',
   },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
   return EQUIPMENT_REGISTRY.find((entry) => entry.slug === slug);
+}
+
+/** The order feed travels through the plant: pump, reactor, cooler, flash drum, column. */
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101'];
+
+/** Every live lab, in process order. */
+export function liveLabs(): EquipmentCatalogEntry[] {
+  return EQUIPMENT_REGISTRY.filter((e) => e.status === 'live').sort(
+    (a, b) => LAB_PROCESS_ORDER.indexOf(a.tag) - LAB_PROCESS_ORDER.indexOf(b.tag),
+  );
 }

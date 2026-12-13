@@ -49,6 +49,7 @@ const TITLES: Record<PanelReason, string> = {
   'save-plant': 'Sign in to save this plant',
   mission: 'Keep this mission on every device',
   gibbs: 'Sign in to keep asking Gibbs',
+  lab: 'Sign in free to open this lab',
 };
 
 function returnUrl(): string {
@@ -305,9 +306,9 @@ function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: ()
       )}
 
       <p className="mt-4 text-[12px]" style={{ color: C.textMuted }}>
-        {reason === 'gibbs'
-          ? 'Every lab and the 3D plant stay free without an account.'
-          : 'Signing in is optional; everything works without it.'}{' '}
+        {reason === 'gibbs' || reason === 'lab'
+          ? 'The 3D plant and the featured labs stay open without an account.'
+          : 'Signing in is optional; the plant and the featured labs work without it.'}{' '}
         Voice is never recorded or stored, and you can download or delete your data at any time.
       </p>
     </div>

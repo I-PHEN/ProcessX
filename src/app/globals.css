@@ -869,14 +869,6 @@ html:has(#journey) {
 }
 
 /* Lab card close-ups (4:3, unit centred). */
-.px-card-r100 { background-image: url(/hero/card-r100-light.webp); }
-.dark .px-card-r100 { background-image: url(/hero/card-r100-dark.webp); }
-.px-card-e100 { background-image: url(/hero/card-e100-light.webp); }
-.dark .px-card-e100 { background-image: url(/hero/card-e100-dark.webp); }
-.px-card-v102 { background-image: url(/hero/card-v102-light.webp); }
-.dark .px-card-v102 { background-image: url(/hero/card-v102-dark.webp); }
-.px-card-t101 { background-image: url(/hero/card-t101-light.webp); }
-.dark .px-card-t101 { background-image: url(/hero/card-t101-dark.webp); }
 
 /* Entrance: starts at first paint, no JavaScript involved. Opacity starts just
    above zero so the browser still counts the headline as painted for LCP. */
@@ -960,4 +952,19 @@ html:has(#journey) {
 }
 .px-tex .katex-display {
   margin: 0;
+}
+
+/* Lab cards: each unit on its own, captured from its lab (scripts/capture-lab-cards.mjs). */
+.px-lab-art-distillation { background-image: url(/hero/lab-distillation-light.webp); }
+.dark .px-lab-art-distillation { background-image: url(/hero/lab-distillation-dark.webp); }
+.px-lab-art-heat-exchanger { background-image: url(/hero/lab-heat-exchanger-light.webp); }
+.dark .px-lab-art-heat-exchanger { background-image: url(/hero/lab-heat-exchanger-dark.webp); }
+.px-lab-art-pump { background-image: url(/hero/lab-pump-light.webp); }
+.dark .px-lab-art-pump { background-image: url(/hero/lab-pump-dark.webp); }
+.px-lab-art-cstr { background-image: url(/hero/lab-cstr-light.webp); }
+.dark .px-lab-art-cstr { background-image: url(/hero/lab-cstr-dark.webp); }
+.px-lab-art-flash-drum { background-image: url(/hero/lab-flash-drum-light.webp); }
+.dark .px-lab-art-flash-drum { background-image: url(/hero/lab-flash-drum-dark.webp); }
+.px-lab-art {
+  background-position: 50% 40% !important;
 }

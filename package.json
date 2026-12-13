@@ -25,6 +25,7 @@
     "test:poison": "bun scripts/poison-test.ts",
     "test:gibbs": "bun scripts/test-gibbs-engine.ts",
     "posters:hero": "node scripts/capture-hero-posters.mjs",
+    "cards:labs": "node scripts/capture-lab-cards.mjs",
     "generate:guide-audio": "bun scripts/generate-guide-audio.ts",
     "generate:hx-audio": "bun scripts/generate-guide-audio.ts --equipment=heat-exchanger",
     "generate:cstr-audio": "bun scripts/generate-guide-audio.ts --equipment=cstr",

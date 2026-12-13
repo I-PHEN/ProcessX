@@ -10,7 +10,9 @@ import { InstallAppButton } from '@/components/app/InstallAppButton';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { usePersistentStageReady } from '@/components/three/PersistentStageProvider';
-import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
+import { LabCard } from '@/components/labs/LabCard';
+import { ACCOUNTS_ENABLED } from '@/lib/account/state';
+import { liveLabs } from '@/lib/arena/equipmentRegistry';
 import {
   type CoverCase,
   type CoverStats,
@@ -22,11 +24,56 @@ import {
 import { C } from '@/lib/design/tokens';
 import { getDeviceGraphicsProfile, useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 
+/**
+ * Resolves once the page has loaded, the browser is idle and the visitor has not scrolled,
+ * clicked or typed for a moment, or after a few seconds whatever happens.
+ */
+function waitForCalm(quietMs = 900, maxMs = 6_000): { promise: Promise<void>; cancel: () => void } {
+  let cancel = () => {};
+  const promise = new Promise<void>((resolve) => {
+    const startedAt = performance.now();
+    let lastInput = startedAt;
+    let timer = 0;
+    let maxTimer = 0;
+    let idle = 0;
+    let finished = false;
+    const events = ['wheel', 'scroll', 'pointerdown', 'keydown', 'touchstart'] as const;
+    const onInput = () => {
+      lastInput = performance.now();
+    };
+    const cleanup = () => {
+      finished = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(maxTimer);
+      if (idle && 'cancelIdleCallback' in window) window.cancelIdleCallback(idle);
+      events.forEach((e) => window.removeEventListener(e, onInput, true));
+      window.removeEventListener('load', check);
+    };
+    const done = () => {
+      cleanup();
+      resolve();
+    };
+    function check() {
+      if (finished || document.readyState !== 'complete') return;
+      const now = performance.now();
+      const wait = quietMs - (now - lastInput);
+      if (wait > 0) {
+        timer = window.setTimeout(check, wait);
+        return;
+      }
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(done, { timeout: 1_000 });
+      else done();
+    }
+    events.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
+    if (document.readyState === 'complete') timer = window.setTimeout(check, 0);
+    else window.addEventListener('load', check);
+    maxTimer = window.setTimeout(done, maxMs);
+    cancel = () => cleanup();
+  });
+  return { promise, cancel };
+}
+
 const HeroStage = dynamic(() => import('./HeroStage'), { ssr: false, loading: () => null });
-
-
-// Labs are listed in the order the feed travels through the plant.
-const PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101'];
 
 const fmt = (n: number, digits = 0) =>
   n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -90,8 +137,6 @@ const METHODS = [
   'Souders–Brown',
 ];
 
-// Close-up picture used on each lab card (public/hero/card-*.webp).
-const LAB_ART: Record<string, StoryStepId> = { 'R-100': 'r100', 'E-100': 'e100', 'V-102': 'v102', 'T-101': 't101' };
 
 const SEVERITY_COLOR: Record<CoverCase['severity'], string> = {
   critical: C.statusError,
@@ -155,11 +200,12 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   const mountStage = persistentReady || (!isMobile && desktopIdleReady) || userRequested3d || hideHud;
   const showLive = mountStage && stageReady;
 
-  // Desktop: start the live stage as soon as the page has hydrated. The three.js
-  // bundles download in parallel (not one after another) and the procedural
-  // textures are generated alongside, so the animated plant replaces the
-  // pixel-matched poster about a second after first paint instead of waiting
-  // for the visitor to move the mouse. The poster still covers that second.
+  // Desktop: the three.js bundles start downloading as soon as the page has hydrated
+  // (in parallel, not one after another), but the live stage only starts once the
+  // page is idle and the visitor has paused for a moment. Building the plant and
+  // compiling its shaders is the heaviest work on the page; doing it while someone
+  // is scrolling or clicking is what makes a fresh open feel laggy. The
+  // pixel-matched poster covers the wait, so nothing looks different.
   useEffect(() => {
     const hud = window.requestAnimationFrame(() => {
       if (new URLSearchParams(window.location.search).get('hud') === '0') setHideHud(true);
@@ -174,11 +220,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     const dark = document.documentElement.classList.contains('dark');
     // Fetch every chunk the stage needs at once. Left to itself the browser
     // would discover them one by one (HeroStage, then ModelStage, then pbr).
-    void Promise.all([
-      import('./HeroStage'),
-      import('@/components/three/ModelStage'),
-      import('@/lib/three/pbr').then((m) => m.prewarmIndustrialTextures(dark)),
-    ])
+    const chunks = Promise.all([import('./HeroStage'), import('@/components/three/ModelStage'), import('@/lib/three/pbr')]);
+    const calm = waitForCalm();
+    void Promise.all([chunks, calm.promise])
+      .then(([[, , pbr]]) => pbr.prewarmIndustrialTextures(dark))
       .catch(() => undefined)
       .finally(() => {
         if (!cancelled) startTransition(() => setDesktopIdleReady(true));
@@ -186,6 +231,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
 
     return () => {
       cancelled = true;
+      calm.cancel();
       window.cancelAnimationFrame(hud);
     };
   }, [isMobile, persistentReady]);
@@ -298,9 +344,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     if (card) window.scrollTo({ top: storyAnchorScrollY(card), behavior });
   };
 
-  const liveLabs = EQUIPMENT_REGISTRY.filter((e) => e.status === 'live').sort(
-    (a, b) => PROCESS_ORDER.indexOf(a.tag) - PROCESS_ORDER.indexOf(b.tag),
-  );
+  // The home page features the labs open to everyone; the rest are one click away on /labs.
+  const allLabs = liveLabs();
+  const featuredLabs = allLabs.filter((l) => l.access === 'free');
+  const moreLabs = allLabs.filter((l) => l.access !== 'free');
 
   return (
     <div className="relative min-h-dvh" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
@@ -640,33 +687,35 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                   </span>
                 </span>
               </Link>
-              {liveLabs.map((e) => {
-                const art = LAB_ART[e.tag];
-                return (
-                  <Link
-                    key={e.id}
-                    href={e.href}
-                    className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px]"
-                  >
-                    <span
-                      className={`px-card-art absolute inset-0 ${postersArmed && art ? `px-card-${art}` : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span className="px-card-shade absolute inset-0" aria-hidden="true" />
-                    <span className="relative mt-auto flex items-end justify-between gap-3 p-5">
-                      <span>
-                        <span className="font-mono text-[11px] font-semibold tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-                          {e.tag}
-                        </span>
-                        <span className="font-display mt-1 block text-[1.5rem] font-medium leading-tight">{e.shortTitle}</span>
-                      </span>
-                      <span className="px-icon-btn h-10 w-10" style={{ color: C.textPrimary }}>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </span>
+              {featuredLabs.map((lab) => (
+                <LabCard key={lab.id} lab={lab} armed={postersArmed} />
+              ))}
+              <Link
+                href="/labs"
+                className="px-lab-card focus-ring px-reveal group flex min-w-0 flex-row items-center justify-between gap-4 rounded-[22px] px-5 py-4 md:col-span-3"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex -space-x-3" aria-hidden="true">
+                    {moreLabs.map((lab) => (
+                      <span
+                        key={lab.id}
+                        className={`px-card-art px-lab-art h-11 w-14 rounded-xl border-2 ${postersArmed ? `px-lab-art-${lab.slug}` : ''}`}
+                        style={{ borderColor: C.bgBase }}
+                      />
+                    ))}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold">See all {allLabs.length} labs</span>
+                    <span className="block truncate text-[13px]" style={{ color: C.textSecondary }}>
+                      {moreLabs.map((l) => `${l.tag} ${l.shortTitle}`).join(' · ')}
+                      {ACCOUNTS_ENABLED ? ' · free with sign-in' : ''}
                     </span>
-                  </Link>
-                );
-              })}
+                  </span>
+                </span>
+                <span className="px-icon-btn h-10 w-10 shrink-0" style={{ color: C.textPrimary }}>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </Link>
             </div>
           </div>
         </section>
@@ -684,9 +733,9 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]" style={{ color: C.textSecondary }}>
-            <a href="#labs" className="focus-ring rounded hover:underline">
-              Labs
-            </a>
+            <Link href="/labs" className="focus-ring rounded hover:underline">
+              All labs
+            </Link>
             <Link href="/plant" className="focus-ring rounded hover:underline">
               Connected plant
             </Link>

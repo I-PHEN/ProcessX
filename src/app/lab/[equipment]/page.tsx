@@ -8,7 +8,9 @@ import { FlashLabArena } from '@/components/flash/FlashLabArena';
 import { DistillationLabArena } from '@/components/lab/DistillationLabArena';
 import { PumpLabArena } from '@/components/pump/PumpLabArena';
 import { StageLoader } from '@/components/three/StageLoader';
+import { LabAccessGate } from '@/components/labs/LabAccessGate';
 import { getEquipmentBySlug } from '@/lib/arena/equipmentRegistry';
+import type { EquipmentCatalogEntry } from '@/lib/arena/types';
 
 export async function generateMetadata({
   params,
@@ -32,7 +34,10 @@ export default async function EquipmentLabPage({
   const { equipment } = await params;
   const entry = getEquipmentBySlug(equipment);
   if (!entry) notFound();
+  return <LabAccessGate lab={entry}>{arenaFor(entry)}</LabAccessGate>;
+}
 
+function arenaFor(entry: EquipmentCatalogEntry) {
   if (entry.slug === 'distillation') {
     return (
       <Suspense fallback={<StageLoader visible label="Loading T-101 Distillation Lab..." />}>
