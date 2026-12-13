@@ -20,6 +20,7 @@
     "validate:flash": "bun scripts/validate-flash.ts",
     "validate:missions": "bun scripts/validate-missions.ts",
     "validate:guides": "bun scripts/validate-guides.ts",
+    "validate:living": "bun scripts/validate-living.ts",
     "validate:accounts": "bun scripts/validate-accounts.ts",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",

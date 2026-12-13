@@ -13,7 +13,7 @@ export interface AccountHint {
 /** Query flag a Google sign-in comes back with, so the page knows a session was just made. */
 export const AUTH_RETURN_PARAM = 'px_auth';
 
-export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab';
+export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab' | 'shift' | 'living';
 
 /** Set at build time from the deployment's settings (next.config.ts). */
 export const ACCOUNTS_ENABLED = process.env.NEXT_PUBLIC_ACCOUNTS === '1';

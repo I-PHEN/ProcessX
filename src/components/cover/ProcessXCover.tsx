@@ -11,6 +11,7 @@ import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { LabCard } from '@/components/labs/LabCard';
+import { YourPlantCard } from './YourPlantCard';
 import { ACCOUNTS_ENABLED } from '@/lib/account/state';
 import { liveLabs } from '@/lib/arena/equipmentRegistry';
 import {
@@ -476,6 +477,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </div>
+                <YourPlantCard />
                 <p className="px-rise px-delay-4 mt-7 text-[13px]" style={{ color: C.textMuted }}>
                   Peng–Robinson · Bell–Delaware · Van Heerden
                 </p>

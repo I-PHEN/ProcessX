@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const ctx = await requireAccount(req);
   if (ctx instanceof Response) return ctx;
   const { db, user } = ctx;
-  const [u, accounts, passkeys, sessions, progress, plants, days] = await Promise.all([
+  const [u, accounts, passkeys, sessions, progress, plants, days, living, shifts] = await Promise.all([
     db.query('select id, name, email, image, "createdAt" from "user" where id = $1', [user.id]),
     db.query('select "providerId", "createdAt" from account where "userId" = $1 order by "createdAt"', [user.id]),
     db.query(
@@ -28,6 +28,11 @@ export async function GET(req: Request) {
     db.query(`select to_char(day, 'YYYY-MM-DD') as day from px_active_day where user_id = $1 order by day`, [
       user.id,
     ]),
+    db.query('select data, updated_at from px_living_plant where user_id = $1', [user.id]),
+    db.query(
+      `select to_char(day, 'YYYY-MM-DD') as day, shift_id, score from px_shift_score where user_id = $1 order by day`,
+      [user.id],
+    ),
   ]);
   const me = u.rows[0];
   if (!me) return json({ error: 'Please sign in.' }, 401);
@@ -51,6 +56,8 @@ export async function GET(req: Request) {
     progress: progress.rows[0] ?? null,
     savedPlants: plants.rows,
     activeDays: days.rows.map((d) => d.day),
+    livingPlant: living.rows[0] ?? null,
+    shiftScores: shifts.rows,
   };
   const day = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(out, null, 2), {

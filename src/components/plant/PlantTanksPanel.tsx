@@ -6,6 +6,7 @@ import { OperateSlider } from '@/components/lab/OperateSlider';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import { C } from '@/lib/design/tokens';
 import { TANK_SPEEDS, TREND_DT_S, type TankSimRunner } from '@/lib/plant/tankRunner';
+import { clockDayLabel, clockLabel } from '@/lib/plant/living';
 import { E104 } from '@/lib/plant/productCooler';
 import {
   ALARM_LIMITS,
@@ -115,6 +116,8 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
   const { kc, tiS } = loopGains(spec, loop.tuning);
   const alarmLevel = t.alarms.LAHH.active || t.alarms.LALL.active ? 'trip' : t.alarms.LAH.active || t.alarms.LAL.active ? 'warn' : 'none';
   const upset = id === 't100' ? s.drivers.fillSupply < 1 : !s.drivers.sendOutOpen;
+  // An upset from the living plant's daily schedule (it ends by itself; the operator rides it out).
+  const scheduled = !!runner.living && (id === 't100' ? 'fillSupply' in runner.living.held : 'sendOutOpen' in runner.living.held);
   const status = t.overflowing
     ? 'Overflowing to the bund'
     : t.starved
@@ -244,6 +247,16 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
             Kc {kc.toFixed(1)} · Ti {(tiS / 60).toFixed(1)} min
           </span>
         </div>
+        {scheduled ? (
+          <div
+            className="w-full rounded-xl border px-2.5 py-1.5 text-[11.5px] font-semibold"
+            style={{ borderColor: C.statusWarning, color: C.statusWarning }}
+          >
+            {id === 't100'
+              ? `Fill header sag on the plant's schedule: LV-100 can pass ${Math.round(s.drivers.fillSupply * 100)} %. It ends on its own.`
+              : 'Storage switch on the plant\'s schedule: the send-out route is shut. It reopens on its own.'}
+          </div>
+        ) : runner.allowUpsets && (
         <button
           type="button"
           onClick={() => (id === 't100' ? runner.setDrivers({ fillSupply: upset ? 1 : 0.4 }) : runner.setDrivers({ sendOutOpen: upset }))}
@@ -259,6 +272,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
               ? 'Route to storage is blocked. Open it again'
               : 'Upset: block the route to storage'}
         </button>
+        )}
       </div>
     </div>
   );
@@ -314,6 +328,7 @@ function CoolerSection({ runner }: { runner: TankSimRunner }) {
           onChange={(v) => runner.setCooler({ setPointC: v })}
         />
       </div>
+      {(runner.allowUpsets || !ci.cwAvailable) && (
       <button
         type="button"
         onClick={() => runner.setCooler({ cwAvailable: !ci.cwAvailable })}
@@ -323,34 +338,50 @@ function CoolerSection({ runner }: { runner: TankSimRunner }) {
       >
         {ci.cwAvailable ? 'Upset: lose cooling water to E-104' : 'Cooling water to E-104 is lost. Restore it'}
       </button>
+      )}
     </div>
   );
 }
 
-export function PlantTanksPanel({ runner, onViewTank }: { runner: TankSimRunner; onViewTank: (id: TankId) => void }) {
+export function PlantTanksPanel({
+  runner,
+  onViewTank,
+  topSlot,
+}: {
+  runner: TankSimRunner;
+  onViewTank: (id: TankId) => void;
+  topSlot?: React.ReactNode;
+}) {
   useSyncExternalStore(runner.subscribe, runner.getVersion, runner.getVersion);
   const s = runner.state;
+  const living = runner.living;
+  // The living plant reads its real clock; a shift counts from its start.
+  const timeLabel = (timeS: number) =>
+    living ? clockLabel(living.clockEpochMs + timeS * 1000, living.tzOffsetMin) : fmtClock(timeS);
   const standing = standingAlarms(s);
   const unacked = standing.filter((a) => !a.acked).length;
 
   return (
     <div className="space-y-3">
+      {topSlot}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-mono">
           <div className="text-[10px] uppercase" style={{ color: C.textMuted }}>
-            Plant time
+            {living ? 'Plant clock (keeps running)' : runner.fixedSpeed ? 'Shift time' : 'Plant time'}
           </div>
           <div className="text-[15px] font-extrabold" style={{ color: C.textPrimary }}>
-            {fmtClock(s.timeS)}
+            {living ? clockDayLabel(living.clockEpochMs + s.timeS * 1000, living.tzOffsetMin) : fmtClock(s.timeS)}
           </div>
         </div>
         <div className="flex items-center gap-1.5">
+          {!runner.fixedSpeed && (
           <Segmented
             label="Simulation speed"
             value={runner.speed}
             options={TANK_SPEEDS.map((v) => [v, `${v}×`] as const)}
             onChange={(v) => runner.setSpeed(v)}
           />
+          )}
           <button
             type="button"
             onClick={() => runner.setPaused(!runner.paused)}
@@ -417,7 +448,7 @@ export function PlantTanksPanel({ runner, onViewTank }: { runner: TankSimRunner;
           <ul className="mt-1 space-y-0.5 font-mono text-[10.5px]">
             {s.events.slice(0, 8).map((e, i) => (
               <li key={`${e.timeS}-${e.tag}-${e.what}-${i}`} className="flex justify-between gap-2" style={{ color: e.what === 'raised' ? C.textPrimary : C.textMuted }}>
-                <span>{fmtClock(e.timeS)}</span>
+                <span>{timeLabel(e.timeS)}</span>
                 <span className="flex-1">{e.tag}</span>
                 <span>{e.what}</span>
               </li>

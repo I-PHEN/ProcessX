@@ -54,6 +54,16 @@ export interface CoolerInputs {
   cwAvailable: boolean;
 }
 
+/** E-104 on the baseline plant: S-5 at 99 °C, cooling water at 18 °C, product held at 40 °C. */
+export const DEFAULT_COOLER_INPUTS: CoolerInputs = {
+  hotKgH: 9233,
+  hotInC: 99,
+  cpHotKJkgK: 3.64,
+  cwInC: 18,
+  setPointC: 40,
+  cwAvailable: true,
+};
+
 export interface CoolerResult {
   /** Mixed product temperature to T-102. */
   hotOutC: number;

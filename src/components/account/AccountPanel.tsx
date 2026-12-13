@@ -50,6 +50,8 @@ const TITLES: Record<PanelReason, string> = {
   mission: 'Keep this mission on every device',
   gibbs: 'Sign in to keep asking Gibbs',
   lab: 'Sign in free to open this lab',
+  shift: 'Sign in to see how you rank today',
+  living: 'Keep your plant running on every device',
 };
 
 function returnUrl(): string {

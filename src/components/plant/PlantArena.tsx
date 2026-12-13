@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
@@ -15,7 +15,7 @@ import {
 import { StageLoader } from '@/components/three/StageLoader';
 import { FOCUS_TANK_EVENT, OPEN_LAB_EVENT, type FocusTankDetail, type OpenLabDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
-import { openAccountPanel } from '@/lib/account/state';
+import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
@@ -31,6 +31,17 @@ import {
   type PlantResult,
 } from '@/lib/plant/schema';
 import { resultToPlant3dStates, solvePlant } from '@/lib/plant/solver';
+import { AWAY_REPORT_MIN_MS, buildLivingSave, type AwayReport, type LivingPlantSave } from '@/lib/plant/living';
+import { fetchCloudLiving, pushCloudLiving, readLocalLiving, writeLocalLiving } from '@/lib/plant/livingStore';
+import { MAX_SHIFT_ACTIONS, shiftForDay, utcDayKey } from '@/lib/plant/shift';
+import { ShiftRunner } from '@/lib/plant/shiftRunner';
+import {
+  recordLocalShift,
+  savePendingShift,
+  submitShift,
+  takePendingShift,
+  type ShiftStanding,
+} from '@/lib/plant/shiftStore';
 import { TankSimRunner } from '@/lib/plant/tankRunner';
 import { DEFAULT_DRIVERS, standingAlarms, type TankId } from '@/lib/plant/tanks';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
@@ -41,6 +52,7 @@ import {
   type ShellMode,
   type StageOverlays3D,
 } from '@/lib/three/types';
+import { AwayReportCard, ShiftHud, ShiftOfTheDayCard } from './LivingPlantCards';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
 
@@ -198,38 +210,171 @@ export function PlantArena() {
   useEffect(() => {
     tankRunner.setPlant(result);
   }, [tankRunner, result]);
+
+  // Shift of the day: its own tank farm, drawn in place of the living one while it runs.
+  const [shiftRunner, setShiftRunner] = useState<ShiftRunner | null>(null);
+  const [shiftRank, setShiftRank] = useState<(ShiftStanding & { score: number }) | null>(null);
+  const [shiftRankState, setShiftRankState] = useState<'idle' | 'sending' | 'failed' | 'signed-out' | 'unrankable'>('idle');
+  const runner: TankSimRunner = shiftRunner ?? tankRunner;
+
   useEffect(() => {
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
-      tankRunner.advance((now - last) / 1000);
+      const dt = (now - last) / 1000;
+      tankRunner.advance(dt);
+      shiftRunner?.advance(dt);
       last = now;
     }, 100);
     return () => window.clearInterval(id);
-  }, [tankRunner]);
+  }, [tankRunner, shiftRunner]);
+
+  // The living plant: put back the plant left running, run it through the time away, and keep
+  // saving it (device every 30 s and on the way out; account every few minutes when signed in).
+  const livingInputRef = useRef<PlantInput>(input);
+  useEffect(() => {
+    if (mode === 'lab' && !activeAutopsyId) livingInputRef.current = input;
+  }, [input, mode, activeAutopsyId]);
+  const [awayReport, setAwayReport] = useState<AwayReport | null>(null);
+  const livingReadyRef = useRef(false);
+
+  const showAway = useCallback((report: AwayReport | null) => {
+    if (report && report.toMs - report.fromMs >= AWAY_REPORT_MIN_MS) setAwayReport(report);
+  }, []);
+
+  useEffect(() => {
+    const adopt = (save: LivingPlantSave) => {
+      tankRunner.restore(save);
+      const restored = normalizePlantInput(save.input);
+      livingInputRef.current = restored;
+      setInput(restored);
+      showAway(tankRunner.catchUp(Date.now()));
+    };
+    const local = readLocalLiving();
+    if (local) adopt(local);
+    else {
+      tankRunner.startLiving({
+        clockEpochMs: Date.now() - tankRunner.state.timeS * 1000,
+        tzOffsetMin: new Date().getTimezoneOffset(),
+        held: {},
+      });
+    }
+    livingReadyRef.current = true;
+    let cancelled = false;
+    // Signed in: the account may hold a newer copy, left running on another device.
+    void fetchCloudLiving().then((cloud) => {
+      if (!cancelled && cloud && (!local || cloud.savedAtMs > local.savedAtMs + 1000)) adopt(cloud);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tankRunner, showAway]);
+
+  useEffect(() => {
+    let lastCloud = Date.now();
+    const save = (leaving: boolean) => {
+      if (!livingReadyRef.current || !tankRunner.living) return;
+      const now = Date.now();
+      tankRunner.rebaseToWall(now);
+      const snapshot = buildLivingSave({
+        nowMs: now,
+        clock: tankRunner.living,
+        input: livingInputRef.current,
+        cooler: tankRunner.coolerInputs,
+        sim: tankRunner.state,
+      });
+      writeLocalLiving(snapshot);
+      if (leaving || now - lastCloud > 5 * 60_000) {
+        lastCloud = now;
+        void pushCloudLiving(snapshot, leaving);
+      }
+    };
+    const id = window.setInterval(() => save(false), 30_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save(true);
+      // Back from a hidden tab: background timers barely ran, so run the plant through the gap.
+      else if (livingReadyRef.current) showAway(tankRunner.catchUp(Date.now()));
+    };
+    const onPageHide = () => save(true);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      save(true);
+    };
+  }, [tankRunner, showAway]);
+
+  const rankShift = useCallback(async (run: { day: string; shiftId: string; actions: ShiftRunner['actions'] }) => {
+    const ranked = await submitShift(run);
+    if (ranked) {
+      setShiftRank(ranked);
+      setShiftRankState('idle');
+    } else setShiftRankState('failed');
+  }, []);
+
+  // A shift ends on its own clock (or when handed over early): keep the score, then rank it.
+  const handleShiftDone = useCallback(
+    (done: ShiftRunner) => {
+      const run = { day: done.day, shiftId: done.shift.scenario.id, actions: [...done.actions] };
+      recordLocalShift(run.day, run.shiftId, done.score);
+      if (run.actions.length > MAX_SHIFT_ACTIONS) setShiftRankState('unrankable');
+      else if (accountHint()) {
+        setShiftRankState('sending');
+        void rankShift(run);
+      } else {
+        savePendingShift(run);
+        setShiftRankState('signed-out');
+      }
+    },
+    [rankShift],
+  );
+
+  const startShift = useCallback(() => {
+    const day = utcDayKey(Date.now());
+    setAwayReport(null);
+    setShiftRank(null);
+    setShiftRankState('idle');
+    const next = new ShiftRunner(day, shiftForDay(day));
+    next.onDone = handleShiftDone;
+    setShiftRunner(next);
+  }, [handleShiftDone]);
+
+  // Signed in after a shift played signed out: rank that run now.
+  useEffect(
+    () =>
+      subscribeAccountHint(() => {
+        if (!accountHint()) return;
+        const pending = takePendingShift();
+        if (pending && pending.day >= utcDayKey(Date.now() - 86_400_000)) void rankShift(pending);
+      }),
+    [rankShift],
+  );
+
   const openTank: TankId | null = activePresetId === 't100' || activePresetId === 't102' ? activePresetId : null;
   const openV102 = activePresetId === 'v102';
 
   const plant3dState = useMemo(
-    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: tankRunner.state, productCooler: tankRunner, openTank, openV102 }),
-    [result, focusedUnit, tankRunner, openTank, openV102],
+    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: runner.state, productCooler: runner, openTank, openV102 }),
+    [result, focusedUnit, runner, openTank, openV102],
   );
 
   // Gibbs sees the tanks rounded, so this page re-renders only when a reading moves by a whole unit.
   const tankDigest = useSyncExternalStore(
-    tankRunner.subscribe,
+    runner.subscribe,
     () => {
-      const st = tankRunner.state;
+      const st = runner.state;
       const t = (id: TankId) => {
         const k = st.tanks[id];
         const l = st.loops[id];
         return `${Math.round(k.levelPct)}|${l.setPointPct}|${l.mode}|${l.tuning}|${Math.round(k.valvePct)}|${k.inM3h.toFixed(1)}|${k.outM3h.toFixed(1)}|${Math.round(k.tempC)}`;
       };
       const alarms = standingAlarms(st).map((a) => `${a.tag}${a.active ? '' : ' (cleared)'}${a.acked ? '' : ' unacked'}`);
-      const c = tankRunner.cooler;
-      const ci = tankRunner.coolerInputs;
+      const c = runner.cooler;
+      const ci = runner.coolerInputs;
       const e104 = `${c.hotOutC.toFixed(1)}|${ci.setPointC}|${Math.round(c.valvePct)}|${Math.round(c.dutyKW)}|${c.saturated ? 1 : 0}|${ci.cwAvailable ? 1 : 0}`;
-      return `${Math.floor(st.timeS / 60)}#${tankRunner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}#${e104}`;
+      return `${Math.floor(st.timeS / 60)}#${runner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}#${e104}`;
     },
     () => '',
   );
@@ -643,10 +788,37 @@ export function PlantArena() {
             setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]))
           }
           onAskGibbs={handleAskGibbs}
-          tankRunner={tankRunner}
+          tankRunner={runner}
           onViewTank={handleViewTank}
           onViewV102={() => handleSelectPreset('v102')}
+          tanksTopSlot={shiftRunner ? null : <ShiftOfTheDayCard onStart={startShift} />}
         />
+
+        {(awayReport || shiftRunner) && (
+          <div className="pointer-events-none absolute left-3 top-[8.5rem] z-30 sm:left-5 md:top-[10.5rem]">
+            {shiftRunner ? (
+              <ShiftHud
+                runner={shiftRunner}
+                ranked={shiftRank}
+                rankState={shiftRankState}
+                onEnd={() => shiftRunner.finishNow()}
+                onClose={() => setShiftRunner(null)}
+              />
+            ) : awayReport && tankRunner.living ? (
+              <AwayReportCard
+                report={awayReport}
+                tzOffsetMin={tankRunner.living.tzOffsetMin}
+                onAckAll={() => tankRunner.ack()}
+                onOpenTanks={() => {
+                  setWorkbenchTab('tanks');
+                  setDrawerOverride(true);
+                  setAwayReport(null);
+                }}
+                onClose={() => setAwayReport(null)}
+              />
+            ) : null}
+          </div>
+        )}
 
         <ArenaBottomDock
           drawerOpen={drawerOpen}
