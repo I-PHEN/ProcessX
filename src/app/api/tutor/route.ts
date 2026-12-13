@@ -7,6 +7,7 @@ import { FlashGibbsRequestSchema, streamFlashGibbsTurn } from '@/lib/flash/gibbs
 import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gibbs';
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
 import { PumpGibbsRequestSchema, streamPumpGibbsTurn } from '@/lib/pump/gibbs';
+import { gibbsGate } from '@/lib/server/gibbsGate';
 import { checkRateLimitDurable, requestClientKey } from '@/lib/server/rateLimit';
 import { readJsonWithLimit } from '@/lib/server/validation';
 
@@ -66,8 +67,17 @@ const HANDLERS: Record<string, UnitHandler> = {
 };
 
 export async function POST(req: Request) {
+  const gate = await gibbsGate(req);
+  if (!gate.ok) return gate.response;
+  const res = await answer(req, gate.quotaKey);
+  // The device cookie rides on every answer, errors included, so the free count stays with the device.
+  if (gate.setCookie) res.headers.append('Set-Cookie', gate.setCookie);
+  return res;
+}
+
+async function answer(req: Request, quotaKey: string): Promise<Response> {
   const clientKey = requestClientKey(req);
-  const dailyQuota = await checkRateLimitDurable(`tutor:daily:${clientKey}`, DAILY_TURNS, 86_400_000);
+  const dailyQuota = await checkRateLimitDurable(`tutor:daily:${quotaKey}`, DAILY_TURNS, 86_400_000);
   if (!dailyQuota.allowed) {
     return Response.json(
       {

@@ -48,7 +48,7 @@ const TITLES: Record<PanelReason, string> = {
   header: 'Keep your progress on every device',
   'save-plant': 'Sign in to save this plant',
   mission: 'Keep this mission on every device',
-  gibbs: 'Let Gibbs remember you everywhere',
+  gibbs: 'Sign in to keep asking Gibbs',
 };
 
 function returnUrl(): string {
@@ -120,7 +120,8 @@ export function AccountPanel({ reason, onClose }: { reason: PanelReason; onClose
               reason={reason}
               onSignedIn={() => {
                 setSignedIn(true);
-                if (reason === 'save-plant') onClose();
+                // Signed in to do something: close and let it carry on.
+                if (reason !== 'header') onClose();
               }}
             />
           )}
@@ -304,8 +305,10 @@ function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: ()
       )}
 
       <p className="mt-4 text-[12px]" style={{ color: C.textMuted }}>
-        Signing in is optional; everything works without it. Voice is never recorded or stored, and you
-        can download or delete your data at any time.
+        {reason === 'gibbs'
+          ? 'Every lab and the 3D plant stay free without an account.'
+          : 'Signing in is optional; everything works without it.'}{' '}
+        Voice is never recorded or stored, and you can download or delete your data at any time.
       </p>
     </div>
   );

@@ -126,6 +126,24 @@ const progressRoute = await import('../src/app/api/account/progress/route');
 const plantsRoute = await import('../src/app/api/account/plants/route');
 const plantRoute = await import('../src/app/api/account/plants/[id]/route');
 const exportRoute = await import('../src/app/api/account/export/route');
+const tutorRoute = await import('../src/app/api/tutor/route');
+const { FREE_GIBBS_QUESTIONS } = await import('../src/lib/server/gibbsGate');
+const { resetRateLimits } = await import('../src/lib/server/rateLimit');
+
+/** Asks Gibbs from one address with an optional cookie; returns the status, code and any cookie set. */
+async function askGibbs(ip: string, cookie = ''): Promise<{ status: number; code?: string; device?: string }> {
+  const res = await tutorRoute.POST(
+    new Request(`${ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': ip, cookie },
+      body: JSON.stringify({ equipment: 'plant' }),
+    }),
+  );
+  const set = res.headers.getSetCookie().find((c) => c.startsWith('px_dev='));
+  const body = res.status === 401 ? ((await res.json()) as { code?: string }) : undefined;
+  await res.body?.cancel().catch(() => undefined);
+  return { status: res.status, code: body?.code, device: set?.split(';')[0] };
+}
 
 console.log('\nWith accounts switched off');
 await check('every account route answers 503, and nothing tries to connect', async () => {
@@ -133,6 +151,14 @@ await check('every account route answers 503, and nothing tries to connect', asy
   assert.equal((await authRoute.GET(new Request(`${ORIGIN}/api/auth/get-session`))).status, 503);
   assert.equal((await accountRoute.GET(new Request(`${ORIGIN}/api/account`))).status, 503);
   assert.equal((await progressRoute.GET(new Request(`${ORIGIN}/api/account/progress`))).status, 503);
+});
+await check('Gibbs never asks anyone to sign in while accounts are off', async () => {
+  resetRateLimits();
+  for (let i = 0; i < FREE_GIBBS_QUESTIONS + 2; i += 1) {
+    const r = await askGibbs('198.51.100.1');
+    assert.notEqual(r.status, 401);
+    assert.equal(r.device, undefined, 'no device cookie when accounts are off');
+  }
 });
 
 // Switch on against a fresh database.
@@ -414,6 +440,43 @@ await check('oversized and malformed bodies are refused', async () => {
     (await progressRoute.PUT(ama.request('/api/account/progress', { method: 'PUT', body: { progress: { tours: 'x' } } }))).status,
     400,
   );
+});
+
+console.log('\nGibbs: free questions, then sign in');
+await check(`a visitor gets ${FREE_GIBBS_QUESTIONS} free questions per device, then a sign-in prompt`, async () => {
+  resetRateLimits();
+  const first = await askGibbs('198.51.100.2');
+  assert.notEqual(first.status, 401);
+  assert.ok(first.device, 'first question sets an http-only device cookie');
+  for (let i = 1; i < FREE_GIBBS_QUESTIONS; i += 1) {
+    assert.notEqual((await askGibbs('198.51.100.2', first.device)).status, 401);
+  }
+  const blocked = await askGibbs('198.51.100.2', first.device);
+  assert.equal(blocked.status, 401);
+  assert.equal(blocked.code, 'SIGN_IN_REQUIRED');
+});
+await check('classmates behind the same campus address each get their own free questions', async () => {
+  const classmate = await askGibbs('198.51.100.2');
+  assert.notEqual(classmate.status, 401);
+});
+await check('clearing cookies in a loop is capped per address', async () => {
+  resetRateLimits();
+  let blockedAt = -1;
+  for (let i = 0; i < 70; i += 1) {
+    if ((await askGibbs('198.51.100.3')).status === 401) {
+      blockedAt = i;
+      break;
+    }
+  }
+  assert.equal(blockedAt, 60);
+});
+await check('a signed-in person is never asked, on any device', async () => {
+  resetRateLimits();
+  for (let i = 0; i < FREE_GIBBS_QUESTIONS + 2; i += 1) {
+    const r = await askGibbs('198.51.100.2', ama.cookieHeader());
+    assert.notEqual(r.status, 401);
+  }
+  resetRateLimits();
 });
 
 console.log('\nCloud save');
