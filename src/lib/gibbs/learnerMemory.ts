@@ -1,10 +1,13 @@
 /**
- * Browser-only memory of one student for Gibbs. Lives in localStorage on this device, is sent with
- * each question, and is erased by "Forget me". Nothing here is stored on the server.
+ * Memory of one student for Gibbs. Lives in localStorage on this device, is sent with each question,
+ * and is erased by "Forget me". When the student is signed in it also syncs to their account, so
+ * Gibbs remembers them on every device; when they are not, nothing here leaves the browser.
  */
 import { type LearnerProfile, LearnerProfileSchema } from './learner';
 
 const STORAGE_KEY = 'processx.gibbs.learner.v1';
+/** When this device last changed the memory, so cloud sync can tell the newest copy. */
+const AT_KEY = 'processx.gibbs.learner.at';
 const listeners = new Set<() => void>();
 let cache: LearnerProfile | null | undefined;
 
@@ -25,11 +28,12 @@ export function loadLearner(): LearnerProfile | null {
   return cache;
 }
 
-function save(next: LearnerProfile | null): void {
+function save(next: LearnerProfile | null, at = Date.now()): void {
   cache = next;
   try {
     if (next) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     else window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.setItem(AT_KEY, String(at));
   } catch {
     // storage full or blocked: memory just lasts for this page
   }
@@ -104,3 +108,23 @@ export function hasLearnerMemory(): boolean {
 }
 
 export const hasLearnerMemoryServer = () => false;
+
+/** The memory and when it last changed here, for cloud sync. `at` is 0 when it never changed. */
+export function learnerSnapshot(): { profile: LearnerProfile | null; at: number } {
+  if (typeof window === 'undefined') return { profile: null, at: 0 };
+  let at = 0;
+  try {
+    at = Number.parseInt(window.localStorage.getItem(AT_KEY) ?? '0', 10) || 0;
+  } catch {
+    at = 0;
+  }
+  return { profile: loadLearner(), at };
+}
+
+/** Takes the newer copy from the cloud, keeping its timestamp. No-op when nothing changed. */
+export function replaceLearner(profile: LearnerProfile | null, at: number): void {
+  if (typeof window === 'undefined') return;
+  const cur = learnerSnapshot();
+  if (cur.at === at && JSON.stringify(cur.profile) === JSON.stringify(profile)) return;
+  save(profile, at);
+}

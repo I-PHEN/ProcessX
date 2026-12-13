@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
+import { AccountButton } from '@/components/account/AccountButton';
 import { InstallAppButton } from '@/components/app/InstallAppButton';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -342,6 +343,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             </button>
             <InstallAppButton />
             <ThemeToggle />
+            <AccountButton />
             <Link href="/plant" className="px-btn-primary focus-ring ml-1 hidden px-4 py-2 text-[13px] lg:inline-flex">
               Enter the lab
             </Link>

@@ -59,3 +59,16 @@ export function subscribeMissions(fn: () => void): () => void {
 
 const EMPTY: string[] = [];
 export const missionsDoneServer = () => EMPTY;
+
+/** A copy of everything kept here, for cloud sync. */
+export function missionsSnapshot(): { done: string[]; seenLabs: string[] } {
+  const cur = read();
+  return { done: [...cur.done], seenLabs: [...cur.seenLabs] };
+}
+
+/** Replaces the local copy with the merged one from the cloud. No-op when nothing changed. */
+export function replaceMissions(next: { done: string[]; seenLabs: string[] }): void {
+  const cur = read();
+  if (JSON.stringify(cur) === JSON.stringify(next)) return;
+  write({ done: [...next.done], seenLabs: [...next.seenLabs] });
+}

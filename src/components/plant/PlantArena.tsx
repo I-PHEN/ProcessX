@@ -15,6 +15,7 @@ import {
 import { StageLoader } from '@/components/three/StageLoader';
 import { FOCUS_TANK_EVENT, OPEN_LAB_EVENT, type FocusTankDetail, type OpenLabDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
+import { openAccountPanel } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
@@ -22,9 +23,11 @@ import { markTourSeen, PLANT_TOUR_ID, tourSeen } from '@/lib/tour/progress';
 import { getPlantPresets } from '@/lib/plant/presets';
 import {
   BASELINE_PLANT_INPUT,
+  normalizePlantInput,
   type PlantAutopsyCase,
   type PlantFocusId,
   type PlantInput,
+  PlantInputSchema,
   type PlantResult,
 } from '@/lib/plant/schema';
 import { resultToPlant3dStates, solvePlant } from '@/lib/plant/solver';
@@ -163,6 +166,32 @@ export function PlantArena() {
 
   const plantPresets = useMemo(() => getPlantPresets(), []);
   const result = useMemo(() => solvePlant(input), [input]);
+
+  // Opened from "Saved plants" in the account panel: /plant?saved=<id> loads that setup.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const savedId = url.searchParams.get('saved');
+    if (!savedId || !/^[0-9a-f-]{36}$/i.test(savedId)) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch(`/api/account/plants/${savedId}`, { credentials: 'same-origin' }).catch(() => null);
+      if (cancelled) return;
+      if (res?.status === 401) {
+        openAccountPanel('save-plant');
+        return;
+      }
+      if (!res?.ok) return;
+      const body = (await res.json()) as { plant?: { input?: unknown } };
+      const parsed = PlantInputSchema.safeParse(body.plant?.input);
+      if (!parsed.success || cancelled) return;
+      setInput(normalizePlantInput(parsed.data));
+      url.searchParams.delete('saved');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Tank farm: runs in plant time beside the steady solve, which sets its two boundary flows.
   const [tankRunner] = useState(() => new TankSimRunner(DEFAULT_DRIVERS, solvePlant(BASELINE_PLANT_INPUT)));

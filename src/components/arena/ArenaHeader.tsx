@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ChevronDown, HelpCircle, Layers, Maximize2, MessageSquare, Minimize2, PanelRight, PanelRightClose } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { AccountButton } from '@/components/account/AccountButton';
 import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
@@ -297,6 +298,7 @@ export function ArenaHeader({
         )}
 
         <ThemeToggle />
+        <AccountButton />
       </div>
     </header>
   );

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
+import { SavePlantButton } from '@/components/account/SavePlantButton';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
@@ -591,6 +592,7 @@ export function PlantWorkbench({
                   Try a scenario
                 </span>
                 <div className="flex items-center gap-1">
+                  <SavePlantButton input={input} />
                   <button
                     type="button"
                     onClick={baselineInput ? onClearBaseline : onPinBaseline}
