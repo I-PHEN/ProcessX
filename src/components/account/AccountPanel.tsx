@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The account panel: sign in (passkey or Google) for visitors; for signed-in people, what their
+ * The account panel: sign in (passkey, Google or an emailed link) for visitors; for signed-in people, what their
  * account holds, their saved plants, download, sign out and delete. Loaded only when opened, so
  * the auth client never weighs on a first visit.
  */
@@ -15,13 +15,17 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  Mail,
+  MailCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import { authClient } from '@/lib/account/authClient';
 import {
   accountHint,
+  AUTH_ERROR_PARAM,
   AUTH_RETURN_PARAM,
+  EMAIL_SIGNIN_ENABLED,
   GOOGLE_SIGNIN_ENABLED,
   initials,
   type PanelReason,
@@ -54,10 +58,15 @@ const TITLES: Record<PanelReason, string> = {
   living: 'Keep your plant running on every device',
 };
 
-function returnUrl(): string {
+function returnUrl(param = AUTH_RETURN_PARAM): string {
   const url = new URL(window.location.href);
-  url.searchParams.set(AUTH_RETURN_PARAM, '1');
+  url.searchParams.set(param, '1');
   return url.pathname + url.search + url.hash;
+}
+
+/** A light check before asking the server; the server does the real one. */
+function looksLikeEmail(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 }
 
 function passkeysSupported(): boolean {
@@ -73,7 +82,10 @@ function friendly(error: { message?: string; code?: string; status?: number } | 
   if (msg.includes('not found') || msg.includes('passkey_not_found')) {
     return 'No ProcessX passkey on this device yet. Create an account below, or sign in with Google.';
   }
-  if (error?.status === 429) return 'Too many tries. Wait a minute and try again.';
+  if (error?.status === 429) {
+    return msg.includes('hour') ? 'Too many sign-in emails to this address. Try again in an hour.' : 'Too many tries. Wait a minute and try again.';
+  }
+  if (error?.status === 400 && msg.includes('email')) return 'Check the email address and try again.';
   if (error?.status === 503) return 'Accounts are switching on. Try again in a few minutes.';
   return 'That did not work. Check your connection and try again.';
 }
@@ -98,7 +110,16 @@ async function loadMe(): Promise<Me | null> {
   return (await res.json()) as Me;
 }
 
-export function AccountPanel({ reason, onClose }: { reason: PanelReason; onClose: () => void }) {
+export function AccountPanel({
+  reason,
+  notice = null,
+  onClose,
+}: {
+  reason: PanelReason;
+  /** A message to open with, such as an emailed link that had expired. */
+  notice?: string | null;
+  onClose: () => void;
+}) {
   const [signedIn, setSignedIn] = useState(() => accountHint() !== null);
 
   return (
@@ -121,6 +142,7 @@ export function AccountPanel({ reason, onClose }: { reason: PanelReason; onClose
           ) : (
             <SignedOut
               reason={reason}
+              notice={notice}
               onSignedIn={() => {
                 setSignedIn(true);
                 // Signed in to do something: close and let it carry on.
@@ -134,9 +156,19 @@ export function AccountPanel({ reason, onClose }: { reason: PanelReason; onClose
   );
 }
 
-function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: () => void }) {
-  const [busy, setBusy] = useState<null | 'signin' | 'create' | 'google'>(null);
-  const [error, setError] = useState<string | null>(null);
+function SignedOut({
+  reason,
+  notice,
+  onSignedIn,
+}: {
+  reason: PanelReason;
+  notice: string | null;
+  onSignedIn: () => void;
+}) {
+  const [busy, setBusy] = useState<null | 'signin' | 'create' | 'google' | 'email'>(null);
+  const [error, setError] = useState<string | null>(notice);
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const canPasskey = passkeysSupported();
@@ -198,6 +230,27 @@ function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: ()
     }
   };
 
+  const sendLink = async () => {
+    const address = email.trim();
+    if (!looksLikeEmail(address)) {
+      setError('Check the email address and try again.');
+      return;
+    }
+    setBusy('email');
+    setError(null);
+    const out = await authClient.signIn
+      .magicLink({
+        email: address,
+        callbackURL: returnUrl(),
+        newUserCallbackURL: returnUrl(),
+        errorCallbackURL: returnUrl(AUTH_ERROR_PARAM),
+      })
+      .catch((e) => ({ error: { message: String(e) } }));
+    setBusy(null);
+    if (out && 'error' in out && out.error) setError(friendly(out.error));
+    else setSentTo(address);
+  };
+
   return (
     <div>
       <Dialog.Title className="pr-8 text-[18px] font-semibold leading-snug">{TITLES[reason]}</Dialog.Title>
@@ -238,6 +291,78 @@ function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: ()
           </button>
         )}
       </div>
+
+      {EMAIL_SIGNIN_ENABLED &&
+        (sentTo ? (
+          <div
+            role="status"
+            className="mt-3 flex gap-2.5 rounded-2xl border p-3 text-[13.5px]"
+            style={{ borderColor: C.glassBorder }}
+          >
+            <MailCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: C.accentPrimary }} aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-medium">Check your inbox</p>
+              <p className="mt-0.5 break-words" style={{ color: C.textSecondary }}>
+                We sent a sign-in link to {sentTo}. Open it on this device; it works once, for 15 minutes.
+                Not there? Look in Spam or Promotions.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSentTo(null);
+                  setError(null);
+                }}
+                className="focus-ring mt-1.5 rounded-md text-[12.5px] underline underline-offset-2"
+                style={{ color: C.textMuted }}
+              >
+                Use a different email
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="mt-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendLink();
+            }}
+          >
+            {(canPasskey || GOOGLE_SIGNIN_ENABLED) && (
+              <div className="mb-3 flex items-center gap-3 text-[12px]" style={{ color: C.textMuted }}>
+                <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+                or use your email
+                <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+              </div>
+            )}
+            <label htmlFor="px-account-email" className="sr-only">
+              Email address
+            </label>
+            <input
+              id="px-account-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              maxLength={254}
+              placeholder="you@example.com"
+              className="focus-ring h-10 w-full rounded-xl border bg-transparent px-3 text-[14px]"
+              style={{ borderColor: C.glassBorder, color: C.textPrimary }}
+            />
+            <button
+              type="submit"
+              disabled={busy !== null}
+              className="px-btn-secondary focus-ring mt-2 h-10 w-full px-4 text-[13.5px] disabled:opacity-60"
+            >
+              {busy === 'email' ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              )}
+              Email me a sign-in link
+            </button>
+          </form>
+        ))}
 
       {canPasskey && (
         <div className="mt-4 rounded-2xl border p-3" style={{ borderColor: C.glassBorder }}>
@@ -294,7 +419,7 @@ function SignedOut({ reason, onSignedIn }: { reason: PanelReason; onSignedIn: ()
         </div>
       )}
 
-      {!canPasskey && !GOOGLE_SIGNIN_ENABLED && (
+      {!canPasskey && !GOOGLE_SIGNIN_ENABLED && !EMAIL_SIGNIN_ENABLED && (
         <p className="mt-4 text-[13px]" style={{ color: C.textSecondary }}>
           This browser cannot use passkeys. Open ProcessX in an up-to-date Chrome, Safari, Edge or Firefox
           to sign in.

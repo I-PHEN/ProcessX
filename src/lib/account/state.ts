@@ -10,14 +10,17 @@ export interface AccountHint {
   name: string;
 }
 
-/** Query flag a Google sign-in comes back with, so the page knows a session was just made. */
+/** Query flag a Google or emailed-link sign-in comes back with, so the page knows a session was just made. */
 export const AUTH_RETURN_PARAM = 'px_auth';
+/** Query flag an emailed link comes back with when it has expired or was already used. */
+export const AUTH_ERROR_PARAM = 'px_auth_error';
 
 export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab' | 'shift' | 'living';
 
 /** Set at build time from the deployment's settings (next.config.ts). */
 export const ACCOUNTS_ENABLED = process.env.NEXT_PUBLIC_ACCOUNTS === '1';
 export const GOOGLE_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
+export const EMAIL_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_EMAIL_SIGNIN === '1';
 
 const listeners = new Set<() => void>();
 let cache: AccountHint | null | undefined;

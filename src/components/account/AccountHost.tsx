@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import {
   ACCOUNTS_ENABLED,
   accountHint,
+  AUTH_ERROR_PARAM,
   AUTH_RETURN_PARAM,
   onOpenAccountPanel,
   type PanelReason,
@@ -29,12 +30,28 @@ function whenIdle(fn: () => void): () => void {
  */
 export function AccountHost() {
   const [reason, setReason] = useState<PanelReason | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ACCOUNTS_ENABLED) return;
     const off = onOpenAccountPanel((r) => setReason(r));
 
     const url = new URL(window.location.href);
+    if (url.searchParams.has(AUTH_ERROR_PARAM)) {
+      // An emailed link that expired or was already used: say so and offer a fresh one.
+      // Better Auth adds its own error code; neither belongs in the address bar.
+      for (const p of [AUTH_ERROR_PARAM, AUTH_RETURN_PARAM, 'error']) url.searchParams.delete(p);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      // Opened once the page has finished hydrating, so the dialog never races React's first render.
+      const cancelNotice = whenIdle(() => {
+        setNotice('That sign-in link has expired or was already used. Send yourself a new one.');
+        setReason('header');
+      });
+      return () => {
+        off();
+        cancelNotice();
+      };
+    }
     const returning = url.searchParams.get(AUTH_RETURN_PARAM);
     if (returning) {
       url.searchParams.delete(AUTH_RETURN_PARAM);
@@ -61,5 +78,14 @@ export function AccountHost() {
   }, []);
 
   if (!ACCOUNTS_ENABLED || !reason) return null;
-  return <AccountPanel reason={reason} onClose={() => setReason(null)} />;
+  return (
+    <AccountPanel
+      reason={reason}
+      notice={notice}
+      onClose={() => {
+        setReason(null);
+        setNotice(null);
+      }}
+    />
+  );
 }
