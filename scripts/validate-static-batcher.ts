@@ -63,6 +63,30 @@ check('still parts that share a material become one batch; the originals hide bu
   assert.ok(Math.abs(bb.min.x + 0.5) < 1e-6 && Math.abs(bb.max.x - 6.5) < 1e-6, 'parts merged in world position');
 });
 
+check('the very first pass batches at once, so the first frame is already cheap', () => {
+  // A heavy first frame can stall a weak GPU (or the software renderer the speed budget runs on)
+  // before the usual settle time has passed. Nothing has had a chance to move yet when the stage
+  // starts, so the first pass batches straight away; anything that then moves is handed back.
+  const mat = steel();
+  const parts = [0, 2, 4].map((x) => box(mat, x));
+  const root = new THREE.Group();
+  for (const m of parts) root.add(m);
+  const batcher = new StaticBatcher(root);
+  batcher.update(0); // matrices never rendered yet: the batcher brings them up to date itself
+  assert.equal(batcher.stats().batched, 3);
+  const batch = batcher.output.children[0] as THREE.Mesh;
+  batch.geometry.computeBoundingBox();
+  assert.ok(Math.abs(batch.geometry.boundingBox!.max.x - 4.5) < 1e-6, 'parts merged where they stand');
+
+  // A part mounted later still waits for the settle time, as before.
+  const late = box(mat, 8);
+  root.add(late);
+  tick(batcher, root, 100);
+  assert.ok(drawn(late), 'a part that appears later is not batched on sight');
+  tick(batcher, root, 100 + SETTLED + 300);
+  assert.equal(batcher.stats().batched, 4);
+});
+
 check('one batch per material, shadow setting and attribute layout', () => {
   const a = steel();
   const b = steel();
@@ -88,6 +112,24 @@ check('transparent, shader, instanced and multi-material meshes are never batche
   assert.equal(isBatchable(box(custom, 0)), false);
   const { batcher } = setup([box(glass, 0), box(glass, 2), box(shader, 4), box(shader, 6)]);
   assert.equal(batcher.stats().batches, 0);
+});
+
+check('noBatch on a group keeps everything under it out of the batches (parts known to spin)', () => {
+  const mat = steel();
+  const still = [0, 2].map((x) => box(mat, x));
+  const spin = new THREE.Group();
+  spin.userData.noBatch = true;
+  const inner = new THREE.Group();
+  inner.add(box(mat, 4), box(mat, 6));
+  spin.add(inner);
+  const root = new THREE.Group();
+  root.add(...still, spin);
+  const batcher = new StaticBatcher(root);
+  tick(batcher, root, 0);
+  tick(batcher, root, SETTLED);
+  assert.equal(batcher.stats().tracked, 2, 'the spinning group is not even tracked');
+  assert.equal(batcher.stats().batched, 2);
+  for (const m of inner.children) assert.ok(drawn(m));
 });
 
 check('a cylinder (several geometry groups, one material) is batchable', () => {
@@ -134,6 +176,26 @@ check('a part that keeps moving stays out, and does not stop the rest from batch
   assert.equal(batcher.stats().rebuilds, rebuilds, 'a moving part does not cause rebuild after rebuild');
 });
 
+check('at a very low frame rate a spinning part still counts as moving, so the rest batches', () => {
+  // A slow device (or the software renderer the speed budget runs on) can take seconds per frame,
+  // so passes arrive further apart than the moving window. A part that changes on every pass must
+  // still be set aside, or it holds every rebuild back for good.
+  const mat = steel();
+  const parts = [0, 2, 4, 6].map((x) => box(mat, x));
+  const root = new THREE.Group();
+  for (const m of parts) root.add(m);
+  const batcher = new StaticBatcher(root);
+  const spinner = parts[3];
+  let now = 0;
+  for (let i = 0; i < 4; i++) {
+    spinner.rotation.y += 0.1;
+    tick(batcher, root, now);
+    now += 4500;
+  }
+  assert.equal(batcher.stats().batched, 3, 'the three still parts are batched');
+  assert.ok(drawn(spinner), 'the spinning part draws itself');
+});
+
 check('hiding a part (or its parent) or swapping its material drops the batch', () => {
   const mat = steel();
   const group = new THREE.Group();
@@ -176,8 +238,12 @@ check('a part that unmounts leaves no batch behind', () => {
   const { root, batcher } = setup(parts);
   root.remove(parts[0]);
   tick(batcher, root, 1500);
-  assert.equal(batcher.stats().batches, 0);
   assert.equal(batcher.stats().tracked, 2);
+  assert.ok(batcher.stats().batched <= 2, 'the removed part is in no batch');
+  for (const b of batcher.output.children as THREE.Mesh[]) {
+    b.geometry.computeBoundingBox();
+    assert.ok(b.geometry.boundingBox!.min.x > 1, 'what is left batched holds only the remaining parts');
+  }
   assert.ok(drawn(parts[0]));
 });
 

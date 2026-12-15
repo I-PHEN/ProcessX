@@ -15,6 +15,9 @@
  *   rebuilt after the scene settles. Parts that keep changing (impellers, valve stems) stay out
  *   of the batch.
  * - Custom shaders (which read local positions), transparent and instanced meshes are never batched.
+ * - `userData.noBatch` on a mesh, or on a group (for everything under it), keeps it out: use it for
+ *   parts known to move all the time, such as an agitator shaft, so they are never batched first
+ *   and handed back a moment later.
  */
 
 import * as THREE from 'three';
@@ -23,9 +26,20 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** Layer the camera skips but the stage raycasters enable. */
 export const HIDDEN_LAYER = 31;
 
-/** A mesh must be still this long before it joins a batch (ms). */
+/**
+ * A mesh must be still this long before it joins a batch (ms). The exception is the batcher's very
+ * first pass, when the stage starts: nothing has had a chance to move yet, so everything there is
+ * batched at once and the first frame is as cheap as the rest. A heavy unbatched first frame can
+ * stall a weak GPU (or the software renderer the speed budget runs on) for seconds, long before
+ * the settle time would have passed. Anything that does move is handed back on the next pass.
+ */
 const SETTLE_MS = 600;
-/** A mesh that changed twice within this window counts as moving (ms). */
+/**
+ * A mesh that changed twice within this window counts as moving (ms). So does one that changed on
+ * two passes in a row, however far apart they were: at a few frames a second (or one frame every
+ * few seconds on a software renderer) a spinning part would otherwise never count as moving, and
+ * its fresh change on every pass would hold every rebuild back for good.
+ */
 const MOVING_WINDOW_MS = 4000;
 /** A moving mesh is reconsidered after it has been still this long (ms). */
 const MOVING_COOLDOWN_MS = 8000;
@@ -46,6 +60,8 @@ interface Tracked {
   renderOrder: number;
   lastChange: number;
   prevChange: number;
+  /** Batcher pass of the last change (not counting the first sighting). */
+  lastChangePass: number;
   movingUntil: number;
   /** Batch the mesh is drawn by, if any. */
   batchKey: string | null;
@@ -145,6 +161,8 @@ export class StaticBatcher {
   private seen = new Set<THREE.Mesh>();
   private lastRebuild = -Infinity;
   private rebuilds = 0;
+  /** Number of update passes so far. */
+  private pass = 0;
   readonly output = new THREE.Group();
 
   constructor(private readonly root: THREE.Object3D) {
@@ -169,9 +187,12 @@ export class StaticBatcher {
    * Call every few frames; matrices are current from the previous render.
    */
   update(now: number): void {
+    this.pass += 1;
+    // The first pass can come before anything was rendered, so bring the matrices up to date.
+    if (this.pass === 1) this.root.updateWorldMatrix(true, true);
     const seen = this.seen;
     seen.clear();
-    this.walk(this.root, true, now);
+    this.walk(this.root, true, false, now);
 
     // Meshes that left the scene or can no longer be batched (unmounted, turned transparent).
     for (const [mesh, t] of this.tracked) {
@@ -192,14 +213,15 @@ export class StaticBatcher {
     if (!waiting && dirtyKeys.size > 0) this.rebuild(dirtyKeys, now);
   }
 
-  private walk(obj: THREE.Object3D, parentVisible: boolean, now: number): void {
+  private walk(obj: THREE.Object3D, parentVisible: boolean, parentOptedOut: boolean, now: number): void {
     const visible = parentVisible && obj.visible;
-    if (obj !== this.output && (obj as THREE.Mesh).isMesh && isBatchable(obj as THREE.Mesh)) {
+    const optedOut = parentOptedOut || Boolean(obj.userData.noBatch);
+    if (!optedOut && obj !== this.output && (obj as THREE.Mesh).isMesh && isBatchable(obj as THREE.Mesh)) {
       this.observe(obj as THREE.Mesh, visible, now);
     }
     const children = obj.children;
     for (let i = 0; i < children.length; i++) {
-      if (children[i] !== this.output) this.walk(children[i], visible, now);
+      if (children[i] !== this.output) this.walk(children[i], visible, optedOut, now);
     }
   }
 
@@ -217,8 +239,9 @@ export class StaticBatcher {
         castShadow: mesh.castShadow,
         receiveShadow: mesh.receiveShadow,
         renderOrder: mesh.renderOrder,
-        lastChange: now,
+        lastChange: this.pass === 1 ? now - SETTLE_MS : now,
         prevChange: -Infinity,
+        lastChangePass: -Infinity,
         movingUntil: 0,
         batchKey: null,
         layerMask: mesh.layers.mask,
@@ -245,7 +268,10 @@ export class StaticBatcher {
     t.castShadow = mesh.castShadow;
     t.receiveShadow = mesh.receiveShadow;
     t.renderOrder = mesh.renderOrder;
-    if (now - t.prevChange < MOVING_WINDOW_MS) t.movingUntil = now + MOVING_COOLDOWN_MS;
+    if (now - t.prevChange < MOVING_WINDOW_MS || t.lastChangePass === this.pass - 1) {
+      t.movingUntil = now + MOVING_COOLDOWN_MS;
+    }
+    t.lastChangePass = this.pass;
     t.prevChange = t.lastChange;
     t.lastChange = now;
     t.considered = false;
