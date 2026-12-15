@@ -29,11 +29,8 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
-import {
-  createSoftShadowTexture,
-  createStudioEnvEquirectTexture,
-  createStudioFloorMaps,
-} from '@/lib/three/pbr';
+import { createSoftShadowTexture, createStudioFloorMaps } from '@/lib/three/pbr';
+import { loadBakedStudioEnvironment, studioEnvironmentFor } from '@/lib/three/studioEnvironment';
 import {
   computeCameraPoseFromTarget,
   getDistillationPrimaryTags,
@@ -112,8 +109,8 @@ function useStageTheme() {
   return theme;
 }
 
-/** Synchronous equirectangular studio PMREM + explicit background & fog before Frame 1. */
-const _pmremCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+// Start fetching the baked studio environment as soon as the 3D code loads, before any canvas.
+if (typeof window !== 'undefined') void loadBakedStudioEnvironment();
 const NO_RAYCAST = () => null;
 const noopSubscribe = () => () => {};
 const readPerfParam = () =>
@@ -203,17 +200,16 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
 
   useLayoutEffect(() => {
     const { gl, scene } = get();
-    let envTex = _pmremCache.get(gl);
-    if (!envTex) {
-      const pmrem = new THREE.PMREMGenerator(gl);
-      const equirect = createStudioEnvEquirectTexture();
-      const rt = pmrem.fromEquirectangular(equirect);
-      envTex = rt.texture;
-      _pmremCache.set(gl, envTex);
-      pmrem.dispose();
-    }
-    scene.environment = envTex;
     scene.environmentIntensity = dark ? 0.95 : 0.62;
+    let cancelled = false;
+    // Baked once (see studioEnvironment.ts); the shader warm-up waits for it, so nothing is drawn
+    // or compiled without it.
+    void studioEnvironmentFor(gl).then((env) => {
+      if (!cancelled) scene.environment = env;
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [get, dark]);
 
   const bgHex = dark ? '#131A24' : '#B7C4D4';
@@ -992,8 +988,16 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       onWarm();
     };
     const safety = window.setTimeout(finish, 6_000);
-    // Let lazily mounted children commit first, so they are compiled too.
-    const start = window.setTimeout(() => {
+    let start = 0;
+    let cancelled = false;
+    // The environment map is part of every material's shader, so compile only once it is in place.
+    void studioEnvironmentFor(gl).then((env) => {
+      if (cancelled) return;
+      if (!scene.environment) scene.environment = env;
+      // Let lazily mounted children commit first, so they are compiled too.
+      start = window.setTimeout(warm, 0);
+    });
+    const warm = () => {
       // Run every frame callback once (no time passes, nothing is drawn), so what the models switch
       // on per frame (overlays, liquids, instance colours, the static batches) is in place and gets
       // compiled here. Otherwise the first frame compiles it on the spot and stalls (a quarter of a
@@ -1028,8 +1032,9 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
         for (const [child, parent, index] of hidden) parent.children.splice(index, 0, child);
       }
       pending.then(finish, finish);
-    }, 0);
+    };
     return () => {
+      cancelled = true;
       window.clearTimeout(safety);
       window.clearTimeout(start);
     };
