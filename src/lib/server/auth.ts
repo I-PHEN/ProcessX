@@ -1,17 +1,26 @@
 /**
  * Better Auth, configured for ProcessX: optional accounts, no passwords. People sign in with a
- * passkey (Face ID, fingerprint, Windows Hello) or with Google. Sessions last 90 days and renew
+ * passkey (Face ID, fingerprint, Windows Hello), with Google, or with a link emailed to them (when
+ * the deployment can send email, see mailer.ts). Sessions last 90 days and renew
  * while in use, so an engineer who comes back every few weeks never has to sign in again.
  *
  * Accounts switch on only when the deployment has a database and a secret. Without them, `getAuth`
  * returns null and every account route answers 503 "not set up yet".
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
+import { magicLink } from 'better-auth/plugins';
 import { getPool } from './db';
+import { emailConfigured, sendEmail, signInEmail } from './mailer';
 
 const DAY = 60 * 60 * 24;
+
+/** How long an emailed sign-in link works. */
+export const MAGIC_LINK_MINUTES = 15;
+/** Sign-in emails to one address per hour, so nobody can use ProcessX to flood someone's inbox. */
+export const MAGIC_LINKS_PER_ADDRESS_PER_HOUR = 3;
 
 /** Placeholder address for passkey-only accounts. `.invalid` is reserved and can never receive mail. */
 export const PASSKEY_EMAIL_DOMAIN = 'passkey.processx.invalid';
@@ -58,6 +67,35 @@ export function cleanDisplayName(raw: string | null | undefined): string | null 
   return clean || null;
 }
 
+/** The name a new account starts with when sign-up gave none: the part of the email before the @. */
+export function nameFromEmail(email: string): string {
+  const local = email.split('@')[0]?.replace(/[._+\-\d]+/g, ' ') ?? '';
+  const cleaned = cleanDisplayName(local);
+  if (!cleaned) return 'ProcessX engineer';
+  return cleaned.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+}
+
+/**
+ * Counts one sign-in email to this address in a fixed one-hour window, in the database so every
+ * server instance shares it. The address is stored only as a hash. True when another may be sent.
+ */
+async function magicLinkAllowed(email: string): Promise<boolean> {
+  const pool = getPool();
+  if (!pool) return false;
+  const key = `magic:${createHash('sha256').update(email.trim().toLowerCase()).digest('hex')}`;
+  const now = Date.now();
+  const windowStart = now - 60 * 60 * 1000;
+  const { rows } = await pool.query<{ count: number }>(
+    `insert into "rateLimit" ("id", "key", "count", "lastRequest") values ($1, $2, 1, $3)
+     on conflict ("key") do update set
+       "count" = case when "rateLimit"."lastRequest" < $4 then 1 else "rateLimit"."count" + 1 end,
+       "lastRequest" = case when "rateLimit"."lastRequest" < $4 then $3 else "rateLimit"."lastRequest" end
+     returning "count"`,
+    [randomUUID(), key, now, windowStart],
+  );
+  return Number(rows[0]?.count ?? 0) <= MAGIC_LINKS_PER_ADDRESS_PER_HOUR;
+}
+
 function createAuth() {
   const pool = getPool();
   if (!pool) throw new Error('no database');
@@ -84,6 +122,16 @@ function createAuth() {
     account: {
       accountLinking: { enabled: true, trustedProviders: ['google'] },
     },
+    databaseHooks: {
+      user: {
+        create: {
+          // An emailed link can start an account without a name; greet them by their address.
+          before: async (user) => ({
+            data: { ...user, name: cleanDisplayName(user.name) ?? nameFromEmail(user.email) },
+          }),
+        },
+      },
+    },
     socialProviders: googleConfigured()
       ? {
           google: {
@@ -109,6 +157,27 @@ function createAuth() {
       ipAddress: { ipAddressHeaders: ['x-vercel-forwarded-for', 'x-forwarded-for'] },
     },
     plugins: [
+      magicLink({
+        expiresIn: MAGIC_LINK_MINUTES * 60,
+        // Only a hash sits in the database, so a leaked backup cannot sign anyone in.
+        storeToken: 'hashed',
+        // Per address and network, on top of the per-address hourly cap below.
+        rateLimit: { window: 60, max: 3 },
+        sendMagicLink: async ({ email, url }) => {
+          if (!emailConfigured()) {
+            throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email sign-in is not set up yet.' });
+          }
+          if (isPlaceholderEmail(email)) {
+            throw new APIError('BAD_REQUEST', { message: 'Use a real email address.' });
+          }
+          if (!(await magicLinkAllowed(email))) {
+            throw new APIError('TOO_MANY_REQUESTS', {
+              message: 'Too many sign-in emails to this address. Try again in an hour.',
+            });
+          }
+          await sendEmail(signInEmail(email, url, MAGIC_LINK_MINUTES));
+        },
+      }),
       passkey({
         rpName: 'ProcessX',
         rpID: new URL(baseURL).hostname,
