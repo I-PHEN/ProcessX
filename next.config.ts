@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const hasDatabase = Boolean((process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "").trim());
 const hasSecret = (process.env.BETTER_AUTH_SECRET ?? "").length >= 32;
 const hasGoogle = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+// Mirrors emailSender() in src/lib/server/mailer.ts: Resend with our own domain, or Gmail.
+const hasEmail = Boolean(
+  (process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()) ||
+    (process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim()) ||
+    (process.env.EMAIL_DEV_LOG === "1" && process.env.NODE_ENV !== "production"),
+);
 
 const nextConfig: NextConfig = {
   // Accounts switch on by themselves once the deployment has a database and a secret, so the
@@ -10,6 +16,7 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_ACCOUNTS: hasDatabase && hasSecret ? "1" : "0",
     NEXT_PUBLIC_GOOGLE_SIGNIN: hasDatabase && hasSecret && hasGoogle ? "1" : "0",
+    NEXT_PUBLIC_EMAIL_SIGNIN: hasDatabase && hasSecret && hasEmail ? "1" : "0",
   },
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
   reactStrictMode: true,

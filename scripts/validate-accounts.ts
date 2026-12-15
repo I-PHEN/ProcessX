@@ -101,6 +101,59 @@ await check('avatar initials', () => {
   assert.equal(initials('  '), '?');
 });
 
+console.log('\nSign-in email');
+{
+  const mailer = await import('../src/lib/server/mailer');
+  const { nameFromEmail } = await import('../src/lib/server/auth');
+  const saved = { ...process.env };
+  const restore = () => {
+    for (const k of ['RESEND_API_KEY', 'EMAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'EMAIL_DEV_LOG']) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  };
+  await check('the sender is Resend with a domain, else Gmail, else none', () => {
+    try {
+      for (const k of ['RESEND_API_KEY', 'EMAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD']) delete process.env[k];
+      assert.equal(mailer.emailSender(), null);
+      assert.equal(mailer.emailConfigured(), false);
+      process.env.GMAIL_USER = 'sender@example.com';
+      assert.equal(mailer.emailSender(), null, 'a Gmail address alone is not enough');
+      process.env.GMAIL_APP_PASSWORD = 'abcd efgh ijkl mnop';
+      assert.equal(mailer.emailSender(), 'gmail');
+      process.env.RESEND_API_KEY = 're_test';
+      assert.equal(mailer.emailSender(), 'gmail', 'Resend needs a from address on our own domain too');
+      process.env.EMAIL_FROM = 'ProcessX <hello@processx.example>';
+      assert.equal(mailer.emailSender(), 'resend');
+      for (const k of ['RESEND_API_KEY', 'EMAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD']) delete process.env[k];
+      process.env.EMAIL_DEV_LOG = '1';
+      assert.equal(mailer.emailSender(), 'log', 'a developer can print links instead of sending');
+      const env = process.env as Record<string, string | undefined>;
+      const node = env.NODE_ENV;
+      env.NODE_ENV = 'production';
+      assert.equal(mailer.emailSender(), null, 'never in production');
+      env.NODE_ENV = node;
+      delete process.env.EMAIL_DEV_LOG;
+    } finally {
+      restore();
+    }
+  });
+  await check('the sign-in email carries the link, and a hostile link cannot break out of the HTML', () => {
+    const url = 'https://processx.example/api/auth/magic-link/verify?token=abc&callbackURL=%2F"><script>x</script>';
+    const mail = mailer.signInEmail('ama@example.com', url, 15);
+    assert.equal(mail.to, 'ama@example.com');
+    assert.ok(mail.text.includes(url), 'plain text has the exact link');
+    assert.ok(mail.text.includes('15 minutes'));
+    assert.ok(!mail.html.includes('<script>'), 'no raw tags from the link');
+    assert.ok(mail.html.includes('&quot;&gt;&lt;script&gt;'));
+  });
+  await check('a new account without a name is greeted by its address', () => {
+    assert.equal(nameFromEmail('ama.mensah92@gmail.com'), 'Ama Mensah');
+    assert.equal(nameFromEmail('kofi_boateng@knust.example'), 'Kofi Boateng');
+    assert.equal(nameFromEmail('12345@example.com'), 'ProcessX engineer');
+  });
+}
+
 // ── Part 2: real database ───────────────────────────────────────────────────────────────────────
 
 const TEST_DB = process.env.TEST_DATABASE_URL?.trim();
@@ -616,6 +669,116 @@ await check('the deleted passkey can no longer sign in', async () => {
   const res = await new Browser().signIn(amaKey);
   assert.notEqual(res.status, 200);
 });
+
+console.log('\nEmailed sign-in links (magic link)');
+{
+  const { captureEmailsForTests } = await import('../src/lib/server/mailer');
+  const outbox: { to: string; text: string }[] = [];
+  process.env.GMAIL_USER = 'sender@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'test-app-password';
+  captureEmailsForTests(outbox as never);
+  resetAuthForTests();
+
+  const linkIn = (text: string): string => {
+    const m = /https?:\/\/\S+\/api\/auth\/magic-link\/verify\?\S+/.exec(text);
+    assert.ok(m, `no sign-in link in: ${text}`);
+    return m[0];
+  };
+  const visit = async (b: Browser, url: string) => {
+    const u = new URL(url);
+    return b.auth(u.pathname.replace('/api/auth', '') + u.search);
+  };
+  const ask = (b: Browser, email: string) =>
+    b.auth('/sign-in/magic-link', {
+      method: 'POST',
+      body: { email, callbackURL: '/plant?px_auth=1', errorCallbackURL: '/plant?px_auth_error=1' },
+    });
+
+  let efuaId = '';
+  let firstLink = '';
+  await check('a new address gets one email, and its link makes a verified account named from it', async () => {
+    const b = new Browser();
+    const res = await ask(b, 'Efua.Owusu@example.com');
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.equal(outbox.length, 1);
+    assert.equal(outbox[0].to.toLowerCase(), 'efua.owusu@example.com');
+    firstLink = linkIn(outbox[0].text);
+    const back = await visit(b, firstLink);
+    assert.equal(back.status, 302);
+    assert.match(back.headers.get('location') ?? '', /\/plant\?px_auth=1/);
+    const me = await accountRoute.GET(b.request('/api/account'));
+    assert.equal(me.status, 200);
+    const body = (await me.json()) as { user: { name: string; email: string | null } };
+    assert.equal(body.user.name, 'Efua Owusu');
+    assert.equal(body.user.email, 'efua.owusu@example.com');
+    const row = await admin.query('select id, "emailVerified" from "user" where email = $1', ['efua.owusu@example.com']);
+    assert.equal(row.rows[0].emailVerified, true);
+    efuaId = row.rows[0].id;
+  });
+  await check('a link works once', async () => {
+    const b = new Browser();
+    const again = await visit(b, firstLink);
+    assert.equal(again.status, 302);
+    assert.match(again.headers.get('location') ?? '', /px_auth_error=1/);
+    assert.equal((await accountRoute.GET(b.request('/api/account'))).status, 401);
+  });
+  await check('only a hash of the token is stored', async () => {
+    await ask(new Browser(), 'efua.owusu@example.com');
+    const token = new URL(linkIn(outbox.at(-1)!.text)).searchParams.get('token')!;
+    const rows = await admin.query('select identifier, value from verification');
+    assert.ok(rows.rows.length >= 1);
+    for (const r of rows.rows) {
+      assert.ok(!String(r.identifier).includes(token) && !String(r.value).includes(token));
+    }
+  });
+  await check('an expired link goes back to the page with a notice, and signs nobody in', async () => {
+    const link = linkIn(outbox.at(-1)!.text);
+    await admin.query(`update verification set "expiresAt" = now() - interval '1 minute'`);
+    const b = new Browser();
+    const res = await visit(b, link);
+    assert.equal(res.status, 302);
+    assert.match(res.headers.get('location') ?? '', /px_auth_error=1/);
+    assert.equal((await accountRoute.GET(b.request('/api/account'))).status, 401);
+  });
+  await check('a second link to the same address opens the same account', async () => {
+    const users = (await admin.query('select count(*)::int as n from "user"')).rows[0].n;
+    const b = new Browser();
+    await ask(b, 'efua.owusu@example.com');
+    await visit(b, linkIn(outbox.at(-1)!.text));
+    const me = (await (await accountRoute.GET(b.request('/api/account'))).json()) as { user: { email: string } };
+    assert.equal(me.user.email, 'efua.owusu@example.com');
+    assert.equal((await admin.query('select count(*)::int as n from "user"')).rows[0].n, users);
+    const same = await admin.query('select id from "user" where email = $1', ['efua.owusu@example.com']);
+    assert.equal(same.rows[0].id, efuaId);
+  });
+  await check('a passkey placeholder address is refused and nothing is sent', async () => {
+    const before = outbox.length;
+    const res = await ask(new Browser(), 'someone@passkey.processx.invalid');
+    assert.equal(res.status, 400);
+    assert.equal(outbox.length, before);
+  });
+  await check('one address gets at most 3 sign-in emails an hour, counted in the database', async () => {
+    const before = outbox.length;
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i += 1) statuses.push((await ask(new Browser(), 'flood.target@example.com')).status);
+    assert.deepEqual(statuses, [200, 200, 200, 429, 429]);
+    assert.equal(outbox.length, before + 3);
+    assert.equal((await ask(new Browser(), 'someone.else@example.com')).status, 200, 'other addresses unaffected');
+    const keys = await admin.query(`select key from "rateLimit" where key like 'magic:%'`);
+    assert.ok(keys.rows.every((r) => !String(r.key).includes('@')), 'addresses are stored only as hashes');
+  });
+  await check('with no email sender set up, asking for a link says so and sends nothing', async () => {
+    delete process.env.GMAIL_USER;
+    delete process.env.GMAIL_APP_PASSWORD;
+    resetAuthForTests();
+    const before = outbox.length;
+    const res = await ask(new Browser(), 'nobody@example.com');
+    assert.equal(res.status, 503);
+    assert.equal(outbox.length, before);
+  });
+  captureEmailsForTests(null);
+  resetAuthForTests();
+}
 
 console.log('\nAbuse limits');
 await check('passkey endpoints are rate-limited per address, shared through the database', async () => {
