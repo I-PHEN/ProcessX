@@ -983,6 +983,7 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
+  const get = useThree((s) => s.get);
   useEffect(() => {
     let done = false;
     const finish = () => {
@@ -993,6 +994,21 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
     const safety = window.setTimeout(finish, 6_000);
     // Let lazily mounted children commit first, so they are compiled too.
     const start = window.setTimeout(() => {
+      // Run every frame callback once (no time passes, nothing is drawn), so what the models switch
+      // on per frame (overlays, liquids, instance colours, the static batches) is in place and gets
+      // compiled here. Otherwise the first frame compiles it on the spot and stalls (a quarter of a
+      // second per shader on a cold Windows laptop). Callbacks with a positive priority draw the
+      // frame themselves, so they are left out.
+      const state = get();
+      for (const sub of state.internal.subscribers) {
+        if (sub.priority > 0) continue;
+        try {
+          sub.ref.current(sub.store.getState(), 0, undefined);
+        } catch {
+          /* a callback that needs a drawn frame first simply runs on the first real frame */
+        }
+      }
+      scene.updateMatrixWorld();
       // three.js compiles hidden objects too; set them aside for the moment so only what the first
       // frame draws is compiled (hidden views compile when first shown, as before).
       const hidden: Array<[THREE.Object3D, THREE.Object3D, number]> = [];
@@ -1017,7 +1033,7 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       window.clearTimeout(safety);
       window.clearTimeout(start);
     };
-  }, [gl, scene, camera, onWarm]);
+  }, [gl, scene, camera, get, onWarm]);
   return null;
 }
 
@@ -1671,9 +1687,11 @@ export default function ModelStage({
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} />}
+            {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once
+                before that, and the poster must stay up until there is a picture to show. */}
             <SceneReadyNotifier
               key={model.id}
-              readyToSignal
+              readyToSignal={shadersWarm}
               onReady={handleSceneReady}
             />
             {perfEnabled && <StagePerfSampler hudRef={perfHudRef} />}

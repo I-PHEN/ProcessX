@@ -26,13 +26,13 @@ import { getDeviceGraphicsProfile, useDeviceGraphicsProfile } from '@/lib/three/
 
 /**
  * Resolves once the page has loaded, the browser is idle and the visitor has not scrolled,
- * clicked or typed for a moment, or after a few seconds whatever happens.
+ * clicked or typed for a moment, or after a few seconds whatever happens. A visitor who has not
+ * touched anything yet is not kept waiting for that moment of quiet.
  */
 function waitForCalm(quietMs = 900, maxMs = 6_000): { promise: Promise<void>; cancel: () => void } {
   let cancel = () => {};
   const promise = new Promise<void>((resolve) => {
-    const startedAt = performance.now();
-    let lastInput = startedAt;
+    let lastInput = -Infinity;
     let timer = 0;
     let maxTimer = 0;
     let idle = 0;
