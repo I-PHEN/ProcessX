@@ -2395,7 +2395,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
               );
             })}
             {/* Rotating coupling inside lantern */}
-            <group ref={couplingSpinGroupRef} position={[0, -0.10, 0]}>
+            <group ref={couplingSpinGroupRef} position={[0, -0.10, 0]} userData={{ noBatch: true }}>
               <mesh geometry={geos.couplingGeo} material={pickMat('gearbox', 'stainlessMachinedRim')} />
             </group>
             {/* Cast-iron bevel gearbox housing */}
@@ -2437,7 +2437,8 @@ export const CstrReactorModel = memo(function CstrReactorModel({
             visible={isPartVisible('impellers')}
             {...partBind('impellers', 'AG-100 · Rushton + 45° PBT Dual Impellers')}
           >
-            <group ref={shaftSpinGroupRef}>
+            {/* Spins with the agitator: kept out of the static batches from the start. */}
+            <group ref={shaftSpinGroupRef} userData={{ noBatch: true }}>
               <mesh position={[0, 2.34, 0]} material={pickMat('impellers', 'stainlessMachinedRim')} castShadow>
                 <cylinderGeometry args={[SHAFT_R, SHAFT_R, 2.74, 20]} />
               </mesh>

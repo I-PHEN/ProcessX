@@ -2711,7 +2711,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     if (wm) {
       const showWeep = showInternals && hv.weepActive;
       if (!showWeep) {
-        if (!weepWarmedRef.current) {
+        // A preview (the home page hero) never shows weeping, so it skips the boot pre-warm draw.
+        if (!weepWarmedRef.current && !preview) {
           weepWarmedRef.current = true;
           dummy.position.set(0, 0, 0);
           dummy.scale.setScalar(0);

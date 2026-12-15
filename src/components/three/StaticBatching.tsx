@@ -21,7 +21,8 @@ export function StaticBatching({ rootRef, enabled = true }: { rootRef: RefObject
   const scene = useThree((s) => s.scene);
   const raycaster = useThree((s) => s.raycaster);
   const batcherRef = useRef<StaticBatcher | null>(null);
-  const frameRef = useRef(0);
+  // Starts one short of the stride so the very first frame runs a pass and is drawn batched.
+  const frameRef = useRef(FRAME_STRIDE - 1);
 
   useEffect(() => {
     raycaster.layers.enable(HIDDEN_LAYER);
