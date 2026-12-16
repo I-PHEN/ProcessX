@@ -372,9 +372,10 @@ function buildOpenAirSite(layout: HallLayout, p: HallPalette, site: SitePalette)
   const masts: Array<[number, number]> = [
     [pad.cx - pad.halfW - 5.5, -6.6],
     [pad.cx + pad.halfW + 5.5, -6.6],
-    // Front pair well out to the sides, clear of the phone's long-axis views of the plant.
-    [pad.cx - pad.halfW - 13, 13],
-    [pad.cx + pad.halfW + 13, 13],
+    // Front pair well out past the storage at both ends of the plant, clear of the phone's
+    // long-axis views and of the hero's front-right overview.
+    [pad.cx - pad.halfW - 19, 13],
+    [pad.cx + pad.halfW + 19, 13],
   ];
   for (const [mx, mz] of masts) {
     // Face the pad centre: local +z points at it.

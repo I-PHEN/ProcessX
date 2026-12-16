@@ -998,9 +998,11 @@ function FramedCamera({
       ),
     );
   }, [presets]);
+  // Also on the home page (preview): its overview of the whole two-row site stands further back
+  // than the fixed cap, which would otherwise pull it in.
   useEffect(() => {
     const ctrl = controlsRef.current;
-    if (!ctrl || preview || presetReach <= 0) return;
+    if (!ctrl || presetReach <= 0) return;
     ctrl.maxDistance = presetReach * fitFactor * MAX_ZOOM_OUT_OF_PRESETS;
   }, [controlsRef, preview, presetReach, fitFactor]);
 
@@ -1087,6 +1089,100 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       window.clearTimeout(start);
     };
   }, [gl, scene, camera, get, onWarm]);
+  return null;
+}
+
+/**
+ * The home page tour opens units as it goes (V-102's cutaway, its flash mist), and the warm-up only
+ * compiles what the first frame draws. Once the stage is showing and the page is idle, compile the
+ * hidden parts the tour will show (marked `userData.precompile`) in the background, so no chapter
+ * stalls on a shader mid-scroll (a quarter of a second on a phone). Stand-ins sharing their
+ * geometry and material go in a scratch scene, lit by the real one, so nothing is moved or shown.
+ */
+function IdleShaderPrecompile() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let idle = 0;
+    const run = () => {
+      const scratch = new THREE.Scene();
+      scene.traverse((o) => {
+        if (!o.userData.precompile) return;
+        const stand = o.clone(false);
+        stand.visible = true;
+        stand.position.set(0, 0, 0);
+        scratch.add(stand);
+      });
+      if (scratch.children.length === 0) return;
+      // three compiles the first scene's objects as the last scene would light and fog them.
+      void gl
+        .compileAsync(scratch, camera, scene)
+        .catch(() => {})
+        .finally(() => scratch.clear());
+    };
+    const start = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(run, { timeout: 2_000 });
+      else run();
+    }, 1_200);
+    return () => {
+      window.clearTimeout(start);
+      if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
+/** A frame that took longer than this missed a 60 Hz refresh. */
+const MISSED_REFRESH_S = 0.021;
+/** Judge the cadence over windows this long, starting this long after the first frame. */
+const CADENCE_WINDOW_S = 2;
+const CADENCE_SETTLE_S = 3;
+/** Share of missed refreshes in two windows running that means this device cannot hold the rate. */
+const CADENCE_MISS_SHARE = 0.25;
+
+/**
+ * On a phone the home page's live plant either holds every refresh or it lurches between one and
+ * two refreshes a frame, which reads as stutter even at 40-odd frames a second. If it misses more
+ * than a quarter of its refreshes for two windows running, draw a steady 30 frames a second
+ * instead. The frame callbacks (camera, animation) still run on every refresh; only the draw, which
+ * is nearly all of a frame's cost, waits for its turn.
+ */
+function FrameCadenceGovernor({ halfRate, onHalfRate }: { halfRate: boolean; onHalfRate: () => void }) {
+  const meter = useRef({ elapsed: 0, windowT: 0, frames: 0, missed: 0, badWindows: 0 });
+
+  useFrame((_, delta) => {
+    if (halfRate) return;
+    const m = meter.current;
+    m.elapsed += delta;
+    if (m.elapsed < CADENCE_SETTLE_S) return;
+    m.windowT += delta;
+    m.frames += 1;
+    if (delta > MISSED_REFRESH_S) m.missed += 1;
+    if (m.windowT < CADENCE_WINDOW_S) return;
+    const bad = m.frames >= 20 && m.missed / m.frames > CADENCE_MISS_SHARE;
+    m.badWindows = bad ? m.badWindows + 1 : 0;
+    m.windowT = 0;
+    m.frames = 0;
+    m.missed = 0;
+    if (m.badWindows >= 2) onHalfRate();
+  });
+
+  return halfRate ? <HalfRateRenderer /> : null;
+}
+
+/** Draws no sooner than this after the last draw: every other refresh at 60 Hz, with some slack. */
+const HALF_RATE_MIN_MS = 1000 / 30 - 4;
+
+/** Takes over drawing (a positive priority stops r3f's own draw) and draws at most 30 times a second. */
+function HalfRateRenderer() {
+  const last = useRef(-Infinity);
+  useFrame((state) => {
+    const now = performance.now();
+    if (now - last.current < HALF_RATE_MIN_MS) return;
+    last.current = now;
+    state.gl.render(state.scene, state.camera);
+  }, 1);
   return null;
 }
 
@@ -1309,6 +1405,9 @@ export default function ModelStage({
   const theme = useStageTheme();
   const { isConstrained } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
+  // Phones on the home page that cannot hold every display refresh switch to every other one.
+  const [halfRate, setHalfRate] = useState(false);
+  const onHalfRate = useCallback(() => setHalfRate(true), []);
   const effectiveShell: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
   const [stoppedInPreview, setStoppedInPreview] = useState(false);
   const effectiveSpin = spin && !(preview && stoppedInPreview);
@@ -1740,6 +1839,10 @@ export default function ModelStage({
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} />}
+            {shadersWarm && preview && <IdleShaderPrecompile key={warmKey} />}
+            {shadersWarm && preview && isConstrained && (
+              <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
+            )}
             {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once
                 before that, and the poster must stay up until there is a picture to show. */}
             <SceneReadyNotifier
