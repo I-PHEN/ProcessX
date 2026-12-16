@@ -72,7 +72,10 @@ import {
   createCladdingTexture,
   HALL_PALETTE_DARK,
   HALL_PALETTE_LIGHT,
+  SITE_PALETTE_DARK,
+  SITE_PALETTE_LIGHT,
 } from '@/lib/three/industrialHall';
+import { DAY_SKY, NIGHT_SKY, SiteSky } from './SiteSky';
 import {
   createCameraGuardSignal,
   StageCameraGuard,
@@ -200,7 +203,9 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
 
   useLayoutEffect(() => {
     const { gl, scene } = get();
-    scene.environmentIntensity = dark ? 0.95 : 0.62;
+    // The open-air plant at night takes less of the studio reflections, so steel reads as lit by
+    // the floods rather than by a bright room.
+    scene.environmentIntensity = dark ? (plantMode ? 0.72 : 0.95) : 0.62;
     let cancelled = false;
     // Baked once (see studioEnvironment.ts); the shader warm-up waits for it, so nothing is drawn
     // or compiled without it.
@@ -210,13 +215,14 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
     return () => {
       cancelled = true;
     };
-  }, [get, dark]);
+  }, [get, dark, plantMode]);
 
-  const bgHex = dark ? '#131A24' : '#B7C4D4';
+  // Outdoors the fog is the sky's horizon colour, so the concrete fades into the distance.
+  const bgHex = plantMode ? (dark ? NIGHT_SKY : DAY_SKY).horizon : dark ? '#131A24' : '#B7C4D4';
   return (
     <>
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[bgHex, plantMode ? 24 : 16, plantMode ? 62 : 38]} />
+      <fog attach="fog" args={[bgHex, plantMode ? 26 : 16, plantMode ? 88 : 38]} />
     </>
   );
 }
@@ -280,6 +286,7 @@ function PilotBayEnvironment({
               pad: { cx: padCenterX, halfW, halfD },
               bollards: false,
               rackZ: PLANT_BACK_WALL_Z + 2.8,
+              openAir: true,
             }
           : {
               wallZ: LAB_BACK_WALL_Z,
@@ -290,6 +297,7 @@ function PilotBayEnvironment({
               rackZ: LAB_BACK_WALL_Z + 2.6,
             },
         dark ? HALL_PALETTE_DARK : HALL_PALETTE_LIGHT,
+        dark ? SITE_PALETTE_DARK : SITE_PALETTE_LIGHT,
       ),
     [plantMode, dark, padCenterX, halfW, halfD],
   );
@@ -309,6 +317,7 @@ function PilotBayEnvironment({
       hall.solids.dispose();
       hall.glow.dispose();
       hall.paint.dispose();
+      hall.pools?.dispose();
     },
     [hall],
   );
@@ -349,10 +358,27 @@ function PilotBayEnvironment({
         <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
       </mesh>
 
+      {/* The plant stands in the open under a night (or overcast) sky; the labs keep their hall. */}
+      {plantMode && <SiteSky colors={dark ? NIGHT_SKY : DAY_SKY} />}
+      {plantMode && dark && hall.pools && (
+        <mesh geometry={hall.pools} position={[0, 0.006, 0]} renderOrder={1} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          <meshBasicMaterial
+            vertexColors
+            transparent
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+            fog={false}
+            opacity={0.22}
+          />
+        </mesh>
+      )}
+
       {/* Back wall in profiled cladding with a dado band (front-facing so a rear orbit stays clear). */}
-      <group position={[padCenterX, 0, plantMode ? PLANT_BACK_WALL_Z : LAB_BACK_WALL_Z]}>
-        <mesh position={[0, plantMode ? 5.5 : 4.4, 0]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[HALL_FLOOR_SIZE, plantMode ? 12 : 9.2]} />
+      {!plantMode && (
+      <group position={[padCenterX, 0, LAB_BACK_WALL_Z]}>
+        <mesh position={[0, 4.4, 0]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[HALL_FLOOR_SIZE, 9.2]} />
           <meshStandardMaterial
             color={wallColor}
             map={claddingTex}
@@ -366,6 +392,7 @@ function PilotBayEnvironment({
           <meshStandardMaterial color={dadoColor} roughness={0.85} metalness={0.05} side={THREE.FrontSide} />
         </mesh>
       </group>
+      )}
 
       {/* Portal-frame steel, pipe rack, cable tray, lamps, bollards and walkway paint: 3 draw calls. */}
       <group ref={hallRef}>
@@ -374,7 +401,14 @@ function PilotBayEnvironment({
           <meshLambertMaterial vertexColors />
         </mesh>
         <mesh geometry={hall.glow} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
-          <meshBasicMaterial color={dark ? '#FFE9C4' : '#FFF6E5'} toneMapped={false} />
+          {/* Outdoors the lamps and beacons shine through the haze rather than fading into it, and
+              carry their own colours (red beacons, far silhouettes); the labs keep their one-colour lens. */}
+          <meshBasicMaterial
+            vertexColors={plantMode}
+            color={plantMode ? '#FFFFFF' : dark ? '#FFE9C4' : '#FFF6E5'}
+            toneMapped={false}
+            fog={!plantMode}
+          />
         </mesh>
         <mesh geometry={hall.paint} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
           <meshLambertMaterial
@@ -399,13 +433,21 @@ function StudioLights({
   castShadows?: boolean;
   plantMode?: boolean;
 }) {
+  const night = plantMode && dark;
   return (
     <>
-      <hemisphereLight args={[dark ? 0xffffff : 0xf4f8fc, dark ? 0x9aa4b0 : 0x4f5d70, dark ? 0.82 : 0.48]} />
+      {/* At night outdoors: a cool sky fill and a warm key from the floodlight masts. */}
+      <hemisphereLight
+        args={
+          night
+            ? [0xa9bbe6, 0x4a4238, 0.74]
+            : [dark ? 0xffffff : 0xf4f8fc, dark ? 0x9aa4b0 : 0x4f5d70, dark ? 0.82 : 0.48]
+        }
+      />
       <directionalLight
         position={[5.5, 9.5, 6.2]}
-        intensity={dark ? 1.58 : 1.28}
-        color={dark ? '#ffffff' : '#fffaf0'}
+        intensity={night ? 1.7 : dark ? 1.58 : 1.28}
+        color={night ? '#ffe7c8' : dark ? '#ffffff' : '#fffaf0'}
         castShadow={castShadows}
         shadow-mapSize={plantMode && castShadows ? [1024, 1024] : [512, 512]}
         shadow-camera-left={plantMode ? -10 : -3.4}
@@ -418,7 +460,11 @@ function StudioLights({
         shadow-normalBias={0.025}
         shadow-radius={2}
       />
-      <directionalLight position={[-6, 4.5, -5.5]} intensity={dark ? 0.65 : 0.38} color="#dcecff" />
+      <directionalLight
+        position={[-6, 4.5, -5.5]}
+        intensity={night ? 0.8 : dark ? 0.65 : 0.38}
+        color={night ? '#9fb6ff' : '#dcecff'}
+      />
     </>
   );
 }
@@ -657,6 +703,7 @@ function CameraRig({
     let toFov: number;
     let durMs = 1100;
     let appliedKey = '';
+    let swing = true;
 
     if (activeTarget) {
       const pose = computeCameraPoseFromTarget(activeTarget);
@@ -685,11 +732,12 @@ function CameraRig({
         toFov = (targetPreset.fov ?? 36) * (cinemaMode ? 0.86 : 1.0);
       }
       appliedKey = targetPreset.id;
+      swing = targetPreset.portraitSwing !== false;
     }
 
     // Tall screens: look more along a long unit's axis so its length fits the narrow width.
     const axis = portraitAxisRef.current;
-    if (axis) {
+    if (axis && swing) {
       toPos = swingTowardAxis(toPos, toTarget, axis, portraitMaxAngleRef.current);
     }
 
