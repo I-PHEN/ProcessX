@@ -92,14 +92,31 @@ await check('signed-in visits count once per day', () => {
   s = recordSignedInVisit(s, '2026-12-17');
   assert.equal(s.signedInVisits, 2);
 });
-await check('offers right after sign-in, once more on the third signed-in visit, then never', () => {
+await check('offers right after sign-in, then from the third signed-in visit on, at most two in all', () => {
   assert.equal(shouldOfferInstall(EMPTY_INSTALL_ASK, 'signed-in', 'native'), true);
   const afterFirst = { asks: 1, signedInVisits: 1, lastVisitDay: '2026-12-16' };
   assert.equal(shouldOfferInstall(afterFirst, 'signed-in', 'native'), false);
   assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 2 }, 'visit', 'native'), false);
   assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 3 }, 'visit', 'ios'), true);
-  assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 4 }, 'visit', 'ios'), false);
+  assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 4 }, 'visit', 'ios'), true);
+  assert.equal(shouldOfferInstall({ asks: 0, signedInVisits: 3, lastVisitDay: null }, 'visit', 'native'), true);
   assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 3, lastVisitDay: null }, 'visit', 'native'), false);
+  assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 4, lastVisitDay: null }, 'visit', 'ios'), false);
+});
+await check('iPadOS (Macintosh UA with touch points) is iOS; a real Mac is unsupported', () => {
+  const UA_IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+  assert.equal(installPlatform({ ua: UA_IPAD, standalone: false, hasPrompt: false, touchPoints: 5 }), 'ios');
+  assert.equal(installPlatform({ ua: UA_IPAD, standalone: false, hasPrompt: false, touchPoints: 0 }), 'unsupported');
+});
+await check('in-app browsers: LinkedIn, the Google app, Facebook iOS, Android WebView token anywhere', () => {
+  const UA_LINKEDIN = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [LinkedInApp]/9.30';
+  const UA_GOOGLE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/350.0.1 Mobile/15E148 Safari/604.1';
+  const UA_FB_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 FBIOS';
+  const UA_WV_MIDDLE = 'Mozilla/5.0 (Linux; Android 14; wv; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  assert.equal(installPlatform({ ua: UA_LINKEDIN, standalone: false, hasPrompt: false }), 'in-app');
+  assert.equal(installPlatform({ ua: UA_GOOGLE, standalone: false, hasPrompt: false }), 'in-app');
+  assert.equal(installPlatform({ ua: UA_FB_IOS, standalone: false, hasPrompt: false }), 'in-app');
+  assert.equal(installPlatform({ ua: UA_WV_MIDDLE, standalone: false, hasPrompt: false }), 'in-app');
 });
 await check('never offers when installed or when the browser cannot install', () => {
   assert.equal(shouldOfferInstall(EMPTY_INSTALL_ASK, 'signed-in', 'installed'), false);

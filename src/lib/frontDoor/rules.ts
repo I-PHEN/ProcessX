@@ -41,14 +41,20 @@ export function shouldAskSignInAfterWin(state: WinAskState, signedIn: boolean, a
 
 export type InstallPlatform = 'installed' | 'native' | 'ios' | 'in-app' | 'unsupported';
 
-const IN_APP = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|TikTok|; wv\)/i;
+const IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|WhatsApp|Line\/|Snapchat|TikTok|GSA\/|LinkedInApp|Twitter|Pinterest|\bwv\b/i;
 const IOS = /iPhone|iPad|iPod/i;
 
-export function installPlatform(o: { ua: string; standalone: boolean; hasPrompt: boolean }): InstallPlatform {
+/** iPadOS 13+ sends a Macintosh desktop UA; only a touch screen tells it apart from a real Mac. */
+export function installPlatform(o: {
+  ua: string;
+  standalone: boolean;
+  hasPrompt: boolean;
+  touchPoints?: number;
+}): InstallPlatform {
   if (o.standalone) return 'installed';
   if (IN_APP.test(o.ua)) return 'in-app';
   if (o.hasPrompt) return 'native';
-  if (IOS.test(o.ua)) return 'ios';
+  if (IOS.test(o.ua) || (/Macintosh/.test(o.ua) && (o.touchPoints ?? 0) > 1)) return 'ios';
   return 'unsupported';
 }
 
@@ -70,10 +76,10 @@ export function recordSignedInVisit(state: InstallAskState, dayKey: string): Ins
 
 export type InstallTrigger = 'signed-in' | 'visit';
 
-/** Right after sign-in; once more on the third signed-in visit; after that only the Me page offers it. */
+/** Right after sign-in; then from the third signed-in visit on; at most MAX_INSTALL_ASKS offers in all. */
 export function shouldOfferInstall(state: InstallAskState, trigger: InstallTrigger, platform: InstallPlatform): boolean {
   if (platform === 'installed' || platform === 'unsupported') return false;
   if (state.asks >= MAX_INSTALL_ASKS) return false;
   if (trigger === 'signed-in') return state.asks === 0;
-  return state.signedInVisits === 3;
+  return state.signedInVisits >= 3;
 }
