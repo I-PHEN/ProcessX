@@ -81,6 +81,15 @@ export function checkPlantWalkthrough(
   if (t101 && !(t101.t101.xD < PLANT_SPEC.t101MinXd)) {
     problems.push(`T-101 top purity should fall below ${PLANT_SPEC.t101MinXd} but is ${t101.t101.xD.toFixed(3)}`);
   }
+  // Beat 5 says "three units off target": R-100, E-100 and T-101 must all still be past their limits there.
+  if (t101) {
+    const off = [
+      t101.r100.tempC > PLANT_SPEC.r100MaxTempC,
+      t101.e100.tHotOutC > PLANT_SPEC.e100MaxOutletTempC,
+      t101.t101.xD < PLANT_SPEC.t101MinXd,
+    ].filter(Boolean).length;
+    if (off !== 3) problems.push(`beat 5 says three units are off target but ${off} are`);
+  }
   const fix = need('beat_06_fix');
   if (fix && Math.abs(fix.r100.tempC - base.r100.tempC) > 1e-6) {
     problems.push(`the fix should return R-100 to ${base.r100.tempC.toFixed(2)} °C, not ${fix.r100.tempC.toFixed(2)} °C`);

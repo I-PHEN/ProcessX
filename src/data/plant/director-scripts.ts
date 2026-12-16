@@ -82,7 +82,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       cameraPreset: 't101',
       colorMode: 'temperature',
       buildNarration: ({ result }) =>
-        `The column feels it last. Its top product purity falls from ${pct(baselineResult().t101.xD)} to ${pct(result.t101.xD)} percent, below the ${pct(PLANT_SPEC.t101MinXd)} percent specification. One weak header, four units off target.`,
+        `The column feels it last. Its top product purity falls from ${pct(baselineResult().t101.xD)} to ${pct(result.t101.xD)} percent, below the ${pct(PLANT_SPEC.t101MinXd)} percent specification. One weak header, three units off target.`,
     },
     {
       id: 'beat_06_fix',

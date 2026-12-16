@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T21:43:00.215Z",
+  "generatedAt": "2026-12-16T22:30:09.340Z",
   "voice": "Kore",
   "model": "gemini-2.5-flash-preview-tts",
   "beats": {
@@ -157,22 +157,22 @@
     },
     "plant_cooling_story/beat_05_t101": {
       "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_05_t101.wav",
-      "durationSec": 13.54,
-      "textHash": "6b4ee5a497ab6d3f",
-      "narration": "The column feels it last. Its top product purity falls from 91.3 to 86.0 percent, below the 88.0 percent specification. One weak header, four units off target.",
+      "durationSec": 15.971,
+      "textHash": "be5964cfafbaae5c",
+      "narration": "The column feels it last. Its top product purity falls from 91.3 to 86.0 percent, below the 88.0 percent specification. One weak header, three units off target.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.164,
+          "endSec": 2.54,
           "lines": [
             "The column feels it last."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.164,
-          "endSec": 6.935,
+          "startSec": 2.54,
+          "endSec": 8.138,
           "lines": [
             "Its top product purity falls",
             "from 91.3 to 86.0 percent,"
@@ -180,18 +180,18 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.935,
-          "endSec": 10.254,
+          "startSec": 8.138,
+          "endSec": 12.033,
           "lines": [
             "below the 88.0 percent specification."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 10.254,
-          "endSec": 13.54,
+          "startSec": 12.033,
+          "endSec": 15.971,
           "lines": [
-            "One weak header, four units off target."
+            "One weak header, three units off target."
           ]
         }
       ]
