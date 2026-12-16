@@ -21,6 +21,7 @@ export function YourTurnSheet({
   onRun,
   onDone,
   onSkip,
+  drawerOpen = false,
 }: {
   question: YourTurnQuestion;
   current: PlantResult;
@@ -28,6 +29,8 @@ export function YourTurnSheet({
   onDone: (outcome: { guess: YourTurnChoice; truth: YourTurnChoice }) => void;
   /** Leave without answering; no win is recorded. */
   onSkip?: () => void;
+  /** On desktop, centre over the stage beside the open workbench drawer (same offset as ArenaBottomDock). */
+  drawerOpen?: boolean;
 }) {
   const [guess, setGuess] = useState<YourTurnChoice | null>(null);
   const [outcome, setOutcome] = useState<{ truth: YourTurnChoice; before: number; after: number } | null>(null);
@@ -40,14 +43,16 @@ export function YourTurnSheet({
     headingRef.current?.focus();
   }, [showingOutcome]);
 
+  // Escape skips the question, but on the result it finishes like "Explore the plant" so the win counts.
   useEffect(() => {
-    if (!onSkip) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onSkip();
+      if (e.key !== 'Escape') return;
+      if (outcome && guess) onDone({ guess, truth: outcome.truth });
+      else if (!outcome) onSkip?.();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onSkip]);
+  }, [onSkip, onDone, outcome, guess]);
 
   const run = () => {
     if (!guess) return;
@@ -60,7 +65,9 @@ export function YourTurnSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="your-turn-heading"
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto max-w-md rounded-t-3xl border-t p-5 pb-7"
+      className={`pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto max-w-md rounded-t-3xl border-t p-5 pb-7 ${
+        drawerOpen ? 'md:right-[368px] xl:right-[388px]' : ''
+      }`}
       style={{ backgroundColor: C.bgElevated, borderColor: C.glassBorder, color: C.textPrimary }}
     >
       {!outcome ? (

@@ -660,7 +660,7 @@ export function PlantArena() {
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
       tanks: tanksContext,
       walkthroughStep:
-        director.status === 'paused' && director.script && director.activeBeat
+        (director.status === 'playing' || director.status === 'paused') && director.script && director.activeBeat
           ? {
               title: director.activeBeat.title,
               index: director.beatIndex + 1,
@@ -694,7 +694,10 @@ export function PlantArena() {
   );
 
   const captionSlot =
-    director.status !== 'idle' && director.script && director.activeBeat && !liveCaptionVisible ? (
+    (director.status === 'playing' || director.status === 'paused') &&
+    director.script &&
+    director.activeBeat &&
+    !liveCaptionVisible ? (
       <CinematicCaptionOverlay
         variant="director"
         scriptTitle={director.script.title}
@@ -947,6 +950,7 @@ export function PlantArena() {
 
         {inviteOpen && (
           <PlantWalkthroughInvite
+            drawerOpen={drawerOpen}
             onStart={startWalkthrough}
             onSkip={() => {
               markWalkthroughOffered('pg');
@@ -959,6 +963,7 @@ export function PlantArena() {
           <YourTurnSheet
             question={PLANT_YOUR_TURN}
             current={result}
+            drawerOpen={drawerOpen}
             onSkip={endWalkthrough}
             onRun={() => {
               if (!walkthroughActiveRef.current) return { before: result, after: result };
@@ -976,7 +981,7 @@ export function PlantArena() {
           />
         )}
 
-        {!walkthroughActive && !inviteOpen && stageReady && (
+        {!walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
           <button
             type="button"
             onClick={startWalkthrough}

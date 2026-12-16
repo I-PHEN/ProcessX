@@ -7,12 +7,23 @@ import { C } from '@/lib/design/tokens';
  * The first thing a new visitor sees on the plant: one question, one button. The tap also unlocks
  * audio, which browsers block until the visitor touches the page.
  */
-export function PlantWalkthroughInvite({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+export function PlantWalkthroughInvite({
+  onStart,
+  onSkip,
+  drawerOpen = false,
+}: {
+  onStart: () => void;
+  onSkip: () => void;
+  /** On desktop, centre over the stage beside the open workbench drawer (same offset as ArenaBottomDock). */
+  drawerOpen?: boolean;
+}) {
   return (
     <div
       role="dialog"
       aria-label="Start with Gibbs"
-      className="pointer-events-auto absolute inset-x-3 bottom-24 z-40 mx-auto max-w-sm rounded-3xl border p-5 sm:bottom-28"
+      className={`pointer-events-auto absolute inset-x-3 bottom-24 z-40 mx-auto max-w-sm rounded-3xl border p-5 sm:bottom-28 ${
+        drawerOpen ? 'md:right-[368px] xl:right-[388px]' : ''
+      }`}
       style={{ backgroundColor: C.bgElevated, borderColor: C.glassBorder, color: C.textPrimary }}
     >
       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>

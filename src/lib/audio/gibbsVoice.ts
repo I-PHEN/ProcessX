@@ -359,11 +359,26 @@ class GibbsVoiceController {
     audio.preload = 'auto';
     // Resuming after Ask Gibbs: start where the student stopped. Setting this before load sets the
     // default start position, which every current browser honours.
-    if (next.kind === 'static' && next.startAtSec > 0) audio.currentTime = next.startAtSec;
+    // Safari can throw or ignore the seek before metadata, so it is re-applied once metadata loads.
+    const resumeAtSec = next.kind === 'static' ? next.startAtSec : 0;
+    if (resumeAtSec > 0) {
+      try {
+        audio.currentTime = resumeAtSec;
+      } catch {
+        // Re-applied in onloadedmetadata.
+      }
+    }
     this.activeAudio = audio;
 
     audio.onloadedmetadata = () => {
       if (myToken !== this.token) return;
+      if (resumeAtSec > 0 && audio.currentTime < resumeAtSec - 0.05) {
+        try {
+          audio.currentTime = resumeAtSec;
+        } catch {
+          // Leave playback where the browser put it.
+        }
+      }
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         this.activeDurationHint = audio.duration;
         next.cb?.onDurationKnown?.(audio.duration);
