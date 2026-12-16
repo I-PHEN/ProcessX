@@ -1,0 +1,79 @@
+/**
+ * The front door, as pure rules: who lands where, when to ask a guest to sign in, and when and how
+ * to offer installing the app. No browser APIs here, so every case is checked in
+ * scripts/validate-front-door.ts.
+ */
+
+/** Not a secret and grants nothing: it only says "this browser has signed in", so the cover can step aside. */
+export const HOME_COOKIE = 'px_home';
+/** Matches the 90-day session. */
+export const HOME_COOKIE_MAX_AGE_S = 7_776_000;
+/** `/?intro=1` always shows the cover ("Watch the intro"). */
+export const INTRO_PARAM = 'intro';
+
+export function homeCookie(signedIn: boolean, secure: boolean): string {
+  const base = `${HOME_COOKIE}=${signedIn ? '1' : ''}; Path=/; SameSite=Lax${secure ? '; Secure' : ''}`;
+  return `${base}; Max-Age=${signedIn ? HOME_COOKIE_MAX_AGE_S : 0}`;
+}
+
+function withQuery(path: string, search: URLSearchParams): string {
+  const q = search.toString();
+  return q ? `${path}?${q}` : path;
+}
+
+/** Where a request for the cover or Home should go instead, or null to serve it. */
+export function frontDoorRedirect(pathname: string, search: URLSearchParams, hasHomeCookie: boolean): string | null {
+  if (pathname === '/' && hasHomeCookie && !search.has(INTRO_PARAM)) return withQuery('/home', search);
+  if (pathname === '/home' && !hasHomeCookie) return withQuery('/', search);
+  return null;
+}
+
+export const MAX_WIN_SIGNIN_ASKS = 3;
+
+export interface WinAskState {
+  asks: number;
+}
+
+/** After a win (a prediction answered, a result seen): ask a guest to sign in, three times at most. */
+export function shouldAskSignInAfterWin(state: WinAskState, signedIn: boolean, accountsEnabled: boolean): boolean {
+  return accountsEnabled && !signedIn && state.asks < MAX_WIN_SIGNIN_ASKS;
+}
+
+export type InstallPlatform = 'installed' | 'native' | 'ios' | 'in-app' | 'unsupported';
+
+const IN_APP = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|TikTok|; wv\)/i;
+const IOS = /iPhone|iPad|iPod/i;
+
+export function installPlatform(o: { ua: string; standalone: boolean; hasPrompt: boolean }): InstallPlatform {
+  if (o.standalone) return 'installed';
+  if (IN_APP.test(o.ua)) return 'in-app';
+  if (o.hasPrompt) return 'native';
+  if (IOS.test(o.ua)) return 'ios';
+  return 'unsupported';
+}
+
+export const MAX_INSTALL_ASKS = 2;
+
+export interface InstallAskState {
+  asks: number;
+  signedInVisits: number;
+  lastVisitDay: string | null;
+}
+
+export const EMPTY_INSTALL_ASK: InstallAskState = { asks: 0, signedInVisits: 0, lastVisitDay: null };
+
+/** One visit per UTC day while signed in. */
+export function recordSignedInVisit(state: InstallAskState, dayKey: string): InstallAskState {
+  if (state.lastVisitDay === dayKey) return state;
+  return { ...state, signedInVisits: state.signedInVisits + 1, lastVisitDay: dayKey };
+}
+
+export type InstallTrigger = 'signed-in' | 'visit';
+
+/** Right after sign-in; once more on the third signed-in visit; after that only the Me page offers it. */
+export function shouldOfferInstall(state: InstallAskState, trigger: InstallTrigger, platform: InstallPlatform): boolean {
+  if (platform === 'installed' || platform === 'unsupported') return false;
+  if (state.asks >= MAX_INSTALL_ASKS) return false;
+  if (trigger === 'signed-in') return state.asks === 0;
+  return state.signedInVisits === 3;
+}
