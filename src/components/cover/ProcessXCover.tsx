@@ -62,7 +62,9 @@ function waitForCalm(quietMs = 900, maxMs = 6_000): { promise: Promise<void>; ca
         timer = window.setTimeout(check, wait);
         return;
       }
-      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(done, { timeout: 1_000 });
+      // A short idle wait: long enough to let the first paint and hydration finish, short enough
+      // that an untouched page does not sit waiting for a gap the browser may not give.
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(done, { timeout: 250 });
       else done();
     }
     events.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
@@ -173,25 +175,44 @@ function Poster({
 }
 
 /**
- * A short looping video of the opening shot (scripts/capture-hero-video.mjs), recorded from the live
- * stage with the same camera. It plays over the opening poster, so the plant is moving about a
- * second after the page opens; the live 3D then fades in over near-identical frames. It appears
- * only once its first frame is ready (the poster underneath is the same picture), and is skipped
- * for reduced motion, data saver and browsers that cannot play WebM VP9 (they keep the poster).
+ * A short looping video of one chapter's shot (scripts/capture-hero-video.mjs), recorded from the
+ * live stage with that chapter's camera. It plays over the chapter's poster until the live 3D is
+ * ready, so a visitor who scrolls straight away sees the plant moving in every chapter from the
+ * first second; the live 3D then fades in over near-identical frames. The opening chapter's video
+ * loads at once; a later chapter's only once the visitor is on it or the one before, and none
+ * after the live 3D has taken over. It appears once its first frame is ready (the poster
+ * underneath is the same picture), and is skipped for reduced motion, data saver and browsers
+ * that cannot play WebM VP9 (they keep the poster).
  */
-function OverviewVideo({ frame, enabled, playing }: { frame: HeroFrame; enabled: boolean; playing: boolean }) {
+function StoryVideo({
+  step,
+  frame,
+  enabled,
+  near,
+  playing,
+}: {
+  step: StoryStepId;
+  frame: HeroFrame;
+  enabled: boolean;
+  /** The visitor is on this chapter or the one before it. */
+  near: boolean;
+  playing: boolean;
+}) {
   const { resolvedTheme } = useTheme();
   const [allowed, setAllowed] = useState(false);
   const [playingSrc, setPlayingSrc] = useState<string | null>(null);
+  // Once wanted, kept: scrolling back up should not fetch the video again.
+  const [wanted, setWanted] = useState(near);
+  if (near && !wanted) setWanted(true);
   const videoRef = useRef<HTMLVideoElement>(null);
-  // Decode only while the opening shot is on screen: a phone keeps paying for a looping video
-  // under a hidden poster for the whole tour otherwise.
+  // Decode only while this chapter is on screen: a phone keeps paying for a looping video under a
+  // hidden poster for the whole tour otherwise.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     if (playing) void v.play().catch(() => {});
     else v.pause();
-  }, [playing, allowed, enabled]);
+  }, [playing, allowed, enabled, wanted]);
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
@@ -200,10 +221,10 @@ function OverviewVideo({ frame, enabled, playing }: { frame: HeroFrame; enabled:
     const raf = window.requestAnimationFrame(() => setAllowed(!reduce && !saveData && canPlay));
     return () => window.cancelAnimationFrame(raf);
   }, []);
-  if (!allowed || !enabled || !resolvedTheme) return null;
+  if (!allowed || !enabled || !wanted || !resolvedTheme) return null;
   const theme = resolvedTheme === 'light' ? 'light' : 'dark';
   const suffix = frame === 'portrait' ? '-portrait' : frame === 'narrow' ? '-narrow' : '';
-  const src = `/hero/plant-overview-${theme}${suffix}.webm`;
+  const src = `/hero/plant-${step}-${theme}${suffix}.webm`;
   return (
     <video
       ref={videoRef}
@@ -212,7 +233,7 @@ function OverviewVideo({ frame, enabled, playing }: { frame: HeroFrame; enabled:
       muted
       loop
       playsInline
-      autoPlay
+      autoPlay={playing}
       preload="auto"
       aria-hidden="true"
       onPlaying={() => setPlayingSrc(src)}
@@ -267,7 +288,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   const [liveSettled, setLiveSettled] = useState(false);
   useEffect(() => {
     if (!showLive) return;
-    const t = window.setTimeout(() => setLiveSettled(true), 900);
+    const t = window.setTimeout(() => setLiveSettled(true), 600);
     return () => window.clearTimeout(t);
   }, [showLive]);
 
@@ -292,9 +313,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     // Fetch every chunk the stage needs at once. Left to itself the browser
     // would discover them one by one (HeroStage, then ModelStage, then pbr).
     const chunks = Promise.all([import('./HeroStage'), import('@/components/three/ModelStage'), import('@/lib/three/pbr')]);
+    // Draw the procedural textures (in small steps) while waiting for a calm moment, not after it.
+    const textures = chunks.then(([, , pbr]) => pbr.prewarmIndustrialTextures(dark));
     const calm = waitForCalm();
-    void Promise.all([chunks, calm.promise])
-      .then(([[, , pbr]]) => pbr.prewarmIndustrialTextures(dark))
+    void Promise.all([textures, calm.promise])
       .catch(() => undefined)
       .finally(() => {
         if (!cancelled) startTransition(() => setDesktopIdleReady(true));
@@ -465,14 +487,21 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
         <section ref={storyRef} id="journey" aria-label="A tour of the connected plant" className="relative">
           <div className="sticky top-0 h-[100svh] w-full overflow-hidden" aria-hidden="true">
             <div className="absolute inset-0 bg-[#B7C4D4] dark:bg-[#0E131B]" />
-            <div className={`absolute inset-0 transition-opacity duration-700 ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
+            {/* The pictures and videos are shot from the live cameras, so a short cross-fade is enough. */}
+            <div className={`absolute inset-0 transition-opacity duration-[400ms] ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
               {STORY_STEPS.map((id) => (
                 <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed}>
-                  {id === 'overview' && <OverviewVideo
-                      frame={frame}
-                      enabled={!liveSettled && !hideHud}
-                      playing={step === 'overview' && storyInView && tabVisible}
-                    />}
+                  <StoryVideo
+                    step={id}
+                    frame={frame}
+                    enabled={!liveSettled && !hideHud}
+                    near={
+                      // The chapter on screen, and once the visitor has started scrolling the next
+                      // one too, so it is ready when they get there. Sitting still loads nothing more.
+                      id === step || (scrolled && STORY_STEPS.indexOf(id) === STORY_STEPS.indexOf(step) + 1)
+                    }
+                    playing={step === id && storyInView && tabVisible}
+                  />
                 </Poster>
               ))}
             </div>

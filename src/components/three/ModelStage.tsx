@@ -301,6 +301,16 @@ function PilotBayEnvironment({
       ),
     [plantMode, dark, padCenterX, halfW, halfD],
   );
+  // Walkway paint carries its colour per vertex, so it draws with the steel's shader.
+  const paintGeo = useMemo(() => {
+    const g = hall.paint;
+    const c = new THREE.Color(dark ? '#A8821A' : '#C9A12A');
+    const n = g.getAttribute('position').count;
+    const rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) rgb.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    return g;
+  }, [hall, dark]);
   const padBorderGeo = useMemo(() => {
     const strips = [
       new THREE.BoxGeometry(padW, 0.004, 0.05).translate(padCenterX, 0.002, halfD - 0.025),
@@ -410,9 +420,10 @@ function PilotBayEnvironment({
             fog={!plantMode}
           />
         </mesh>
-        <mesh geometry={hall.paint} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+        <mesh geometry={paintGeo} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          {/* Its colour rides in the vertices so it shares the steel's shader (one less to compile). */}
           <meshLambertMaterial
-            color={dark ? '#A8821A' : '#C9A12A'}
+            vertexColors
             polygonOffset
             polygonOffsetFactor={-2}
             polygonOffsetUnits={-2}
@@ -1025,7 +1036,93 @@ function FramedCamera({
  * on Windows (ANGLE to Direct3D) freezes the page for a second or more right after it opens.
  * The poster or loader stays up meanwhile; a timeout keeps a stuck driver from hiding the stage.
  */
-function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
+/**
+ * New shader programs per step of a gentle warm-up. Each costs the driver ~60 ms on a cold laptop,
+ * so a step holds the page for about a quarter of a second at most.
+ */
+const GENTLE_PROGRAMS_PER_STEP = 4;
+/** A gentle warm-up holds off while the visitor scrolls: until this long without input... */
+const GENTLE_QUIET_MS = 250;
+/** ...but never for longer than this in all, so the live 3D does arrive for a non-stop scroller. */
+const GENTLE_MAX_HOLD_MS = 6_000;
+
+/** One object for each distinct way of drawing (material, object kind, geometry features). */
+function shaderRepresentatives(scene: THREE.Scene): THREE.Object3D[] {
+  const reps = new Map<string, THREE.Object3D>();
+  scene.traverseVisible((o) => {
+    const r = o as THREE.Mesh & { instanceColor?: unknown };
+    if (!r.material || !r.geometry) return;
+    const g = r.geometry;
+    const mats = Array.isArray(r.material) ? r.material : [r.material];
+    const key = [
+      mats.map((m) => m.uuid).join(','),
+      o.type,
+      r.instanceColor ? 'ic' : '',
+      g.attributes.tangent ? 't' : '',
+      g.attributes.color ? 'c' : '',
+      Object.keys(g.morphAttributes ?? {}).length ? 'm' : '',
+    ].join('|');
+    if (!reps.has(key)) reps.set(key, o);
+  });
+  return [...reps.values()];
+}
+
+/**
+ * Compiles what the first frame draws a few programs at a time, letting the page draw in
+ * between, instead of all at once. Chrome stops giving a page frames (and scroll input) while the
+ * driver compiles a WebGL context's shaders, so the all-at-once warm-up froze the home page for
+ * about two seconds just as a first-time visitor started to scroll. Steps also wait while the
+ * visitor is scrolling (up to GENTLE_MAX_HOLD_MS in all): the chapter videos carry the tour then.
+ */
+async function gentleWarm(
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  isCancelled: () => boolean,
+): Promise<void> {
+  let lastInput = -Infinity;
+  const onInput = () => {
+    lastInput = performance.now();
+  };
+  const events = ['wheel', 'scroll', 'touchmove', 'keydown'] as const;
+  events.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
+  const holdUntil = performance.now() + GENTLE_MAX_HOLD_MS;
+  const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+  const nextFrame = () => new Promise<void>((r) => window.requestAnimationFrame(() => r()));
+  try {
+    const reps = shaderRepresentatives(scene);
+    let i = 0;
+    while (i < reps.length) {
+      if (isCancelled()) return;
+      while (performance.now() - lastInput < GENTLE_QUIET_MS && performance.now() < holdUntil) await sleep(80);
+      const before = gl.info.programs?.length ?? 0;
+      const step = new THREE.Scene();
+      while (i < reps.length && (gl.info.programs?.length ?? 0) - before < GENTLE_PROGRAMS_PER_STEP) {
+        const stand = reps[i++].clone(false);
+        stand.visible = true;
+        const one = new THREE.Scene();
+        one.add(stand);
+        // three compiles the first scene's objects as the last scene would light and fog them.
+        gl.compile(one, camera, scene);
+        step.add(stand);
+      }
+      await gl.compileAsync(step, camera, scene).catch(() => {});
+      step.clear();
+      // The renderer reads each program's uniform and attribute tables (one driver round trip per
+      // entry) the first time it draws with it; read them now, a step at a time, rather than all
+      // in the first frame, which otherwise took most of a second.
+      for (const program of (gl.info.programs ?? []).slice(before)) {
+        program.getUniforms();
+        program.getAttributes();
+      }
+      await nextFrame();
+    }
+  } finally {
+    events.forEach((e) => window.removeEventListener(e, onInput, true));
+  }
+}
+
+function ShaderWarmup({ onWarm, gentle = false }: { onWarm: () => void; gentle?: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
@@ -1037,7 +1134,7 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       done = true;
       onWarm();
     };
-    const safety = window.setTimeout(finish, 6_000);
+    const safety = window.setTimeout(finish, gentle ? 6_000 + GENTLE_MAX_HOLD_MS + 6_000 : 6_000);
     let start = 0;
     let cancelled = false;
     // The environment map is part of every material's shader, so compile only once it is in place.
@@ -1063,6 +1160,17 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
         }
       }
       scene.updateMatrixWorld();
+      if (gentle) {
+        // A step at a time, then one ordinary pass for anything the steps' sampling missed (only a
+        // couple of programs, so a short hold).
+        void gentleWarm(gl, scene, camera, () => cancelled)
+          .then(() => (cancelled ? undefined : compileVisible()))
+          .then(finish, finish);
+        return;
+      }
+      compileVisible().then(finish, finish);
+    };
+    const compileVisible = (): Promise<unknown> => {
       // three.js compiles hidden objects too; set them aside for the moment so only what the first
       // frame draws is compiled (hidden views compile when first shown, as before).
       const hidden: Array<[THREE.Object3D, THREE.Object3D, number]> = [];
@@ -1074,21 +1182,19 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       };
       collect(scene);
       for (let i = hidden.length - 1; i >= 0; i -= 1) hidden[i][1].children.splice(hidden[i][2], 1);
-      let pending: Promise<unknown>;
       try {
         // The compile itself runs synchronously here; only the wait for the driver is async.
-        pending = gl.compileAsync(scene, camera);
+        return gl.compileAsync(scene, camera);
       } finally {
         for (const [child, parent, index] of hidden) parent.children.splice(index, 0, child);
       }
-      pending.then(finish, finish);
     };
     return () => {
       cancelled = true;
       window.clearTimeout(safety);
       window.clearTimeout(start);
     };
-  }, [gl, scene, camera, get, onWarm]);
+  }, [gl, scene, camera, get, onWarm, gentle]);
   return null;
 }
 
@@ -1838,7 +1944,7 @@ export default function ModelStage({
               contentKey={guardContentKey}
             />
 
-            {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} />}
+            {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
             {shadersWarm && preview && <IdleShaderPrecompile key={warmKey} />}
             {shadersWarm && preview && isConstrained && (
               <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
