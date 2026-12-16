@@ -39,7 +39,7 @@ await check('muted, live demos, missing audio and the last moments carry on sile
 });
 
 const { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, answerYourTurn } = await import('../src/data/plant/director-scripts');
-const { checkPlantWalkthrough, walkthroughStates } = await import('../src/lib/plant/walkthroughChecks');
+const { checkPlantWalkthrough, walkthroughStates, perturbedPlantInput } = await import('../src/lib/plant/walkthroughChecks');
 const { solvePlant } = await import('../src/lib/plant/solver');
 const { BASELINE_PLANT_INPUT } = await import('../src/lib/plant/schema');
 
@@ -57,8 +57,14 @@ await check('six steps, unique audio keys, short enough to record', () => {
   }
 });
 await check('the story ends with the plant back exactly where it started', () => {
-  const last = walkthroughStates(PLANT_WALKTHROUGH).at(-1)!;
-  assert.deepEqual(last.input, BASELINE_PLANT_INPUT);
+  const meddled = perturbedPlantInput();
+  assert.notDeepEqual(meddled, BASELINE_PLANT_INPUT);
+  const states = walkthroughStates(PLANT_WALKTHROUGH, meddled);
+  assert.deepEqual(states[0].input, BASELINE_PLANT_INPUT);
+  assert.deepEqual(states.at(-1)!.input, BASELINE_PLANT_INPUT);
+  const noReset = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+  noReset.beats[0] = { ...noReset.beats[0], inputPatch: undefined };
+  assert.ok(checkPlantWalkthrough(noReset).some((p) => /does not reset/.test(p)));
 });
 await check('your turn has one clear answer, computed by the solver', () => {
   const before = solvePlant(BASELINE_PLANT_INPUT);

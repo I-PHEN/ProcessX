@@ -38,6 +38,16 @@ export function walkthroughStates(
   return out;
 }
 
+/** A plant a student has meddled with: every unit away from its design point. */
+export function perturbedPlantInput(): PlantInput {
+  const p = structuredClone(BASELINE_PLANT_INPUT);
+  p.r100.feedFlowM3s *= 0.6;
+  p.e100.mColdKgS *= 0.7;
+  p.t101.boilupKmolH *= 1.2;
+  if (p.v102) p.v102.drumPressureBar += 0.1;
+  return p;
+}
+
 export function checkPlantWalkthrough(
   script: PlantDirectorScript = PLANT_WALKTHROUGH,
   question: YourTurnQuestion = PLANT_YOUR_TURN,
@@ -74,6 +84,16 @@ export function checkPlantWalkthrough(
   const fix = need('beat_06_fix');
   if (fix && Math.abs(fix.r100.tempC - base.r100.tempC) > 1e-6) {
     problems.push(`the fix should return R-100 to ${base.r100.tempC.toFixed(2)} °C, not ${fix.r100.tempC.toFixed(2)} °C`);
+  }
+
+  // Beat 1 must reset every unit, so the story is the same whatever the student changed first.
+  const first = walkthroughStates(script, perturbedPlantInput())[0];
+  if (first) {
+    for (const unit of ['r100', 'e100', 't101', 'v102'] as const) {
+      if (JSON.stringify(first.input[unit]) !== JSON.stringify(BASELINE_PLANT_INPUT[unit])) {
+        problems.push(`beat 1 does not reset ${unit} to baseline`);
+      }
+    }
   }
 
   const before = solvePlant(BASELINE_PLANT_INPUT);

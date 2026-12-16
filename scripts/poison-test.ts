@@ -500,6 +500,10 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
       },
     };
     assert(checkPlantWalkthrough(weak).length > 0, 'POISON LEAK: a weak walkthrough story passed its check!');
+    // Poison: beat 1 stops resetting the plant.
+    const noReset = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+    noReset.beats[0] = { ...PLANT_WALKTHROUGH.beats[0], inputPatch: undefined };
+    assert(checkPlantWalkthrough(noReset).length > 0, 'POISON LEAK: a walkthrough that does not reset the plant passed its check!');
     console.log('✓ Poison caught red: a plant walkthrough whose story is no longer true');
   }
 
