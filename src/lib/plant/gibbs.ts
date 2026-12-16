@@ -88,6 +88,15 @@ export const PlantGibbsUiContextSchema = z.object({
         .optional(),
     })
     .optional(),
+  /** Set while the "Start with Gibbs" walkthrough is paused for a question. */
+  walkthroughStep: z
+    .object({
+      title: z.string().max(80),
+      index: z.number().int().min(1).max(20),
+      total: z.number().int().min(1).max(20),
+      narration: z.string().max(400),
+    })
+    .optional(),
 });
 
 export const PlantGibbsRequestSchema = z.object({
@@ -253,6 +262,15 @@ export function buildPlantGibbsSystemPrompt(
 - Focused 3D Unit: ${ctx.focusedUnit}, Tab: ${ctx.workbenchTab}, Mode: ${ctx.mode}
 - Solved Plant Telemetry: ${JSON.stringify(summarizeSolvedPlant(solved))}`,
   ];
+
+  if (ctx.walkthroughStep) {
+    const s = ctx.walkthroughStep;
+    sections.push(
+      `## WALKTHROUGH PAUSED
+The student paused the guided walkthrough "When the cooling water fails" at step ${s.index} of ${s.total}, "${s.title}", to ask you something. What you had just said: "${s.narration}"
+Answer their question in at most three short sentences, tied to what they are looking at, then stop. Do not change any plant controls. The walkthrough resumes when they tap Resume.`,
+    );
+  }
 
   if (ctx.tanks) {
     sections.push(

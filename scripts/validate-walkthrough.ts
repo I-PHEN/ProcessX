@@ -74,4 +74,37 @@ await check('your turn has one clear answer, computed by the solver', () => {
   assert.ok(Math.abs(delta) >= 2 * PLANT_YOUR_TURN.sameBand, `change ${delta} is too close to "about the same"`);
 });
 
+const { buildPlantGibbsSystemPrompt, PlantGibbsUiContextSchema } = await import('../src/lib/plant/gibbs');
+
+console.log('\nGibbs during the walkthrough');
+await check('the prompt names the paused step and tells Gibbs to answer briefly, then hand back', () => {
+  const ctx = PlantGibbsUiContextSchema.parse({
+    mode: 'lab',
+    workbenchTab: 'operate',
+    focusedUnit: 'r100',
+    drawerOpen: false,
+    input: BASELINE_PLANT_INPUT,
+    baselineInput: null,
+    viewingBaseline: false,
+    shellMode: 'cutaway',
+    colorMode: 'temperature',
+    overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+    activePresetId: 'r100',
+    walkthroughStep: { title: 'R-100 runs hotter', index: 2, total: 6, narration: 'I have cut the header to half.' },
+  });
+  const prompt = buildPlantGibbsSystemPrompt(ctx, solvePlant(BASELINE_PLANT_INPUT), 'why does it get hotter?');
+  assert.match(prompt, /WALKTHROUGH PAUSED/);
+  assert.match(prompt, /R-100 runs hotter/);
+  assert.match(prompt, /step 2 of 6/);
+});
+await check('older clients without a walkthrough step still parse', () => {
+  const ok = PlantGibbsUiContextSchema.safeParse({
+    mode: 'lab', workbenchTab: 'operate', focusedUnit: 'overview', drawerOpen: false,
+    input: BASELINE_PLANT_INPUT, baselineInput: null, viewingBaseline: false, shellMode: 'cutaway',
+    colorMode: 'temperature', overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+    activePresetId: 'overview',
+  });
+  assert.ok(ok.success);
+});
+
 console.log(`\n${passed} walkthrough checks passed.`);
