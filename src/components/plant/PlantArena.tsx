@@ -500,6 +500,7 @@ export function PlantArena() {
     director.stop();
     walkthroughActiveRef.current = false;
     setWalkthroughActive(false);
+    setYourTurnOpen(false);
     if (inputBeforeWalkthroughRef.current) setInput(inputBeforeWalkthroughRef.current);
     inputBeforeWalkthroughRef.current = null;
     handleSelectPreset('overview');
@@ -949,11 +950,13 @@ export function PlantArena() {
           />
         )}
 
-        {yourTurnOpen && (
+        {yourTurnOpen && walkthroughActive && (
           <YourTurnSheet
             question={PLANT_YOUR_TURN}
             current={result}
+            onSkip={endWalkthrough}
             onRun={() => {
+              if (!walkthroughActiveRef.current) return { before: result, after: result };
               const beforeInput = inputRef.current;
               const afterInput = PLANT_YOUR_TURN.apply(beforeInput);
               setInput(afterInput);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { C } from '@/lib/design/tokens';
 import { answerYourTurn, type YourTurnChoice, type YourTurnQuestion } from '@/data/plant/director-scripts';
 import type { PlantResult } from '@/lib/plant/schema';
@@ -20,14 +20,34 @@ export function YourTurnSheet({
   current,
   onRun,
   onDone,
+  onSkip,
 }: {
   question: YourTurnQuestion;
   current: PlantResult;
   onRun: () => { before: PlantResult; after: PlantResult };
   onDone: (outcome: { guess: YourTurnChoice; truth: YourTurnChoice }) => void;
+  /** Leave without answering; no win is recorded. */
+  onSkip?: () => void;
 }) {
   const [guess, setGuess] = useState<YourTurnChoice | null>(null);
   const [outcome, setOutcome] = useState<{ truth: YourTurnChoice; before: number; after: number } | null>(null);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const showingOutcome = outcome !== null;
+
+  // Move focus to the heading when the sheet opens and again when the result appears.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [showingOutcome]);
+
+  useEffect(() => {
+    if (!onSkip) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onSkip();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onSkip]);
 
   const run = () => {
     if (!guess) return;
@@ -38,7 +58,8 @@ export function YourTurnSheet({
   return (
     <div
       role="dialog"
-      aria-label="Your turn"
+      aria-modal="true"
+      aria-labelledby="your-turn-heading"
       className="pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto max-w-md rounded-t-3xl border-t p-5 pb-7"
       style={{ backgroundColor: C.bgElevated, borderColor: C.glassBorder, color: C.textPrimary }}
     >
@@ -47,7 +68,7 @@ export function YourTurnSheet({
           <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
             Your turn
           </div>
-          <h2 className="mt-1 text-base font-bold leading-snug">{question.prompt}</h2>
+          <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-base font-bold leading-snug outline-none">{question.prompt}</h2>
           <p className="mt-1 text-[12.5px]" style={{ color: C.textSecondary }}>
             {question.detail(current)}
           </p>
@@ -77,13 +98,23 @@ export function YourTurnSheet({
           >
             Lock in and run it
           </button>
+          {onSkip && (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="mt-2 w-full py-1.5 text-center text-[13px] underline underline-offset-4"
+              style={{ color: C.textSecondary }}
+            >
+              Skip, let me explore
+            </button>
+          )}
         </>
       ) : (
-        <>
+        <div aria-live="polite">
           <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
             {guess === outcome.truth ? 'You called it' : 'Not quite'}
           </div>
-          <h2 className="mt-1 text-xl font-bold">
+          <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-xl font-bold outline-none">
             {question.format(outcome.before)} → {question.format(outcome.after)}
           </h2>
           <p className="mt-2 text-[13px] leading-relaxed" style={{ color: C.textSecondary }}>
@@ -97,7 +128,7 @@ export function YourTurnSheet({
           >
             Explore the plant
           </button>
-        </>
+        </div>
       )}
     </div>
   );
