@@ -8,7 +8,9 @@ import { ArenaHeader } from '@/components/arena/ArenaHeader';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
-import { PLANT_WALKTHROUGH } from '@/data/plant/director-scripts';
+import { YourTurnSheet } from '@/components/plant/YourTurnSheet';
+import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN } from '@/data/plant/director-scripts';
+import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
@@ -943,6 +945,25 @@ export function PlantArena() {
             onSkip={() => {
               markWalkthroughOffered('pg');
               setInviteOpen(false);
+            }}
+          />
+        )}
+
+        {yourTurnOpen && (
+          <YourTurnSheet
+            question={PLANT_YOUR_TURN}
+            current={result}
+            onRun={() => {
+              const beforeInput = inputRef.current;
+              const afterInput = PLANT_YOUR_TURN.apply(beforeInput);
+              setInput(afterInput);
+              handleSelectPreset('t101');
+              return { before: solvePlant(beforeInput), after: solvePlant(afterInput) };
+            }}
+            onDone={() => {
+              setYourTurnOpen(false);
+              recordWin('walkthrough');
+              endWalkthrough();
             }}
           />
         )}
