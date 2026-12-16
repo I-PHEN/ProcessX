@@ -38,4 +38,34 @@ await check('muted, live demos, missing audio and the last moments carry on sile
   assert.equal(planDirectorResume({ ...base, muted: false, elapsedSec: 11.9 }).kind, 'silent');
 });
 
+const { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, answerYourTurn } = await import('../src/data/plant/director-scripts');
+const { checkPlantWalkthrough, walkthroughStates } = await import('../src/lib/plant/walkthroughChecks');
+const { solvePlant } = await import('../src/lib/plant/solver');
+const { BASELINE_PLANT_INPUT } = await import('../src/lib/plant/schema');
+
+console.log('\nThe cooling-water story');
+await check('every step of the story is still true in the solver', () => {
+  assert.deepEqual(checkPlantWalkthrough(), []);
+});
+await check('six steps, unique audio keys, short enough to record', () => {
+  assert.equal(PLANT_WALKTHROUGH.beats.length, 6);
+  const keys = PLANT_WALKTHROUGH.beats.map((b) => b.audioKey);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const s of walkthroughStates(PLANT_WALKTHROUGH)) {
+    assert.ok(s.narration.length <= 320, `${s.beatId} narration is ${s.narration.length} characters`);
+    assert.doesNotMatch(s.narration, /NaN|undefined|Infinity/);
+  }
+});
+await check('the story ends with the plant back exactly where it started', () => {
+  const last = walkthroughStates(PLANT_WALKTHROUGH).at(-1)!;
+  assert.deepEqual(last.input, BASELINE_PLANT_INPUT);
+});
+await check('your turn has one clear answer, computed by the solver', () => {
+  const before = solvePlant(BASELINE_PLANT_INPUT);
+  const after = solvePlant(PLANT_YOUR_TURN.apply(structuredClone(BASELINE_PLANT_INPUT)));
+  assert.equal(answerYourTurn(PLANT_YOUR_TURN, before, after), 'up');
+  const delta = PLANT_YOUR_TURN.measure(after) - PLANT_YOUR_TURN.measure(before);
+  assert.ok(Math.abs(delta) >= 2 * PLANT_YOUR_TURN.sameBand, `change ${delta} is too close to "about the same"`);
+});
+
 console.log(`\n${passed} walkthrough checks passed.`);
