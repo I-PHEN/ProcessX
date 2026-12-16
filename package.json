@@ -35,6 +35,7 @@
     "generate:guide-audio": "bun scripts/generate-guide-audio.ts",
     "generate:hx-audio": "bun scripts/generate-guide-audio.ts --equipment=heat-exchanger",
     "generate:cstr-audio": "bun scripts/generate-guide-audio.ts --equipment=cstr",
+    "generate:plant-audio": "bun scripts/generate-guide-audio.ts --equipment=plant",
     "perf:budget": "node scripts/perf-budget.mjs"
   },
   "dependencies": {

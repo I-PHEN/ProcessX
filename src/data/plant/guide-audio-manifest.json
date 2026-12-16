@@ -1,0 +1,243 @@
+{
+  "generatedAt": "2026-12-16T21:34:04.709Z",
+  "voice": "Kore",
+  "model": "gemini-3.8-flash-tts",
+  "beats": {
+    "plant_cooling_story/beat_01_overview": {
+      "audioUrl": null,
+      "durationSec": 14.619,
+      "textHash": "d9fa8a9f13ebd9c7",
+      "narration": "This plant turns propylene oxide and water into 3117 kilograms an hour of propylene glycol. One cooling water header feeds two units: the reactor jacket and the product cooler. Watch what happens when it weakens.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.032,
+          "lines": [
+            "This plant turns propylene",
+            "oxide and water into"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.032,
+          "endSec": 6.146,
+          "lines": [
+            "3117 kilograms an hour",
+            "of propylene glycol."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.146,
+          "endSec": 8.972,
+          "lines": [
+            "One cooling water header feeds two units:"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.972,
+          "endSec": 12.021,
+          "lines": [
+            "the reactor jacket and the product cooler."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.021,
+          "endSec": 14.619,
+          "lines": [
+            "Watch what happens when it weakens."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_story/beat_02_r100": {
+      "audioUrl": null,
+      "durationSec": 14.301,
+      "textHash": "bfebb7b1721789bc",
+      "narration": "I've cut the header to half. Less heat leaves R-100's jacket, so the reactor climbs from 74.6 to 83.4 degrees, past its 82 degree limit. A hotter reaction runs faster and makes even more heat.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.146,
+          "lines": [
+            "I've cut the header to half."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.146,
+          "endSec": 8.412,
+          "lines": [
+            "Less heat leaves R-100's jacket, so the",
+            "reactor climbs from 74.6 to 83.4 degrees,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.412,
+          "endSec": 10.412,
+          "lines": [
+            "past its 82 degree limit."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.412,
+          "endSec": 14.301,
+          "lines": [
+            "A hotter reaction runs faster",
+            "and makes even more heat."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_story/beat_03_e100": {
+      "audioUrl": null,
+      "durationSec": 9.734,
+      "textHash": "76f767e69e677fd3",
+      "narration": "E-100 now gets a hotter feed and half the cooling water. Its outlet rises from 52.0 to 63.9 degrees, above the 55 degree target.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.953,
+          "lines": [
+            "E-100 now gets a hotter feed",
+            "and half the cooling water."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.953,
+          "endSec": 9.734,
+          "lines": [
+            "Its outlet rises from 52.0 to 63.9",
+            "degrees, above the 55 degree target."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_story/beat_04_v102": {
+      "audioUrl": null,
+      "durationSec": 10.572,
+      "textHash": "7a9463d8d3165104",
+      "narration": "A hotter liquid reaching the vacuum drum flashes more. Vapour goes from 3.3 to 5.5 mole percent, carrying light material away from the column.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.824,
+          "lines": [
+            "A hotter liquid reaching",
+            "the vacuum drum flashes more."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.824,
+          "endSec": 7.329,
+          "lines": [
+            "Vapour goes from 3.3 to 5.5 mole percent,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.329,
+          "endSec": 10.572,
+          "lines": [
+            "carrying light material",
+            "away from the column."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_story/beat_05_t101": {
+      "audioUrl": null,
+      "durationSec": 12.512,
+      "textHash": "6b4ee5a497ab6d3f",
+      "narration": "The column feels it last. Its top product purity falls from 91.3 to 86.0 percent, below the 88.0 percent specification. One weak header, four units off target.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "The column feels it last."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 6.408,
+          "lines": [
+            "Its top product purity falls",
+            "from 91.3 to 86.0 percent,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.408,
+          "endSec": 9.475,
+          "lines": [
+            "below the 88.0 percent specification."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.475,
+          "endSec": 12.512,
+          "lines": [
+            "One weak header, four units off target."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_story/beat_06_fix": {
+      "audioUrl": null,
+      "durationSec": 15.235,
+      "textHash": "8efa6051f919c40e",
+      "narration": "I've restored the header. R-100 settles back to 74.6 degrees and the column's top product returns to 91.3 percent. In a connected plant, a change in one place travels downstream. Now it's your turn.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.551,
+          "lines": [
+            "I've restored the header. R-100",
+            "settles back to 74.6 degrees"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.551,
+          "endSec": 8.65,
+          "lines": [
+            "and the column's top product",
+            "returns to 91.3 percent."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.65,
+          "endSec": 13.235,
+          "lines": [
+            "In a connected plant, a change",
+            "in one place travels downstream."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 13.235,
+          "endSec": 15.235,
+          "lines": [
+            "Now it's your turn."
+          ]
+        }
+      ]
+    }
+  }
+}

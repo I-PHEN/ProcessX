@@ -5,6 +5,8 @@
  *   bun scripts/validate-walkthrough.ts
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { planDirectorResume } from '../src/lib/arena/directorResume';
 
 let passed = 0;
@@ -105,6 +107,21 @@ await check('older clients without a walkthrough step still parse', () => {
     activePresetId: 'overview',
   });
   assert.ok(ok.success);
+});
+
+console.log('\nRecorded voice');
+await check('every step has a manifest entry whose words match the script', () => {
+  const file = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
+  assert.ok(fs.existsSync(file), 'run npm run generate:plant-audio');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { beats: Record<string, { narration: string; audioUrl: string | null }> };
+  for (const s of walkthroughStates(PLANT_WALKTHROUGH)) {
+    const entry = manifest.beats[`plant_cooling_story/${s.beatId}`];
+    assert.ok(entry, `no recording entry for ${s.beatId}`);
+    assert.equal(entry.narration, s.narration, `${s.beatId} words changed: run npm run generate:plant-audio`);
+    if (entry.audioUrl) {
+      assert.ok(fs.existsSync(path.join(process.cwd(), 'public', entry.audioUrl)), `${entry.audioUrl} is missing`);
+    }
+  }
 });
 
 console.log(`\n${passed} walkthrough checks passed.`);

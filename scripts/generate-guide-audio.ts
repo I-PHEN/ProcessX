@@ -17,6 +17,9 @@ import { BASELINE_INPUT, type DistillationInput, type DistillationResult } from 
 import { solveDistillation } from '../src/lib/distillation/solver';
 import { BASELINE_HX_INPUT, type HeatExchangerInput, type HeatExchangerResult } from '../src/lib/heatExchanger/schema';
 import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
+import { PLANT_WALKTHROUGH } from '../src/data/plant/director-scripts';
+import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from '../src/lib/plant/schema';
+import { solvePlant } from '../src/lib/plant/solver';
 
 const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
@@ -192,7 +195,7 @@ async function synthesizeStudioWav(
             },
           },
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(90_000),
       });
 
       if (!res.ok) {
@@ -474,6 +477,23 @@ async function main() {
       manifestPath: path.join(process.cwd(), 'src', 'data', 'cstr', 'guide-audio-manifest.json'),
       audioUrlBase: '/audio/guide-cstr',
       diskBaseParts: ['public', 'audio', 'guide-cstr'],
+      manifestOnly,
+      force,
+      apiKey,
+      models,
+      voice,
+    });
+  }
+
+  if (eqArg === 'plant' || eqArg === 'all') {
+    await synthesizeTargetSet<PlantInput, PlantResult>({
+      label: 'PLANT',
+      scripts: [PLANT_WALKTHROUGH],
+      baseline: BASELINE_PLANT_INPUT,
+      solve: solvePlant,
+      manifestPath: path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json'),
+      audioUrlBase: '/audio/guide-plant',
+      diskBaseParts: ['public', 'audio', 'guide-plant'],
       manifestOnly,
       force,
       apiKey,
