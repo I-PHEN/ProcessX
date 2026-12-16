@@ -3,6 +3,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useTheme } from 'next-themes';
 import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { AccountButton } from '@/components/account/AccountButton';
@@ -149,12 +150,65 @@ const SEVERITY_COLOR: Record<CoverCase['severity'], string> = {
  * frame for the current theme and screen shape is downloaded (see globals.css).
  * The opening frame is always present; the rest are armed after page load.
  */
-function Poster({ step, active, armed }: { step: StoryStepId; active: boolean; armed: boolean }) {
+function Poster({
+  step,
+  active,
+  armed,
+  children,
+}: {
+  step: StoryStepId;
+  active: boolean;
+  armed: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div
       className={`px-poster absolute inset-0 transition-opacity duration-500 ease-out ${
         armed ? `px-poster-${step}` : ''
       } ${active ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A short looping video of the opening shot (scripts/capture-hero-video.mjs), recorded from the live
+ * stage with the same camera. It plays over the opening poster, so the plant is moving about a
+ * second after the page opens; the live 3D then fades in over near-identical frames. It appears
+ * only once its first frame is ready (the poster underneath is the same picture), and is skipped
+ * for reduced motion, data saver and browsers that cannot play WebM VP9 (they keep the poster).
+ */
+function OverviewVideo({ frame, enabled }: { frame: HeroFrame; enabled: boolean }) {
+  const { resolvedTheme } = useTheme();
+  const [allowed, setAllowed] = useState(false);
+  const [playingSrc, setPlayingSrc] = useState<string | null>(null);
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    const canPlay = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+    // Deferred a frame so the poster and headline paint first.
+    const raf = window.requestAnimationFrame(() => setAllowed(!reduce && !saveData && canPlay));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+  if (!allowed || !enabled || !resolvedTheme) return null;
+  const theme = resolvedTheme === 'light' ? 'light' : 'dark';
+  const suffix = frame === 'portrait' ? '-portrait' : frame === 'narrow' ? '-narrow' : '';
+  const src = `/hero/plant-overview-${theme}${suffix}.webm`;
+  return (
+    <video
+      key={src}
+      src={src}
+      muted
+      loop
+      playsInline
+      autoPlay
+      preload="auto"
+      aria-hidden="true"
+      onPlaying={() => setPlayingSrc(src)}
+      className={`px-poster-video absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+        playingSrc === src ? 'opacity-100' : 'opacity-0'
+      }`}
     />
   );
 }
@@ -199,6 +253,13 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   // ?hud=0 (poster capture) always mounts the live stage, whatever the screen size.
   const mountStage = persistentReady || (!isMobile && desktopIdleReady) || userRequested3d || hideHud;
   const showLive = mountStage && stageReady;
+  // The opening video stops once the live stage has fully faded in over it.
+  const [liveSettled, setLiveSettled] = useState(false);
+  useEffect(() => {
+    if (!showLive) return;
+    const t = window.setTimeout(() => setLiveSettled(true), 900);
+    return () => window.clearTimeout(t);
+  }, [showLive]);
 
   // Desktop: the three.js bundles start downloading as soon as the page has hydrated
   // (in parallel, not one after another), but the live stage only starts once the
@@ -405,7 +466,9 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <div className="absolute inset-0 bg-[#B7C4D4] dark:bg-[#0E131B]" />
             <div className={`absolute inset-0 transition-opacity duration-700 ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
               {STORY_STEPS.map((id) => (
-                <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed} />
+                <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed}>
+                  {id === 'overview' && <OverviewVideo frame={frame} enabled={!liveSettled && !hideHud} />}
+                </Poster>
               ))}
             </div>
             <div className="absolute inset-0">
