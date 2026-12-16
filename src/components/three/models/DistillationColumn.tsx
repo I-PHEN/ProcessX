@@ -1479,8 +1479,13 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   // Shared pooled materials + pre-compiled instanced GLSL shaders (zero runtime recompilations)
   const pools = useMemo(() => {
     const trayLiquidMat = createLiquidPoolMaterial(false);
-    const trayFrothMat = new THREE.MeshLambertMaterial({
+    // Standard with no environment light looks like the Lambert this used to be, and shares a shader
+    // the plant already compiles (one less on a first visit).
+    const trayFrothMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0,
       emissive: '#3b82b6',
       emissiveIntensity: 0.18,
       transparent: true,

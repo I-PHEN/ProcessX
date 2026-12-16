@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Records the short looping video the home page plays over the opening poster while the live 3D
- * stage loads (public/hero/plant-overview-<theme><suffix>.webm), so the plant is moving about a
- * second after the page opens instead of when the 3D is ready.
+ * Records the short looping videos the home page plays over each chapter's poster while the live
+ * 3D stage loads (public/hero/plant-<step>-<theme><suffix>.webm), so the plant is moving about a
+ * second after the page opens, in whichever chapter the visitor has scrolled to, instead of only
+ * once the 3D is ready.
  *
  * The video is taken straight from the live stage's canvas (same camera, same picture), so the
  * hand-over to the live 3D is a cross-fade between two near-identical frames. Its last second is
@@ -11,9 +12,10 @@
  *   npm run build && npx next start -p 3011       # in one terminal
  *   BASE_URL=http://localhost:3011 npm run video:hero
  *
- * Regenerate it with the posters (npm run posters:hero) whenever the plant's look or the opening
- * camera (HERO_CAMERA_PRESETS* 'overview' in src/lib/cover/story.ts) changes. SHAPES=wide,narrow,
- * portrait and THEMES=dark,light pick a subset. Uses the machine's GPU when it has one (smooth
+ * Regenerate them with the posters (npm run posters:hero) whenever the plant's look or a chapter
+ * camera (HERO_CAMERA_PRESETS* in src/lib/cover/story.ts) changes. SHAPES=wide,narrow,portrait,
+ * THEMES=dark,light and STEPS=overview,r100,e100,v102,t101 pick a subset. The opening loop is 8 s
+ * (SECONDS), the later chapters 6 s (CHAPTER_SECONDS): a visitor passes through them faster. Uses the machine's GPU when it has one (smooth
  * motion needs a real frame rate); set SOFTWARE=1 to force software rendering.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -22,7 +24,9 @@ import { chromium } from 'playwright';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3001';
 const OUT_DIR = path.resolve(process.env.OUT_DIR ?? 'public/hero');
-const SECONDS = Number(process.env.SECONDS ?? 8); // loop length
+const SECONDS = Number(process.env.SECONDS ?? 8); // opening loop length
+const CHAPTER_SECONDS = Number(process.env.CHAPTER_SECONDS ?? 6);
+const STEPS = process.env.STEPS?.split(',') ?? ['overview', 'r100', 'e100', 'v102', 't101'];
 const FADE = 1; // seconds of the loop's end cross-faded into its start
 const FPS = 30;
 
@@ -67,11 +71,30 @@ try {
       await page.waitForSelector('canvas', { timeout: 60_000 });
       await page.waitForTimeout(8_000); // shaders compiled, first glides settled
 
-      const dataUrl = await page.evaluate(recordLoop, { seconds: SECONDS, fade: FADE, fps: FPS, quantizer: QUANTIZER });
-      const file = path.join(OUT_DIR, `plant-overview-${theme}${suffix}.webm`);
-      const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
-      await writeFile(file, bytes);
-      console.log(`${path.relative(process.cwd(), file)}  ${(bytes.length / 1e6).toFixed(2)} MB`);
+      for (const step of STEPS) {
+        // Same scroll anchor as the posters (and storyAnchorScrollY in ProcessXCover.tsx), so the
+        // camera sits exactly where the live stage will be when it takes over in this chapter.
+        await page.evaluate((id) => {
+          const card = document.querySelector(`[data-step="${id}"] article`);
+          if (!card || id === 'overview') {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            return;
+          }
+          let top = 0;
+          for (let el = card; el; el = el.offsetParent) top += el.offsetTop;
+          const vh = window.innerHeight;
+          const y = window.innerWidth < 1024 ? top + card.offsetHeight - vh * 0.94 : top + card.offsetHeight / 2 - vh / 2;
+          window.scrollTo({ top: y, behavior: 'instant' });
+        }, step);
+        await page.waitForTimeout(4_000); // the camera eases in over about a second
+
+        const seconds = step === 'overview' ? SECONDS : CHAPTER_SECONDS;
+        const dataUrl = await page.evaluate(recordLoop, { seconds, fade: FADE, fps: FPS, quantizer: QUANTIZER });
+        const file = path.join(OUT_DIR, `plant-${step}-${theme}${suffix}.webm`);
+        const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+        await writeFile(file, bytes);
+        console.log(`${path.relative(process.cwd(), file)}  ${(bytes.length / 1e6).toFixed(2)} MB`);
+      }
       await context.close();
     }
   }
