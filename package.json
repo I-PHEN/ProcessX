@@ -23,6 +23,8 @@
     "validate:living": "bun scripts/validate-living.ts",
     "validate:walkthrough": "bun scripts/validate-walkthrough.ts",
     "validate:accounts": "bun scripts/validate-accounts.ts",
+    "validate:events": "bun scripts/validate-events.ts",
+    "stats:day7": "node scripts/stats-day7.mjs",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",
     "validate:env": "bun scripts/validate-studio-env.ts",

@@ -10,6 +10,7 @@ import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
 import { YourTurnSheet } from '@/components/plant/YourTurnSheet';
 import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN } from '@/data/plant/director-scripts';
+import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
@@ -493,7 +494,10 @@ export function PlantArena() {
       if (beat.cameraPreset) handleSelectPreset(beat.cameraPreset);
     },
     muted: voiceMuted,
-    onComplete: () => setYourTurnOpen(true),
+    onComplete: () => {
+      track('walkthrough_complete', { plant: 'pg' });
+      setYourTurnOpen(true);
+    },
   });
 
   const endWalkthrough = useCallback(() => {
@@ -507,6 +511,7 @@ export function PlantArena() {
   }, [director, handleSelectPreset]);
 
   const startWalkthrough = useCallback(() => {
+    track('walkthrough_start', { plant: 'pg' });
     markWalkthroughOffered('pg');
     setInviteOpen(false);
     setBargeInDismissed(false);
@@ -965,7 +970,7 @@ export function PlantArena() {
             }}
             onDone={() => {
               setYourTurnOpen(false);
-              recordWin('walkthrough');
+              if (recordWin('walkthrough').first) track('first_win', { source: 'walkthrough' });
               endWalkthrough();
             }}
           />
@@ -1008,7 +1013,10 @@ export function PlantArena() {
               muted={voiceMuted}
               onMutedChange={setVoiceMuted}
               onBargeIn={() => {
-                if (director.status === 'playing') director.pause(true);
+                if (director.status === 'playing') {
+                  track('ask_gibbs', { during: 'walkthrough' });
+                  director.pause(true);
+                }
               }}
               pausedDirectorInfo={pausedDirectorSummary}
               onResumeDirector={() => {
