@@ -29,11 +29,8 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
-import {
-  createSoftShadowTexture,
-  createStudioEnvEquirectTexture,
-  createStudioFloorMaps,
-} from '@/lib/three/pbr';
+import { createSoftShadowTexture, createStudioFloorMaps } from '@/lib/three/pbr';
+import { loadBakedStudioEnvironment, studioEnvironmentFor } from '@/lib/three/studioEnvironment';
 import {
   computeCameraPoseFromTarget,
   getDistillationPrimaryTags,
@@ -75,7 +72,10 @@ import {
   createCladdingTexture,
   HALL_PALETTE_DARK,
   HALL_PALETTE_LIGHT,
+  SITE_PALETTE_DARK,
+  SITE_PALETTE_LIGHT,
 } from '@/lib/three/industrialHall';
+import { DAY_SKY, NIGHT_SKY, SiteSky } from './SiteSky';
 import {
   createCameraGuardSignal,
   StageCameraGuard,
@@ -112,8 +112,8 @@ function useStageTheme() {
   return theme;
 }
 
-/** Synchronous equirectangular studio PMREM + explicit background & fog before Frame 1. */
-const _pmremCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+// Start fetching the baked studio environment as soon as the 3D code loads, before any canvas.
+if (typeof window !== 'undefined') void loadBakedStudioEnvironment();
 const NO_RAYCAST = () => null;
 const noopSubscribe = () => () => {};
 const readPerfParam = () =>
@@ -203,24 +203,26 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
 
   useLayoutEffect(() => {
     const { gl, scene } = get();
-    let envTex = _pmremCache.get(gl);
-    if (!envTex) {
-      const pmrem = new THREE.PMREMGenerator(gl);
-      const equirect = createStudioEnvEquirectTexture();
-      const rt = pmrem.fromEquirectangular(equirect);
-      envTex = rt.texture;
-      _pmremCache.set(gl, envTex);
-      pmrem.dispose();
-    }
-    scene.environment = envTex;
-    scene.environmentIntensity = dark ? 0.95 : 0.62;
-  }, [get, dark]);
+    // The open-air plant at night takes less of the studio reflections, so steel reads as lit by
+    // the floods rather than by a bright room.
+    scene.environmentIntensity = dark ? (plantMode ? 0.72 : 0.95) : 0.62;
+    let cancelled = false;
+    // Baked once (see studioEnvironment.ts); the shader warm-up waits for it, so nothing is drawn
+    // or compiled without it.
+    void studioEnvironmentFor(gl).then((env) => {
+      if (!cancelled) scene.environment = env;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [get, dark, plantMode]);
 
-  const bgHex = dark ? '#131A24' : '#B7C4D4';
+  // Outdoors the fog is the sky's horizon colour, so the concrete fades into the distance.
+  const bgHex = plantMode ? (dark ? NIGHT_SKY : DAY_SKY).horizon : dark ? '#131A24' : '#B7C4D4';
   return (
     <>
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[bgHex, plantMode ? 24 : 16, plantMode ? 62 : 38]} />
+      <fog attach="fog" args={[bgHex, plantMode ? 26 : 16, plantMode ? 88 : 38]} />
     </>
   );
 }
@@ -284,6 +286,7 @@ function PilotBayEnvironment({
               pad: { cx: padCenterX, halfW, halfD },
               bollards: false,
               rackZ: PLANT_BACK_WALL_Z + 2.8,
+              openAir: true,
             }
           : {
               wallZ: LAB_BACK_WALL_Z,
@@ -294,9 +297,20 @@ function PilotBayEnvironment({
               rackZ: LAB_BACK_WALL_Z + 2.6,
             },
         dark ? HALL_PALETTE_DARK : HALL_PALETTE_LIGHT,
+        dark ? SITE_PALETTE_DARK : SITE_PALETTE_LIGHT,
       ),
     [plantMode, dark, padCenterX, halfW, halfD],
   );
+  // Walkway paint carries its colour per vertex, so it draws with the steel's shader.
+  const paintGeo = useMemo(() => {
+    const g = hall.paint;
+    const c = new THREE.Color(dark ? '#A8821A' : '#C9A12A');
+    const n = g.getAttribute('position').count;
+    const rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) rgb.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    return g;
+  }, [hall, dark]);
   const padBorderGeo = useMemo(() => {
     const strips = [
       new THREE.BoxGeometry(padW, 0.004, 0.05).translate(padCenterX, 0.002, halfD - 0.025),
@@ -313,6 +327,7 @@ function PilotBayEnvironment({
       hall.solids.dispose();
       hall.glow.dispose();
       hall.paint.dispose();
+      hall.pools?.dispose();
     },
     [hall],
   );
@@ -353,10 +368,27 @@ function PilotBayEnvironment({
         <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
       </mesh>
 
+      {/* The plant stands in the open under a night (or overcast) sky; the labs keep their hall. */}
+      {plantMode && <SiteSky colors={dark ? NIGHT_SKY : DAY_SKY} />}
+      {plantMode && dark && hall.pools && (
+        <mesh geometry={hall.pools} position={[0, 0.006, 0]} renderOrder={1} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          <meshBasicMaterial
+            vertexColors
+            transparent
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+            fog={false}
+            opacity={0.22}
+          />
+        </mesh>
+      )}
+
       {/* Back wall in profiled cladding with a dado band (front-facing so a rear orbit stays clear). */}
-      <group position={[padCenterX, 0, plantMode ? PLANT_BACK_WALL_Z : LAB_BACK_WALL_Z]}>
-        <mesh position={[0, plantMode ? 5.5 : 4.4, 0]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[HALL_FLOOR_SIZE, plantMode ? 12 : 9.2]} />
+      {!plantMode && (
+      <group position={[padCenterX, 0, LAB_BACK_WALL_Z]}>
+        <mesh position={[0, 4.4, 0]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[HALL_FLOOR_SIZE, 9.2]} />
           <meshStandardMaterial
             color={wallColor}
             map={claddingTex}
@@ -370,6 +402,7 @@ function PilotBayEnvironment({
           <meshStandardMaterial color={dadoColor} roughness={0.85} metalness={0.05} side={THREE.FrontSide} />
         </mesh>
       </group>
+      )}
 
       {/* Portal-frame steel, pipe rack, cable tray, lamps, bollards and walkway paint: 3 draw calls. */}
       <group ref={hallRef}>
@@ -378,11 +411,19 @@ function PilotBayEnvironment({
           <meshLambertMaterial vertexColors />
         </mesh>
         <mesh geometry={hall.glow} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
-          <meshBasicMaterial color={dark ? '#FFE9C4' : '#FFF6E5'} toneMapped={false} />
+          {/* Outdoors the lamps and beacons shine through the haze rather than fading into it, and
+              carry their own colours (red beacons, far silhouettes); the labs keep their one-colour lens. */}
+          <meshBasicMaterial
+            vertexColors={plantMode}
+            color={plantMode ? '#FFFFFF' : dark ? '#FFE9C4' : '#FFF6E5'}
+            toneMapped={false}
+            fog={!plantMode}
+          />
         </mesh>
-        <mesh geometry={hall.paint} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+        <mesh geometry={paintGeo} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
+          {/* Its colour rides in the vertices so it shares the steel's shader (one less to compile). */}
           <meshLambertMaterial
-            color={dark ? '#A8821A' : '#C9A12A'}
+            vertexColors
             polygonOffset
             polygonOffsetFactor={-2}
             polygonOffsetUnits={-2}
@@ -403,13 +444,21 @@ function StudioLights({
   castShadows?: boolean;
   plantMode?: boolean;
 }) {
+  const night = plantMode && dark;
   return (
     <>
-      <hemisphereLight args={[dark ? 0xffffff : 0xf4f8fc, dark ? 0x9aa4b0 : 0x4f5d70, dark ? 0.82 : 0.48]} />
+      {/* At night outdoors: a cool sky fill and a warm key from the floodlight masts. */}
+      <hemisphereLight
+        args={
+          night
+            ? [0xa9bbe6, 0x4a4238, 0.74]
+            : [dark ? 0xffffff : 0xf4f8fc, dark ? 0x9aa4b0 : 0x4f5d70, dark ? 0.82 : 0.48]
+        }
+      />
       <directionalLight
         position={[5.5, 9.5, 6.2]}
-        intensity={dark ? 1.58 : 1.28}
-        color={dark ? '#ffffff' : '#fffaf0'}
+        intensity={night ? 1.7 : dark ? 1.58 : 1.28}
+        color={night ? '#ffe7c8' : dark ? '#ffffff' : '#fffaf0'}
         castShadow={castShadows}
         shadow-mapSize={plantMode && castShadows ? [1024, 1024] : [512, 512]}
         shadow-camera-left={plantMode ? -10 : -3.4}
@@ -422,7 +471,11 @@ function StudioLights({
         shadow-normalBias={0.025}
         shadow-radius={2}
       />
-      <directionalLight position={[-6, 4.5, -5.5]} intensity={dark ? 0.65 : 0.38} color="#dcecff" />
+      <directionalLight
+        position={[-6, 4.5, -5.5]}
+        intensity={night ? 0.8 : dark ? 0.65 : 0.38}
+        color={night ? '#9fb6ff' : '#dcecff'}
+      />
     </>
   );
 }
@@ -661,6 +714,7 @@ function CameraRig({
     let toFov: number;
     let durMs = 1100;
     let appliedKey = '';
+    let swing = true;
 
     if (activeTarget) {
       const pose = computeCameraPoseFromTarget(activeTarget);
@@ -689,11 +743,12 @@ function CameraRig({
         toFov = (targetPreset.fov ?? 36) * (cinemaMode ? 0.86 : 1.0);
       }
       appliedKey = targetPreset.id;
+      swing = targetPreset.portraitSwing !== false;
     }
 
     // Tall screens: look more along a long unit's axis so its length fits the narrow width.
     const axis = portraitAxisRef.current;
-    if (axis) {
+    if (axis && swing) {
       toPos = swingTowardAxis(toPos, toTarget, axis, portraitMaxAngleRef.current);
     }
 
@@ -954,9 +1009,11 @@ function FramedCamera({
       ),
     );
   }, [presets]);
+  // Also on the home page (preview): its overview of the whole two-row site stands further back
+  // than the fixed cap, which would otherwise pull it in.
   useEffect(() => {
     const ctrl = controlsRef.current;
-    if (!ctrl || preview || presetReach <= 0) return;
+    if (!ctrl || presetReach <= 0) return;
     ctrl.maxDistance = presetReach * fitFactor * MAX_ZOOM_OUT_OF_PRESETS;
   }, [controlsRef, preview, presetReach, fitFactor]);
 
@@ -979,10 +1036,97 @@ function FramedCamera({
  * on Windows (ANGLE to Direct3D) freezes the page for a second or more right after it opens.
  * The poster or loader stays up meanwhile; a timeout keeps a stuck driver from hiding the stage.
  */
-function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
+/**
+ * New shader programs per step of a gentle warm-up. Each costs the driver ~60 ms on a cold laptop,
+ * so a step holds the page for about a quarter of a second at most.
+ */
+const GENTLE_PROGRAMS_PER_STEP = 4;
+/** A gentle warm-up holds off while the visitor scrolls: until this long without input... */
+const GENTLE_QUIET_MS = 250;
+/** ...but never for longer than this in all, so the live 3D does arrive for a non-stop scroller. */
+const GENTLE_MAX_HOLD_MS = 6_000;
+
+/** One object for each distinct way of drawing (material, object kind, geometry features). */
+function shaderRepresentatives(scene: THREE.Scene): THREE.Object3D[] {
+  const reps = new Map<string, THREE.Object3D>();
+  scene.traverseVisible((o) => {
+    const r = o as THREE.Mesh & { instanceColor?: unknown };
+    if (!r.material || !r.geometry) return;
+    const g = r.geometry;
+    const mats = Array.isArray(r.material) ? r.material : [r.material];
+    const key = [
+      mats.map((m) => m.uuid).join(','),
+      o.type,
+      r.instanceColor ? 'ic' : '',
+      g.attributes.tangent ? 't' : '',
+      g.attributes.color ? 'c' : '',
+      Object.keys(g.morphAttributes ?? {}).length ? 'm' : '',
+    ].join('|');
+    if (!reps.has(key)) reps.set(key, o);
+  });
+  return [...reps.values()];
+}
+
+/**
+ * Compiles what the first frame draws a few programs at a time, letting the page draw in
+ * between, instead of all at once. Chrome stops giving a page frames (and scroll input) while the
+ * driver compiles a WebGL context's shaders, so the all-at-once warm-up froze the home page for
+ * about two seconds just as a first-time visitor started to scroll. Steps also wait while the
+ * visitor is scrolling (up to GENTLE_MAX_HOLD_MS in all): the chapter videos carry the tour then.
+ */
+async function gentleWarm(
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  isCancelled: () => boolean,
+): Promise<void> {
+  let lastInput = -Infinity;
+  const onInput = () => {
+    lastInput = performance.now();
+  };
+  const events = ['wheel', 'scroll', 'touchmove', 'keydown'] as const;
+  events.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
+  const holdUntil = performance.now() + GENTLE_MAX_HOLD_MS;
+  const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+  const nextFrame = () => new Promise<void>((r) => window.requestAnimationFrame(() => r()));
+  try {
+    const reps = shaderRepresentatives(scene);
+    let i = 0;
+    while (i < reps.length) {
+      if (isCancelled()) return;
+      while (performance.now() - lastInput < GENTLE_QUIET_MS && performance.now() < holdUntil) await sleep(80);
+      const before = gl.info.programs?.length ?? 0;
+      const step = new THREE.Scene();
+      while (i < reps.length && (gl.info.programs?.length ?? 0) - before < GENTLE_PROGRAMS_PER_STEP) {
+        const stand = reps[i++].clone(false);
+        stand.visible = true;
+        const one = new THREE.Scene();
+        one.add(stand);
+        // three compiles the first scene's objects as the last scene would light and fog them.
+        gl.compile(one, camera, scene);
+        step.add(stand);
+      }
+      await gl.compileAsync(step, camera, scene).catch(() => {});
+      step.clear();
+      // The renderer reads each program's uniform and attribute tables (one driver round trip per
+      // entry) the first time it draws with it; read them now, a step at a time, rather than all
+      // in the first frame, which otherwise took most of a second.
+      for (const program of (gl.info.programs ?? []).slice(before)) {
+        program.getUniforms();
+        program.getAttributes();
+      }
+      await nextFrame();
+    }
+  } finally {
+    events.forEach((e) => window.removeEventListener(e, onInput, true));
+  }
+}
+
+function ShaderWarmup({ onWarm, gentle = false }: { onWarm: () => void; gentle?: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
+  const get = useThree((s) => s.get);
   useEffect(() => {
     let done = false;
     const finish = () => {
@@ -990,9 +1134,43 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       done = true;
       onWarm();
     };
-    const safety = window.setTimeout(finish, 6_000);
-    // Let lazily mounted children commit first, so they are compiled too.
-    const start = window.setTimeout(() => {
+    const safety = window.setTimeout(finish, gentle ? 6_000 + GENTLE_MAX_HOLD_MS + 6_000 : 6_000);
+    let start = 0;
+    let cancelled = false;
+    // The environment map is part of every material's shader, so compile only once it is in place.
+    void studioEnvironmentFor(gl).then((env) => {
+      if (cancelled) return;
+      if (!scene.environment) scene.environment = env;
+      // Let lazily mounted children commit first, so they are compiled too.
+      start = window.setTimeout(warm, 0);
+    });
+    const warm = () => {
+      // Run every frame callback once (no time passes, nothing is drawn), so what the models switch
+      // on per frame (overlays, liquids, instance colours, the static batches) is in place and gets
+      // compiled here. Otherwise the first frame compiles it on the spot and stalls (a quarter of a
+      // second per shader on a cold Windows laptop). Callbacks with a positive priority draw the
+      // frame themselves, so they are left out.
+      const state = get();
+      for (const sub of state.internal.subscribers) {
+        if (sub.priority > 0) continue;
+        try {
+          sub.ref.current(sub.store.getState(), 0, undefined);
+        } catch {
+          /* a callback that needs a drawn frame first simply runs on the first real frame */
+        }
+      }
+      scene.updateMatrixWorld();
+      if (gentle) {
+        // A step at a time, then one ordinary pass for anything the steps' sampling missed (only a
+        // couple of programs, so a short hold).
+        void gentleWarm(gl, scene, camera, () => cancelled)
+          .then(() => (cancelled ? undefined : compileVisible()))
+          .then(finish, finish);
+        return;
+      }
+      compileVisible().then(finish, finish);
+    };
+    const compileVisible = (): Promise<unknown> => {
       // three.js compiles hidden objects too; set them aside for the moment so only what the first
       // frame draws is compiled (hidden views compile when first shown, as before).
       const hidden: Array<[THREE.Object3D, THREE.Object3D, number]> = [];
@@ -1004,20 +1182,113 @@ function ShaderWarmup({ onWarm }: { onWarm: () => void }) {
       };
       collect(scene);
       for (let i = hidden.length - 1; i >= 0; i -= 1) hidden[i][1].children.splice(hidden[i][2], 1);
-      let pending: Promise<unknown>;
       try {
         // The compile itself runs synchronously here; only the wait for the driver is async.
-        pending = gl.compileAsync(scene, camera);
+        return gl.compileAsync(scene, camera);
       } finally {
         for (const [child, parent, index] of hidden) parent.children.splice(index, 0, child);
       }
-      pending.then(finish, finish);
-    }, 0);
+    };
     return () => {
+      cancelled = true;
       window.clearTimeout(safety);
       window.clearTimeout(start);
     };
-  }, [gl, scene, camera, onWarm]);
+  }, [gl, scene, camera, get, onWarm, gentle]);
+  return null;
+}
+
+/**
+ * The home page tour opens units as it goes (V-102's cutaway, its flash mist), and the warm-up only
+ * compiles what the first frame draws. Once the stage is showing and the page is idle, compile the
+ * hidden parts the tour will show (marked `userData.precompile`) in the background, so no chapter
+ * stalls on a shader mid-scroll (a quarter of a second on a phone). Stand-ins sharing their
+ * geometry and material go in a scratch scene, lit by the real one, so nothing is moved or shown.
+ */
+function IdleShaderPrecompile() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let idle = 0;
+    const run = () => {
+      const scratch = new THREE.Scene();
+      scene.traverse((o) => {
+        if (!o.userData.precompile) return;
+        const stand = o.clone(false);
+        stand.visible = true;
+        stand.position.set(0, 0, 0);
+        scratch.add(stand);
+      });
+      if (scratch.children.length === 0) return;
+      // three compiles the first scene's objects as the last scene would light and fog them.
+      void gl
+        .compileAsync(scratch, camera, scene)
+        .catch(() => {})
+        .finally(() => scratch.clear());
+    };
+    const start = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(run, { timeout: 2_000 });
+      else run();
+    }, 1_200);
+    return () => {
+      window.clearTimeout(start);
+      if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
+/** A frame that took longer than this missed a 60 Hz refresh. */
+const MISSED_REFRESH_S = 0.021;
+/** Judge the cadence over windows this long, starting this long after the first frame. */
+const CADENCE_WINDOW_S = 2;
+const CADENCE_SETTLE_S = 3;
+/** Share of missed refreshes in two windows running that means this device cannot hold the rate. */
+const CADENCE_MISS_SHARE = 0.25;
+
+/**
+ * On a phone the home page's live plant either holds every refresh or it lurches between one and
+ * two refreshes a frame, which reads as stutter even at 40-odd frames a second. If it misses more
+ * than a quarter of its refreshes for two windows running, draw a steady 30 frames a second
+ * instead. The frame callbacks (camera, animation) still run on every refresh; only the draw, which
+ * is nearly all of a frame's cost, waits for its turn.
+ */
+function FrameCadenceGovernor({ halfRate, onHalfRate }: { halfRate: boolean; onHalfRate: () => void }) {
+  const meter = useRef({ elapsed: 0, windowT: 0, frames: 0, missed: 0, badWindows: 0 });
+
+  useFrame((_, delta) => {
+    if (halfRate) return;
+    const m = meter.current;
+    m.elapsed += delta;
+    if (m.elapsed < CADENCE_SETTLE_S) return;
+    m.windowT += delta;
+    m.frames += 1;
+    if (delta > MISSED_REFRESH_S) m.missed += 1;
+    if (m.windowT < CADENCE_WINDOW_S) return;
+    const bad = m.frames >= 20 && m.missed / m.frames > CADENCE_MISS_SHARE;
+    m.badWindows = bad ? m.badWindows + 1 : 0;
+    m.windowT = 0;
+    m.frames = 0;
+    m.missed = 0;
+    if (m.badWindows >= 2) onHalfRate();
+  });
+
+  return halfRate ? <HalfRateRenderer /> : null;
+}
+
+/** Draws no sooner than this after the last draw: every other refresh at 60 Hz, with some slack. */
+const HALF_RATE_MIN_MS = 1000 / 30 - 4;
+
+/** Takes over drawing (a positive priority stops r3f's own draw) and draws at most 30 times a second. */
+function HalfRateRenderer() {
+  const last = useRef(-Infinity);
+  useFrame((state) => {
+    const now = performance.now();
+    if (now - last.current < HALF_RATE_MIN_MS) return;
+    last.current = now;
+    state.gl.render(state.scene, state.camera);
+  }, 1);
   return null;
 }
 
@@ -1240,6 +1511,9 @@ export default function ModelStage({
   const theme = useStageTheme();
   const { isConstrained } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
+  // Phones on the home page that cannot hold every display refresh switch to every other one.
+  const [halfRate, setHalfRate] = useState(false);
+  const onHalfRate = useCallback(() => setHalfRate(true), []);
   const effectiveShell: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
   const [stoppedInPreview, setStoppedInPreview] = useState(false);
   const effectiveSpin = spin && !(preview && stoppedInPreview);
@@ -1670,10 +1944,16 @@ export default function ModelStage({
               contentKey={guardContentKey}
             />
 
-            {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} />}
+            {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
+            {shadersWarm && preview && <IdleShaderPrecompile key={warmKey} />}
+            {shadersWarm && preview && isConstrained && (
+              <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
+            )}
+            {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once
+                before that, and the poster must stay up until there is a picture to show. */}
             <SceneReadyNotifier
               key={model.id}
-              readyToSignal
+              readyToSignal={shadersWarm}
               onReady={handleSceneReady}
             />
             {perfEnabled && <StagePerfSampler hudRef={perfHudRef} />}

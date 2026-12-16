@@ -1004,7 +1004,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
         <group visible={visibleFor('shell')} {...partBind('shell', 'V-102 · PO Flash Drum')}>
           <mesh geometry={cut ? geos.shellCut : geos.shell} material={shellMat} castShadow={!glass} receiveShadow userData={{ keepShadow: true }} />
           <mesh geometry={cut ? geos.bottomHeadCut : geos.bottomHead} material={shellMat} castShadow={!glass} />
-          {cut && <mesh geometry={geos.shellInner} material={dm.inner} raycast={NO_RAYCAST} />}
+          {/* Mounted even when whole, so the home page can ready its shader before the tour opens the drum. */}
+          <mesh geometry={geos.shellInner} material={dm.inner} visible={cut} raycast={NO_RAYCAST} userData={{ precompile: true }} />
           <mesh geometry={geos.nozzles} material={pick('shell', dm.paint)} castShadow />
           <mesh geometry={geos.flanges} material={pick('shell', mats.flangeSteel)} />
           <mesh geometry={geos.bolts} material={pick('shell', mats.boltSteel)} raycast={NO_RAYCAST} />
@@ -1098,7 +1099,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
           <instancedMesh ref={dropsRef} args={[dropGeo, dm.droplet, dropN]} frustumCulled={false} raycast={NO_RAYCAST} />
           <instancedMesh ref={sprayRef} args={[dropGeo, dm.liquid, sprayN]} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
         </group>
-        <points ref={wispsRef} geometry={wispGeo} material={mistMat} frustumCulled={false} raycast={NO_RAYCAST} />
+        <points ref={wispsRef} geometry={wispGeo} material={mistMat} frustumCulled={false} raycast={NO_RAYCAST} userData={{ precompile: true }} />
 
         {/* E-106 vacuum condenser and VP-106 liquid-ring pump */}
         <group visible={visibleFor('e106')} {...partBind('e106', 'E-106 / VP-106 · Vacuum Package')}>

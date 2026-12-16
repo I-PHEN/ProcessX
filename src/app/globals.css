@@ -830,6 +830,15 @@ html:has(#journey) {
   background-size: cover;
   background-position: 70% 50%;
 }
+/* The opening video sits exactly over its poster (same crop). */
+.px-poster-video {
+  object-position: 70% 50%;
+}
+@media (max-width: 1023px) {
+  .px-poster-video {
+    object-position: 50% 0%;
+  }
+}
 .px-poster-overview { background-image: url(/hero/plant-overview-light.webp); }
 .dark .px-poster-overview { background-image: url(/hero/plant-overview-dark.webp); }
 .px-poster-r100 { background-image: url(/hero/plant-r100-light.webp); }
@@ -967,4 +976,27 @@ html:has(#journey) {
 .dark .px-lab-art-flash-drum { background-image: url(/hero/lab-flash-drum-dark.webp); }
 .px-lab-art {
   background-position: 50% 40% !important;
+}
+
+/* Phones and tablets: no live background blur on the home page's floating surfaces. Each blurred
+   panel re-blurs whatever moves behind it (the opening video, the cross-fading posters, the live
+   3D) on every frame, which a phone's graphics chip pays for in dropped frames. A near-solid fill
+   reads the same at that size. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .px-story-card,
+  .px-header-scrolled,
+  .px-btn-secondary,
+  .px-chip-live {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .px-story-card {
+    background-color: color-mix(in srgb, var(--bg-base) 93%, transparent);
+  }
+  .px-header-scrolled {
+    background-color: color-mix(in srgb, var(--bg-base) 96%, transparent);
+  }
+  .px-btn-secondary {
+    background-color: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  }
 }

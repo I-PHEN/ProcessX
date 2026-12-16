@@ -1,0 +1,8 @@
+{
+  "width": 336,
+  "height": 64,
+  "format": "RGBA half-float, rows bottom to top (as read back from the render target)",
+  "three": "186",
+  "sourceSha256": "6e1c9f4d0850ce7683d347eea06907a4cf242a0eb3ed29cd3b1fb06522dcce8b",
+  "texelsSha256": "0d8e292d4c11dc478bd4affe71f723f7ad1c2dbf30f77d8dfedbe7298a7bbc65"
+}

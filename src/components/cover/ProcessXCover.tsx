@@ -3,7 +3,8 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { ArrowDown, ArrowRight, Box, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { AccountButton } from '@/components/account/AccountButton';
 import { InstallAppButton } from '@/components/app/InstallAppButton';
@@ -27,13 +28,13 @@ import { getDeviceGraphicsProfile, useDeviceGraphicsProfile } from '@/lib/three/
 
 /**
  * Resolves once the page has loaded, the browser is idle and the visitor has not scrolled,
- * clicked or typed for a moment, or after a few seconds whatever happens.
+ * clicked or typed for a moment, or after a few seconds whatever happens. A visitor who has not
+ * touched anything yet is not kept waiting for that moment of quiet.
  */
 function waitForCalm(quietMs = 900, maxMs = 6_000): { promise: Promise<void>; cancel: () => void } {
   let cancel = () => {};
   const promise = new Promise<void>((resolve) => {
-    const startedAt = performance.now();
-    let lastInput = startedAt;
+    let lastInput = -Infinity;
     let timer = 0;
     let maxTimer = 0;
     let idle = 0;
@@ -62,7 +63,9 @@ function waitForCalm(quietMs = 900, maxMs = 6_000): { promise: Promise<void>; ca
         timer = window.setTimeout(check, wait);
         return;
       }
-      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(done, { timeout: 1_000 });
+      // A short idle wait: long enough to let the first paint and hydration finish, short enough
+      // that an untouched page does not sit waiting for a gap the browser may not give.
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(done, { timeout: 250 });
       else done();
     }
     events.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
@@ -150,12 +153,94 @@ const SEVERITY_COLOR: Record<CoverCase['severity'], string> = {
  * frame for the current theme and screen shape is downloaded (see globals.css).
  * The opening frame is always present; the rest are armed after page load.
  */
-function Poster({ step, active, armed }: { step: StoryStepId; active: boolean; armed: boolean }) {
+function Poster({
+  step,
+  active,
+  armed,
+  children,
+}: {
+  step: StoryStepId;
+  active: boolean;
+  armed: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div
       className={`px-poster absolute inset-0 transition-opacity duration-500 ease-out ${
         armed ? `px-poster-${step}` : ''
       } ${active ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A short looping video of one chapter's shot (scripts/capture-hero-video.mjs), recorded from the
+ * live stage with that chapter's camera. It plays over the chapter's poster until the live 3D is
+ * ready, so a visitor who scrolls straight away sees the plant moving in every chapter from the
+ * first second; the live 3D then fades in over near-identical frames. The opening chapter's video
+ * loads at once; a later chapter's only once the visitor is on it or the one before, and none
+ * after the live 3D has taken over. It appears once its first frame is ready (the poster
+ * underneath is the same picture), and is skipped for reduced motion, data saver and browsers
+ * that cannot play WebM VP9 (they keep the poster).
+ */
+function StoryVideo({
+  step,
+  frame,
+  enabled,
+  near,
+  playing,
+}: {
+  step: StoryStepId;
+  frame: HeroFrame;
+  enabled: boolean;
+  /** The visitor is on this chapter or the one before it. */
+  near: boolean;
+  playing: boolean;
+}) {
+  const { resolvedTheme } = useTheme();
+  const [allowed, setAllowed] = useState(false);
+  const [playingSrc, setPlayingSrc] = useState<string | null>(null);
+  // Once wanted, kept: scrolling back up should not fetch the video again.
+  const [wanted, setWanted] = useState(near);
+  if (near && !wanted) setWanted(true);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // Decode only while this chapter is on screen: a phone keeps paying for a looping video under a
+  // hidden poster for the whole tour otherwise.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (playing) void v.play().catch(() => {});
+    else v.pause();
+  }, [playing, allowed, enabled, wanted]);
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    const canPlay = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+    // Deferred a frame so the poster and headline paint first.
+    const raf = window.requestAnimationFrame(() => setAllowed(!reduce && !saveData && canPlay));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+  if (!allowed || !enabled || !wanted || !resolvedTheme) return null;
+  const theme = resolvedTheme === 'light' ? 'light' : 'dark';
+  const suffix = frame === 'portrait' ? '-portrait' : frame === 'narrow' ? '-narrow' : '';
+  const src = `/hero/plant-${step}-${theme}${suffix}.webm`;
+  return (
+    <video
+      ref={videoRef}
+      key={src}
+      src={src}
+      muted
+      loop
+      playsInline
+      autoPlay={playing}
+      preload="auto"
+      aria-hidden="true"
+      onPlaying={() => setPlayingSrc(src)}
+      className={`px-poster-video absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+        playingSrc === src ? 'opacity-100' : 'opacity-0'
+      }`}
     />
   );
 }
@@ -200,6 +285,13 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
   // ?hud=0 (poster capture) always mounts the live stage, whatever the screen size.
   const mountStage = persistentReady || (!isMobile && desktopIdleReady) || userRequested3d || hideHud;
   const showLive = mountStage && stageReady;
+  // The opening video stops once the live stage has fully faded in over it.
+  const [liveSettled, setLiveSettled] = useState(false);
+  useEffect(() => {
+    if (!showLive) return;
+    const t = window.setTimeout(() => setLiveSettled(true), 600);
+    return () => window.clearTimeout(t);
+  }, [showLive]);
 
   // Desktop: the three.js bundles start downloading as soon as the page has hydrated
   // (in parallel, not one after another), but the live stage only starts once the
@@ -222,9 +314,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     // Fetch every chunk the stage needs at once. Left to itself the browser
     // would discover them one by one (HeroStage, then ModelStage, then pbr).
     const chunks = Promise.all([import('./HeroStage'), import('@/components/three/ModelStage'), import('@/lib/three/pbr')]);
+    // Draw the procedural textures (in small steps) while waiting for a calm moment, not after it.
+    const textures = chunks.then(([, , pbr]) => pbr.prewarmIndustrialTextures(dark));
     const calm = waitForCalm();
-    void Promise.all([chunks, calm.promise])
-      .then(([[, , pbr]]) => pbr.prewarmIndustrialTextures(dark))
+    void Promise.all([textures, calm.promise])
       .catch(() => undefined)
       .finally(() => {
         if (!cancelled) startTransition(() => setDesktopIdleReady(true));
@@ -380,15 +473,6 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <Link href="/plant" className="px-nav-link focus-ring hidden sm:inline-flex">
               Plant
             </Link>
-            <button
-              type="button"
-              onClick={() => setFeedbackOpen(true)}
-              className="px-icon-btn focus-ring"
-              aria-label="Send feedback"
-              title="Send feedback"
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            </button>
             <InstallAppButton />
             <ThemeToggle />
             <AccountButton />
@@ -404,9 +488,22 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
         <section ref={storyRef} id="journey" aria-label="A tour of the connected plant" className="relative">
           <div className="sticky top-0 h-[100svh] w-full overflow-hidden" aria-hidden="true">
             <div className="absolute inset-0 bg-[#B7C4D4] dark:bg-[#0E131B]" />
-            <div className={`absolute inset-0 transition-opacity duration-700 ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
+            {/* The pictures and videos are shot from the live cameras, so a short cross-fade is enough. */}
+            <div className={`absolute inset-0 transition-opacity duration-[400ms] ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
               {STORY_STEPS.map((id) => (
-                <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed} />
+                <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed}>
+                  <StoryVideo
+                    step={id}
+                    frame={frame}
+                    enabled={!liveSettled && !hideHud}
+                    near={
+                      // The chapter on screen, and once the visitor has started scrolling the next
+                      // one too, so it is ready when they get there. Sitting still loads nothing more.
+                      id === step || (scrolled && STORY_STEPS.indexOf(id) === STORY_STEPS.indexOf(step) + 1)
+                    }
+                    playing={step === id && storyInView && tabVisible}
+                  />
+                </Poster>
               ))}
             </div>
             <div className="absolute inset-0">

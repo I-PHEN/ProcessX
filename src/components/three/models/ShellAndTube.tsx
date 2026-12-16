@@ -1074,7 +1074,9 @@ export function ShellAndTubeModel({
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     frameCountRef.current += 1;
-    const isWarmup = frameCountRef.current === 1;
+    // Frame 1 draws one of each overlay so its shader is ready before a student turns it on. A
+    // preview (the home page hero) never turns them on, so it skips the extra draw calls.
+    const isWarmup = frameCountRef.current === 1 && !preview;
 
     smoothExplodeRef.current = THREE.MathUtils.damp(
       smoothExplodeRef.current,

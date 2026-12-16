@@ -1,18 +1,22 @@
 /**
  * Where the tank farm sits in the plant (metres, plant coordinates) and the lines that serve it.
  *
- * T-100 stands where the P-100 skid's suction stub points, so its outlet nozzle bolts straight to
- * the pump header. It is filled from the battery limit (a line rising from a floor sleeve)
- * through the LV-100 station, into a nozzle high on the shell with a dip pipe inside.
+ * The plant is laid out in two rows: the process units (R-100, E-100, V-102, T-101) stand in the
+ * front row, and the storage stands apart at either end, a little back, each in its own bund.
  *
- * T-102 stands past T-101. S-5 leaves the bottoms rotameter FI-102 hot, crosses to product cooler
- * E-104 in front of the column (with TV-104 on a bypass round it), then rises beside the tank and
- * enters high on the shell; the outlet runs straight into P-104, whose discharge goes through
- * the LV-102 station and down into a floor sleeve to storage.
+ * T-100 stands back and to the left of R-100, where the P-100 skid's suction stub points, so its
+ * outlet nozzle bolts straight to the pump header. It is filled from the battery limit (a line
+ * rising from a floor sleeve in front of the bund) through the LV-100 station, into a nozzle high
+ * on the far side of the shell with a dip pipe inside.
+ *
+ * T-102 stands past T-101 on the right. S-5 leaves the bottoms rotameter FI-102 hot and runs back
+ * to product cooler E-104 behind the tank (with TV-104 on a bypass round it), then comes forward
+ * at grade, rises beside the tank and enters high on the shell; the outlet runs straight into
+ * P-104, whose discharge goes through the LV-102 station and down into a floor sleeve to storage.
  */
 
 import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
-import { P100_ORIGIN } from './piping';
+import { P100_DISCHARGE_FLANGE, p100ToPlant } from './piping';
 import { SUCTION_Y, TANK_R as P100_LAB_TANK_R, TANK_X as P100_LAB_TANK_X, TANK_Z as P100_LAB_TANK_Z } from '@/lib/pump/layout';
 import { TANK_SPECS, type TankId } from './tanks';
 
@@ -30,12 +34,14 @@ export const TANK_RADIUS: Record<TankId, number> = {
   t102: TANK_SPECS.t102.diameterM / 2,
 };
 
-/** P-100's suction stub flange face, in plant coordinates (the skid is turned half round). */
-export const P100_SUCTION_STUB: V3 = [
-  P100_ORIGIN[0] - (P100_LAB_TANK_X + P100_LAB_TANK_R - 0.03),
-  SUCTION_Y,
-  P100_ORIGIN[2] - P100_LAB_TANK_Z,
-];
+/** P-100's suction stub flange face, in plant coordinates. */
+export const P100_SUCTION_STUB: V3 = p100ToPlant([P100_LAB_TANK_X + P100_LAB_TANK_R - 0.03, SUCTION_Y, P100_LAB_TANK_Z]);
+/** The way the suction stub faces, out of the skid towards T-100 (unit XZ, plant frame). */
+const P100_STUB_DIR: [number, number] = (() => {
+  const a = p100ToPlant([0, 0, 0]);
+  const b = p100ToPlant([-1, 0, 0]);
+  return [b[0] - a[0], b[2] - a[2]];
+})();
 
 export interface TankPlacement {
   id: TankId;
@@ -57,23 +63,26 @@ export interface TankPlacement {
   radarYaw: number;
 }
 
-const T100_X = P100_SUCTION_STUB[0] + NOZZLE_PROJECTION + TANK_RADIUS.t100;
+const T100_OFFSET = NOZZLE_PROJECTION + TANK_RADIUS.t100;
+
+/** T-102's centre: right of T-101, with room on its west side for E-104's outlet riser. */
+export const T102_CENTER: [number, number] = [11.35, -0.2];
 
 export const TANK_PLACEMENTS: Record<TankId, TankPlacement> = {
   t100: {
     id: 't100',
-    center: [T100_X, P100_SUCTION_STUB[2]],
-    outletDir: [-1, 0],
-    inletDir: [1, 0],
+    center: [P100_SUCTION_STUB[0] + P100_STUB_DIR[0] * T100_OFFSET, P100_SUCTION_STUB[2] + P100_STUB_DIR[1] * T100_OFFSET],
+    outletDir: [-P100_STUB_DIR[0], -P100_STUB_DIR[1]],
+    inletDir: [P100_STUB_DIR[0], P100_STUB_DIR[1]],
     inletY: 2.8,
     ladderYaw: Math.PI,
-    gaugeYaw: -0.96,
-    manwayYaw: 1.05,
-    radarYaw: 2.4,
+    gaugeYaw: 0.96,
+    manwayYaw: -1.05,
+    radarYaw: -2.4,
   },
   t102: {
     id: 't102',
-    center: [9.3, 0.52],
+    center: T102_CENTER,
     outletDir: [0, 1],
     inletDir: [-1, 0],
     inletY: 2.75,
@@ -97,12 +106,14 @@ export function nozzleFace(id: TankId, dir: [number, number], y: number): V3 {
 
 export const FILL_R = 0.0445; // 3"
 const T100_INLET = nozzleFace('t100', TANK_PLACEMENTS.t100.inletDir, TANK_PLACEMENTS.t100.inletY);
-const FILL_RISER_X = T100_INLET[0] + 0.36;
+/** The riser stands just off the inlet nozzle; the line comes back to it along grade from the front. */
+const FILL_RISER_X = T100_INLET[0] + TANK_PLACEMENTS.t100.inletDir[0] * 0.36;
 const FILL_Z = T100_INLET[2];
+const FILL_SLEEVE_Z = FILL_Z + 2.15;
 
 export const T100_FILL_POINTS: ReadonlyArray<V3> = [
-  [-0.82, 0.0, FILL_Z],
-  [-0.82, 0.45, FILL_Z],
+  [FILL_RISER_X, 0.0, FILL_SLEEVE_Z],
+  [FILL_RISER_X, 0.45, FILL_SLEEVE_Z],
   [FILL_RISER_X, 0.45, FILL_Z],
   [FILL_RISER_X, T100_INLET[1], FILL_Z],
   T100_INLET,
@@ -114,12 +125,12 @@ export const T100_FILL_SPEC: PipeLineSpec = {
   service: 'flammable',
   label: 'FEED  3"-P-1000',
   flangeStart: false,
-  labelSide: [0, 0, 1],
+  labelSide: [1, 0, 0],
 };
 
-export const LV100_BLOCK_A = lineDistanceAt(T100_FILL_POINTS, FILL_R, [-1.12, 0.45, FILL_Z]);
-export const LV100_AT = lineDistanceAt(T100_FILL_POINTS, FILL_R, [-1.47, 0.45, FILL_Z]);
-export const LV100_BLOCK_B = lineDistanceAt(T100_FILL_POINTS, FILL_R, [-1.82, 0.45, FILL_Z]);
+export const LV100_BLOCK_A = lineDistanceAt(T100_FILL_POINTS, FILL_R, [FILL_RISER_X, 0.45, FILL_SLEEVE_Z - 0.32]);
+export const LV100_AT = lineDistanceAt(T100_FILL_POINTS, FILL_R, [FILL_RISER_X, 0.45, FILL_SLEEVE_Z - 0.67]);
+export const LV100_BLOCK_B = lineDistanceAt(T100_FILL_POINTS, FILL_R, [FILL_RISER_X, 0.45, FILL_SLEEVE_Z - 1.02]);
 
 // ---------------------------------------------------------------------------------------------
 // T-102: S-5 in from FI-102, P-104 out through LV-102
@@ -130,29 +141,34 @@ export const S5_R = 0.0302; // 2"
 export const FI102_TOP: V3 = [4.8 + 2.56, 0.62, 0.52];
 const T102_INLET = nozzleFace('t102', TANK_PLACEMENTS.t102.inletDir, TANK_PLACEMENTS.t102.inletY);
 
-// E-104: horizontal shell-and-tube on two saddles, axis along X in front of T-101.
-export const E104_Z = 2.2;
+// E-104: horizontal shell-and-tube on two saddles, axis along X, right of T-101 and back from
+// T-102 so it stands in the second row, out of the way of every view of the column.
+export const E104_Z = -1.55;
 export const E104_AXIS_Y = 0.75;
 export const E104_SHELL_R = 0.27;
-export const E104_SHELL_X: [number, number] = [6.1, 8.1];
-export const E104_CHANNEL_X: [number, number] = [8.1, 8.45];
-export const E104_SADDLE_X = [6.55, 7.7] as const;
+/** West end of E-104's shell; the rest of the exchanger is placed from it. */
+const E104_X0 = 8.15;
+export const E104_SHELL_X: [number, number] = [E104_X0, E104_X0 + 2.0];
+export const E104_CHANNEL_X: [number, number] = [E104_X0 + 2.0, E104_X0 + 2.35];
+export const E104_SADDLE_X = [E104_X0 + 0.45, E104_X0 + 1.6] as const;
 /** Nozzle flange faces: product in on top at the rear, out underneath at the channel end; CW on the channel. */
-export const E104_HOT_IN: V3 = [6.5, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
-export const E104_HOT_OUT: V3 = [7.95, E104_AXIS_Y - E104_SHELL_R - 0.12, E104_Z];
-export const E104_CW_IN: V3 = [8.3, E104_AXIS_Y - E104_SHELL_R - 0.14, E104_Z];
-export const E104_CW_OUT: V3 = [8.3, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
+export const E104_HOT_IN: V3 = [E104_X0 + 0.4, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
+export const E104_HOT_OUT: V3 = [E104_X0 + 1.85, E104_AXIS_Y - E104_SHELL_R - 0.12, E104_Z];
+export const E104_CW_IN: V3 = [E104_X0 + 2.2, E104_AXIS_Y - E104_SHELL_R - 0.14, E104_Z];
+export const E104_CW_OUT: V3 = [E104_X0 + 2.2, E104_AXIS_Y + E104_SHELL_R + 0.14, E104_Z];
 
 const S5_HOT_Y = 1.45;
 const S5_COOL_Y = 0.2;
 const S5_RISER_X = E104_HOT_OUT[0];
-const BYPASS_Z = 1.55;
+const T102_Z = TANK_PLACEMENTS.t102.center[1];
+/** The TV-104 bypass crosses between the hot and cooled lines here, partway along their runs. */
+const BYPASS_Z = E104_Z + 0.7;
 
-/** S-5 hot, from FI-102 over to E-104's product inlet. */
+/** S-5 hot, from FI-102 over to the right and back to E-104's product inlet. */
 export const S5_POINTS: ReadonlyArray<V3> = [
   FI102_TOP,
   [FI102_TOP[0], S5_HOT_Y, FI102_TOP[2]],
-  [FI102_TOP[0], S5_HOT_Y, E104_Z],
+  [E104_HOT_IN[0], S5_HOT_Y, FI102_TOP[2]],
   [E104_HOT_IN[0], S5_HOT_Y, E104_Z],
   E104_HOT_IN,
 ];
@@ -168,12 +184,12 @@ export const S5_SPEC: PipeLineSpec = {
   labelSide: [0, 0, 1],
 };
 
-/** S-5 cooled, from E-104's outlet along grade and up into T-102. */
+/** S-5 cooled, from E-104's outlet forward along grade and up into T-102. */
 export const S5_COOL_POINTS: ReadonlyArray<V3> = [
   E104_HOT_OUT,
   [S5_RISER_X, S5_COOL_Y, E104_Z],
-  [S5_RISER_X, S5_COOL_Y, FI102_TOP[2]],
-  [S5_RISER_X, T102_INLET[1], FI102_TOP[2]],
+  [S5_RISER_X, S5_COOL_Y, T102_Z],
+  [S5_RISER_X, T102_INLET[1], T102_Z],
   T102_INLET,
 ];
 
@@ -183,12 +199,12 @@ export const S5_COOL_SPEC: PipeLineSpec = {
   service: 'flammable',
   label: 'S-5  2"-P-1008',
   labelSide: [1, 0, 0],
-  supports: [{ at: [S5_RISER_X, S5_COOL_Y, 1.0], baseY: 0.15, kind: 'sleeper' }],
+  supports: [{ at: [S5_RISER_X, S5_COOL_Y, E104_Z + 0.35], baseY: 0.15, kind: 'sleeper' }],
 };
 
 /** TV-104 bypass: tees off the hot line and drops into the cooled line. */
 export const S5_BYPASS_POINTS: ReadonlyArray<V3> = [
-  [FI102_TOP[0], S5_HOT_Y, BYPASS_Z],
+  [E104_HOT_IN[0], S5_HOT_Y, BYPASS_Z],
   [S5_RISER_X, S5_HOT_Y, BYPASS_Z],
   [S5_RISER_X, S5_COOL_Y, BYPASS_Z],
 ];
@@ -203,13 +219,14 @@ export const S5_BYPASS_SPEC: PipeLineSpec = {
   markers: [],
 };
 
-export const TV104_AT = lineDistanceAt(S5_BYPASS_POINTS, S5_R, [(FI102_TOP[0] + S5_RISER_X) / 2, S5_HOT_Y, BYPASS_Z]);
+export const TV104_AT = lineDistanceAt(S5_BYPASS_POINTS, S5_R, [(E104_HOT_IN[0] + S5_RISER_X) / 2, S5_HOT_Y, BYPASS_Z]);
 /** TI-104 on the cooled line, downstream of where the bypass rejoins. */
-export const TI104_POS: V3 = [S5_RISER_X, S5_COOL_Y + S5_R + 0.13, 1.0 - 0.0];
+export const TI104_POS: V3 = [S5_RISER_X, S5_COOL_Y + S5_R + 0.13, (BYPASS_Z + T102_Z) / 2];
 
 export const E104_CW_R = 0.0445; // 3"
 const CWR_Y = 1.55;
-const CWR_DROP_Z = 3.3;
+/** The water return runs back, away from the plant, before it drops below grade. */
+const CWR_DROP_Z = E104_Z - 1.1;
 
 export const E104_CWS_SPEC: PipeLineSpec = {
   points: [[E104_CW_IN[0], 0, E104_Z], E104_CW_IN],
@@ -304,3 +321,17 @@ export const TANK_LINES: ReadonlyArray<[string, PipeLineSpec]> = [
   ['T-102 suction', T102_SUCTION_SPEC],
   ['P-104 send-out', SENDOUT_SPEC],
 ];
+
+/**
+ * The tank farm's bund: a low concrete wall round T-100 and the P-100 skid that holds a spill of
+ * the whole tank with margin (0.3 m over ~22 m² is 6.6 m³ against T-100's 5.2 m³). Wall
+ * centrelines in plant metres; the fill line and S-1 cross over it.
+ */
+export const BUND_WALL_H = 0.3;
+export const BUND_WALL_T = 0.2;
+export const TANK_FARM_BUND = {
+  x0: T100_FILL_POINTS[0][0] - 0.5,
+  x1: P100_DISCHARGE_FLANGE[0] + 0.44,
+  z0: TANK_PLACEMENTS.t100.center[1] - TANK_RADIUS.t100 - 0.75,
+  z1: T100_FILL_POINTS[0][2] + 0.32,
+} as const;
