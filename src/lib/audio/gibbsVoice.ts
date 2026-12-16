@@ -38,6 +38,7 @@ type QueueItem =
       kind: 'static';
       url: string;
       segmentId: string;
+      startAtSec: number;
       cb?: SpeakCallbacks;
     }
   | {
@@ -203,8 +204,8 @@ class GibbsVoiceController {
     this.cleanupAudio();
   }
 
-  /** Play a prerecorded static WAV URL directly (0 API calls, 0 quota). */
-  playStaticUrl(url: string, cb?: SpeakCallbacks): void {
+  /** Play a prerecorded static WAV URL directly (0 API calls, 0 quota), optionally part-way in. */
+  playStaticUrl(url: string, cb?: SpeakCallbacks, startAtSec = 0): void {
     if (this.muted || !url.trim()) {
       cb?.onAudioUnavailable?.(this.muted ? 'muted' : 'empty_url');
       return;
@@ -214,6 +215,7 @@ class GibbsVoiceController {
       kind: 'static',
       url,
       segmentId: cb?.segmentId ?? url,
+      startAtSec: Math.max(0, startAtSec),
       cb,
     });
     void this.pumpQueue();
@@ -355,6 +357,9 @@ class GibbsVoiceController {
 
     const audio = new Audio(audioUrl);
     audio.preload = 'auto';
+    // Resuming after Ask Gibbs: start where the student stopped. Setting this before load sets the
+    // default start position, which every current browser honours.
+    if (next.kind === 'static' && next.startAtSec > 0) audio.currentTime = next.startAtSec;
     this.activeAudio = audio;
 
     audio.onloadedmetadata = () => {
