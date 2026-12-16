@@ -142,6 +142,8 @@ export function PlantArena() {
 
   const [mode, setMode] = useState<ArenaMode>('lab');
   const [tourOpen, setTourOpen] = useState(false);
+  // Opened from the tour button: show it at once, even over the away report or a shift.
+  const [tourAsked, setTourAsked] = useState(false);
 
   // First visit: a short tour of the flow strip, the views, the Workbench and Gibbs.
   useEffect(() => {
@@ -645,7 +647,10 @@ export function PlantArena() {
           drawerBadgeText={result.warnings.length > 0 ? String(result.warnings.length) : null}
           drawerBadgeTone={result.warnings.length > 0 ? 'warning' : 'chip'}
           onOpenFeedback={() => setFeedbackOpen(true)}
-          onOpenTour={() => setTourOpen(true)}
+          onOpenTour={() => {
+            setTourAsked(true);
+            setTourOpen(true);
+          }}
         />
 
         <PlantPfdBar
@@ -848,10 +853,12 @@ export function PlantArena() {
           }
         />
         <GuidedTour
-          open={tourOpen}
+          // The first-visit tour waits while the away report or a shift card holds the same corner.
+          open={tourOpen && (tourAsked || (!awayReport && !shiftRunner))}
           steps={PLANT_TOUR_STEPS}
           onClose={() => {
             setTourOpen(false);
+            setTourAsked(false);
             markTourSeen(PLANT_TOUR_ID);
           }}
         />
