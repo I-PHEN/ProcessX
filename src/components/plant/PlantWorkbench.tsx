@@ -130,6 +130,8 @@ export interface PlantWorkbenchProps {
   onAskGibbs: (prompt: string) => void;
   /** Running tank farm behind the Tanks tab. */
   tankRunner?: TankSimRunner;
+  /** Shown above the tank farm controls (the shift of the day). */
+  tanksTopSlot?: React.ReactNode;
   onViewTank?: (id: TankId) => void;
   /** Fly the camera to V-102. */
   onViewV102?: () => void;
@@ -338,6 +340,7 @@ export function PlantWorkbench({
   onMarkAutopsySolved,
   onAskGibbs,
   tankRunner,
+  tanksTopSlot,
   onViewTank,
   onViewV102,
 }: PlantWorkbenchProps) {
@@ -1050,7 +1053,7 @@ export function PlantWorkbench({
         )}
 
         {tab === 'tanks' && tankRunner && (
-          <PlantTanksPanel runner={tankRunner} onViewTank={(id) => onViewTank?.(id)} />
+          <PlantTanksPanel runner={tankRunner} onViewTank={(id) => onViewTank?.(id)} topSlot={tanksTopSlot} />
         )}
 
         {tab === 'streams' && (

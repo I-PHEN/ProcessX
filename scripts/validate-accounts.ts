@@ -179,6 +179,8 @@ const progressRoute = await import('../src/app/api/account/progress/route');
 const plantsRoute = await import('../src/app/api/account/plants/route');
 const plantRoute = await import('../src/app/api/account/plants/[id]/route');
 const exportRoute = await import('../src/app/api/account/export/route');
+const livingRoute = await import('../src/app/api/account/living/route');
+const shiftRoute = await import('../src/app/api/account/shift/route');
 const tutorRoute = await import('../src/app/api/tutor/route');
 const { FREE_GIBBS_QUESTIONS } = await import('../src/lib/server/gibbsGate');
 const { resetRateLimits } = await import('../src/lib/server/rateLimit');
@@ -622,13 +624,119 @@ await check('delete a plant', async () => {
   assert.equal((await plantRoute.GET(ama.request(`/api/account/plants/${plantId}`), params(plantId))).status, 404);
 });
 
+console.log('\nLiving plant and shift of the day');
+const { buildLivingSave } = await import('../src/lib/plant/living');
+const { createTankSim } = await import('../src/lib/plant/tanks');
+const { replayShift, shiftForDay, utcDayKey } = await import('../src/lib/plant/shift');
+const livingAt = (savedAtMs: number, setPointC: number) => ({
+  ...buildLivingSave({
+    nowMs: savedAtMs,
+    clock: { clockEpochMs: savedAtMs, tzOffsetMin: 0, held: {} },
+    input: BASELINE_PLANT_INPUT,
+    cooler: { setPointC, cwAvailable: true },
+    sim: createTankSim(),
+  }),
+});
+await check('the living plant: the copy written last wins, from either device', async () => {
+  const now = Date.now();
+  const phone = await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: livingAt(now - 60_000, 41) } }));
+  assert.equal(phone.status, 200);
+  const laptop = await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: livingAt(now - 30_000, 42) } }));
+  assert.equal(((await laptop.json()) as { plant: { cooler: { setPointC: number } } }).plant.cooler.setPointC, 42);
+  // An old tab closing late does not wind the plant back.
+  const stale = await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: livingAt(now - 120_000, 43) } }));
+  assert.equal(((await stale.json()) as { plant: { cooler: { setPointC: number } } }).plant.cooler.setPointC, 42);
+  const got = (await (await livingRoute.GET(ama.request('/api/account/living'))).json()) as { plant: { cooler: { setPointC: number } } };
+  assert.equal(got.plant.cooler.setPointC, 42);
+});
+await check('a device clock running fast cannot lock its copy in', async () => {
+  const future = Date.now() + 365 * 86_400_000;
+  const res = await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: livingAt(future, 44) } }));
+  const kept = ((await res.json()) as { plant: { savedAtMs: number } }).plant;
+  assert.ok(kept.savedAtMs <= Date.now(), 'saved time clamped to now');
+  const later = await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: livingAt(Date.now() + 5, 45) } }));
+  assert.equal(((await later.json()) as { plant: { cooler: { setPointC: number } } }).plant.cooler.setPointC, 45);
+});
+await check('a broken living plant is refused, and nobody else sees it', async () => {
+  const bad = livingAt(Date.now(), 40) as unknown as { sim: { tanks: { t100: { levelPct: number } } } };
+  bad.sim.tanks.t100.levelPct = 400;
+  assert.equal((await livingRoute.PUT(ama.request('/api/account/living', { method: 'PUT', body: { plant: bad } }))).status, 400);
+  const esi = new Browser();
+  await esi.signUp('Esi');
+  const theirs = (await (await livingRoute.GET(esi.request('/api/account/living'))).json()) as { plant: unknown };
+  assert.equal(theirs.plant, null);
+  assert.equal((await livingRoute.GET(new Browser().request('/api/account/living'))).status, 401);
+});
+await check('a shift is scored by the server from its actions, and the best one is kept', async () => {
+  const day = utcDayKey(Date.now());
+  const scenario = shiftForDay(day);
+  const actions = [{ tick: 40, kind: 'ack' as const }];
+  const expected = replayShift(scenario, actions)!.score;
+  const res = await shiftRoute.PUT(
+    ama.request('/api/account/shift', { method: 'PUT', body: { day, shiftId: scenario.id, actions, score: 100 } }),
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { score: number; best: number; operators: number };
+  assert.equal(body.score, expected, 'the score sent by the browser is ignored');
+  assert.equal(body.best, expected);
+  assert.equal(body.operators, 1);
+  const worse = await shiftRoute.PUT(
+    ama.request('/api/account/shift', { method: 'PUT', body: { day, shiftId: scenario.id, actions: [] } }),
+  );
+  const w = (await worse.json()) as { score: number; best: number };
+  assert.ok(w.score <= expected);
+  assert.equal(w.best, expected, 'a worse run does not replace the best');
+});
+await check('ranking counts everyone on the same shift', async () => {
+  const day = utcDayKey(Date.now());
+  const scenario = shiftForDay(day);
+  const yaw = new Browser();
+  await yaw.signUp('Yaw');
+  const res = await shiftRoute.PUT(yaw.request('/api/account/shift', { method: 'PUT', body: { day, shiftId: scenario.id, actions: [] } }));
+  const r = (await res.json()) as { operators: number; beatPct: number | null };
+  assert.equal(r.operators, 2);
+  assert.equal(typeof r.beatPct, 'number');
+  const mine = (await (await shiftRoute.GET(ama.request(`/api/account/shift?day=${day}`))).json()) as { beatPct: number };
+  assert.ok(mine.beatPct >= 0 && mine.beatPct <= 100);
+});
+await check('closed days, wrong shifts and shuffled actions are refused', async () => {
+  const day = utcDayKey(Date.now());
+  const scenario = shiftForDay(day);
+  const old = '2020-01-01';
+  assert.equal(
+    (await shiftRoute.PUT(ama.request('/api/account/shift', { method: 'PUT', body: { day: old, shiftId: shiftForDay(old).id, actions: [] } }))).status,
+    409,
+  );
+  const other = ['lic100_manual', 'storage_switch'].find((id) => id !== scenario.id)!;
+  assert.equal(
+    (await shiftRoute.PUT(ama.request('/api/account/shift', { method: 'PUT', body: { day, shiftId: other, actions: [] } }))).status,
+    409,
+  );
+  const shuffled = [
+    { tick: 50, kind: 'ack' },
+    { tick: 10, kind: 'ack' },
+  ];
+  assert.equal(
+    (await shiftRoute.PUT(ama.request('/api/account/shift', { method: 'PUT', body: { day, shiftId: scenario.id, actions: shuffled } }))).status,
+    400,
+  );
+});
+
 console.log('\nExport and delete');
 await check('export holds the person\'s data and none of the sign-in secrets', async () => {
   const res = await exportRoute.GET(ama.request('/api/account/export'));
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-disposition') ?? '', /attachment; filename="processx-my-data-/);
   const text = await res.text();
-  const data = JSON.parse(text) as { user: { email: unknown }; savedPlants: unknown[]; activeDays: string[] };
+  const data = JSON.parse(text) as {
+    user: { email: unknown };
+    savedPlants: unknown[];
+    activeDays: string[];
+    livingPlant: unknown;
+    shiftScores: unknown[];
+  };
+  assert.ok(data.livingPlant, 'the living plant is in the export');
+  assert.equal(data.shiftScores.length, 1);
   assert.equal(data.user.email, null);
   assert.equal(data.savedPlants.length, MAX_SAVED_PLANTS - 1);
   assert.equal(data.activeDays.length, 1);
@@ -658,12 +766,14 @@ await check('deleting the account removes every row and signs the browser out', 
     ['px_progress', 'user_id'],
     ['px_saved_plant', 'user_id'],
     ['px_active_day', 'user_id'],
+    ['px_living_plant', 'user_id'],
+    ['px_shift_score', 'user_id'],
   ]) {
     const r = await admin.query(`select count(*)::int as n from ${table} where ${col} = $1`, [amaId]);
     assert.equal(r.rows[0].n, 0, `${table} still has rows`);
   }
-  // Kofi's account is untouched.
-  assert.equal((await admin.query('select count(*)::int as n from "user"')).rows[0].n, 1);
+  // Everyone else's account is untouched.
+  assert.equal((await admin.query('select count(*)::int as n from "user"')).rows[0].n, 3);
 });
 await check('the deleted passkey can no longer sign in', async () => {
   const res = await new Browser().signIn(amaKey);

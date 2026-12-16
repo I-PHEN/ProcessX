@@ -5,7 +5,8 @@
  */
 
 import type { PlantResult } from './schema';
-import { liquidCpKJkgK, solveProductCooler, type CoolerInputs, type CoolerResult } from './productCooler';
+import { advanceLiving, catchUp, type AwayReport, type LivingClock, type LivingPlantSave } from './living';
+import { DEFAULT_COOLER_INPUTS, liquidCpKJkgK, solveProductCooler, type CoolerInputs, type CoolerResult } from './productCooler';
 import {
   ackAlarms,
   createTankSim,
@@ -40,18 +41,17 @@ export class TankSimRunner {
   speed: TankSpeed = 10;
   paused = false;
   readonly trend: TankTrend = { endS: 0, t100: [], t102: [] };
+  /** Set once the plant is living: its clock and the daily upsets run it (see living.ts). */
+  living: LivingClock | null = null;
+  /** The Workbench may stage upsets (lose fill pressure, shut the send-out) on this plant. */
+  readonly allowUpsets: boolean = true;
+  /** The speed is set by the run itself (a shift) and cannot be changed. */
+  readonly fixedSpeed: boolean = false;
   private version = 0;
   private listeners = new Set<() => void>();
 
   /** E-104 product cooler between T-101 and T-102 (steady: it settles in seconds). */
-  coolerInputs: CoolerInputs = {
-    hotKgH: 9233,
-    hotInC: 99,
-    cpHotKJkgK: 3.64,
-    cwInC: 18,
-    setPointC: 40,
-    cwAvailable: true,
-  };
+  coolerInputs: CoolerInputs = { ...DEFAULT_COOLER_INPUTS };
   cooler: CoolerResult = solveProductCooler(this.coolerInputs);
 
   constructor(drivers?: TankDrivers, plant?: PlantResult) {
@@ -85,14 +85,15 @@ export class TankSimRunner {
     while (remaining > 1e-9) {
       const toSample = this.trend.endS + TREND_DT_S - this.state.timeS;
       const h = Math.min(remaining, Math.max(1e-6, toSample));
-      stepTankSim(this.state, h);
+      if (this.living) advanceLiving(this.state, this.living, h);
+      else stepTankSim(this.state, h);
       remaining -= h;
       if (this.state.timeS >= this.trend.endS + TREND_DT_S - 1e-6) this.sample();
     }
     this.bump();
   }
 
-  private sample(): void {
+  protected sample(): void {
     this.trend.endS = this.state.timeS;
     this.trend.t100.push(this.state.tanks.t100.levelPct);
     this.trend.t102.push(this.state.tanks.t102.levelPct);
@@ -118,8 +119,65 @@ export class TankSimRunner {
   }
 
   setDrivers(patch: Partial<TankDrivers>): void {
-    setDrivers(this.state, patch);
+    const next = { ...patch };
+    // A driver an upset is overriding takes the operator's change once the upset ends.
+    if (this.living) {
+      for (const key of Object.keys(next) as Array<keyof TankDrivers>) {
+        if (key in this.living.held) {
+          (this.living.held as Record<string, unknown>)[key] = next[key];
+          delete next[key];
+        }
+      }
+    }
+    setDrivers(this.state, next);
     this.bump();
+  }
+
+  /** Makes this plant a living one, on a clock that starts at plant time 0 = clockEpochMs. */
+  startLiving(clock: LivingClock): void {
+    this.living = { ...clock, held: { ...clock.held } };
+    this.bump();
+  }
+
+  /** Puts a saved plant back exactly as it was (the 3D keeps its reference to `state`). */
+  restore(save: LivingPlantSave): void {
+    const sim = structuredClone(save.sim);
+    this.state.timeS = sim.timeS;
+    this.state.tanks = sim.tanks;
+    this.state.loops = sim.loops;
+    this.state.drivers = sim.drivers;
+    this.state.events = sim.events;
+    this.coolerInputs = { ...this.coolerInputs, setPointC: save.cooler.setPointC, cwAvailable: save.cooler.cwAvailable };
+    this.cooler = solveProductCooler(this.coolerInputs);
+    this.living = { clockEpochMs: save.clockEpochMs, tzOffsetMin: save.tzOffsetMin, held: { ...save.held } };
+    this.resetTrend();
+    this.bump();
+  }
+
+  /**
+   * Run at 10× or 60× on the page, the plant clock gets ahead of the wall. Before it is saved the
+   * clock is set back to the wall, so the time away is measured from when the page was left and
+   * the night's upsets come at their real hour.
+   */
+  rebaseToWall(nowMs: number): void {
+    if (!this.living) return;
+    const ahead = this.living.clockEpochMs + this.state.timeS * 1000 - nowMs;
+    if (ahead > 0) this.living.clockEpochMs -= ahead;
+  }
+
+  /** Runs the plant through the time it was left alone, up to the wall clock now. */
+  catchUp(nowMs: number): AwayReport | null {
+    if (!this.living) return null;
+    const report = catchUp(this.state, this.living, nowMs);
+    this.resetTrend();
+    this.bump();
+    return report;
+  }
+
+  private resetTrend(): void {
+    this.trend.t100.length = 0;
+    this.trend.t102.length = 0;
+    this.sample();
   }
 
   ack(id?: TankId): void {
@@ -134,7 +192,7 @@ export class TankSimRunner {
 
   getVersion = (): number => this.version;
 
-  private bump(): void {
+  protected bump(): void {
     this.version += 1;
     for (const fn of this.listeners) fn();
   }

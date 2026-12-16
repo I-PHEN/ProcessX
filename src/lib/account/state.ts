@@ -15,7 +15,7 @@ export const AUTH_RETURN_PARAM = 'px_auth';
 /** Query flag an emailed link comes back with when it has expired or was already used. */
 export const AUTH_ERROR_PARAM = 'px_auth_error';
 
-export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab';
+export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab' | 'shift' | 'living';
 
 /** Set at build time from the deployment's settings (next.config.ts). */
 export const ACCOUNTS_ENABLED = process.env.NEXT_PUBLIC_ACCOUNTS === '1';

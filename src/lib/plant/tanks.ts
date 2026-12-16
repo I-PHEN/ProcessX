@@ -146,6 +146,11 @@ export interface TankState {
   starved: boolean;
   overflowing: boolean;
   spilledM3: number;
+  /** Running totals of what has gone in and out (m³), for the mass balance over long runs. */
+  inTotalM3: number;
+  outTotalM3: number;
+  /** Running total of seconds the outlet pump has run dry. */
+  starvedTotalS: number;
   alarms: Record<AlarmKind, AlarmState>;
 }
 
@@ -267,6 +272,9 @@ export function createTankSim(drivers: TankDrivers = DEFAULT_DRIVERS): TankSimSt
       starved: false,
       overflowing: false,
       spilledM3: 0,
+      inTotalM3: 0,
+      outTotalM3: 0,
+      starvedTotalS: 0,
       alarms: emptyAlarms(),
     };
     updateFlows(s, id);
@@ -323,6 +331,20 @@ function updateAlarms(s: TankSimState, id: TankId): void {
   }
 }
 
+/** Contents temperature after dt (s) at the current hold-up and inflow. */
+function tempAfter(s: TankSimState, id: TankId, dt: number): number {
+  const spec = TANK_SPECS[id];
+  const t = s.tanks[id];
+  const heldM3 = (t.levelPct / 100) * tankAreaM2(spec) * spec.heightM;
+  const tin = id === 't100' ? s.drivers.t100InTempC : s.drivers.t102InTempC;
+  const qIn = t.inM3h / 3600;
+  if (heldM3 < 0.02) return qIn > 0 ? tin : t.tempC;
+  // Exact step of dT/dt = (qIn/V)(Tin - T) - (T - Tamb)/τ over dt at the current hold-up.
+  const a = qIn / heldM3 + 1 / HEAT_LOSS_TAU_S;
+  const tEq = ((qIn / heldM3) * tin + AMBIENT_C / HEAT_LOSS_TAU_S) / a;
+  return tEq + (t.tempC - tEq) * Math.exp(-a * dt);
+}
+
 function stepOnce(s: TankSimState, id: TankId, dt: number): void {
   const spec = TANK_SPECS[id];
   const t = s.tanks[id];
@@ -348,6 +370,9 @@ function stepOnce(s: TankSimState, id: TankId, dt: number): void {
 
   // 3. Flows and the level balance.
   updateFlows(s, id);
+  t.inTotalM3 += (t.inM3h / 3600) * dt;
+  t.outTotalM3 += (t.outM3h / 3600) * dt;
+  if (t.starved) t.starvedTotalS += dt;
   const area = tankAreaM2(spec);
   const dLevelPct = (((t.inM3h - t.outM3h) / 3600) * dt) / (area * spec.heightM) * 100;
   let next = t.levelPct + dLevelPct;
@@ -358,17 +383,7 @@ function stepOnce(s: TankSimState, id: TankId, dt: number): void {
     t.overflowing = true;
   }
   // 4. Contents temperature: well-mixed energy balance on the liquid held, plus shell losses.
-  const heldM3 = (t.levelPct / 100) * area * spec.heightM;
-  const tin = id === 't100' ? s.drivers.t100InTempC : s.drivers.t102InTempC;
-  const qIn = t.inM3h / 3600;
-  if (heldM3 < 0.02) {
-    if (qIn > 0) t.tempC = tin;
-  } else {
-    // Exact step of dT/dt = (qIn/V)(Tin - T) - (T - Tamb)/τ over dt at the current hold-up.
-    const a = qIn / heldM3 + 1 / HEAT_LOSS_TAU_S;
-    const tEq = ((qIn / heldM3) * tin + AMBIENT_C / HEAT_LOSS_TAU_S) / a;
-    t.tempC = tEq + (t.tempC - tEq) * Math.exp(-a * dt);
-  }
+  t.tempC = tempAfter(s, id, dt);
 
   t.levelPct = Math.max(0, next);
   updateFlows(s, id);
@@ -384,6 +399,53 @@ export function stepTankSim(s: TankSimState, dtS: number): void {
     s.timeS += h;
     for (const id of TANK_IDS) stepOnce(s, id, h);
   }
+}
+
+/**
+ * When nothing in the tank farm is moving, the next dtS seconds can be taken in one exact jump
+ * instead of thousands of half-second steps. "Not moving" means every valve has reached its
+ * controller output, every level is balanced (or held at the overflow, spilling at a steady
+ * rate), every loop in auto sits on its set point, and no alarm would change on the way: the
+ * flows are then constant, so levels, totals and temperatures have closed-form answers.
+ * Returns false, and changes nothing, if any of that does not hold.
+ */
+export function trySteadyJump(s: TankSimState, dtS: number): boolean {
+  if (!(dtS > 0)) return false;
+  const endTemps = {} as Record<TankId, number>;
+  for (const id of TANK_IDS) {
+    const spec = TANK_SPECS[id];
+    const t = s.tanks[id];
+    const loop = s.loops[id];
+    if (Math.abs(t.outPct - t.valvePct) > 1e-6) return false;
+    const net = t.inM3h - t.outM3h;
+    if (t.overflowing ? net < 0 : Math.abs(net) > 1e-6) return false;
+    if (loop.mode === 'auto' && Math.abs(loopError(spec, t.levelPct, loop.setPointPct)) > 1e-9) return false;
+    const t1 = tempAfter(s, id, dtS);
+    const hi = Math.max(t.tempC, t1);
+    const lo = Math.min(t.tempC, t1);
+    const tah = t.alarms.TAH;
+    if (!tah.active && hi >= TEMP_HIGH_C) return false;
+    if (tah.active && lo < TEMP_HIGH_C - TEMP_DEADBAND_C) return false;
+    endTemps[id] = t1;
+  }
+  s.timeS += dtS;
+  for (const id of TANK_IDS) {
+    const spec = TANK_SPECS[id];
+    const t = s.tanks[id];
+    const loop = s.loops[id];
+    const net = t.inM3h - t.outM3h;
+    t.inTotalM3 += (t.inM3h / 3600) * dtS;
+    t.outTotalM3 += (t.outM3h / 3600) * dtS;
+    if (t.starved) t.starvedTotalS += dtS;
+    if (t.overflowing) t.spilledM3 += (net / 3600) * dtS;
+    else t.levelPct += ((net / 3600) * dtS) / tankVolumeM3(spec) * 100;
+    if (loop.mode === 'auto') {
+      const { tiS } = loopGains(spec, loop.tuning);
+      t.integral += (loopError(spec, t.levelPct, loop.setPointPct) / tiS) * dtS;
+    }
+    t.tempC = endTemps[id];
+  }
+  return true;
 }
 
 /** Changes a loop's settings; mode and tuning changes are bumpless. */

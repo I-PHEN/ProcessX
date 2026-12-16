@@ -38,6 +38,7 @@ jobs:
       - run: npm run validate:flash
       - run: npm run validate:missions
       - run: npm run validate:guides
+      - run: npm run validate:living
       - run: npm run validate:accounts
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/processx_test
