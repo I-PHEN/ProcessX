@@ -16,6 +16,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useFrame } from '@react-three/fiber';
 import { OPEN_LAB_EVENT } from '@/lib/arena/events';
 import { V102_PLANT_ORIGIN } from '@/lib/flash/layout';
@@ -31,6 +32,8 @@ import {
   E100_CWS,
   E100_LIFT,
   P100_ORIGIN,
+  P100_YAW,
+  p100ToPlant,
   R100_PLANT_ROUTES,
   RACK,
   S1_SPEC,
@@ -47,6 +50,7 @@ import {
   S7_SPEC,
   e100CwrSpec,
 } from '@/lib/plant/piping';
+import { BUND_WALL_H, BUND_WALL_T, TANK_FARM_BUND } from '@/lib/plant/tankLayout';
 import {
   DEFAULT_OVERLAYS_3D,
   type ColorMode3D,
@@ -185,6 +189,20 @@ function BayStatusPad({
   }, [mat, status, focused]);
 
   const stripW = 0.055;
+  // The four sides in one geometry: one draw call per pad instead of four (they are see-through,
+  // so the static batcher leaves them alone).
+  const geo = useMemo(() => {
+    const sides = [
+      new THREE.BoxGeometry(width, 0.006, stripW).translate(0, 0, depth / 2),
+      new THREE.BoxGeometry(width, 0.006, stripW).translate(0, 0, -depth / 2),
+      new THREE.BoxGeometry(stripW, 0.006, depth + stripW).translate(-width / 2, 0, 0),
+      new THREE.BoxGeometry(stripW, 0.006, depth + stripW).translate(width / 2, 0, 0),
+    ];
+    const merged = mergeGeometries(sides, false);
+    sides.forEach((g) => g.dispose());
+    return merged;
+  }, [width, depth]);
+  useSafeDispose(geo, (g) => g.dispose());
   return (
     <group
       position={[x, 0.005, z]}
@@ -201,21 +219,27 @@ function BayStatusPad({
       onPointerOut={() => onHover?.(false)}
     >
       {/* Front, back, left, right emissive status perimeter strips */}
-      <mesh position={[0, 0, depth / 2]} material={mat} name={`bay_${label}`}>
-        <boxGeometry args={[width, 0.006, stripW]} />
-      </mesh>
-      <mesh position={[0, 0, -depth / 2]} material={mat}>
-        <boxGeometry args={[width, 0.006, stripW]} />
-      </mesh>
-      <mesh position={[-width / 2, 0, 0]} material={mat}>
-        <boxGeometry args={[stripW, 0.006, depth + stripW]} />
-      </mesh>
-      <mesh position={[width / 2, 0, 0]} material={mat}>
-        <boxGeometry args={[stripW, 0.006, depth + stripW]} />
-      </mesh>
+      <mesh geometry={geo} material={mat} name={`bay_${label}`} />
     </group>
   );
 }
+
+/** P-100's status outline, centred on its skid (the pumps and headers, not the tank). */
+const P100_PAD_CENTER = p100ToPlant([-0.55, 0, -0.7]);
+
+/** The four walls of the tank farm bund, as boxes. */
+const BUND_WALLS: Array<{ pos: [number, number, number]; size: [number, number, number] }> = (() => {
+  const { x0, x1, z0, z1 } = TANK_FARM_BUND;
+  const y = BUND_WALL_H / 2;
+  const w = x1 - x0 + BUND_WALL_T;
+  const d = z1 - z0 - BUND_WALL_T;
+  return [
+    { pos: [(x0 + x1) / 2, y, z0], size: [w, BUND_WALL_H, BUND_WALL_T] },
+    { pos: [(x0 + x1) / 2, y, z1], size: [w, BUND_WALL_H, BUND_WALL_T] },
+    { pos: [x0, y, (z0 + z1) / 2], size: [BUND_WALL_T, BUND_WALL_H, d] },
+    { pos: [x1, y, (z0 + z1) / 2], size: [BUND_WALL_T, BUND_WALL_H, d] },
+  ];
+})();
 
 export const PlantBayModel = memo(function PlantBayModel({
   plantState,
@@ -463,8 +487,8 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
-      {/* P-100 feed pump skid: always a neighbour here; clicking it opens the pump's own lab. */}
-      <group position={P100_ORIGIN} rotation={[0, Math.PI, 0]}>
+      {/* P-100 feed pump skid in the tank farm: always a neighbour here; clicking it opens the pump's own lab. */}
+      <group position={P100_ORIGIN} rotation={[0, P100_YAW, 0]}>
         <CentrifugalPumpModel
           variant="plant"
           shellMode="assembled"
@@ -523,6 +547,12 @@ export const PlantBayModel = memo(function PlantBayModel({
       {[-1.08, 0.08].map((px) => (
         <mesh key={px} position={[px, E100_LIFT / 2, 0]} material={kit.concrete} receiveShadow raycast={NO_RAYCAST}>
           <boxGeometry args={[0.34, E100_LIFT, 0.78]} />
+        </mesh>
+      ))}
+      {/* The tank farm's bund wall round T-100 and P-100 */}
+      {BUND_WALLS.map(({ pos, size }) => (
+        <mesh key={pos.join(',')} position={pos} material={kit.concrete} castShadow receiveShadow raycast={NO_RAYCAST}>
+          <boxGeometry args={size} />
         </mesh>
       ))}
       {[CWS_Z, CWR_Z].map((z) => (
@@ -603,8 +633,8 @@ export const PlantBayModel = memo(function PlantBayModel({
         onHover={(h) => onPartHover?.(h ? { id: 'r100', label: 'FOCUS R-100 · Exothermic CSTR' } : null)}
       />
       <BayStatusPad
-        x={-6.05}
-        z={2.85}
+        x={P100_PAD_CENTER[0]}
+        z={P100_PAD_CENTER[2]}
         width={3.3}
         depth={2.0}
         status={pumpStatus(plantState?.pumpState?.warnings)}

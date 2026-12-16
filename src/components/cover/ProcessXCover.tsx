@@ -4,7 +4,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { ArrowDown, ArrowRight, Box, MessageSquare, Mic } from 'lucide-react';
+import { ArrowDown, ArrowRight, Box, Mic } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { AccountButton } from '@/components/account/AccountButton';
 import { InstallAppButton } from '@/components/app/InstallAppButton';
@@ -179,10 +179,19 @@ function Poster({
  * only once its first frame is ready (the poster underneath is the same picture), and is skipped
  * for reduced motion, data saver and browsers that cannot play WebM VP9 (they keep the poster).
  */
-function OverviewVideo({ frame, enabled }: { frame: HeroFrame; enabled: boolean }) {
+function OverviewVideo({ frame, enabled, playing }: { frame: HeroFrame; enabled: boolean; playing: boolean }) {
   const { resolvedTheme } = useTheme();
   const [allowed, setAllowed] = useState(false);
   const [playingSrc, setPlayingSrc] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // Decode only while the opening shot is on screen: a phone keeps paying for a looping video
+  // under a hidden poster for the whole tour otherwise.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (playing) void v.play().catch(() => {});
+    else v.pause();
+  }, [playing, allowed, enabled]);
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
@@ -197,6 +206,7 @@ function OverviewVideo({ frame, enabled }: { frame: HeroFrame; enabled: boolean 
   const src = `/hero/plant-overview-${theme}${suffix}.webm`;
   return (
     <video
+      ref={videoRef}
       key={src}
       src={src}
       muted
@@ -440,15 +450,6 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <Link href="/plant" className="px-nav-link focus-ring hidden sm:inline-flex">
               Plant
             </Link>
-            <button
-              type="button"
-              onClick={() => setFeedbackOpen(true)}
-              className="px-icon-btn focus-ring"
-              aria-label="Send feedback"
-              title="Send feedback"
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            </button>
             <InstallAppButton />
             <ThemeToggle />
             <AccountButton />
@@ -467,7 +468,11 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
             <div className={`absolute inset-0 transition-opacity duration-700 ease-out ${showLive ? 'opacity-0' : 'opacity-100'}`}>
               {STORY_STEPS.map((id) => (
                 <Poster key={id} step={id} active={step === id} armed={id === 'overview' || postersArmed}>
-                  {id === 'overview' && <OverviewVideo frame={frame} enabled={!liveSettled && !hideHud} />}
+                  {id === 'overview' && <OverviewVideo
+                      frame={frame}
+                      enabled={!liveSettled && !hideHud}
+                      playing={step === 'overview' && storyInView && tabVisible}
+                    />}
                 </Poster>
               ))}
             </div>

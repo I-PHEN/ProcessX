@@ -153,5 +153,8 @@ export const LAB_LV105_BLOCK_B = lineDistanceAt(LAB_S7D_POINTS, LAB_S7D_R, [2.9,
 
 // ---------------------------------------------------------------- the drum in the plant
 
-/** V-102 stands between E-100 and T-101, in front of the S-3 run. */
-export const V102_PLANT_ORIGIN: V3 = [1.7, 0, 2.1];
+/**
+ * V-102 stands between E-100 and T-101, just in front of the process row: close enough that its
+ * vacuum package does not stand out in front of the column, far enough that its pad clears E-100.
+ */
+export const V102_PLANT_ORIGIN: V3 = [1.7, 0, 1.5];

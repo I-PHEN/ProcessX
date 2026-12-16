@@ -332,7 +332,7 @@ export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {
     'Integrated 1:1 metric process train coupling exothermic PO hydrolysis (R-100), TEMA-AES effluent conditioning (E-100), and vacuum product recovery (T-101) with live stream transfer and Smart-LOD 3D cutaways.',
   credit:
     'Connected 3-Unit Flowsheet · R-100 / E-100 / T-101 · Sequential 1st-Principles Plant Solver',
-  dims: [17.0, 5.95, 4.4],
+  dims: [27.6, 5.95, 7.0],
   cutaway: true,
   cutawayCaption: 'CONNECTED PG PLANT · S-1 → R-100 → S-2 → E-100 → S-3 → T-101 → PG PRODUCT',
 };
