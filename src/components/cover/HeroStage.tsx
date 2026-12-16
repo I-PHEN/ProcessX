@@ -7,7 +7,8 @@ import { BASELINE_PLANT_INPUT } from '@/lib/plant/schema';
 import { resultToPlant3dStates, solvePlant } from '@/lib/plant/solver';
 import { DEFAULT_OVERLAYS_3D, PLANT_BAY_MODEL_ENTRY } from '@/lib/three/types';
 
-const HERO_OVERLAYS = { ...DEFAULT_OVERLAYS_3D, flowPath: true };
+// Flow chevrons on the pipes, but no tracer particles in R-100: on the tour they read as clutter.
+const HERO_OVERLAYS = { ...DEFAULT_OVERLAYS_3D, flowPath: true, reactorTracers: false };
 
 export interface HeroStageProps {
   step: StoryStepId;

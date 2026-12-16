@@ -12,10 +12,10 @@ export const STORY_STEPS: StoryStepId[] = ['overview', 'r100', 'e100', 'v102', '
  */
 export const HERO_CAMERA_PRESETS: CameraPreset[] = [
   { id: 'overview', label: 'Full Plant', position: [-14.7, 8.2, 15.5], target: [-3.7, 2.6, 0], fov: 38 },
-  { id: 'r100', label: 'R-100 Reactor', position: [-9.8, 3.3, 7.4], target: [-6.6, 2.0, 0], fov: 40 },
-  { id: 'e100', label: 'E-100 Cooler', position: [-4.25, 3.71, 6.66], target: [-0.4, 1.5, 0], fov: 36 },
-  { id: 'v102', label: 'V-102 Flash Drum', position: [4.9, 4.4, 9.4], target: [1.7, 2.8, 2.1], fov: 40 },
-  { id: 't101', label: 'T-101 Column', position: [0.4, 4.25, 10.0], target: [3.9, 2.75, 0], fov: 40 },
+  { id: 'r100', label: 'R-100 Reactor', position: [-4.53, 5.84, 8.24], target: [-7.12, 2.2, 0.21], fov: 40 },
+  { id: 'e100', label: 'E-100 Cooler', position: [-0.27, 3.24, 7.88], target: [-2.12, 0.68, 0.08], fov: 40 },
+  { id: 'v102', label: 'V-102 Flash Drum', position: [1.52, 7.05, 12.45], target: [-0.51, 2.58, 2.07], fov: 40 },
+  { id: 't101', label: 'T-101 Column', position: [4.6, 7.88, 11.5], target: [2.33, 2.96, -0.04], fov: 40 },
 ];
 
 /**
@@ -24,10 +24,10 @@ export const HERO_CAMERA_PRESETS: CameraPreset[] = [
  */
 export const HERO_CAMERA_PRESETS_NARROW: CameraPreset[] = [
   { id: 'overview', label: 'Full Plant', position: [-19.3, 9.5, 16.0], target: [-4.3, 3.3, 0], fov: 38 },
-  { id: 'r100', label: 'R-100 Reactor', position: [-10.65, 4.03, 7.52], target: [-6.54, 2.21, 0], fov: 40 },
-  { id: 'e100', label: 'E-100 Cooler', position: [-4.6, 3.9, 7.4], target: [-1.2, 1.4, 0], fov: 38 },
-  { id: 'v102', label: 'V-102 Flash Drum', position: [4.4, 4.6, 10.2], target: [1.3, 2.9, 2.1], fov: 40 },
-  { id: 't101', label: 'T-101 Column', position: [-1.0, 4.71, 9.25], target: [3.89, 2.87, 0], fov: 40 },
+  { id: 'r100', label: 'R-100 Reactor', position: [-4.58, 6.69, 7.83], target: [-6.8, 2.21, 0.19], fov: 40 },
+  { id: 'e100', label: 'E-100 Cooler', position: [-0.7, 4.16, 9.16], target: [-2.11, 0.64, 0.03], fov: 40 },
+  { id: 'v102', label: 'V-102 Flash Drum', position: [1.52, 7.14, 12.68], target: [-0.17, 2.55, 2.09], fov: 40 },
+  { id: 't101', label: 'T-101 Column', position: [4.6, 7.98, 11.73], target: [2.7, 2.92, -0.02], fov: 40 },
 ];
 
 /**
@@ -36,10 +36,10 @@ export const HERO_CAMERA_PRESETS_NARROW: CameraPreset[] = [
  */
 export const HERO_CAMERA_PRESETS_PORTRAIT: CameraPreset[] = [
   { id: 'overview', label: 'Full Plant', position: [-17.4, 9.0, 15.4], target: [2.0, -4.0, 0], fov: 66 },
-  { id: 'r100', label: 'R-100 Reactor', position: [-8.5, 3.4, 13.5], target: [-5.2, -0.6, 0], fov: 50 },
-  { id: 'e100', label: 'E-100 Cooler', position: [-2.6, 2.6, 9.5], target: [-0.6, -1.0, 0], fov: 50 },
-  { id: 'v102', label: 'V-102 Flash Drum', position: [5.9, 4.2, 16.5], target: [2.0, 0.0, 2.1], fov: 50 },
-  { id: 't101', label: 'T-101 Column', position: [4.4, 2.6, 16.5], target: [5.3, 0.0, 0], fov: 50 },
+  { id: 'r100', label: 'R-100 Reactor', position: [-4.03, 9.6, 13.05], target: [-5.24, -0.41, 1.49], fov: 50 },
+  { id: 'e100', label: 'E-100 Cooler', position: [-0.73, 4.76, 10.8], target: [-0.56, -1.49, 0.84], fov: 50 },
+  { id: 'v102', label: 'V-102 Flash Drum', position: [1.38, 9.23, 20.19], target: [1.68, -1.12, 3.45], fov: 50 },
+  { id: 't101', label: 'T-101 Column', position: [4.45, 10.35, 20.2], target: [4.77, -1.19, 1.5], fov: 50 },
 ];
 
 /** Which framing the cover uses; mirrors the poster media queries in globals.css. */

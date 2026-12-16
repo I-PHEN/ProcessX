@@ -26,6 +26,11 @@ export interface CameraPreset {
   position: [number, number, number];
   target: [number, number, number];
   fov?: number;
+  /**
+   * On tall screens the stage swings the camera toward the scene's long axis (`frameLongAxis`).
+   * False keeps this preset's own angle there, for views aimed between other units.
+   */
+  portraitSwing?: boolean;
 }
 
 export interface EquipmentPart3D {
@@ -44,6 +49,11 @@ export interface StageOverlays3D {
   isolate: boolean;
   ghost?: boolean;
   pidTags?: boolean;
+  /**
+   * R-100's circulation tracers, drawn while `flowPath` is on. The home page tour sets this false
+   * to keep the pipe flow chevrons without the particles; unset means shown.
+   */
+  reactorTracers?: boolean;
   explode: number; // 0..1 continuous 3-stage CAD teardown
 }
 

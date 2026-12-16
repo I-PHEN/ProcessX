@@ -176,13 +176,28 @@ const OUTER_CUT_END_DEG = 342;
 const SPIRAL_CUT_START_DEG = 105;
 const SPIRAL_CUT_END_DEG = 349;
 
+/**
+ * True when a particle at (x, z) would sit in the cutaway's open wedge between `startDeg` and
+ * `endDeg` (the arc that stays intact), counting its half-length `clearance` at radius r.
+ */
+function inOpenCut(x: number, z: number, clearance: number, startDeg: number, endDeg: number): boolean {
+  const r = Math.max(0.05, Math.hypot(x, z));
+  const deg = ((THREE.MathUtils.radToDeg(Math.atan2(z, x)) % 360) + 360) % 360;
+  const margin = THREE.MathUtils.radToDeg(clearance / r) + 2;
+  return deg < startDeg + margin || deg > endDeg - margin;
+}
+
 const LEG_ANGLES_DEG = [45, 135, 225, 315] as const;
 const LEG_R = 0.865;
 const MAIN_BOLT_COUNT = 24;
 const MAIN_BOLT_R = 0.768;
 
-const TRACER_COUNT_HI = 136;
-const TRACER_COUNT_LO = 48;
+// Few, small tracers so the cutaway reads as calm circulation rather than a swarm.
+const TRACER_COUNT_HI = 72;
+const TRACER_COUNT_LO = 32;
+const TRACER_SCALE = 0.9;
+/** Clearance (m) a tracer keeps from the cut faces and the wall, about half its length. */
+const TRACER_CLEARANCE = 0.06;
 const BOIL_BUBBLE_COUNT_HI = 76;
 const BOIL_BUBBLE_COUNT_LO = 28;
 const JACKET_DART_COUNT = 24;
@@ -1610,13 +1625,18 @@ export const CstrReactorModel = memo(function CstrReactorModel({
     const tracers = tracerMeshRef.current;
     if (tracers) {
       const showTracers =
-        mode !== 'assembled' && overlays.flowPath && s.actualRpm >= 1 && u2 < 0.15;
+        mode !== 'assembled' &&
+        overlays.flowPath &&
+        overlays.reactorTracers !== false &&
+        s.actualRpm >= 1 &&
+        u2 < 0.15;
       tracers.visible = showTracers;
       if (showTracers) {
         const count = lowPower ? TRACER_COUNT_LO : TRACER_COUNT_HI;
-        tracers.count = count;
         const poloidalGain = mo.poloidal;
-        const cutCheck = mode === 'cutaway' && u2 < 0.2;
+        // In the cutaway the wall and the liquid are both open between the inner cut faces, so a
+        // tracer there would float in mid-air: those are skipped, not drawn.
+        const cutCheck = mode === 'cutaway';
         const dtLook = 0.025;
 
         const evalTracerPos = (
@@ -1644,15 +1664,27 @@ export const CstrReactorModel = memo(function CstrReactorModel({
               (0.34 * poloidalGain + 0.05) * Math.cos(loopAngle) +
               seed.yJitter * 0.5;
           }
-          r = Math.max(0.11, Math.min(R_VESSEL_IN - 0.04, r));
           y = Math.max(Y_BOT_TAN - 0.18, Math.min(Y_LIQUID - 0.08, y));
+          // Below the bottom tangent line the dished head narrows the vessel.
+          const below = Y_BOT_TAN - y;
+          const rWall =
+            below > 0
+              ? R_VESSEL_IN * Math.sqrt(Math.max(0, 1 - (below / HEAD_DEPTH_IN) ** 2))
+              : R_VESSEL_IN;
+          r = Math.max(0.11, Math.min(rWall - TRACER_CLEARANCE, r));
           out.set(r * Math.cos(th), y, r * Math.sin(th));
-          return ((THREE.MathUtils.radToDeg(th) % 360) + 360) % 360;
         };
 
+        let drawn = 0;
         for (let i = 0; i < count; i++) {
           const seed = tracerSeeds[i];
-          const deg = evalTracerPos(seed, mo.tracerLoop, mo.tracerSpin, scratch.pos);
+          evalTracerPos(seed, mo.tracerLoop, mo.tracerSpin, scratch.pos);
+          if (
+            cutCheck &&
+            inOpenCut(scratch.pos.x, scratch.pos.z, TRACER_CLEARANCE, INNER_CUT_START_DEG, INNER_CUT_END_DEG)
+          ) {
+            continue;
+          }
           evalTracerPos(
             seed,
             mo.tracerLoop + loopRate * dtLook,
@@ -1667,15 +1699,15 @@ export const CstrReactorModel = memo(function CstrReactorModel({
             scratch.quat.identity();
           }
 
-          const hiddenInCut = cutCheck && !overlays.flowPath && deg < 96;
-          const sc = hiddenInCut ? 0.0001 : 1.15;
-          scratch.scl.set(sc, sc, sc);
+          scratch.scl.setScalar(TRACER_SCALE);
           scratch.mat4.compose(scratch.pos, scratch.quat, scratch.scl);
-          tracers.setMatrixAt(i, scratch.mat4);
+          tracers.setMatrixAt(drawn, scratch.mat4);
 
           scratch.col.set(seed.band === 0 ? '#f59e0b' : '#38bdf8');
-          tracers.setColorAt(i, scratch.col);
+          tracers.setColorAt(drawn, scratch.col);
+          drawn += 1;
         }
+        tracers.count = drawn;
         tracers.instanceMatrix.needsUpdate = true;
         if (tracers.instanceColor) tracers.instanceColor.needsUpdate = true;
       }
@@ -1713,7 +1745,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       bubbles.visible = showBoil;
       if (showBoil) {
         const count = lowPower ? BOIL_BUBBLE_COUNT_LO : BOIL_BUBBLE_COUNT_HI;
-        bubbles.count = count;
+        let drawn = 0;
         for (let i = 0; i < count; i++) {
           if (isBoiling) {
             const p = (i * 0.173 + mo.boil) % 1;
@@ -1733,10 +1765,19 @@ export const CstrReactorModel = memo(function CstrReactorModel({
             scratch.pos.set(rad * Math.cos(ang), py, rad * Math.sin(ang));
             scratch.scl.set(sc, sc, sc);
           }
+          // No bubbles in mid-air where the cutaway has opened the liquid.
+          if (
+            mode === 'cutaway' &&
+            inOpenCut(scratch.pos.x, scratch.pos.z, 0.03, INNER_CUT_START_DEG, INNER_CUT_END_DEG)
+          ) {
+            continue;
+          }
           scratch.quat.identity();
           scratch.mat4.compose(scratch.pos, scratch.quat, scratch.scl);
-          bubbles.setMatrixAt(i, scratch.mat4);
+          bubbles.setMatrixAt(drawn, scratch.mat4);
+          drawn += 1;
         }
+        bubbles.count = drawn;
         bubbles.instanceMatrix.needsUpdate = true;
       }
     }
@@ -1744,24 +1785,37 @@ export const CstrReactorModel = memo(function CstrReactorModel({
     // 9. Helical jacket FLOW darts (when overlays.flowPath is ON)
     const jDarts = jacketDartMeshRef.current;
     if (jDarts) {
-      jDarts.visible = overlays.flowPath;
-      if (overlays.flowPath) {
+      // Part of the same particle layer as the tracers, so the home page hides them too.
+      const showDarts = overlays.flowPath && overlays.reactorTracers !== false;
+      jDarts.visible = showDarts;
+      if (showDarts) {
         mo.darts = (mo.darts + (0.08 + clamp01(s.jacketVelocityMs / 0.8) * 0.18) * dt) % 1;
+        // The jacket channel is open across the spiral cut; darts there would fly in mid-air.
+        const dartCut = mode === 'cutaway' && u3 < 0.02;
+        let drawn = 0;
         for (let i = 0; i < JACKET_DART_COUNT; i++) {
           const u = (i / JACKET_DART_COUNT + mo.darts) % 1;
           jacketSpline.getPointAt(u, scratch.pos);
+          if (
+            dartCut &&
+            inOpenCut(scratch.pos.x, scratch.pos.z, 0.05, SPIRAL_CUT_START_DEG, SPIRAL_CUT_END_DEG)
+          ) {
+            continue;
+          }
           jacketSpline.getTangentAt(u, scratch.tangent);
           scratch.pos.x += 0.22 * u3;
           scratch.quat.setFromUnitVectors(scratch.zAxis, scratch.tangent);
           scratch.scl.set(1, 1, 1);
           scratch.mat4.compose(scratch.pos, scratch.quat, scratch.scl);
-          jDarts.setMatrixAt(i, scratch.mat4);
+          jDarts.setMatrixAt(drawn, scratch.mat4);
           sampleTempColor(
             s.jacketInletTempC + u * (s.jacketOutletTempC - s.jacketInletTempC),
             scratch.col,
           );
-          jDarts.setColorAt(i, scratch.col);
+          jDarts.setColorAt(drawn, scratch.col);
+          drawn += 1;
         }
+        jDarts.count = drawn;
         jDarts.instanceMatrix.needsUpdate = true;
         if (jDarts.instanceColor) jDarts.instanceColor.needsUpdate = true;
       }
