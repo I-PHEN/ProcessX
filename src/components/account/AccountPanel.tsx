@@ -56,6 +56,7 @@ const TITLES: Record<PanelReason, string> = {
   lab: 'Sign in free to open this lab',
   shift: 'Sign in to see how you rank today',
   living: 'Keep your plant running on every device',
+  win: 'Save your plant and your streak',
 };
 
 function returnUrl(param = AUTH_RETURN_PARAM): string {

@@ -10,6 +10,7 @@ import {
   onOpenAccountPanel,
   type PanelReason,
   setAccountHint,
+  syncHomeCookie,
 } from '@/lib/account/state';
 
 const AccountPanel = dynamic(() => import('./AccountPanel').then((m) => m.AccountPanel), { ssr: false });
@@ -34,6 +35,8 @@ export function AccountHost() {
 
   useEffect(() => {
     if (!ACCOUNTS_ENABLED) return;
+    // People who signed in before the cookie existed get it now, so their next visit skips the cover.
+    syncHomeCookie(accountHint() !== null);
     const off = onOpenAccountPanel((r) => setReason(r));
 
     const url = new URL(window.location.href);

@@ -124,4 +124,21 @@ await check('never offers when installed or when the browser cannot install', ()
   assert.equal(shouldOfferInstall(EMPTY_INSTALL_ASK, 'signed-in', 'in-app'), true);
 });
 
+const { NextRequest } = await import('next/server');
+const { proxy, config } = await import('../src/proxy');
+
+console.log('\nThe proxy');
+await check('redirects the cover to Home with the cookie, and Home to the cover without it', () => {
+  const home = proxy(new NextRequest('http://localhost:3000/?source=app', { headers: { cookie: 'px_home=1' } }));
+  assert.equal(home.status, 307);
+  assert.equal(home.headers.get('location'), 'http://localhost:3000/home?source=app');
+  const back = proxy(new NextRequest('http://localhost:3000/home'));
+  assert.equal(back.headers.get('location'), 'http://localhost:3000/');
+  const pass = proxy(new NextRequest('http://localhost:3000/'));
+  assert.equal(pass.headers.get('location'), null);
+});
+await check('runs only on the cover and Home', () => {
+  assert.deepEqual(config.matcher, ['/', '/home']);
+});
+
 console.log(`\n${passed} front door checks passed.`);
