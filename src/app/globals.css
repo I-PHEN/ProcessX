@@ -1000,3 +1000,20 @@ html:has(#journey) {
     background-color: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
   }
 }
+
+/* The same on /plant: its header, flow bar, panels and cards float over a stage that redraws every
+   frame while the student moves the camera, so each blurred surface is re-blurred on every one. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .px-plant-arena .glass,
+  .px-plant-arena .glass-strong,
+  .px-plant-arena .backdrop-blur-xl {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .px-plant-arena .glass {
+    background-color: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  }
+  .px-plant-arena .glass-strong {
+    background-color: color-mix(in srgb, var(--bg-elevated) 97%, transparent);
+  }
+}

@@ -79,21 +79,44 @@ export function collidersBounds(colliders: THREE.Mesh[]): THREE.Box3 | null {
   return box.isEmpty() ? null : box;
 }
 
+/** World boxes of a collider list, worked out once when the list was collected (see cacheColliderBoxes). */
+const _worldBoxes = new WeakMap<THREE.Mesh[], THREE.Box3[]>();
+
+function worldBox(mesh: THREE.Mesh, out: THREE.Box3): THREE.Box3 {
+  const geo = mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  return out.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
+}
+
+/**
+ * Works out each collider's world box once, for every sweep that uses this list. Moving a box into
+ * the world costs eight matrix products; a thousand parts, a few sweeps a frame, every frame of a
+ * drag, was a noticeable share of a phone's frame. The list itself is only as fresh as its last
+ * collection (the guard re-collects every so often while the student interacts), and the boxes
+ * only pick which parts get the exact test, which always uses the part's current position.
+ */
+export function cacheColliderBoxes(colliders: THREE.Mesh[]): void {
+  _worldBoxes.set(
+    colliders,
+    colliders.map((mesh) => worldBox(mesh, new THREE.Box3())),
+  );
+}
+
 /**
  * Raycast with the class method, not the instance's: the models switch picking off on many solid
  * meshes (`raycast={NO_RAYCAST}`) so clicks reach the part behind, but the lens must still collide.
  */
 function raycastSolids(colliders: THREE.Mesh[], ray: THREE.Raycaster): THREE.Intersection | null {
   _hits.length = 0;
-  for (const mesh of colliders) {
+  const boxes = _worldBoxes.get(colliders);
+  for (let i = 0; i < colliders.length; i++) {
+    const mesh = colliders[i];
     // Cheap reject first: the move is a short segment, but Mesh.raycast only tests the infinite
     // ray against the bounding sphere, so a big merged part anywhere along the line of sight
     // would otherwise cost a test of every one of its triangles, every frame of an orbit.
-    const geo = mesh.geometry;
-    if (!geo.boundingBox) geo.computeBoundingBox();
-    _box.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
-    if (!_box.containsPoint(ray.ray.origin)) {
-      const at = ray.ray.intersectBox(_box, _boxHit);
+    const box = boxes ? boxes[i] : worldBox(mesh, _box);
+    if (!box.containsPoint(ray.ray.origin)) {
+      const at = ray.ray.intersectBox(box, _boxHit);
       if (!at || at.distanceTo(ray.ray.origin) > ray.far) continue;
     }
     const proto = Object.getPrototypeOf(mesh) as { raycast: THREE.Mesh['raycast'] };
@@ -212,11 +235,14 @@ export function guardCameraStep(
     }
   }
 
-  // 3. Stay above the floor and inside the hall.
+  // 3. Stay above the floor and inside the hall. A view can start outside it (on a tall phone the
+  //    presets are pulled back along their line of sight to fit the screen), so a limit the eye
+  //    was already past only stops it going further out: clamping it to the line would teleport
+  //    the camera metres across the plant on the first touch.
   const before = _shift.copy(pos);
-  if (pos.y < hall.minEyeY) pos.y = hall.minEyeY;
-  pos.x = THREE.MathUtils.clamp(pos.x, -hall.halfWidthX, hall.halfWidthX);
-  pos.z = THREE.MathUtils.clamp(pos.z, hall.backWallZ, hall.frontZ);
+  pos.y = Math.max(pos.y, Math.min(hall.minEyeY, last.y));
+  pos.x = THREE.MathUtils.clamp(pos.x, Math.min(-hall.halfWidthX, last.x), Math.max(hall.halfWidthX, last.x));
+  pos.z = THREE.MathUtils.clamp(pos.z, Math.min(hall.backWallZ, last.z), Math.max(hall.frontZ, last.z));
   result.hallClamped = !before.equals(pos);
 
   return result;

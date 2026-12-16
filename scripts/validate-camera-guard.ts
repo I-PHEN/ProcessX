@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
+  cacheColliderBoxes,
   collectColliders,
   collidersBounds,
   guardCameraStep,
@@ -104,6 +105,26 @@ check('the eye stays in front of the back wall and inside the hall', () => {
   assert.ok(pos.x <= HALL.halfWidthX);
 });
 
+check('a view framed outside the hall is not snapped back on the first touch', () => {
+  // Phones pull a preset back along its line of sight to fit a tall screen, which can leave the
+  // eye past the hall's side line. The first orbit step must not teleport it inside.
+  const from = new THREE.Vector3(HALL.halfWidthX + 17, 9, 12);
+  const to = from.clone().add(new THREE.Vector3(-0.05, 0, 0.12));
+  const { pos } = step(vessel(), from, to, new THREE.Vector3(0, 1.2, 0));
+  assert.ok(pos.distanceTo(to) < 1e-6, `eye jumped ${pos.distanceTo(to).toFixed(2)} m`);
+});
+
+check('a view outside the hall may come back in but not go further out', () => {
+  const from = new THREE.Vector3(HALL.halfWidthX + 5, 3, 12);
+  const out = step(vessel(), from, from.clone().add(new THREE.Vector3(0.5, 0, 0))).pos;
+  assert.ok(Math.abs(out.x - from.x) < 1e-6, `eye moved further out to x=${out.x.toFixed(2)}`);
+  const back = step(vessel(), from, from.clone().add(new THREE.Vector3(-0.5, 0, 0))).pos;
+  assert.ok(Math.abs(back.x - (from.x - 0.5)) < 1e-6, 'eye could not come back toward the hall');
+  const low = new THREE.Vector3(2, 0.05, 6);
+  const up = step(vessel(), low, low.clone().add(new THREE.Vector3(0, -0.02, 0.1))).pos;
+  assert.ok(Math.abs(up.y - low.y) < 1e-6, `eye below the floor was moved to y=${up.y.toFixed(3)}`);
+});
+
 check('panning far away keeps the target over the unit and keeps the framing', () => {
   const root = vessel();
   const from = new THREE.Vector3(0, 1.6, 4);
@@ -117,6 +138,30 @@ check('panning far away keeps the target over the unit and keeps the framing', (
   const before = from.clone().add(pan).sub(new THREE.Vector3(0, 1.2, 0).add(pan));
   const after = pos.clone().sub(t);
   assert.ok(before.distanceTo(after) < 0.2, 'framing changed');
+});
+
+check('a collider list with its world boxes cached blocks exactly like a fresh one', () => {
+  const root = vessel();
+  root.position.set(2, 0, -1); // boxes must be in world space, not the part's own
+  root.updateMatrixWorld(true);
+  const colliders = collectColliders(root);
+  cacheColliderBoxes(colliders);
+  const target = new THREE.Vector3(2, 1.2, -1);
+  for (const [from, to] of [
+    [new THREE.Vector3(2, 1.2, 2), new THREE.Vector3(2, 1.2, -0.7)],
+    [new THREE.Vector3(1.2, 1.2, -0.1), new THREE.Vector3(2.8, 1.2, -0.3)],
+    [new THREE.Vector3(5, 1.2, -1), new THREE.Vector3(6, 1.2, -1)],
+  ]) {
+    const cached = to.clone();
+    guardCameraStep(cached, from.clone(), target.clone(), collidersBounds(colliders), colliders, HALL);
+    const fresh = to.clone();
+    const list = collectColliders(root);
+    guardCameraStep(fresh, from.clone(), target.clone(), collidersBounds(list), list, HALL);
+    assert.ok(cached.distanceTo(fresh) < 1e-9, `cached ${cached.toArray()} vs fresh ${fresh.toArray()}`);
+  }
+  const pos = new THREE.Vector3(2, 1.2, -0.7);
+  const res = guardCameraStep(pos, new THREE.Vector3(2, 1.2, 2), target.clone(), collidersBounds(colliders), colliders, HALL);
+  assert.ok(res.blocked, 'the cached list let the lens into the vessel');
 });
 
 check('meshes with picking switched off still collide', () => {
