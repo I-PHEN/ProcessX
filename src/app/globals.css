@@ -830,6 +830,15 @@ html:has(#journey) {
   background-size: cover;
   background-position: 70% 50%;
 }
+/* The opening video sits exactly over its poster (same crop). */
+.px-poster-video {
+  object-position: 70% 50%;
+}
+@media (max-width: 1023px) {
+  .px-poster-video {
+    object-position: 50% 0%;
+  }
+}
 .px-poster-overview { background-image: url(/hero/plant-overview-light.webp); }
 .dark .px-poster-overview { background-image: url(/hero/plant-overview-dark.webp); }
 .px-poster-r100 { background-image: url(/hero/plant-r100-light.webp); }
