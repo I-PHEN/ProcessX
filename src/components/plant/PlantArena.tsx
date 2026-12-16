@@ -176,6 +176,11 @@ export function PlantArena() {
   const [input, setInput] = useState<PlantInput>(() => structuredClone(BASELINE_PLANT_INPUT));
   /** The student's own settings, put back when the walkthrough ends. */
   const inputBeforeWalkthroughRef = useRef<PlantInput | null>(null);
+  /** Read by late loaders (cloud plant, saved plant): while the story plays, they set aside the plant to put back. */
+  const walkthroughActiveRef = useRef(false);
+  useEffect(() => {
+    walkthroughActiveRef.current = walkthroughActive;
+  }, [walkthroughActive]);
   const inputRef = useRef(input);
   useEffect(() => {
     inputRef.current = input;
@@ -210,7 +215,10 @@ export function PlantArena() {
       const body = (await res.json()) as { plant?: { input?: unknown } };
       const parsed = PlantInputSchema.safeParse(body.plant?.input);
       if (!parsed.success || cancelled) return;
-      setInput(normalizePlantInput(parsed.data));
+      const loaded = normalizePlantInput(parsed.data);
+      // Mid-walkthrough: keep it for when the story ends instead of breaking the story.
+      if (walkthroughActiveRef.current) inputBeforeWalkthroughRef.current = loaded;
+      else setInput(loaded);
       url.searchParams.delete('saved');
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     })();
@@ -261,7 +269,9 @@ export function PlantArena() {
       tankRunner.restore(save);
       const restored = normalizePlantInput(save.input);
       livingInputRef.current = restored;
-      setInput(restored);
+      // Mid-walkthrough: the story keeps the screen; the restored plant comes back when it ends.
+      if (walkthroughActiveRef.current) inputBeforeWalkthroughRef.current = restored;
+      else setInput(restored);
       showAway(tankRunner.catchUp(Date.now()));
     };
     const local = readLocalLiving();
@@ -486,6 +496,7 @@ export function PlantArena() {
 
   const endWalkthrough = useCallback(() => {
     director.stop();
+    walkthroughActiveRef.current = false;
     setWalkthroughActive(false);
     if (inputBeforeWalkthroughRef.current) setInput(inputBeforeWalkthroughRef.current);
     inputBeforeWalkthroughRef.current = null;
@@ -497,6 +508,7 @@ export function PlantArena() {
     setInviteOpen(false);
     setBargeInDismissed(false);
     inputBeforeWalkthroughRef.current ??= structuredClone(inputRef.current);
+    walkthroughActiveRef.current = true;
     setWalkthroughActive(true);
     if (isMobile) setDrawerOverride(false);
     director.playScript(PLANT_WALKTHROUGH, 0);
@@ -570,13 +582,15 @@ export function PlantArena() {
 
   const handleLoadAutopsyCase = useCallback(
     (ac: PlantAutopsyCase) => {
+      // End the walkthrough first, so the case's faulty plant and focus below win over the restore.
+      if (walkthroughActive) endWalkthrough();
       setMode('autopsy');
       setActiveAutopsyId(ac.id);
       setBaselineInput(structuredClone(BASELINE_PLANT_INPUT));
       setInput(structuredClone(ac.faultyInput));
       handleFocusUnit(ac.faultUnit);
     },
-    [handleFocusUnit],
+    [handleFocusUnit, walkthroughActive, endWalkthrough],
   );
 
   const handleToggleCinemaMode = useCallback(() => {
