@@ -178,25 +178,33 @@ async function synthesizeStudioWav(
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: spoken }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: voice },
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: spoken }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: voice },
+                },
               },
             },
-          },
-        }),
-        signal: AbortSignal.timeout(90_000),
-      });
+          }),
+          signal: AbortSignal.timeout(90_000),
+        });
+      } catch (err) {
+        lastError = `Request to ${model} failed: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`;
+        console.log(`⏳ ${lastError}${attempt === 0 ? '; retrying in 5s...' : '; trying next model'}`);
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 5000));
+        continue;
+      }
 
       if (!res.ok) {
         const detail = await res.text().catch(() => '');
@@ -212,11 +220,19 @@ async function synthesizeStudioWav(
         break;
       }
 
-      const payload = (await res.json()) as {
+      let payload: {
         candidates?: Array<{
           content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
         }>;
       };
+      try {
+        payload = (await res.json()) as typeof payload;
+      } catch (err) {
+        lastError = `Reading response from ${model} failed: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`;
+        console.log(`⏳ ${lastError}${attempt === 0 ? '; retrying in 5s...' : '; trying next model'}`);
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 5000));
+        continue;
+      }
       const inline = payload.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
       if (!inline?.data) {
         lastError = `Empty inline audio from ${model}`;

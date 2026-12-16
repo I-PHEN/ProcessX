@@ -123,5 +123,15 @@ await check('every step has a manifest entry whose words match the script', () =
     }
   }
 });
+{
+  // Caption-only is allowed (a Gemini quota day must not break the build), but never silently.
+  const file = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { beats: Record<string, { audioUrl: string | null }> };
+  const states = walkthroughStates(PLANT_WALKTHROUGH);
+  const silent = states.filter((s) => !manifest.beats[`plant_cooling_story/${s.beatId}`]?.audioUrl).map((s) => s.beatId);
+  if (silent.length > 0) {
+    console.warn(`  ⚠ ${silent.length} of ${states.length} walkthrough steps have captions only (${silent.join(', ')}): run npm run generate:plant-audio`);
+  }
+}
 
 console.log(`\n${passed} walkthrough checks passed.`);
