@@ -5,7 +5,16 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
+import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
+import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
+import { YourTurnSheet } from '@/components/plant/YourTurnSheet';
+import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN } from '@/data/plant/director-scripts';
+import { track } from '@/lib/analytics/track';
+import { recordWin } from '@/lib/capture/firstWin';
+import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
+import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
 import {
@@ -19,8 +28,9 @@ import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/accou
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
-import { markTourSeen, PLANT_TOUR_ID, tourSeen } from '@/lib/tour/progress';
+import { markTourSeen, PLANT_TOUR_ID } from '@/lib/tour/progress';
 import { getPlantPresets } from '@/lib/plant/presets';
+import { markWalkthroughOffered, walkthroughOffered } from '@/lib/plant/walkthroughSeen';
 import {
   BASELINE_PLANT_INPUT,
   normalizePlantInput,
@@ -55,6 +65,8 @@ import {
 import { AwayReportCard, ShiftHud, ShiftOfTheDayCard } from './LivingPlantCards';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
+
+const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 
 const PLANT_HEADER_MODES: Array<{ id: ArenaMode; label: string }> = [
   { id: 'lab', label: 'Lab' },
@@ -141,17 +153,14 @@ export function PlantArena() {
   const stageReady = stageReadyLocal || persistentReady;
 
   const [mode, setMode] = useState<ArenaMode>('lab');
+  // The tour opens only from the "?" button; a first visit gets the "Start with Gibbs" invite instead.
   const [tourOpen, setTourOpen] = useState(false);
-  // Opened from the tour button: show it at once, even over the away report or a shift.
-  const [tourAsked, setTourAsked] = useState(false);
-
-  // First visit: a short tour of the flow strip, the views, the Workbench and Gibbs.
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      if (!tourSeen(PLANT_TOUR_ID)) setTourOpen(true);
-    }, 1400);
-    return () => window.clearTimeout(t);
-  }, []);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [walkthroughActive, setWalkthroughActive] = useState(false);
+  const [bargeInDismissed, setBargeInDismissed] = useState(false);
+  const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
+  // Rendered by the your-turn sheet (Task 6); the walkthrough's end opens it.
+  const [yourTurnOpen, setYourTurnOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<PlantWorkbenchTab>('operate');
   // Phones open on the 3D; the workbench sheet is one tap away.
   const [drawerOverride, setDrawerOverride] = useState<boolean | null>(null);
@@ -168,6 +177,17 @@ export function PlantArena() {
   const [overlays, setOverlays] = useState<StageOverlays3D>(DEFAULT_OVERLAYS_3D);
 
   const [input, setInput] = useState<PlantInput>(() => structuredClone(BASELINE_PLANT_INPUT));
+  /** The student's own settings, put back when the walkthrough ends. */
+  const inputBeforeWalkthroughRef = useRef<PlantInput | null>(null);
+  /** Read by late loaders (cloud plant, saved plant): while the story plays, they set aside the plant to put back. */
+  const walkthroughActiveRef = useRef(false);
+  useEffect(() => {
+    walkthroughActiveRef.current = walkthroughActive;
+  }, [walkthroughActive]);
+  const inputRef = useRef(input);
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
   const [baselineInput, setBaselineInput] = useState<PlantInput | null>(null);
   const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
   const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
@@ -198,7 +218,10 @@ export function PlantArena() {
       const body = (await res.json()) as { plant?: { input?: unknown } };
       const parsed = PlantInputSchema.safeParse(body.plant?.input);
       if (!parsed.success || cancelled) return;
-      setInput(normalizePlantInput(parsed.data));
+      const loaded = normalizePlantInput(parsed.data);
+      // Mid-walkthrough: keep it for when the story ends instead of breaking the story.
+      if (walkthroughActiveRef.current) inputBeforeWalkthroughRef.current = loaded;
+      else setInput(loaded);
       url.searchParams.delete('saved');
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     })();
@@ -235,8 +258,8 @@ export function PlantArena() {
   // saving it (device every 30 s and on the way out; account every few minutes when signed in).
   const livingInputRef = useRef<PlantInput>(input);
   useEffect(() => {
-    if (mode === 'lab' && !activeAutopsyId) livingInputRef.current = input;
-  }, [input, mode, activeAutopsyId]);
+    if (mode === 'lab' && !activeAutopsyId && !walkthroughActive) livingInputRef.current = input;
+  }, [input, mode, activeAutopsyId, walkthroughActive]);
   const [awayReport, setAwayReport] = useState<AwayReport | null>(null);
   const livingReadyRef = useRef(false);
 
@@ -249,7 +272,9 @@ export function PlantArena() {
       tankRunner.restore(save);
       const restored = normalizePlantInput(save.input);
       livingInputRef.current = restored;
-      setInput(restored);
+      // Mid-walkthrough: the story keeps the screen; the restored plant comes back when it ends.
+      if (walkthroughActiveRef.current) inputBeforeWalkthroughRef.current = restored;
+      else setInput(restored);
       showAway(tankRunner.catchUp(Date.now()));
     };
     const local = readLocalLiving();
@@ -458,6 +483,53 @@ export function PlantArena() {
     [],
   );
 
+  // Start with Gibbs: the recorded cooling-water walkthrough, driven beat by beat on this plant.
+  const director = useDirectorEngine<PlantInput, PlantResult>({
+    manifest: plantGuideManifest,
+    solve: solvePlant,
+    getCurrentInput: () => inputRef.current,
+    onApplyBeat: ({ beat, resolvedInput }) => {
+      setInput(resolvedInput);
+      if (beat.colorMode) setColorMode(beat.colorMode);
+      if (beat.cameraPreset) handleSelectPreset(beat.cameraPreset);
+    },
+    muted: voiceMuted,
+    onComplete: () => {
+      track('walkthrough_complete', { plant: 'pg' });
+      setYourTurnOpen(true);
+    },
+  });
+
+  const endWalkthrough = useCallback(() => {
+    director.stop();
+    walkthroughActiveRef.current = false;
+    setWalkthroughActive(false);
+    setYourTurnOpen(false);
+    if (inputBeforeWalkthroughRef.current) setInput(inputBeforeWalkthroughRef.current);
+    inputBeforeWalkthroughRef.current = null;
+    handleSelectPreset('overview');
+  }, [director, handleSelectPreset]);
+
+  const startWalkthrough = useCallback(() => {
+    track('walkthrough_start', { plant: 'pg' });
+    markWalkthroughOffered('pg');
+    setInviteOpen(false);
+    setBargeInDismissed(false);
+    inputBeforeWalkthroughRef.current ??= structuredClone(inputRef.current);
+    walkthroughActiveRef.current = true;
+    setWalkthroughActive(true);
+    if (isMobile) setDrawerOverride(false);
+    director.playScript(PLANT_WALKTHROUGH, 0);
+  }, [director, isMobile]);
+
+  // First visit: offer the walkthrough once the stage is up and nothing else holds the screen.
+  useEffect(() => {
+    if (!stageReady || awayReport || shiftRunner || walkthroughActive) return;
+    if (walkthroughOffered('pg')) return;
+    const t = window.setTimeout(() => setInviteOpen(true), 600);
+    return () => window.clearTimeout(t);
+  }, [stageReady, awayReport, shiftRunner, walkthroughActive]);
+
   const handleViewTank = useCallback(
     (tank: TankId) => {
       handleSelectPreset(tank);
@@ -500,26 +572,33 @@ export function PlantArena() {
     [],
   );
 
-  const handleModeChange = useCallback((nextMode: ArenaMode) => {
-    const normalized: ArenaMode = nextMode === 'autopsy' ? 'autopsy' : 'lab';
-    setMode(normalized);
-    if (normalized === 'autopsy') {
-      setWorkbenchTab('autopsy');
-      setDrawerOverride(true);
-    } else if (workbenchTab === 'autopsy') {
-      setWorkbenchTab('operate');
-    }
-  }, [workbenchTab]);
+  const handleModeChange = useCallback(
+    (nextMode: ArenaMode) => {
+      // Leaving the lab ends the walkthrough and puts the student's own settings back.
+      if (walkthroughActive) endWalkthrough();
+      const normalized: ArenaMode = nextMode === 'autopsy' ? 'autopsy' : 'lab';
+      setMode(normalized);
+      if (normalized === 'autopsy') {
+        setWorkbenchTab('autopsy');
+        setDrawerOverride(true);
+      } else if (workbenchTab === 'autopsy') {
+        setWorkbenchTab('operate');
+      }
+    },
+    [workbenchTab, walkthroughActive, endWalkthrough],
+  );
 
   const handleLoadAutopsyCase = useCallback(
     (ac: PlantAutopsyCase) => {
+      // End the walkthrough first, so the case's faulty plant and focus below win over the restore.
+      if (walkthroughActive) endWalkthrough();
       setMode('autopsy');
       setActiveAutopsyId(ac.id);
       setBaselineInput(structuredClone(BASELINE_PLANT_INPUT));
       setInput(structuredClone(ac.faultyInput));
       handleFocusUnit(ac.faultUnit);
     },
-    [handleFocusUnit],
+    [handleFocusUnit, walkthroughActive, endWalkthrough],
   );
 
   const handleToggleCinemaMode = useCallback(() => {
@@ -580,6 +659,15 @@ export function PlantArena() {
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
       tanks: tanksContext,
+      walkthroughStep:
+        (director.status === 'playing' || director.status === 'paused') && director.script && director.activeBeat
+          ? {
+              title: director.activeBeat.title,
+              index: director.beatIndex + 1,
+              total: director.totalBeats,
+              narration: director.cues.map((c) => c.lines.join(' ')).join(' ').slice(0, 400),
+            }
+          : undefined,
     }),
     [
       mode,
@@ -596,8 +684,46 @@ export function PlantArena() {
       revealedCluesByCase,
       autopsySolvedIds,
       tanksContext,
+      director.status,
+      director.script,
+      director.activeBeat,
+      director.beatIndex,
+      director.totalBeats,
+      director.cues,
     ],
   );
+
+  const captionSlot =
+    (director.status === 'playing' || director.status === 'paused') &&
+    director.script &&
+    director.activeBeat &&
+    !liveCaptionVisible ? (
+      <CinematicCaptionOverlay
+        variant="director"
+        scriptTitle={director.script.title}
+        chapterLabel="START WITH GIBBS"
+        beatTitle={director.activeBeat.title}
+        beatIndex={director.beatIndex}
+        totalBeats={director.totalBeats}
+        status={director.status}
+        hasAudio={director.hasAudio}
+        muted={voiceMuted}
+        captionsEnabled={director.captionsEnabled}
+        activeCue={director.activeCue}
+        registerProgressBar={director.registerProgressBar}
+        onTogglePlayPause={() => (director.status === 'playing' ? director.pause(false) : director.resume())}
+        onPrevBeat={director.prevBeat}
+        onNextBeat={director.nextBeat}
+        onReplay={director.replay}
+        onToggleCaptions={director.toggleCaptions}
+        onStop={endWalkthrough}
+      />
+    ) : undefined;
+
+  const pausedDirectorSummary =
+    director.pausedByBargeIn && !bargeInDismissed && director.script && director.status === 'paused'
+      ? { title: director.script.title, beatIndex: director.beatIndex, totalBeats: director.totalBeats }
+      : null;
 
   return (
     <div
@@ -647,10 +773,7 @@ export function PlantArena() {
           drawerBadgeText={result.warnings.length > 0 ? String(result.warnings.length) : null}
           drawerBadgeTone={result.warnings.length > 0 ? 'warning' : 'chip'}
           onOpenFeedback={() => setFeedbackOpen(true)}
-          onOpenTour={() => {
-            setTourAsked(true);
-            setTourOpen(true);
-          }}
+          onOpenTour={() => setTourOpen(true)}
         />
 
         <PlantPfdBar
@@ -825,7 +948,52 @@ export function PlantArena() {
           </div>
         )}
 
+        {inviteOpen && (
+          <PlantWalkthroughInvite
+            drawerOpen={drawerOpen}
+            onStart={startWalkthrough}
+            onSkip={() => {
+              markWalkthroughOffered('pg');
+              setInviteOpen(false);
+            }}
+          />
+        )}
+
+        {yourTurnOpen && walkthroughActive && (
+          <YourTurnSheet
+            question={PLANT_YOUR_TURN}
+            current={result}
+            drawerOpen={drawerOpen}
+            onSkip={endWalkthrough}
+            onRun={() => {
+              if (!walkthroughActiveRef.current) return { before: result, after: result };
+              const beforeInput = inputRef.current;
+              const afterInput = PLANT_YOUR_TURN.apply(beforeInput);
+              setInput(afterInput);
+              handleSelectPreset('t101');
+              return { before: solvePlant(beforeInput), after: solvePlant(afterInput) };
+            }}
+            onDone={() => {
+              setYourTurnOpen(false);
+              if (recordWin('walkthrough').first) track('first_win', { source: 'walkthrough' });
+              endWalkthrough();
+            }}
+          />
+        )}
+
+        {!walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
+          <button
+            type="button"
+            onClick={startWalkthrough}
+            className="glass pointer-events-auto absolute bottom-24 left-3 z-30 rounded-full px-3 py-1.5 text-[12px] font-bold sm:left-5"
+            style={{ color: C.textPrimary }}
+          >
+            ▶ Start with Gibbs
+          </button>
+        )}
+
         <ArenaBottomDock
+          captionSlot={captionSlot}
           drawerOpen={drawerOpen}
           cameraPresets={plantPresets}
           activePresetId={activePresetId}
@@ -849,16 +1017,27 @@ export function PlantArena() {
               quickChipsByMode={PLANT_QUICK_CHIPS}
               muted={voiceMuted}
               onMutedChange={setVoiceMuted}
+              onBargeIn={() => {
+                if (director.status === 'playing') {
+                  track('ask_gibbs', { during: 'walkthrough' });
+                  director.pause(true);
+                }
+              }}
+              pausedDirectorInfo={pausedDirectorSummary}
+              onResumeDirector={() => {
+                setBargeInDismissed(false);
+                director.resume();
+              }}
+              onDismissPausedDirector={() => setBargeInDismissed(true)}
+              onLiveCaptionVisibilityChange={setLiveCaptionVisible}
             />
           }
         />
         <GuidedTour
-          // The first-visit tour waits while the away report or a shift card holds the same corner.
-          open={tourOpen && (tourAsked || (!awayReport && !shiftRunner))}
+          open={tourOpen}
           steps={PLANT_TOUR_STEPS}
           onClose={() => {
             setTourOpen(false);
-            setTourAsked(false);
             markTourSeen(PLANT_TOUR_ID);
           }}
         />

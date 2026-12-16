@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gibbsVoice } from '@/lib/audio/gibbsVoice';
+import { planDirectorResume } from './directorResume';
 import {
   findActiveCueIndex,
   splitIntoNetflixCues,
@@ -116,6 +117,11 @@ export function useDirectorEngine<TInput extends object, TResult>(
   const activeNarrationRef = useRef<string>('');
   const runningInputRef = useRef<TInput | null>(null);
   const prevResultRef = useRef<TResult | null>(null);
+  const pausedByBargeInRef = useRef(false);
+  const activeAudioUrlRef = useRef<string | null>(null);
+  const activeSourceRef = useRef<'guide' | 'live_demo'>('guide');
+  const onAudioEndRef = useRef<() => void>(() => {});
+  const onAudioUnavailableRef = useRef<() => void>(() => {});
 
   const setBarProgress = useCallback((fraction: number) => {
     const el = progressBarElRef.current;
@@ -305,6 +311,12 @@ export function useDirectorEngine<TInput extends object, TResult>(
         silentStartMsRef.current = performance.now();
       };
 
+      activeAudioUrlRef.current = nextScript.source === 'guide' ? manifestEntry?.audioUrl ?? null : null;
+      activeSourceRef.current = nextScript.source;
+      onAudioEndRef.current = scheduleAdvance;
+      onAudioUnavailableRef.current = switchToSilentFallback;
+      pausedByBargeInRef.current = false;
+
       if (!mutedRef.current && nextScript.source === 'guide' && manifestEntry?.audioUrl) {
         usingAudioRef.current = true;
         setHasAudio(true);
@@ -384,6 +396,7 @@ export function useDirectorEngine<TInput extends object, TResult>(
       statusRef.current = 'paused';
       setStatus('paused');
       setPausedByBargeIn(byBargeIn);
+      pausedByBargeInRef.current = byBargeIn;
     },
     [clearTimers],
   );
@@ -405,7 +418,31 @@ export function useDirectorEngine<TInput extends object, TResult>(
 
     if (!mutedRef.current && usingAudioRef.current && gibbsVoice.isPaused()) {
       void gibbsVoice.resume();
+    } else if (pausedByBargeInRef.current) {
+      // Ask Gibbs stopped the clip outright; start it again just before where it stopped.
+      const plan = planDirectorResume({
+        muted: mutedRef.current,
+        source: activeSourceRef.current,
+        audioUrl: activeAudioUrlRef.current,
+        elapsedSec: accumulatedElapsedSecRef.current,
+        durationSec: durationSecRef.current,
+      });
+      if (plan.kind === 'audio' && activeSegmentIdRef.current) {
+        accumulatedElapsedSecRef.current = plan.startAtSec;
+        usingAudioRef.current = true;
+        setHasAudio(true);
+        gibbsVoice.playStaticUrl(
+          plan.url,
+          {
+            segmentId: activeSegmentIdRef.current,
+            onEnd: () => onAudioEndRef.current(),
+            onAudioUnavailable: () => onAudioUnavailableRef.current(),
+          },
+          plan.startAtSec,
+        );
+      }
     }
+    pausedByBargeInRef.current = false;
     startClockLoop(myToken, curScript, beatIndexRef.current);
   }, [launchBeat, startClockLoop]);
 

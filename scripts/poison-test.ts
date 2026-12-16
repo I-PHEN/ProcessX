@@ -486,4 +486,25 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
   console.log('✓ Poison caught red: Plant RAG & autopsy prompt withhold hidden fault spoiler');
 }
 
-console.log('All 11 poison test groups caught red as required.');
+  // A walkthrough whose story is no longer true must be caught.
+  {
+    const { PLANT_WALKTHROUGH } = await import('../src/data/plant/director-scripts');
+    const { checkPlantWalkthrough } = await import('../src/lib/plant/walkthroughChecks');
+    const weak = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+    // Poison: cut the header by only 5 %, so no unit should leave its limit.
+    weak.beats[1] = {
+      ...PLANT_WALKTHROUGH.beats[1],
+      inputPatch: {
+        r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: BASELINE_PLANT_INPUT.r100.coolantFlowKgS * 0.95 },
+        e100: { ...BASELINE_PLANT_INPUT.e100, mColdKgS: BASELINE_PLANT_INPUT.e100.mColdKgS * 0.95 },
+      },
+    };
+    assert(checkPlantWalkthrough(weak).length > 0, 'POISON LEAK: a weak walkthrough story passed its check!');
+    // Poison: beat 1 stops resetting the plant.
+    const noReset = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+    noReset.beats[0] = { ...PLANT_WALKTHROUGH.beats[0], inputPatch: undefined };
+    assert(checkPlantWalkthrough(noReset).length > 0, 'POISON LEAK: a walkthrough that does not reset the plant passed its check!');
+    console.log('✓ Poison caught red: a plant walkthrough whose story is no longer true');
+  }
+
+console.log('All 12 poison test groups caught red as required.');
