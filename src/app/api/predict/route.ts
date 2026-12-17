@@ -63,7 +63,7 @@ export async function GET() {
   if (!db) return countResponse(day, null);
   try {
     const { rows } = await db.query<{ n: number }>(
-      "select count(distinct vid)::int as n from px_event where name = 'predict_complete' and props->>'day' = $1 and at >= $2::date and at < ($2::date + interval '1 day')",
+      "select count(distinct vid)::int as n from px_event where name = 'predict_complete' and props->>'day' = $1 and at >= ($2::date)::timestamp at time zone 'UTC' and at < (($2::date) + 1)::timestamp at time zone 'UTC'",
       [day, day],
     );
     const n = rows[0]?.n ?? 0;
