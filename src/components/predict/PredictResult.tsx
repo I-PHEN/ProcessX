@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { C } from '@/lib/design/tokens';
 import { accountHint } from '@/lib/account/state';
@@ -8,7 +8,8 @@ import { accuracyPct, shareText, squares } from '@/lib/predict/scoring';
 import type { Band } from '@/lib/predict/types';
 
 /** Three squares, an accuracy, a share button that gives nothing away, and who else played. */
-export function PredictResult({ day, bands }: { day: string; bands: Band[] }) {
+export function PredictResult({ day, bands, focusHeading = false }: { day: string; bands: Band[]; focusHeading?: boolean }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [players, setPlayers] = useState<number | null>(null);
   const [shared, setShared] = useState(false);
 
@@ -25,16 +26,22 @@ export function PredictResult({ day, bands }: { day: string; bands: Band[] }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus();
+  }, [focusHeading]);
+
   const share = async () => {
     const text = shareText(day, bands, `${window.location.origin}/predict`);
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({ text });
         setShared(true);
         return;
+      } catch (e) {
+        // the student closed the share sheet: nothing was shared and nothing more to do
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        // any other failure: fall back to WhatsApp
       }
-    } catch {
-      // the share sheet was closed: fall through to WhatsApp
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     setShared(true);
@@ -47,7 +54,7 @@ export function PredictResult({ day, bands }: { day: string; bands: Band[] }) {
       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
         Today&rsquo;s result
       </div>
-      <h2 id="result-title" className="mt-2 text-[34px] leading-none" aria-label={`${bands.join(', ')}`}>
+      <h2 id="result-title" ref={headingRef} tabIndex={-1} className="mt-2 text-[34px] leading-none outline-none" aria-label={`${bands.join(', ')}`}>
         {squares(bands)}
       </h2>
       <p className="mt-3 text-[14px]" style={{ color: C.textSecondary }}>

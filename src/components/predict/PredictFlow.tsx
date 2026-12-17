@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { EquationLine } from '@/components/predict/EquationLine';
 import { PredictGraph } from '@/components/predict/PredictGraph';
 import { PredictResult } from '@/components/predict/PredictResult';
-import { accountHint } from '@/lib/account/state';
+import { accountHint, accountHintServer, subscribeAccountHint } from '@/lib/account/state';
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import { C } from '@/lib/design/tokens';
@@ -23,15 +23,22 @@ const CONFIDENCE: Array<{ id: Confidence; label: string }> = [
   { id: 'very', label: 'Very sure' },
 ];
 
-async function upload(record: PredictRecord): Promise<void> {
-  if (!accountHint() || record.uploaded || record.answers.length !== 3) return;
+function bandWord(b: Band): string {
+  return b === 'green' ? 'Close' : b === 'yellow' ? 'Near' : 'Off';
+}
+
+/** True once the server has the result. */
+async function upload(record: PredictRecord): Promise<boolean> {
+  if (record.uploaded || record.answers.length !== 3) return false;
   const res = await fetch('/api/predict', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ day: record.day, answers: record.answers }),
   }).catch(() => null);
-  if (res?.ok) writeRecord({ ...record, uploaded: true });
+  if (!res?.ok) return false;
+  writeRecord({ ...record, uploaded: true });
+  return true;
 }
 
 /**
@@ -44,19 +51,55 @@ export function PredictFlow({ day: dayProp }: { day?: string }) {
   const [record, setRecord] = useState<PredictRecord>(
     () => readRecord(day) ?? { day, answers: [], bands: [], completedAt: null, uploaded: false },
   );
-  const [step, setStep] = useState(() => Math.min(record.answers.length, 2));
-  const [revealed, setRevealed] = useState(false);
-  const [guess, setGuess] = useState(() => solved[Math.min(record.answers.length, 2)].before);
+  // Reloading mid-reveal returns to that reveal with the saved guess: a guess is final once locked in.
+  const resumed = record.completedAt === null && record.answers.length > 0 ? record.answers[record.answers.length - 1] : null;
+  const [step, setStep] = useState(() => (resumed ? Math.min(resumed.index, 2) : 0));
+  const [revealed, setRevealed] = useState(() => resumed !== null);
+  const [guess, setGuess] = useState(() => resumed?.guess ?? solved[0].before);
   const [confidence, setConfidence] = useState<Confidence | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [justFinished, setJustFinished] = useState(false);
   const finishedRef = useRef(record.completedAt !== null);
+  const uploadingRef = useRef(false);
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const revealRef = useRef<HTMLParagraphElement>(null);
+  const movedRef = useRef(false);
+  const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
+  const done = record.completedAt !== null;
 
-  // A result finished while signed out reaches the account once the student signs in.
+  // A result finished while signed out reaches the account as soon as the student signs in.
   useEffect(() => {
-    if (record.completedAt !== null) void upload(record);
-  }, [record]);
+    if (!done || !hint || record.uploaded || uploadingRef.current) return;
+    uploadingRef.current = true;
+    void upload(record)
+      .then((ok) => {
+        if (ok) setRecord((r) => (r.day === record.day ? { ...r, uploaded: true } : r));
+      })
+      .finally(() => {
+        uploadingRef.current = false;
+      });
+  }, [done, hint, record]);
 
-  if (record.completedAt !== null) {
-    return <PredictResult day={day} bands={record.bands} />;
+  // Keep focus with the content: the reveal after locking in, the question after Next.
+  useEffect(() => {
+    if (!movedRef.current) return;
+    if (revealed) revealRef.current?.focus();
+    else questionRef.current?.focus();
+  }, [step, revealed]);
+
+  const live = (
+    <div aria-live="polite" role="status" className="sr-only">
+      {announcement}
+    </div>
+  );
+
+  if (done) {
+    return (
+      <>
+        {live}
+        <PredictResult day={day} bands={record.bands} focusHeading={justFinished} />
+      </>
+    );
   }
 
   const q = solved[step];
@@ -64,7 +107,7 @@ export function PredictFlow({ day: dayProp }: { day?: string }) {
   const band: Band | null = revealed ? scoreGuess(t.bands, guess, q.after) : null;
 
   const lockIn = () => {
-    if (!confidence) return;
+    if (!confidence || record.answers.some((a) => a.index === q.index)) return;
     const answer: PredictAnswer = { index: q.index, guess, confidence };
     const next: PredictRecord = {
       ...record,
@@ -73,34 +116,42 @@ export function PredictFlow({ day: dayProp }: { day?: string }) {
     };
     writeRecord(next);
     setRecord(next);
+    movedRef.current = true;
+    setAnnouncement(`${bandWord(scoreGuess(t.bands, guess, q.after))} · real answer ${q.after.toFixed(t.decimals)} ${t.unit}`);
     setRevealed(true);
   };
 
   const nextQuestion = () => {
     if (step < 2) {
+      movedRef.current = true;
+      setAnnouncement('');
       setStep(step + 1);
       setGuess(solved[step + 1].before);
       setConfidence(null);
       setRevealed(false);
       return;
     }
-    const done: PredictRecord = { ...record, completedAt: Date.now() };
-    writeRecord(done);
-    setRecord(done);
+    const finished: PredictRecord = { ...record, completedAt: Date.now() };
+    writeRecord(finished);
+    setRecord(finished);
+    setAnnouncement('');
+    setJustFinished(true);
     if (!finishedRef.current) {
       finishedRef.current = true;
-      track('predict_complete', { day, score: accuracyPct(done.bands) });
+      track('predict_complete', { day, score: accuracyPct(finished.bands) });
       recordWin('predict');
     }
   };
 
   return (
+    <>
+    {live}
     <article className="rounded-3xl p-5" style={{ backgroundColor: C.bgElevated }} aria-labelledby="predict-q">
       <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
         <span>Daily Predict · {TOPIC_LABELS[weekTopic(day)]}</span>
         <span style={{ color: C.textMuted }}>{step + 1} of 3</span>
       </div>
-      <h1 id="predict-q" className="mt-2 text-[18px] font-bold leading-snug">{t.change(q.value)}</h1>
+      <h1 id="predict-q" ref={questionRef} tabIndex={-1} className="mt-2 text-[18px] font-bold leading-snug outline-none">{t.change(q.value)}</h1>
       <p className="mt-1 text-[14px]" style={{ color: C.textSecondary }}>{t.question}</p>
 
       <PredictGraph
@@ -141,9 +192,9 @@ export function PredictFlow({ day: dayProp }: { day?: string }) {
           </button>
         </>
       ) : (
-        <div aria-live="polite">
-          <p className="mt-3 text-[13px] font-bold" style={{ color: band === 'green' ? C.statusSuccess : band === 'yellow' ? C.statusWarning : C.statusError }}>
-            {band === 'green' ? 'Close' : band === 'yellow' ? 'Near' : 'Off'} · real answer {q.after.toFixed(t.decimals)} {t.unit}
+        <div>
+          <p ref={revealRef} tabIndex={-1} className="mt-3 text-[13px] font-bold outline-none" style={{ color: band === 'green' ? C.statusSuccess : band === 'yellow' ? C.statusWarning : C.statusError }}>
+            {band ? bandWord(band) : ''} · real answer {q.after.toFixed(t.decimals)} {t.unit}
           </p>
           <div className="mt-3">
             <EquationLine text={t.equation.text} highlight={t.equation.highlight} />
@@ -163,6 +214,7 @@ export function PredictFlow({ day: dayProp }: { day?: string }) {
         </div>
       )}
     </article>
+    </>
   );
 }
 
