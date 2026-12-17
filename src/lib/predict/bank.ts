@@ -71,8 +71,10 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     equation: { text: '1/U = 1/hᵢ + R_f + 1/hₒ', highlight: 'R_f' },
     apply: (i, v) => e100(i, { foulingFactor: i.e100.foulingFactor * v }),
     measure: (r) => r.e100.dutyKW,
-    why: (b, a) =>
-      `Fouling adds a resistance R_f in series with both films, so U ${a < b ? 'falls' : 'rises'} and the duty goes from ${n(b, 0)} to ${n(a, 0)} kW. A thin layer of scale costs real heat.`,
+    why: (b, a, v) =>
+      v === 0
+        ? `Cleaning removes the fouling resistance R_f that sat in series with both films, so U rises and the duty goes from ${n(b, 0)} to ${n(a, 0)} kW. A thin layer of scale costs real heat.`
+        : `Fouling adds a resistance R_f in series with both films, so U falls and the duty goes from ${n(b, 0)} to ${n(a, 0)} kW. A thin layer of scale costs real heat.`,
   },
   {
     ...HT,
@@ -290,11 +292,13 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     question: 'How close does T-101, at the end of the plant, get to flooding?',
     measureLabel: 'T-101 flooding', unit: '%', decimals: 1,
     range: [60, 85], bands: { green: 0.5, yellow: 1.5 },
-    equation: { text: '% flood = u_vapour / u_flood', highlight: 'u_flood' },
+    equation: { text: '% flood = u_vapour / u_flood', highlight: 'u_vapour' },
     apply: (i, v) => r100(i, { feedFlowM3s: i.r100.feedFlowM3s * v }),
     measure: (r) => r.t101.maxFloodFrac * 100,
     why: (b, a) =>
-      `The change travels down the plant: ${a > b ? 'more' : 'less'} liquid reaches T-101, and a heavier liquid load lowers the vapour speed the trays can take before flooding: ${n(b, 1)} → ${n(a, 1)} %.`,
+      a > b
+        ? `The change travels down the plant: more feed reaches T-101, so more liquid and vapour load the trays and the column runs closer to flooding: ${n(b, 1)} → ${n(a, 1)} %.`
+        : `The change travels down the plant: less feed reaches T-101, so the trays carry less liquid and vapour and the column moves away from flooding: ${n(b, 1)} → ${n(a, 1)} %.`,
   },
   // ── Fluid flow ───────────────────────────────────────────────────────────────────────────
   {
