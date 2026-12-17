@@ -21,6 +21,15 @@ export async function POST(req: Request) {
   const parsed = EventRequestSchema.safeParse(body.data);
   if (!parsed.success) return json({ error: 'Unknown event.' }, 400);
 
+  if (parsed.data.name === 'predict_complete') {
+    // The public players count is built from these, so only a plausible finish for today is kept.
+    const p = parsed.data.props ?? {};
+    const today = new Date().toISOString().slice(0, 10);
+    if (p.day !== today || typeof p.score !== 'number' || !Number.isInteger(p.score) || p.score < 0 || p.score > 100) {
+      return json({ error: 'Unknown event.' }, 400);
+    }
+  }
+
   const perVisitor = await checkRateLimitDurable(`events:vid:${parsed.data.vid}`, 60, 60_000);
   const perAddress = await checkRateLimitDurable(`events:ip:${requestClientKey(req)}`, 300, 60_000);
   if (!perVisitor.allowed || !perAddress.allowed) return json({ error: 'Too many events.' }, 429);

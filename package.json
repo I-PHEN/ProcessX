@@ -25,6 +25,7 @@
     "validate:accounts": "bun scripts/validate-accounts.ts",
     "validate:events": "bun scripts/validate-events.ts",
     "validate:front-door": "bun scripts/validate-front-door.ts",
+    "validate:predict": "bun scripts/validate-predict.ts",
     "stats:day7": "node scripts/stats-day7.mjs",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",

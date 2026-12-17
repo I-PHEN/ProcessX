@@ -734,7 +734,9 @@ await check('export holds the person\'s data and none of the sign-in secrets', a
     activeDays: string[];
     livingPlant: unknown;
     shiftScores: unknown[];
+    dailyPredict: unknown[];
   };
+  assert.ok(Array.isArray(data.dailyPredict), 'the daily predict results are in the export');
   assert.ok(data.livingPlant, 'the living plant is in the export');
   assert.equal(data.shiftScores.length, 1);
   assert.equal(data.user.email, null);
