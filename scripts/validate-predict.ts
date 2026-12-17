@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { PREDICT_BANK } from '../src/lib/predict/bank';
-import { solveQuestion } from '../src/lib/predict/solve';
+import { gradeSubmission, solveQuestion } from '../src/lib/predict/solve';
 import { dailyQuestions, TOPICS, weekIndex, weekTopic } from '../src/lib/predict/schedule';
 import { accuracyPct, scoreGuess, shareText, squares } from '../src/lib/predict/scoring';
 
@@ -115,5 +115,77 @@ await check('accuracy and the share text carry no answers', () => {
   const text = shareText('2026-12-17', ['green', 'yellow', 'red'], 'https://processx-six.vercel.app/predict');
   assert.equal(text, 'ProcessX Daily Predict · 17 Dec\n🟩🟨🟥\nhttps://processx-six.vercel.app/predict');
 });
+
+console.log('\nGrading a submission');
+const NOW = Date.parse('2026-12-17T12:00:00Z');
+await check('the server recomputes every answer and grades the guess', () => {
+  const qs = dailyQuestions('2026-12-17');
+  const truths = qs.map((q) => solveQuestion(q).after);
+  const out = gradeSubmission(
+    '2026-12-17',
+    [
+      { index: 0, guess: truths[0], confidence: 'very' },
+      { index: 1, guess: truths[1] + 1000, confidence: 'guess' },
+      { index: 2, guess: truths[2], confidence: 'fairly' },
+    ],
+    NOW,
+  );
+  assert.ok(out.ok);
+  if (!out.ok) return;
+  assert.deepEqual(out.rows.map((r) => r.band), ['green', 'red', 'green']);
+  assert.deepEqual(out.rows.map((r) => r.templateId), qs.map((q) => q.templateId));
+});
+await check('only today or yesterday, exactly three answers, real numbers', () => {
+  const a = [0, 1, 2].map((index) => ({ index: index as 0 | 1 | 2, guess: 1, confidence: 'guess' as const }));
+  assert.ok(gradeSubmission('2026-12-16', a, NOW).ok);
+  assert.ok(!gradeSubmission('2026-12-15', a, NOW).ok);
+  assert.ok(!gradeSubmission('2026-12-18', a, NOW).ok);
+  assert.ok(!gradeSubmission('2026-12-17', a.slice(0, 2), NOW).ok);
+  assert.ok(!gradeSubmission('2026-12-17', [a[0], a[0], a[2]], NOW).ok);
+  assert.ok(!gradeSubmission('2026-12-17', [{ ...a[0], guess: Number.NaN }, a[1], a[2]], NOW).ok);
+});
+
+const TEST_DB = (process.env.TEST_DATABASE_URL ?? '').trim();
+if (TEST_DB) {
+  const { execFileSync } = await import('node:child_process');
+  const { randomBytes, randomUUID } = await import('node:crypto');
+  delete process.env.POSTGRES_URL;
+  process.env.DATABASE_URL = TEST_DB;
+  process.env.BETTER_AUTH_URL = 'http://localhost:3001';
+  process.env.BETTER_AUTH_SECRET = randomBytes(36).toString('base64');
+  const pg = await import('pg');
+  const admin = new pg.default.Client({ connectionString: TEST_DB });
+  await admin.connect();
+  await admin.query('drop schema public cascade; create schema public;');
+  execFileSync('node', ['scripts/db-migrate.mjs'], { env: { ...process.env }, stdio: 'pipe' });
+  const route = await import('../src/app/api/predict/route');
+  const { closePool } = await import('../src/lib/server/db');
+
+  console.log('\nThe predict route');
+  await check('saving needs a signed-in student', async () => {
+    const res = await route.POST(
+      new Request('http://localhost:3001/api/predict', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3001' },
+        body: JSON.stringify({ day: '2026-12-17', answers: [] }),
+      }),
+    );
+    assert.equal(res.status, 401);
+  });
+  await check("players today counts distinct visitors who finished today's three", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const a = randomUUID();
+    const b = randomUUID();
+    for (const vid of [a, a, b]) {
+      await admin.query("insert into px_event (vid, name, props) values ($1, 'predict_complete', $2::jsonb)", [vid, JSON.stringify({ day, score: 50 })]);
+    }
+    await admin.query("insert into px_event (vid, name, props) values ($1, 'predict_complete', $2::jsonb)", [randomUUID(), JSON.stringify({ day: '2000-01-01', score: 0 })]);
+    const res = await route.GET();
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { day, players: 2 });
+  });
+  await admin.end();
+  await closePool();
+}
 
 console.log(`\n${passed} daily predict checks passed.`);
