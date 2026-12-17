@@ -382,4 +382,81 @@ await check('a real alarm on the plant while away is found; none before the last
   assert.equal(save.sim.timeS, 0, 'the stored copy is not changed');
 });
 
+const TEST_DB = (process.env.TEST_DATABASE_URL ?? '').trim();
+if (TEST_DB) {
+  const { execFileSync } = await import('node:child_process');
+  const { randomBytes } = await import('node:crypto');
+  delete process.env.POSTGRES_URL;
+  process.env.DATABASE_URL = TEST_DB;
+  process.env.BETTER_AUTH_URL = 'http://localhost:3001';
+  process.env.BETTER_AUTH_SECRET = randomBytes(36).toString('base64');
+  const pg = await import('pg');
+  const admin = new pg.default.Client({ connectionString: TEST_DB });
+  await admin.connect();
+  await admin.query('drop schema public cascade; create schema public;');
+  execFileSync('node', ['scripts/db-migrate.mjs'], { env: { ...process.env }, stdio: 'pipe' });
+  const { closePool, getPool } = await import('../src/lib/server/db');
+  const store = await import('../src/lib/server/weekStore');
+  const weekRoute = await import('../src/app/api/account/week/route');
+  const db = getPool()!;
+  const addUser = (id: string, email = `${id}@example.com`) =>
+    admin.query(`insert into "user" (id, name, email, "emailVerified") values ($1, $2, $3, true)`, [id, `Ama ${id}`, email]);
+
+  console.log('\nStored days and the week summary');
+  await addUser('ama');
+  await check('a played day is stored once per kind, and the week keeps the goal it started with', async () => {
+    await store.recordPlayedDay(db, 'ama', '2026-12-14', 'predict');
+    await store.recordPlayedDay(db, 'ama', '2026-12-14', 'predict');
+    await store.recordPlayedDay(db, 'ama', '2026-12-14', 'shift');
+    const days = await admin.query("select count(*)::int as n from px_played_day where user_id = 'ama'");
+    assert.equal(days.rows[0].n, 2);
+    const goal = await admin.query("select goal from px_week_goal where user_id = 'ama' and week = '2026-12-14'");
+    assert.equal(goal.rows[0].goal, 3);
+    await store.recordPlayedDay(db, 'nobody', '2026-12-14', 'predict'); // an unknown user is logged, never thrown
+  });
+  await check("the summary: this week's days, the streak, the goal question, last week's report", async () => {
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-15']) {
+      await store.recordPlayedDay(db, 'ama', day, 'walkthrough');
+    }
+    for (const [i, band] of (['green', 'green', 'yellow'] as const).entries()) {
+      await admin.query(
+        `insert into px_predict_result (user_id, day, q_index, template_id, value, guess, truth, band, confidence)
+         values ('ama', '2026-12-08', $1, 't', 1, 1, 1, $2, 'fairly')`,
+        [i, band],
+      );
+    }
+    const s = await store.weekSummary(db, 'ama', '2026-12-17', { hasEmail: true, pushKey: null });
+    assert.equal(s.week, '2026-12-14');
+    assert.equal(s.days, 2);
+    assert.equal(s.goal, 3);
+    assert.equal(s.playedToday, false);
+    assert.equal(s.playedDays, 8);
+    assert.equal(s.streak.weeks, 2);
+    assert.equal(s.askGoal, true);
+    assert.ok(s.report);
+    assert.equal(s.report.week, '2026-12-07');
+    assert.equal(s.report.goalMet, true);
+    assert.equal(s.report.accuracy, 83);
+    assert.equal(s.report.thisWeekTopic, 'reactors');
+  });
+  await check('a new goal counts from this week; past weeks keep theirs', async () => {
+    const saved = await store.saveSettings(db, 'ama', { goal: 1, goalAsked: true }, '2026-12-17');
+    assert.equal(saved.goal, 1);
+    const s = await store.weekSummary(db, 'ama', '2026-12-17', { hasEmail: true, pushKey: null });
+    assert.equal(s.goal, 1);
+    assert.equal(s.askGoal, false);
+    assert.ok(s.streak.thisWeekMet);
+    assert.equal(s.streak.weeks, 3);
+    const past = await admin.query("select goal from px_week_goal where user_id = 'ama' and week = '2026-12-07'");
+    assert.equal(past.rows[0].goal, 3);
+  });
+  await check('the week route needs a signed-in student', async () => {
+    const res = await weekRoute.GET(new Request('http://localhost:3001/api/account/week'));
+    assert.equal(res.status, 401);
+  });
+
+  await admin.end();
+  await closePool();
+}
+
 console.log(`\n${passed} weekly loop checks passed.`);

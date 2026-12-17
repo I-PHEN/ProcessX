@@ -9,7 +9,24 @@ export async function GET(req: Request) {
   const ctx = await requireAccount(req);
   if (ctx instanceof Response) return ctx;
   const { db, user } = ctx;
-  const [u, accounts, passkeys, sessions, progress, plants, days, living, shifts, predicts] = await Promise.all([
+  const [
+    u,
+    accounts,
+    passkeys,
+    sessions,
+    progress,
+    plants,
+    days,
+    living,
+    shifts,
+    predicts,
+    played,
+    weekGoals,
+    weekSettings,
+    pushDevices,
+    pushSent,
+    reports,
+  ] = await Promise.all([
     db.query('select id, name, email, image, "createdAt" from "user" where id = $1', [user.id]),
     db.query('select "providerId", "createdAt" from account where "userId" = $1 order by "createdAt"', [user.id]),
     db.query(
@@ -35,6 +52,27 @@ export async function GET(req: Request) {
     ),
     db.query(
       `select to_char(day, 'YYYY-MM-DD') as day, q_index, template_id, value, guess, truth, band, confidence, created_at from px_predict_result where user_id = $1 order by day, q_index`,
+      [user.id],
+    ),
+    db.query(
+      `select to_char(day, 'YYYY-MM-DD') as day, source from px_played_day where user_id = $1 order by day, source`,
+      [user.id],
+    ),
+    db.query(`select to_char(week, 'YYYY-MM-DD') as week, goal from px_week_goal where user_id = $1 order by week`, [
+      user.id,
+    ]),
+    db.query(
+      'select goal, goal_asked, email_report, push_streak, push_alarm, updated_at from px_week_settings where user_id = $1',
+      [user.id],
+    ),
+    // The push address itself works like a key, so only when each device was added is exported.
+    db.query('select created_at from px_push_sub where user_id = $1 order by created_at', [user.id]),
+    db.query(
+      `select to_char(day, 'YYYY-MM-DD') as day, kind, sent_at from px_push_log where user_id = $1 order by day`,
+      [user.id],
+    ),
+    db.query(
+      `select to_char(week, 'YYYY-MM-DD') as week, status, attempts, updated_at from px_report_send where user_id = $1 order by week`,
       [user.id],
     ),
   ]);
@@ -63,6 +101,14 @@ export async function GET(req: Request) {
     livingPlant: living.rows[0] ?? null,
     shiftScores: shifts.rows,
     dailyPredict: predicts.rows,
+    weeklyLoop: {
+      playedDays: played.rows,
+      weekGoals: weekGoals.rows,
+      settings: weekSettings.rows[0] ?? null,
+      notificationDevices: pushDevices.rows,
+      notificationsSent: pushSent.rows,
+      mondayReports: reports.rows,
+    },
   };
   const day = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(out, null, 2), {
