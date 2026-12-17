@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { PREDICT_BANK } from '../src/lib/predict/bank';
 import { gradeSubmission, solveQuestion } from '../src/lib/predict/solve';
 import { dailyQuestions, TOPICS, weekIndex, weekTopic } from '../src/lib/predict/schedule';
+import { parseRecord } from '../src/lib/predict/store';
 import { accuracyPct, scoreGuess, shareText, squares } from '../src/lib/predict/scoring';
 
 let passed = 0;
@@ -143,6 +144,19 @@ await check('only today or yesterday, exactly three answers, real numbers', () =
   assert.ok(!gradeSubmission('2026-12-17', a.slice(0, 2), NOW).ok);
   assert.ok(!gradeSubmission('2026-12-17', [a[0], a[0], a[2]], NOW).ok);
   assert.ok(!gradeSubmission('2026-12-17', [{ ...a[0], guess: Number.NaN }, a[1], a[2]], NOW).ok);
+});
+
+await check('a stored record is trusted only when it has exactly the shape we write', () => {
+  const ok = { day: '2026-12-17', answers: [{ index: 0, guess: 1.5, confidence: 'fairly' }], bands: ['green', 'red'], completedAt: null, uploaded: false };
+  assert.deepEqual(parseRecord(ok, '2026-12-17'), ok);
+  assert.equal(parseRecord({ ...ok, uploaded: undefined }, '2026-12-17')?.uploaded, false);
+  assert.equal(parseRecord({ ...ok, bands: 'green' }, '2026-12-17'), null);
+  assert.equal(parseRecord({ ...ok, bands: ['green', 'blue'] }, '2026-12-17'), null);
+  assert.equal(parseRecord({ ...ok, bands: ['green', 'green', 'red', 'red'] }, '2026-12-17'), null);
+  assert.equal(parseRecord(ok, '2026-12-16'), null);
+  assert.equal(parseRecord({ ...ok, answers: [{ index: 3, guess: 1, confidence: 'guess' }] }, '2026-12-17'), null);
+  assert.equal(parseRecord({ ...ok, completedAt: 'x' }, '2026-12-17'), null);
+  assert.equal(parseRecord(null, '2026-12-17'), null);
 });
 
 const TEST_DB = (process.env.TEST_DATABASE_URL ?? '').trim();
