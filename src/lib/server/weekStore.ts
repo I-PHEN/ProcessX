@@ -151,3 +151,22 @@ export async function weekSummary(
     pushKey: extras.pushKey,
   };
 }
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** A device belongs to whoever switched notifications on last (a shared phone changes hands). */
+export async function savePushSubscription(db: Pool, userId: string, sub: PushSubscriptionInput): Promise<void> {
+  await db.query(
+    `insert into px_push_sub (endpoint, user_id, p256dh, auth) values ($1, $2, $3, $4)
+     on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh,
+       auth = excluded.auth, created_at = now()`,
+    [sub.endpoint, userId, sub.keys.p256dh, sub.keys.auth],
+  );
+}
+
+export async function removePushSubscription(db: Pool, userId: string, endpoint: string): Promise<void> {
+  await db.query('delete from px_push_sub where endpoint = $1 and user_id = $2', [endpoint, userId]);
+}

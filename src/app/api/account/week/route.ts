@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { json, requireAccount } from '@/lib/server/accountRoute';
 import { isPlaceholderEmail } from '@/lib/server/auth';
 import { readJsonWithLimit } from '@/lib/server/validation';
+import { pushConfigured, vapidPublicKey } from '@/lib/server/push';
 import { saveSettings, weekSummary } from '@/lib/server/weekStore';
 import { dayKeyOf } from '@/lib/week/rules';
 
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
   return json(
     await weekSummary(ctx.db, ctx.user.id, dayKeyOf(Date.now()), {
       hasEmail: !isPlaceholderEmail(ctx.user.email),
-      pushKey: null,
+      pushKey: pushConfigured() ? vapidPublicKey() : null,
     }),
   );
 }

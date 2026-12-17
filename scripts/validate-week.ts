@@ -398,6 +398,7 @@ if (TEST_DB) {
   const { closePool, getPool } = await import('../src/lib/server/db');
   const store = await import('../src/lib/server/weekStore');
   const weekRoute = await import('../src/app/api/account/week/route');
+  const pushRoute = await import('../src/app/api/account/push/route');
   const db = getPool()!;
   const addUser = (id: string, email = `${id}@example.com`) =>
     admin.query(`insert into "user" (id, name, email, "emailVerified") values ($1, $2, $3, true)`, [id, `Ama ${id}`, email]);
@@ -455,6 +456,26 @@ if (TEST_DB) {
     assert.equal(res.status, 401);
   });
 
+  await check('a device is stored once, follows whoever signed in last, and goes when switched off', async () => {
+    await addUser('kofi');
+    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) } };
+    await store.savePushSubscription(db, 'ama', sub);
+    await store.savePushSubscription(db, 'ama', sub);
+    await store.savePushSubscription(db, 'kofi', sub);
+    assert.deepEqual((await admin.query('select user_id from px_push_sub')).rows, [{ user_id: 'kofi' }]);
+    await store.removePushSubscription(db, 'ama', sub.endpoint); // not Ama's any more: nothing happens
+    assert.equal((await admin.query('select count(*)::int as n from px_push_sub')).rows[0].n, 1);
+    await store.removePushSubscription(db, 'kofi', sub.endpoint);
+    assert.equal((await admin.query('select count(*)::int as n from px_push_sub')).rows[0].n, 0);
+    const res = await pushRoute.POST(
+      new Request('http://localhost:3001/api/account/push', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3001' },
+        body: JSON.stringify(sub),
+      }),
+    );
+    assert.equal(res.status, 401);
+  });
   await admin.end();
   await closePool();
 }
