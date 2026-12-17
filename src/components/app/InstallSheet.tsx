@@ -17,12 +17,39 @@ export function InstallSheet({
   onClose: () => void;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
 
+  // Focus moves into the sheet when it opens and goes back where it was when it closes.
   useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     headingRef.current?.focus();
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+
+  // Escape closes; Tab stays inside the sheet while it is open.
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !sheetRef.current) return;
+      const buttons = Array.from(sheetRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'));
+      if (buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && sheetRef.current.contains(active);
+      if (e.shiftKey && (!inside || active === first || active === headingRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -40,6 +67,7 @@ export function InstallSheet({
   return (
     <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/45" onClick={onClose}>
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="install-title"
@@ -80,7 +108,7 @@ export function InstallSheet({
             <li className="flex items-center gap-3 rounded-xl p-3" style={{ backgroundColor: C.bgBase }}>
               <span className="grid h-6 w-6 place-items-center rounded-full text-[12px] font-extrabold" style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}>1</span>
               <span>
-                Tap <Share className="inline h-4 w-4 align-[-2px]" aria-label="Share" /> at the bottom of the screen
+                Tap <Share className="inline h-4 w-4 align-[-2px]" aria-label="Share" /> in your browser&rsquo;s toolbar
               </span>
             </li>
             <li className="flex items-center gap-3 rounded-xl p-3" style={{ backgroundColor: C.bgBase }}>
@@ -102,7 +130,7 @@ export function InstallSheet({
               style={{ borderColor: C.glassBorder, color: C.textPrimary }}
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
-              {copied ? 'Link copied' : 'Copy the link'}
+              <span aria-live="polite">{copied ? 'Link copied' : 'Copy the link'}</span>
             </button>
           </div>
         )}

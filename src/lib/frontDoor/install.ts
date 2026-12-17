@@ -47,8 +47,13 @@ export async function promptNativeInstall(): Promise<'accepted' | 'dismissed' | 
   const e = deferred;
   deferred = null; // a prompt can be shown only once
   emitChange();
-  await e.prompt();
-  return (await e.userChoice).outcome;
+  try {
+    await e.prompt();
+    return (await e.userChoice).outcome;
+  } catch {
+    // Already used, or the browser refused to show it: nothing to install from here.
+    return 'unavailable';
+  }
 }
 
 export function subscribeInstall(fn: () => void): () => void {
