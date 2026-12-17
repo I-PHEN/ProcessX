@@ -9,6 +9,11 @@
  * The test database is wiped. Never point it at a real one.
  */
 import assert from 'node:assert/strict';
+import type { Band } from '../src/lib/predict/types';
+import { cardParamsOf, cardQuery, parseCardParams, shareWeekText } from '../src/lib/week/card';
+import { weekReportEmail } from '../src/lib/week/email';
+import { buildWeekReport, reportLines } from '../src/lib/week/report';
+import { unsubscribeToken, unsubscribeUrls, verifyUnsubscribe } from '../src/lib/week/unsubscribe';
 import {
   addDays,
   computeStreak,
@@ -131,6 +136,144 @@ await check('the week line on Home', () => {
   assert.deepEqual(weekLine(2, 3, 0), { filled: 2, total: 3, label: '2 of 3 days this week', streak: null });
   assert.deepEqual(weekLine(0, 1, 4), { filled: 0, total: 1, label: '0 of 1 day this week', streak: '4-week streak' });
   assert.deepEqual(weekLine(4, 3, 1), { filled: 3, total: 3, label: 'Goal met · 4 days this week', streak: '1-week streak' });
+});
+
+console.log('\nThe Monday report');
+const rows = (day: string, bands: Band[]) => bands.map((band) => ({ day, band }));
+// Weeks: 7 Dec heat transfer, 30 Nov fluid flow, 23 Nov separations, 9 Nov heat transfer (too old).
+const RESULTS = [
+  ...rows('2026-12-08', ['green', 'green', 'yellow']),
+  ...rows('2026-12-10', ['green', 'red', 'green']),
+  ...rows('2026-12-01', ['green', 'red', 'red']),
+  ...rows('2026-11-24', ['yellow', 'yellow', 'yellow']),
+  ...rows('2026-11-10', ['red', 'red', 'red']),
+];
+const STREAK = { weeks: 4, throughLastWeek: 4, savedWeeks: [], lastWeekSaved: false, thisWeekMet: false };
+const REPORT = buildWeekReport({ week: '2026-12-07', goal: 3, days: 3, streak: STREAK, results: RESULTS });
+
+await check("days against the goal, accuracy and its change, this week's topic", () => {
+  assert.equal(REPORT.goalMet, true);
+  assert.equal(REPORT.streakWeeks, 4);
+  assert.equal(REPORT.accuracy, 75);
+  assert.equal(REPORT.accuracyChange, 42);
+  assert.equal(REPORT.thisWeekTopic, 'reactors');
+  const quiet = buildWeekReport({
+    week: '2026-12-07',
+    goal: 5,
+    days: 1,
+    streak: { ...STREAK, weeks: 2, throughLastWeek: 2, lastWeekSaved: true, savedWeeks: ['2026-12-07'] },
+    results: [],
+  });
+  assert.equal(quiet.goalMet, false);
+  assert.equal(quiet.streakSaved, true);
+  assert.equal(quiet.accuracy, null);
+  assert.equal(quiet.accuracyChange, null);
+});
+await check('best and hardest topic over the last four weeks, only when they differ', () => {
+  assert.equal(REPORT.bestTopic, 'heat-transfer');
+  assert.equal(REPORT.worstTopic, 'fluid-flow');
+  const one = buildWeekReport({ week: '2026-12-07', goal: 3, days: 3, streak: STREAK, results: rows('2026-12-08', ['green', 'red', 'green']) });
+  assert.equal(one.bestTopic, null);
+  assert.equal(one.worstTopic, null);
+  const level = buildWeekReport({
+    week: '2026-12-07',
+    goal: 3,
+    days: 3,
+    streak: STREAK,
+    results: [...rows('2026-12-08', ['green']), ...rows('2026-12-01', ['green'])],
+  });
+  assert.equal(level.bestTopic, null);
+});
+await check('the report in words', () => {
+  const r = reportLines(REPORT);
+  assert.equal(r.heading, 'Your week of 7 Dec');
+  assert.equal(r.title, 'Goal met · 3 of 3 days');
+  assert.deepEqual(r.lines, [
+    '4-week streak',
+    'Accuracy 75%, up 42 points',
+    'Best on Heat transfer; hardest was Fluid flow',
+    'This week: Reactors',
+  ]);
+  const q = reportLines({
+    ...REPORT,
+    days: 1,
+    goalMet: false,
+    streakWeeks: 2,
+    streakSaved: true,
+    accuracy: null,
+    accuracyChange: null,
+    bestTopic: null,
+    worstTopic: null,
+  });
+  assert.equal(q.title, '1 of 3 days');
+  assert.deepEqual(q.lines, [
+    '2-week streak · streak saved: one missed week in four is covered',
+    'No predictions last week',
+    'This week: Reactors',
+  ]);
+});
+await check('the email escapes every name and value, and carries the one-click unsubscribe headers', () => {
+  const mail = weekReportEmail({
+    to: 'ama@example.com',
+    firstName: '<b>Ama & "Kofi"</b>',
+    report: REPORT,
+    openUrl: 'https://processx.example/predict?from=report',
+    unsubscribeUrl: 'https://processx.example/unsubscribe?u=1&t=x',
+    oneClickUrl: 'https://processx.example/api/week/unsubscribe?u=1&t=x',
+  });
+  assert.equal(mail.to, 'ama@example.com');
+  assert.equal(mail.subject, 'Your ProcessX week: Goal met · 3 of 3 days');
+  assert.ok(mail.html.includes('&lt;b&gt;Ama &amp; &quot;Kofi&quot;&lt;/b&gt;'));
+  assert.ok(!mail.html.includes('<b>Ama'));
+  assert.ok(mail.html.includes('https://processx.example/unsubscribe?u=1&amp;t=x'));
+  assert.ok(mail.html.includes('Open today&#39;s prediction'));
+  assert.ok(mail.text.includes('Accuracy 75%, up 42 points'));
+  assert.ok(mail.text.includes('https://processx.example/unsubscribe?u=1&t=x'));
+  assert.deepEqual(mail.headers, {
+    'List-Unsubscribe': '<https://processx.example/api/week/unsubscribe?u=1&t=x>',
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  });
+});
+await check('unsubscribe links are signed: another user or a changed token is refused', () => {
+  const secret = 'x'.repeat(40);
+  const t = unsubscribeToken('user-1', secret);
+  assert.ok(verifyUnsubscribe('user-1', t, secret));
+  assert.ok(!verifyUnsubscribe('user-2', t, secret));
+  assert.ok(!verifyUnsubscribe('user-1', t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'), secret));
+  assert.ok(!verifyUnsubscribe('user-1', t, 'y'.repeat(40)));
+  assert.ok(!verifyUnsubscribe('user-1', '', secret));
+  assert.ok(!verifyUnsubscribe('user-1', t, 'short'));
+  const links = unsubscribeUrls('https://processx.example', 'user-1', secret);
+  assert.equal(links.page, `https://processx.example/unsubscribe?u=user-1&t=${t}`);
+  assert.equal(links.oneClick, `https://processx.example/api/week/unsubscribe?u=user-1&t=${t}`);
+});
+await check('the share card: its numbers round-trip, odd ones are refused, the text gives no answers away', () => {
+  const p = cardParamsOf(REPORT);
+  assert.deepEqual(p, { week: '2026-12-07', days: 3, goal: 3, streak: 4, accuracy: 75 });
+  assert.equal(cardQuery(p), 'w=2026-12-07&d=3&g=3&s=4&a=75');
+  assert.deepEqual(parseCardParams(new URLSearchParams(cardQuery(p))), p);
+  assert.deepEqual(parseCardParams(new URLSearchParams('w=2026-12-07&d=0&g=1&s=0')), {
+    week: '2026-12-07',
+    days: 0,
+    goal: 1,
+    streak: 0,
+    accuracy: null,
+  });
+  for (const bad of [
+    'w=2026-12-08&d=1&g=3&s=0',
+    'w=2026-12-07&d=8&g=3&s=0',
+    'w=2026-12-07&d=1&g=2&s=0',
+    'w=2026-12-07&d=1&g=3&s=-1',
+    'w=2026-12-07&d=1&g=3&s=0&a=101',
+    'w=2026-12-07&d=1.5&g=3&s=0',
+    'd=1&g=3&s=0',
+  ]) {
+    assert.equal(parseCardParams(new URLSearchParams(bad)), null, bad);
+  }
+  assert.equal(
+    shareWeekText(p, 'https://processx.example/predict'),
+    'My ProcessX week of 7 Dec: 3 of 3 days · 4-week streak · accuracy 75%\nhttps://processx.example/predict',
+  );
 });
 
 console.log(`\n${passed} weekly loop checks passed.`);

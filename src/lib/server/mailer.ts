@@ -18,6 +18,8 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Extra headers, e.g. List-Unsubscribe on the Monday report. */
+  headers?: Record<string, string>;
 }
 
 type Sender = 'resend' | 'gmail' | 'log' | null;
@@ -58,6 +60,7 @@ export async function sendEmail(mail: OutgoingEmail): Promise<void> {
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
+        ...(mail.headers ? { headers: mail.headers } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -86,13 +89,14 @@ export async function sendEmail(mail: OutgoingEmail): Promise<void> {
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
+      headers: mail.headers,
     });
     return;
   }
   throw new Error('Email is not set up on this deployment');
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
