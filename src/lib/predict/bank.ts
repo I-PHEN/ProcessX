@@ -104,7 +104,7 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     why: (b, a) =>
       a > b
         ? `Less coolant warms up more in the jacket, so it removes less heat; a hotter reaction makes more heat, and the reactor settles higher: ${n(b, 1)} → ${n(a, 1)} °C.`
-        : `More coolant stays colder and removes more heat, so the reactor settles lower: ${n(b, 1)} → ${n(a, 1)} °C. The reaction slows as it cools, which limits the drop.`,
+        : `More coolant stays colder and removes more heat, so the reactor cools. A cooler reaction runs slower and makes less heat, which carries it further down until heat made and heat removed balance again: ${n(b, 1)} → ${n(a, 1)} °C.`,
   },
   {
     ...HT,
@@ -248,17 +248,17 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     question: 'How close does T-101 get to flooding?',
     measureLabel: 'T-101 flooding', unit: '%', decimals: 1,
     range: [55, 80], bands: { green: 0.5, yellow: 1.5 },
-    equation: { text: '% flood = u_vapour / u_flood,  u_vapour = V̇ / (ρ_V · A)', highlight: 'ρ_V' },
+    equation: { text: '% flood = u_vapour / u_flood,  u_vapour = ṁ_V / (ρ_V · A)', highlight: 'ρ_V' },
     apply: (i, v) => t101(i, { topPressureBar: i.t101.topPressureBar * v }),
     measure: (r) => r.t101.maxFloodFrac * 100,
     why: (b, a) =>
-      `Higher pressure makes the vapour denser, so the same moles move slower through the trays and the column runs further from flooding: ${n(b, 1)} → ${n(a, 1)} %. Vacuum columns flood sooner for the same reason.`,
+      `Higher pressure makes the vapour denser, so the same mass moves slower through the trays and the column runs further from flooding: ${n(b, 1)} → ${n(a, 1)} %. A denser vapour also lowers u_flood, which is why the gain is modest. Vacuum columns flood sooner for the same reason.`,
   },
   {
     ...SEP,
     id: 't_dfrac_xd', // xD 91.3 % → 99.9 / 99.0 / 84.6 / 79.5
     values: [0.85, 0.92, 1.08, 1.15],
-    change: (v) => `The share of T-101's feed taken off the top ${scale(v)}.`,
+    change: (v) => `The share of T-101's feed taken off the top ${scale(v)} (relative).`,
     question: 'What happens to the purity of the top product?',
     measureLabel: 'T-101 top purity', unit: '%', decimals: 1,
     range: [75, 100], bands: { green: 1, yellow: 3 },
@@ -278,7 +278,7 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     question: 'How close does T-101 get to flooding?',
     measureLabel: 'T-101 flooding', unit: '%', decimals: 1,
     range: [55, 90], bands: { green: 1.2, yellow: 3 },
-    equation: { text: 'u_vapour = V̇ / (ρ_V · A),  A = π D² / 4', highlight: 'A = π D² / 4' },
+    equation: { text: 'u_vapour = ṁ_V / (ρ_V · A),  A = π D² / 4', highlight: 'A = π D² / 4' },
     apply: (i, v) => t101(i, { columnDiameterM: i.t101.columnDiameterM * v }),
     measure: (r) => r.t101.maxFloodFrac * 100,
     why: (b, a) =>
@@ -292,20 +292,20 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     question: 'How close does T-101, at the end of the plant, get to flooding?',
     measureLabel: 'T-101 flooding', unit: '%', decimals: 1,
     range: [60, 85], bands: { green: 0.5, yellow: 1.5 },
-    equation: { text: '% flood = u_vapour / u_flood', highlight: 'u_vapour' },
+    equation: { text: '% flood = u_vapour / u_flood', highlight: 'u_flood' },
     apply: (i, v) => r100(i, { feedFlowM3s: i.r100.feedFlowM3s * v }),
     measure: (r) => r.t101.maxFloodFrac * 100,
     why: (b, a) =>
       a > b
-        ? `The change travels down the plant: more feed reaches T-101, so more liquid and vapour load the trays and the column runs closer to flooding: ${n(b, 1)} → ${n(a, 1)} %.`
-        : `The change travels down the plant: less feed reaches T-101, so the trays carry less liquid and vapour and the column moves away from flooding: ${n(b, 1)} → ${n(a, 1)} %.`,
+        ? `Boil-up is held, so the same moles of vapour rise, but more feed liquid pours down the lower trays. A heavier liquid load lowers the speed at which trays flood (u_flood). Those trays also strip out less of the light component, so their vapour is cooler and denser, which lowers u_flood further. The column runs closer to flooding: ${n(b, 1)} → ${n(a, 1)} %.`
+        : `Boil-up is held, so the same moles of vapour rise, but less feed liquid pours down the lower trays. A lighter liquid load raises the speed at which trays flood (u_flood). Those trays also strip out more of the light component, so their vapour is hotter and less dense, which raises u_flood further. The column moves away from flooding: ${n(b, 1)} → ${n(a, 1)} %.`,
   },
   // ── Fluid flow ───────────────────────────────────────────────────────────────────────────
   {
     ...FL,
     id: 'p_valve_flow', // 14.6 m³/h → 4.6 / 8.8 / 20.9 / 25.5
     values: [-30, -15, 15, 30],
-    change: (v) => `The discharge valve after P-100 opening ${shift(v, 'points')}.`,
+    change: (v) => `The opening of P-100's discharge valve ${shift(v, 'points')}.`,
     question: 'Where does the flow go?',
     measureLabel: 'P-100 flow', unit: 'm³/h', decimals: 1,
     range: [0, 30], bands: { green: 1, yellow: 2.5 },
@@ -327,7 +327,7 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     apply: (i, v) => pump(i, { speedRpm: i.speedRpm * v }),
     measure: (r) => r.headM,
     why: (b, a) =>
-      `By the affinity laws head goes with speed squared, so a ${a > b ? 'faster' : 'slower'} pump changes head much more than speed: ${n(b, 1)} → ${n(a, 1)} m.`,
+      `By the affinity laws head goes roughly with speed squared, so a ${a > b ? 'faster' : 'slower'} pump changes head much more than speed: ${n(b, 1)} → ${n(a, 1)} m.`,
   },
   {
     ...FL,
@@ -347,7 +347,7 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     ...FL,
     id: 'p_impeller_flow', // 14.6 → 11.0 / 12.2 / 13.4 / 15.7
     values: [0.85, 0.9, 0.95, 1.05],
-    change: (v) => `P-100's impeller is trimmed to a diameter ${v > 1 ? `${pct(v)} larger` : `${pct(v)} smaller`}.`,
+    change: (v) => (v > 1 ? `P-100's impeller is swapped for one ${pct(v)} larger in diameter.` : `P-100's impeller is trimmed to a diameter ${pct(v)} smaller.`),
     question: 'Where does the flow go?',
     measureLabel: 'P-100 flow', unit: 'm³/h', decimals: 1,
     range: [5, 20], bands: { green: 0.5, yellow: 1.2 },
@@ -379,7 +379,7 @@ export const PREDICT_BANK: readonly PredictTemplate[] = [
     question: 'How much margin is left against cavitation?',
     measureLabel: 'NPSH margin', unit: 'm', decimals: 1,
     range: [0, 14], bands: { green: 0.4, yellow: 1 },
-    equation: { text: 'NPSHa = (P_s − P_v) / ρg + z − h_f', highlight: 'P_v' },
+    equation: { text: 'NPSHa = (P_s − P_v) / ρg + z − h_f,  margin = NPSHa − NPSHr', highlight: 'P_v' },
     apply: (i, v) => pump(i, { liquidTempC: i.liquidTempC + v }),
     measure: (r) => r.npshMarginM,
     why: (b, a) =>
