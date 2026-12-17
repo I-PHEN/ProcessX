@@ -97,6 +97,19 @@ await check('bad bodies are refused and nothing is stored', async () => {
   const after = Number((await admin.query('select count(*) from px_event')).rows[0].count);
   assert.equal(after, before);
 });
+await check('a predict_complete is kept only for today with a score of 0 to 100', async () => {
+  resetRateLimits();
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const before = Number((await admin.query('select count(*) from px_event')).rows[0].count);
+  assert.equal((await post({ vid: randomUUID(), name: 'predict_complete', props: { day: yesterday, score: 50 } })).status, 400);
+  assert.equal((await post({ vid: randomUUID(), name: 'predict_complete', props: { day: today, score: 150 } })).status, 400);
+  assert.equal((await post({ vid: randomUUID(), name: 'predict_complete', props: { day: today, score: 50.5 } })).status, 400);
+  assert.equal((await post({ vid: randomUUID(), name: 'predict_complete' })).status, 400);
+  assert.equal(Number((await admin.query('select count(*) from px_event')).rows[0].count), before);
+  assert.equal((await post({ vid: randomUUID(), name: 'predict_complete', props: { day: today, score: 50 } })).status, 204);
+  assert.equal(Number((await admin.query('select count(*) from px_event')).rows[0].count), before + 1);
+});
 await check('another site cannot post events', async () => {
   assert.equal((await post({ vid: randomUUID(), name: 'first_open' }, { origin: 'https://evil.example' })).status, 403);
 });

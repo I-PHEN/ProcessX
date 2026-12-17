@@ -49,17 +49,27 @@ export async function POST(req: Request) {
   return json({ bands: rows.map((r) => r.band) });
 }
 
+/** The public count is the same for everyone, so it may be cached for a minute. */
+function countResponse(day: string, players: number | null): Response {
+  return Response.json(
+    { day, players },
+    { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },
+  );
+}
+
 export async function GET() {
   const day = new Date().toISOString().slice(0, 10);
   const db = getPool();
-  if (!db) return json({ day, players: null });
+  if (!db) return countResponse(day, null);
   try {
     const { rows } = await db.query<{ n: number }>(
-      "select count(distinct vid)::int as n from px_event where name = 'predict_complete' and props->>'day' = $1",
-      [day],
+      "select count(distinct vid)::int as n from px_event where name = 'predict_complete' and props->>'day' = $1 and at >= $2::date and at < ($2::date + interval '1 day')",
+      [day, day],
     );
-    return json({ day, players: rows[0]?.n ?? 0 });
+    const n = rows[0]?.n ?? 0;
+    // A tiny count would look odd (and is easy to fake), so it shows only from three players.
+    return countResponse(day, n >= 3 ? n : null);
   } catch {
-    return json({ day, players: null });
+    return countResponse(day, null);
   }
 }

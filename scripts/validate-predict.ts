@@ -176,13 +176,21 @@ if (TEST_DB) {
     const day = new Date().toISOString().slice(0, 10);
     const a = randomUUID();
     const b = randomUUID();
-    for (const vid of [a, a, b]) {
+    const c = randomUUID();
+    // two visitors are too few to show
+    for (const vid of [a, b, b]) {
+      await admin.query("insert into px_event (vid, name, props) values ($1, 'predict_complete', $2::jsonb)", [vid, JSON.stringify({ day, score: 50 })]);
+    }
+    const few = await route.GET();
+    assert.deepEqual(await few.json(), { day, players: null });
+    for (const vid of [a, c]) {
       await admin.query("insert into px_event (vid, name, props) values ($1, 'predict_complete', $2::jsonb)", [vid, JSON.stringify({ day, score: 50 })]);
     }
     await admin.query("insert into px_event (vid, name, props) values ($1, 'predict_complete', $2::jsonb)", [randomUUID(), JSON.stringify({ day: '2000-01-01', score: 0 })]);
     const res = await route.GET();
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { day, players: 2 });
+    assert.match(res.headers.get('cache-control') ?? '', /s-maxage=60/);
+    assert.deepEqual(await res.json(), { day, players: 3 });
   });
   await admin.end();
   await closePool();
