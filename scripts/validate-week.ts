@@ -524,6 +524,31 @@ if (TEST_DB) {
     const row = await admin.query("select status, attempts from px_report_send where user_id = 'rep-a'");
     assert.deepEqual(row.rows[0], { status: 'sent', attempts: 2 });
   });
+  await check('a send that fails is not tried again in the same run, only on a later one', async () => {
+    await addUser('rep-flaky');
+    await play('rep-flaky', ['2026-12-16']);
+    let thrown = 0;
+    const flaky = {
+      push(mail: unknown) {
+        if (thrown === 0) {
+          thrown += 1;
+          throw new Error('mail server down');
+        }
+        return outbox.push(mail as never);
+      },
+    };
+    mailer.captureEmailsForTests(flaky as never);
+    const first = await jobs.sendWeeklyReports(db, Date.parse('2026-12-23T07:00:00Z'));
+    assert.equal(thrown, 1, 'one attempt in the run');
+    assert.equal(first.failed, 1);
+    assert.equal(first.sent, 0);
+    const row = () => admin.query("select status, attempts from px_report_send where user_id = 'rep-flaky'");
+    assert.deepEqual((await row()).rows[0], { status: 'failed', attempts: 1 });
+    const second = await jobs.sendWeeklyReports(db, Date.parse('2026-12-23T09:00:00Z'));
+    mailer.captureEmailsForTests(outbox as never);
+    assert.equal(second.sent, 1);
+    assert.deepEqual((await row()).rows[0], { status: 'sent', attempts: 2 });
+  });
   await check('the one-click unsubscribe switches the email off; a forged link changes nothing', async () => {
     const { unsubscribeUrls } = await import('../src/lib/week/unsubscribe');
     const links = unsubscribeUrls('http://localhost:3001', 'rep-a', process.env.BETTER_AUTH_SECRET!);

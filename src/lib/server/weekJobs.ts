@@ -68,6 +68,8 @@ export async function sendWeeklyReports(
   const max = opts.maxPerRun ?? REPORTS_PER_RUN;
   const clock = opts.clock ?? Date.now;
   const deadline = opts.deadlineMs ?? clock() + 240_000;
+  // Everyone this run has already looked at: a send that failed now waits for a later run.
+  const tried: string[] = [];
   const more = () => out.sent + out.failed < max && clock() < deadline;
 
   while (more()) {
@@ -78,12 +80,14 @@ export async function sendWeeklyReports(
          and coalesce((select s.email_report from px_week_settings s where s.user_id = u.id), true)
          and not exists (select 1 from px_report_send r where r.user_id = u.id and r.week = $1::date
                          and (r.status <> 'failed' or r.attempts >= $5))
+         and u.id <> all($6::text[])
        order by u.id limit $4`,
-      [week, addDays(week, 7), `%@${PASSKEY_EMAIL_DOMAIN}`, PAGE, MAX_ATTEMPTS],
+      [week, addDays(week, 7), `%@${PASSKEY_EMAIL_DOMAIN}`, PAGE, MAX_ATTEMPTS, tried],
     );
     if (rows.length === 0) break;
     for (const u of rows) {
       if (!more()) break;
+      tried.push(u.id);
       const claim = await db.query(
         `insert into px_report_send (user_id, week, status) values ($1, $2::date, 'sending')
          on conflict (user_id, week) do update set status = 'sending', attempts = px_report_send.attempts + 1, updated_at = now()
