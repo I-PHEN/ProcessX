@@ -12,7 +12,7 @@ import { recordWin } from '@/lib/capture/firstWin';
 import { C } from '@/lib/design/tokens';
 import { todayKey } from '@/lib/frontDoor/memory';
 import { dailyQuestions, TOPIC_LABELS, weekTopic } from '@/lib/predict/schedule';
-import { accuracyPct, scoreGuess } from '@/lib/predict/scoring';
+import { accuracyPct, bandWord, scoreGuess } from '@/lib/predict/scoring';
 import { solveQuestion } from '@/lib/predict/solve';
 import { readRecord, writeRecord } from '@/lib/predict/store';
 import type { Band, Confidence, PredictAnswer, PredictRecord } from '@/lib/predict/types';
@@ -22,10 +22,6 @@ const CONFIDENCE: Array<{ id: Confidence; label: string }> = [
   { id: 'fairly', label: 'Fairly sure' },
   { id: 'very', label: 'Very sure' },
 ];
-
-function bandWord(b: Band): string {
-  return b === 'green' ? 'Close' : b === 'yellow' ? 'Near' : 'Off';
-}
 
 /** True once the server has the result. */
 async function upload(record: PredictRecord): Promise<boolean> {
@@ -46,7 +42,8 @@ async function upload(record: PredictRecord): Promise<boolean> {
  * equation lights the term that drove it, why in a few sentences), then the result.
  */
 export function PredictFlow({ day: dayProp }: { day?: string }) {
-  const day = dayProp ?? todayKey();
+  // pinned at mount: a session that crosses UTC midnight keeps one day's questions, record and upload
+  const [day] = useState(() => dayProp ?? todayKey());
   const solved = useMemo(() => dailyQuestions(day).map(solveQuestion), [day]);
   const [record, setRecord] = useState<PredictRecord>(
     () => readRecord(day) ?? { day, answers: [], bands: [], completedAt: null, uploaded: false },

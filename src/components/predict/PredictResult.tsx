@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { C } from '@/lib/design/tokens';
 import { accountHint } from '@/lib/account/state';
-import { accuracyPct, shareText, squares } from '@/lib/predict/scoring';
+import { accuracyPct, bandWord, shareText, squares } from '@/lib/predict/scoring';
 import type { Band } from '@/lib/predict/types';
 
 /** Three squares, an accuracy, a share button that gives nothing away, and who else played. */
@@ -54,7 +54,7 @@ export function PredictResult({ day, bands, focusHeading = false }: { day: strin
       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
         Today&rsquo;s result
       </div>
-      <h2 id="result-title" ref={headingRef} tabIndex={-1} className="mt-2 text-[34px] leading-none outline-none" aria-label={`${bands.join(', ')}`}>
+      <h2 id="result-title" ref={headingRef} tabIndex={-1} className="mt-2 text-[34px] leading-none outline-none" aria-label={bands.map(bandWord).join(', ')}>
         {squares(bands)}
       </h2>
       <p className="mt-3 text-[14px]" style={{ color: C.textSecondary }}>

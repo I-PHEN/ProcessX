@@ -98,6 +98,34 @@ await check('no question repeats within a week, and the same day always gives th
   }
   assert.deepEqual(dailyQuestions('2026-12-17'), dailyQuestions('2026-12-17'));
 });
+// Golden days. The schedule is derived from the bank's order and ids, so reordering, renaming,
+// adding or removing a template changes every past and future day's questions (and the grading
+// of yesterday's submissions). If this check fails, that change must be deliberate.
+await check('golden days: the schedule for four fixed dates is unchanged', () => {
+  const golden: Record<string, Array<{ index: number; templateId: string; value: number }>> = {
+    '2026-12-14': [
+      { index: 0, templateId: 'r_feed_flow_conv', value: 0.9 },
+      { index: 1, templateId: 'r_fouling_T', value: 4 },
+      { index: 2, templateId: 'r_feed_conc_T', value: 0.9 },
+    ],
+    '2026-12-17': [
+      { index: 0, templateId: 'r_feed_temp_conv', value: 10 },
+      { index: 1, templateId: 'r_rpm_T', value: 1.5 },
+      { index: 2, templateId: 'r_feed_flow_T', value: 1.3 },
+    ],
+    '2026-12-21': [
+      { index: 0, templateId: 't_dfrac_xd', value: 0.85 },
+      { index: 1, templateId: 't_boilup_flood', value: 0.8 },
+      { index: 2, templateId: 't_ptop_flood', value: 1.1 },
+    ],
+    '2026-12-28': [
+      { index: 0, templateId: 'p_speed_flow', value: 1.1 },
+      { index: 1, templateId: 'p_impeller_flow', value: 0.95 },
+      { index: 2, templateId: 'p_temp_npsh', value: 50 },
+    ],
+  };
+  for (const [day, want] of Object.entries(golden)) assert.deepEqual(dailyQuestions(day), want, day);
+});
 
 console.log('\nScoring and sharing');
 await check('bands are inclusive at the edges and symmetric', () => {

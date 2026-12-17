@@ -16,6 +16,13 @@ export function accuracyPct(bands: Band[]): number {
   return Math.round((bands.reduce((s, b) => s + POINTS[b], 0) / bands.length) * 100);
 }
 
+const WORD: Record<Band, string> = { green: 'Close', yellow: 'Near', red: 'Off' };
+
+/** The words for a band, for the reveal and for screen readers. */
+export function bandWord(b: Band): string {
+  return WORD[b];
+}
+
 const SQUARE: Record<Band, string> = { green: '🟩', yellow: '🟨', red: '🟥' };
 
 export function squares(bands: Band[]): string {
