@@ -64,3 +64,9 @@ export function onOpenInstallSheet(fn: () => void): () => void {
   openListeners.add(fn);
   return () => openListeners.delete(fn);
 }
+
+// Registered at module scope so an early `beforeinstallprompt` (before hydration) is not missed.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+  window.addEventListener('appinstalled', markInstalled);
+}

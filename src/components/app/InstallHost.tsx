@@ -5,9 +5,7 @@ import { InstallSheet } from '@/components/app/InstallSheet';
 import { accountHint, SIGNED_IN_EVENT } from '@/lib/account/state';
 import { track } from '@/lib/analytics/track';
 import {
-  captureInstallPrompt,
   currentInstallPlatform,
-  markInstalled,
   onOpenInstallSheet,
   promptNativeInstall,
 } from '@/lib/frontDoor/install';
@@ -32,44 +30,53 @@ export function InstallHost() {
     return true;
   }, []);
 
-  const maybeAsk = useCallback(
-    (trigger: InstallTrigger) => {
+  useEffect(() => {
+    const timers = new Set<number>();
+    const later = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    };
+    const modalOpen = () => document.querySelector('[role="dialog"][data-state="open"]') !== null;
+
+    // Wait (up to ~60 s) for any open modal dialog, such as the account panel, to close first.
+    const maybeAsk = (trigger: InstallTrigger, waited = 0) => {
+      if (modalOpen()) {
+        if (waited < 60000) later(() => maybeAsk(trigger, waited + 500), 500);
+        return;
+      }
       const state = readInstallAsk();
       if (!shouldOfferInstall(state, trigger, currentInstallPlatform())) return;
       if (show()) writeInstallAsk({ ...state, asks: state.asks + 1 });
-    },
-    [show],
-  );
+    };
 
-  useEffect(() => {
-    const onPrompt = (e: Event) => captureInstallPrompt(e);
+    // The prompt itself is captured at module scope (install.ts); here we only react to installs.
     const onInstalled = () => {
-      markInstalled();
       track('installed');
       setOpen(null);
     };
     // After sign-in, give the account panel a moment to close first.
-    const onSignedIn = () => window.setTimeout(() => maybeAsk('signed-in'), 1200);
-    window.addEventListener('beforeinstallprompt', onPrompt);
+    const onSignedIn = () => later(() => maybeAsk('signed-in'), 1200);
     window.addEventListener('appinstalled', onInstalled);
     window.addEventListener(SIGNED_IN_EVENT, onSignedIn);
     const offOpen = onOpenInstallSheet(() => void show());
 
     // A signed-in visit (once per day): the third one gets a second offer.
-    let visitTimer: number | undefined;
     if (accountHint()) {
       writeInstallAsk(recordSignedInVisit(readInstallAsk(), todayKey()));
-      visitTimer = window.setTimeout(() => maybeAsk('visit'), 4000);
+      later(() => maybeAsk('visit'), 4000);
     }
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener(SIGNED_IN_EVENT, onSignedIn);
       offOpen();
-      if (visitTimer) window.clearTimeout(visitTimer);
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
     };
-  }, [maybeAsk, show]);
+  }, [show]);
 
   if (!open) return null;
   return (
