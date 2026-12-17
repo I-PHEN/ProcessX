@@ -10,6 +10,11 @@
  */
 import assert from 'node:assert/strict';
 import type { Band } from '../src/lib/predict/types';
+import { buildLivingSave, localDayKey, upsetsForDay } from '../src/lib/plant/living';
+import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
+import { createTankSim } from '../src/lib/plant/tanks';
+import { alarmMessage, allowedPushEndpoint, pickNotification, streakAtRisk, streakMessage } from '../src/lib/week/notify';
+import { newAlarmSince } from '../src/lib/week/plantAlarm';
 import { cardParamsOf, cardQuery, parseCardParams, shareWeekText } from '../src/lib/week/card';
 import { weekReportEmail } from '../src/lib/week/email';
 import { buildWeekReport, reportLines } from '../src/lib/week/report';
@@ -274,6 +279,107 @@ await check('the share card: its numbers round-trip, odd ones are refused, the t
     shareWeekText(p, 'https://processx.example/predict'),
     'My ProcessX week of 7 Dec: 3 of 3 days · 4-week streak · accuracy 75%\nhttps://processx.example/predict',
   );
+});
+
+const MIN = 60_000;
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+
+/** The first night from 1 Dec 2026 with a storage switch of 12 minutes or more (it raises LAH-102). */
+function longSwitch() {
+  for (let d = 0; d < 60; d += 1) {
+    const day = localDayKey(Date.UTC(2026, 11, 1) + d * DAY, 0);
+    const sw = upsetsForDay(day, 0).find((u) => u.id === 'storage_switch' && u.endMs - u.startMs >= 12 * MIN);
+    if (sw) return sw;
+  }
+  throw new Error('no long storage switch in 60 days');
+}
+
+/** A lined-out plant saved (the student left) at `atMs`, on a plant clock that starts then. */
+function savedAt(atMs: number) {
+  return buildLivingSave({
+    nowMs: atMs,
+    clock: { clockEpochMs: atMs, tzOffsetMin: 0, held: {} },
+    input: BASELINE_PLANT_INPUT,
+    cooler: { setPointC: 40, cwAvailable: true },
+    sim: createTankSim(),
+  });
+}
+
+console.log('\nNotifications');
+const AT_RISK = { today: '2026-12-19', goal: 3 as const, daysThisWeek: 1, playedToday: false, streakWeeks: 2, sentThisWeek: false };
+await check('streak at risk: on Saturday, with a streak to lose and the goal still in reach, once a week', () => {
+  assert.equal(streakAtRisk(AT_RISK), true);
+  assert.equal(streakAtRisk({ ...AT_RISK, today: '2026-12-18' }), false); // Friday
+  assert.equal(streakAtRisk({ ...AT_RISK, streakWeeks: 0 }), false);
+  assert.equal(streakAtRisk({ ...AT_RISK, daysThisWeek: 3 }), false); // already met
+  assert.equal(streakAtRisk({ ...AT_RISK, goal: 5, daysThisWeek: 2 }), false); // 3 needed, 2 days left
+  assert.equal(streakAtRisk({ ...AT_RISK, daysThisWeek: 2, playedToday: true }), true); // 1 needed, Sunday left
+  assert.equal(streakAtRisk({ ...AT_RISK, daysThisWeek: 1, playedToday: true }), false); // 2 needed, Sunday left
+  assert.equal(streakAtRisk({ ...AT_RISK, sentThisWeek: true }), false);
+});
+await check('one notification a day at most; the streak goes first; each kind has its own switch', () => {
+  const base = { today: '2026-12-19', lastSentDay: '2026-12-18', prefs: { streak: true, alarm: true }, streakRisk: true, newAlarm: true };
+  assert.equal(pickNotification(base), 'streak');
+  assert.equal(pickNotification({ ...base, lastSentDay: '2026-12-19' }), null);
+  assert.equal(pickNotification({ ...base, streakRisk: false }), 'alarm');
+  assert.equal(pickNotification({ ...base, prefs: { streak: false, alarm: true } }), 'alarm');
+  assert.equal(pickNotification({ ...base, prefs: { streak: false, alarm: false } }), null);
+  assert.equal(pickNotification({ ...base, lastSentDay: null, streakRisk: false, newAlarm: false }), null);
+});
+await check('the messages are plain and open the right page', () => {
+  assert.deepEqual(streakMessage({ needed: 1, streakWeeks: 3 }), {
+    title: 'Your streak is at risk',
+    body: "1 more day by Sunday keeps your 3-week streak. Today's prediction takes 3 minutes.",
+    url: '/predict?from=push',
+    tag: 'streak',
+  });
+  assert.equal(
+    streakMessage({ needed: 2, streakWeeks: 1 }).body,
+    "2 more days by Sunday keeps your 1-week streak. Today's prediction takes 3 minutes.",
+  );
+  assert.deepEqual(alarmMessage({ tag: 'LAH-102', kind: 'LAH' }), {
+    title: 'Alarm on your plant',
+    body: 'LAH-102 (level high) went off while you were away. Open your plant to see what happened.',
+    url: '/plant?from=push',
+    tag: 'alarm',
+  });
+});
+await check('push endpoints must be https on a known push service', () => {
+  for (const ok of [
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/QGx',
+    'https://wns2-par02p.notify.windows.com/w/?token=abc',
+  ]) {
+    assert.ok(allowedPushEndpoint(ok), ok);
+  }
+  for (const bad of [
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://localhost/x',
+    'https://169.254.169.254/latest',
+    'https://evil.example/fcm.googleapis.com',
+    'https://fcm.googleapis.com.evil.example/x',
+    'https://fcm.googleapis.com:8443/x',
+    'not a url',
+    `https://fcm.googleapis.com/${'x'.repeat(1000)}`,
+  ]) {
+    assert.ok(!allowedPushEndpoint(bad), bad);
+  }
+});
+await check('a real alarm on the plant while away is found; none before the last visit or the last push', () => {
+  const sw = longSwitch();
+  const left = sw.startMs - HOUR;
+  const save = savedAt(left);
+  const later = sw.endMs + 2 * HOUR;
+  const alarm = newAlarmSince(save, later, 0);
+  assert.ok(alarm, 'an alarm is found');
+  assert.equal(alarm.tag, 'LAH-102');
+  assert.ok(alarm.raisedMs > sw.startMs && alarm.raisedMs < sw.endMs);
+  assert.equal(newAlarmSince(save, sw.startMs, 0), null, 'nothing before the switch');
+  assert.equal(newAlarmSince(save, later, later), null, 'nothing after the last push');
+  assert.equal(newAlarmSince({ ...save, savedAtMs: later }, later, 0), null, 'nothing before the last visit');
+  assert.equal(save.sim.timeS, 0, 'the stored copy is not changed');
 });
 
 console.log(`\n${passed} weekly loop checks passed.`);
