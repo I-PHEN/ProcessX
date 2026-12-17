@@ -204,6 +204,15 @@ export function PlantArena() {
   // Opened from "Saved plants" in the account panel: /plant?saved=<id> loads that setup.
   useEffect(() => {
     const url = new URL(window.location.href);
+    // From Home's Today card: open the Tanks tab, where today's shift starts.
+    if (url.searchParams.get('open') === 'shift') {
+      url.searchParams.delete('open');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      window.setTimeout(() => {
+        setWorkbenchTab('tanks');
+        setDrawerOverride(true);
+      }, 0);
+    }
     const savedId = url.searchParams.get('saved');
     if (!savedId || !/^[0-9a-f-]{36}$/i.test(savedId)) return;
     let cancelled = false;
