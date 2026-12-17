@@ -156,6 +156,8 @@ export function PlantArena() {
   // The tour opens only from the "?" button; a first visit gets the "Start with Gibbs" invite instead.
   const [tourOpen, setTourOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  /** Opened from Home's Today card to run the shift: no walkthrough invite on this load. */
+  const skipInviteRef = useRef(false);
   const [walkthroughActive, setWalkthroughActive] = useState(false);
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
   const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
@@ -204,6 +206,16 @@ export function PlantArena() {
   // Opened from "Saved plants" in the account panel: /plant?saved=<id> loads that setup.
   useEffect(() => {
     const url = new URL(window.location.href);
+    // From Home's Today card: open the Tanks tab, where today's shift starts.
+    if (url.searchParams.get('open') === 'shift') {
+      skipInviteRef.current = true;
+      url.searchParams.delete('open');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      window.setTimeout(() => {
+        setWorkbenchTab('tanks');
+        setDrawerOverride(true);
+      }, 0);
+    }
     const savedId = url.searchParams.get('saved');
     if (!savedId || !/^[0-9a-f-]{36}$/i.test(savedId)) return;
     let cancelled = false;
@@ -525,7 +537,7 @@ export function PlantArena() {
   // First visit: offer the walkthrough once the stage is up and nothing else holds the screen.
   useEffect(() => {
     if (!stageReady || awayReport || shiftRunner || walkthroughActive) return;
-    if (walkthroughOffered('pg')) return;
+    if (skipInviteRef.current || walkthroughOffered('pg')) return;
     const t = window.setTimeout(() => setInviteOpen(true), 600);
     return () => window.clearTimeout(t);
   }, [stageReady, awayReport, shiftRunner, walkthroughActive]);

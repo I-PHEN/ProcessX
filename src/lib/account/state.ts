@@ -4,6 +4,9 @@
  * so the header can show the right button with no request, and first-time visitors make none.
  */
 
+import { track } from '@/lib/analytics/track';
+import { homeCookie } from '@/lib/frontDoor/rules';
+
 const KEY = 'processx.account.v1';
 
 export interface AccountHint {
@@ -15,12 +18,28 @@ export const AUTH_RETURN_PARAM = 'px_auth';
 /** Query flag an emailed link comes back with when it has expired or was already used. */
 export const AUTH_ERROR_PARAM = 'px_auth_error';
 
-export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab' | 'shift' | 'living';
+export type PanelReason = 'header' | 'save-plant' | 'mission' | 'gibbs' | 'lab' | 'shift' | 'living' | 'win';
 
 /** Set at build time from the deployment's settings (next.config.ts). */
 export const ACCOUNTS_ENABLED = process.env.NEXT_PUBLIC_ACCOUNTS === '1';
 export const GOOGLE_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
 export const EMAIL_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_EMAIL_SIGNIN === '1';
+
+/** Fired on `window` when this device goes from signed out to signed in. */
+export const SIGNED_IN_EVENT = 'processx:signed-in';
+
+/**
+ * Lets the cover step aside for someone signed in (see src/proxy.ts). Clearing always works, even
+ * with accounts off, so a leftover cookie can be removed; setting it needs accounts on.
+ */
+export function syncHomeCookie(signedIn: boolean): void {
+  if ((signedIn && !ACCOUNTS_ENABLED) || typeof document === 'undefined') return;
+  try {
+    document.cookie = homeCookie(signedIn, window.location.protocol === 'https:');
+  } catch {
+    // cookies blocked: the cover simply shows, as for a guest
+  }
+}
 
 const listeners = new Set<() => void>();
 let cache: AccountHint | null | undefined;
@@ -44,12 +63,18 @@ export function accountHint(): AccountHint | null {
 export const accountHintServer = () => null;
 
 export function setAccountHint(hint: AccountHint | null): void {
+  const wasSignedIn = accountHint() !== null;
   cache = hint;
   try {
     if (hint) window.localStorage.setItem(KEY, JSON.stringify(hint));
     else window.localStorage.removeItem(KEY);
   } catch {
     // storage blocked: the header just shows "Sign in" next visit
+  }
+  syncHomeCookie(hint !== null);
+  if (!wasSignedIn && hint) {
+    track('signed_in');
+    window.dispatchEvent(new Event(SIGNED_IN_EVENT));
   }
   emit();
 }

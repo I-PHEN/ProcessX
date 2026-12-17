@@ -2,6 +2,7 @@
 
 import { ThemeProvider } from 'next-themes';
 import { AccountHost } from '@/components/account/AccountHost';
+import { InstallHost } from '@/components/app/InstallHost';
 import { ServiceWorkerRegister } from '@/components/app/ServiceWorkerRegister';
 import { VisitTracker } from '@/components/app/VisitTracker';
 import { PersistentStageProvider } from '@/components/three/PersistentStageProvider';
@@ -21,6 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <ServiceWorkerRegister />
       <VisitTracker />
       <AccountHost />
+      <InstallHost />
     </ThemeProvider>
   );
 }

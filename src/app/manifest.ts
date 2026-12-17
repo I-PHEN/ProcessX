@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'ProcessX',
     short_name: 'ProcessX',
     description: 'Interactive 3D chemical plant: cut open real equipment, run real physics, and learn with Gibbs.',
-    start_url: '/?source=app',
+    start_url: '/home?source=app',
     scope: '/',
     display: 'standalone',
     orientation: 'any',

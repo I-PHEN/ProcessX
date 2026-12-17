@@ -56,6 +56,7 @@ const TITLES: Record<PanelReason, string> = {
   lab: 'Sign in free to open this lab',
   shift: 'Sign in to see how you rank today',
   living: 'Keep your plant running on every device',
+  win: 'Save your plant and your streak',
 };
 
 function returnUrl(param = AUTH_RETURN_PARAM): string {
@@ -255,8 +256,9 @@ function SignedOut({
     <div>
       <Dialog.Title className="pr-8 text-[18px] font-semibold leading-snug">{TITLES[reason]}</Dialog.Title>
       <Dialog.Description className="mt-1.5 text-[13.5px]" style={{ color: C.textSecondary }}>
-        Free, and no password. Your missions, saved plants and what Gibbs remembers follow you to any
-        phone or laptop.
+        {reason === 'win'
+          ? '10 seconds, no password. Your plant, your streak and what Gibbs remembers follow you to any phone or laptop.'
+          : 'Free, and no password. Your missions, saved plants and what Gibbs remembers follow you to any phone or laptop.'}
       </Dialog.Description>
 
       <div className="mt-4 flex flex-col gap-2">
