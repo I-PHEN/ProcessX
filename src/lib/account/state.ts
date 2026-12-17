@@ -28,9 +28,12 @@ export const EMAIL_SIGNIN_ENABLED = process.env.NEXT_PUBLIC_EMAIL_SIGNIN === '1'
 /** Fired on `window` when this device goes from signed out to signed in. */
 export const SIGNED_IN_EVENT = 'processx:signed-in';
 
-/** Lets the cover step aside for someone signed in (see src/proxy.ts). */
+/**
+ * Lets the cover step aside for someone signed in (see src/proxy.ts). Clearing always works, even
+ * with accounts off, so a leftover cookie can be removed; setting it needs accounts on.
+ */
 export function syncHomeCookie(signedIn: boolean): void {
-  if (!ACCOUNTS_ENABLED || typeof document === 'undefined') return;
+  if ((signedIn && !ACCOUNTS_ENABLED) || typeof document === 'undefined') return;
   try {
     document.cookie = homeCookie(signedIn, window.location.protocol === 'https:');
   } catch {

@@ -29,7 +29,7 @@ export function PlantsScreen() {
   const labs = liveLabs();
 
   return (
-    <div className="min-h-dvh pb-24" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
+    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
       <header className="mx-auto flex max-w-3xl items-center justify-between px-5 pb-2 pt-4">
         <h1 className="text-[22px] font-bold tracking-tight">Plants &amp; labs</h1>
         <AccountButton />

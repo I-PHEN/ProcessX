@@ -25,7 +25,7 @@ export function MeScreen() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh pb-24" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
+    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
       <main className="mx-auto max-w-md px-5 pt-6">
         <div className="flex items-center gap-3">
           <span

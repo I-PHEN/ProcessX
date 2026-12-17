@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
 import { AccountButton } from '@/components/account/AccountButton';
 import { AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
@@ -22,14 +21,14 @@ import { C } from '@/lib/design/tokens';
  * here is only a hint, so the real session is checked once; an expired one goes back to the cover.
  */
 export function HomeScreen() {
-  const router = useRouter();
   const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
 
   useEffect(() => {
     if (!ACCOUNTS_ENABLED || !accountHint()) {
-      // Clear the cookie first, or the proxy would send "/" straight back here.
+      // Clear the cookie first, or the proxy would send "/" straight back here. A full load, not the
+      // router: a "/" prefetched while signed in followed the redirect here and could be reused.
       syncHomeCookie(false);
-      router.replace('/');
+      window.location.replace('/');
       return;
     }
     let cancelled = false;
@@ -41,22 +40,22 @@ export function HomeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, []);
 
   // Signed out (here, in the account panel, or the session check above): back to the cover.
   useEffect(() => {
     return subscribeAccountHint(() => {
       if (!accountHint()) {
         syncHomeCookie(false);
-        router.replace('/');
+        window.location.replace('/');
       }
     });
-  }, [router]);
+  }, []);
 
   const firstName = hint?.name.split(/\s+/)[0] ?? '';
 
   return (
-    <div className="min-h-dvh pb-24" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
+    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
       <header className="mx-auto flex max-w-md items-center justify-between px-5 pb-2 pt-4">
         <span className="flex items-center gap-2.5">
           <ProcessXMark size={24} />

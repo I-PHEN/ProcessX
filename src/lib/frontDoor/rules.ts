@@ -21,6 +21,14 @@ function withQuery(path: string, search: URLSearchParams): string {
   return q ? `${path}?${q}` : path;
 }
 
+/**
+ * Whether the proxy should believe the Home cookie. With accounts off (a deployment that turned them
+ * off after people signed in), a leftover cookie is ignored, so nobody is stranded on Home.
+ */
+export function homeCookieCounts(cookieValue: string | undefined, accountsEnabled: boolean): boolean {
+  return accountsEnabled && cookieValue === '1';
+}
+
 /** Where a request for the cover or Home should go instead, or null to serve it. */
 export function frontDoorRedirect(pathname: string, search: URLSearchParams, hasHomeCookie: boolean): string | null {
   if (pathname === '/' && hasHomeCookie && !search.has(INTRO_PARAM)) return withQuery('/home', search);
@@ -64,9 +72,11 @@ export interface InstallAskState {
   asks: number;
   signedInVisits: number;
   lastVisitDay: string | null;
+  /** The UTC day an offer was last shown, so the visit offer never shows twice in one day. */
+  lastAskDay: string | null;
 }
 
-export const EMPTY_INSTALL_ASK: InstallAskState = { asks: 0, signedInVisits: 0, lastVisitDay: null };
+export const EMPTY_INSTALL_ASK: InstallAskState = { asks: 0, signedInVisits: 0, lastVisitDay: null, lastAskDay: null };
 
 /** One visit per UTC day while signed in. */
 export function recordSignedInVisit(state: InstallAskState, dayKey: string): InstallAskState {
@@ -76,10 +86,19 @@ export function recordSignedInVisit(state: InstallAskState, dayKey: string): Ins
 
 export type InstallTrigger = 'signed-in' | 'visit';
 
-/** Right after sign-in; then from the third signed-in visit on; at most MAX_INSTALL_ASKS offers in all. */
-export function shouldOfferInstall(state: InstallAskState, trigger: InstallTrigger, platform: InstallPlatform): boolean {
+/**
+ * Right after sign-in; then from the third signed-in visit on, never twice on the same day; at most
+ * MAX_INSTALL_ASKS offers in all.
+ */
+export function shouldOfferInstall(
+  state: InstallAskState,
+  trigger: InstallTrigger,
+  platform: InstallPlatform,
+  today?: string,
+): boolean {
   if (platform === 'installed' || platform === 'unsupported') return false;
   if (state.asks >= MAX_INSTALL_ASKS) return false;
   if (trigger === 'signed-in') return state.asks === 0;
+  if (today !== undefined && state.lastAskDay === today) return false;
   return state.signedInVisits >= 3;
 }

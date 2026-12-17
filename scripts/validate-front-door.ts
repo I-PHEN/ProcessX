@@ -9,6 +9,7 @@ import {
   EMPTY_INSTALL_ASK,
   frontDoorRedirect,
   homeCookie,
+  homeCookieCounts,
   installPlatform,
   MAX_WIN_SIGNIN_ASKS,
   recordSignedInVisit,
@@ -48,6 +49,14 @@ await check('other pages are never redirected', () => {
     assert.equal(frontDoorRedirect(p, q(), true), null);
     assert.equal(frontDoorRedirect(p, q(), false), null);
   }
+});
+await check('with accounts off, a leftover cookie is ignored: the cover is served, Home goes back to it', () => {
+  assert.equal(homeCookieCounts('1', false), false);
+  assert.equal(homeCookieCounts('1', true), true);
+  assert.equal(homeCookieCounts('', true), false);
+  assert.equal(homeCookieCounts(undefined, true), false);
+  assert.equal(frontDoorRedirect('/', q(), homeCookieCounts('1', false)), null);
+  assert.equal(frontDoorRedirect('/home', q(), homeCookieCounts('1', false)), '/');
 });
 await check('the cookie is site-wide, lax, secure on https, and cleared on sign-out', () => {
   assert.equal(homeCookie(true, true), 'px_home=1; Path=/; SameSite=Lax; Secure; Max-Age=7776000');
@@ -94,14 +103,26 @@ await check('signed-in visits count once per day', () => {
 });
 await check('offers right after sign-in, then from the third signed-in visit on, at most two in all', () => {
   assert.equal(shouldOfferInstall(EMPTY_INSTALL_ASK, 'signed-in', 'native'), true);
-  const afterFirst = { asks: 1, signedInVisits: 1, lastVisitDay: '2026-12-16' };
+  const afterFirst = { asks: 1, signedInVisits: 1, lastVisitDay: '2026-12-16', lastAskDay: '2026-12-16' };
   assert.equal(shouldOfferInstall(afterFirst, 'signed-in', 'native'), false);
   assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 2 }, 'visit', 'native'), false);
   assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 3 }, 'visit', 'ios'), true);
   assert.equal(shouldOfferInstall({ ...afterFirst, signedInVisits: 4 }, 'visit', 'ios'), true);
-  assert.equal(shouldOfferInstall({ asks: 0, signedInVisits: 3, lastVisitDay: null }, 'visit', 'native'), true);
-  assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 3, lastVisitDay: null }, 'visit', 'native'), false);
-  assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 4, lastVisitDay: null }, 'visit', 'ios'), false);
+  assert.equal(shouldOfferInstall({ asks: 0, signedInVisits: 3, lastVisitDay: null, lastAskDay: null }, 'visit', 'native'), true);
+  assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 3, lastVisitDay: null, lastAskDay: null }, 'visit', 'native'), false);
+  assert.equal(shouldOfferInstall({ asks: 2, signedInVisits: 4, lastVisitDay: null, lastAskDay: null }, 'visit', 'ios'), false);
+});
+await check('the visit offer never shows twice on the same day', () => {
+  const shownToday = { asks: 1, signedInVisits: 3, lastVisitDay: '2026-12-16', lastAskDay: '2026-12-16' };
+  assert.equal(shouldOfferInstall(shownToday, 'visit', 'native', '2026-12-16'), false);
+  assert.equal(shouldOfferInstall({ ...shownToday, signedInVisits: 4 }, 'visit', 'native', '2026-12-17'), true);
+  // Someone who skipped the sign-in offer: the third day shows it once, the next load that day does not.
+  const third = { asks: 1, signedInVisits: 3, lastVisitDay: '2026-12-18', lastAskDay: '2026-12-18' };
+  assert.equal(shouldOfferInstall(third, 'visit', 'ios', '2026-12-18'), false);
+  assert.equal(shouldOfferInstall({ ...third, signedInVisits: 4, lastVisitDay: '2026-12-19' }, 'visit', 'ios', '2026-12-19'), true);
+  assert.equal(shouldOfferInstall({ ...third, asks: 2 }, 'visit', 'ios', '2026-12-19'), false);
+  // A stored state from before the field existed has none: no same-day block.
+  assert.equal(shouldOfferInstall({ ...EMPTY_INSTALL_ASK, signedInVisits: 3 }, 'visit', 'native', '2026-12-18'), true);
 });
 await check('iPadOS (Macintosh UA with touch points) is iOS; a real Mac is unsupported', () => {
   const UA_IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
@@ -129,6 +150,7 @@ const { proxy, config } = await import('../src/proxy');
 
 console.log('\nThe proxy');
 await check('redirects the cover to Home with the cookie, and Home to the cover without it', () => {
+  process.env.NEXT_PUBLIC_ACCOUNTS = '1';
   const home = proxy(new NextRequest('http://localhost:3000/?source=app', { headers: { cookie: 'px_home=1' } }));
   assert.equal(home.status, 307);
   assert.equal(home.headers.get('location'), 'http://localhost:3000/home?source=app');
@@ -136,6 +158,14 @@ await check('redirects the cover to Home with the cookie, and Home to the cover 
   assert.equal(back.headers.get('location'), 'http://localhost:3000/');
   const pass = proxy(new NextRequest('http://localhost:3000/'));
   assert.equal(pass.headers.get('location'), null);
+});
+await check('with accounts off, the proxy ignores a leftover cookie', () => {
+  process.env.NEXT_PUBLIC_ACCOUNTS = '';
+  const cover = proxy(new NextRequest('http://localhost:3000/', { headers: { cookie: 'px_home=1' } }));
+  assert.equal(cover.headers.get('location'), null);
+  const home = proxy(new NextRequest('http://localhost:3000/home?source=app', { headers: { cookie: 'px_home=1' } }));
+  assert.equal(home.status, 307);
+  assert.equal(home.headers.get('location'), 'http://localhost:3000/?source=app');
 });
 await check('runs only on the cover and Home', () => {
   assert.deepEqual(config.matcher, ['/', '/home']);
