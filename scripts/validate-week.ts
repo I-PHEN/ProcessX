@@ -476,6 +476,132 @@ if (TEST_DB) {
     );
     assert.equal(res.status, 401);
   });
+  const jobs = await import('../src/lib/server/weekJobs');
+  const mailer = await import('../src/lib/server/mailer');
+  const push = await import('../src/lib/server/push');
+  const unsubRoute = await import('../src/app/api/week/unsubscribe/route');
+  const cronRoute = await import('../src/app/api/cron/daily/route');
+  process.env.GMAIL_USER = 'sender@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'test-app-password';
+  const outbox: Array<{ to: string; subject: string; text: string; headers?: Record<string, string> }> = [];
+  mailer.captureEmailsForTests(outbox as never);
+  const pushes: Array<{ target: { endpoint: string }; message: { tag: string; body: string } }> = [];
+  push.capturePushesForTests(pushes as never, ['https://fcm.googleapis.com/fcm/send/gone']);
+  const KEYS = { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) };
+  const MONDAY = Date.parse('2026-12-21T07:00:00Z');
+  const play = async (user: string, days: string[]) => {
+    for (const d of days) await store.recordPlayedDay(db, user, d, 'predict');
+  };
+
+  console.log('\nThe Monday report, unsubscribing and notifications');
+  await check('the Monday report goes once to each student who played last week, and to nobody else', async () => {
+    await addUser('rep-a');
+    await addUser('rep-pass', 'x1@passkey.processx.invalid');
+    await addUser('rep-off');
+    await addUser('rep-idle');
+    await play('rep-a', ['2026-12-15', '2026-12-16']);
+    await play('rep-pass', ['2026-12-15']);
+    await play('rep-off', ['2026-12-15']);
+    await play('rep-idle', ['2026-12-01']);
+    await store.saveSettings(db, 'rep-off', { emailReport: false }, '2026-12-17');
+    const first = await jobs.sendWeeklyReports(db, MONDAY);
+    assert.equal(first.sent, 2);
+    assert.deepEqual(outbox.map((m) => m.to).sort(), ['ama@example.com', 'rep-a@example.com']);
+    const mail = outbox.find((m) => m.to === 'rep-a@example.com')!;
+    assert.equal(mail.subject, 'Your ProcessX week: 2 of 3 days');
+    assert.match(mail.headers?.['List-Unsubscribe'] ?? '', /^<http:\/\/localhost:3001\/api\/week\/unsubscribe\?u=rep-a&t=/);
+    assert.ok(mail.text.includes('http://localhost:3001/predict?from=report'));
+    assert.equal((await jobs.sendWeeklyReports(db, MONDAY + HOUR)).sent, 0);
+    assert.equal(outbox.length, 2);
+    assert.equal((await jobs.sendWeeklyReports(db, Date.parse('2026-12-24T07:00:00Z'))).reason, 'not a report day');
+  });
+  await check('a failed send is tried again on the next run, at most three times', async () => {
+    await admin.query("update px_report_send set status = 'failed', attempts = 1 where user_id = 'rep-a'");
+    await admin.query("update px_report_send set status = 'failed', attempts = 3 where user_id = 'ama'");
+    const retry = await jobs.sendWeeklyReports(db, Date.parse('2026-12-22T07:00:00Z'));
+    assert.equal(retry.sent, 1);
+    assert.equal(outbox[outbox.length - 1].to, 'rep-a@example.com');
+    const row = await admin.query("select status, attempts from px_report_send where user_id = 'rep-a'");
+    assert.deepEqual(row.rows[0], { status: 'sent', attempts: 2 });
+  });
+  await check('the one-click unsubscribe switches the email off; a forged link changes nothing', async () => {
+    const { unsubscribeUrls } = await import('../src/lib/week/unsubscribe');
+    const links = unsubscribeUrls('http://localhost:3001', 'rep-a', process.env.BETTER_AUTH_SECRET!);
+    const forged = await unsubRoute.POST(new Request(links.oneClick.replace('u=rep-a', 'u=ama'), { method: 'POST' }));
+    assert.equal(forged.status, 303);
+    assert.match(forged.headers.get('location') ?? '', /\/unsubscribe\?bad=1$/);
+    const ok = await unsubRoute.POST(
+      new Request(links.oneClick, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'List-Unsubscribe=One-Click',
+      }),
+    );
+    assert.equal(ok.status, 303);
+    assert.match(ok.headers.get('location') ?? '', /\/unsubscribe\?done=1$/);
+    assert.equal((await store.readSettings(db, 'rep-a')).emailReport, false);
+    assert.equal((await store.readSettings(db, 'ama')).emailReport, true);
+  });
+  await check('streak at risk goes out once, on Saturday, and never twice in a day', async () => {
+    await addUser('nana');
+    await play('nana', ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-15']);
+    await store.savePushSubscription(db, 'nana', { endpoint: 'https://fcm.googleapis.com/fcm/send/nana', keys: KEYS });
+    assert.equal((await jobs.sendDailyPushes(db, Date.parse('2026-12-18T07:00:00Z'))).sent, 0);
+    assert.equal((await jobs.sendDailyPushes(db, Date.parse('2026-12-19T07:00:00Z'))).sent, 1);
+    assert.equal(pushes[0].message.tag, 'streak');
+    assert.equal(pushes[0].target.endpoint, 'https://fcm.googleapis.com/fcm/send/nana');
+    assert.equal((await jobs.sendDailyPushes(db, Date.parse('2026-12-19T09:00:00Z'))).sent, 0);
+    assert.equal((await jobs.sendDailyPushes(db, Date.parse('2026-12-20T07:00:00Z'))).sent, 0);
+  });
+  await check('the streak notice counts completed weeks only, not the week in progress', async () => {
+    assert.match(pushes[0].message.body, /^2 more days by Sunday keeps your 1-week streak/);
+    // computeStreak().weeks would add the week in progress once met; the job must use throughLastWeek.
+    const { computeStreak } = await import('../src/lib/week/rules');
+    const t = [
+      { week: '2026-12-07', days: 3, goal: 3 as const },
+      { week: '2026-12-14', days: 3, goal: 3 as const },
+    ];
+    const s = computeStreak(t, '2026-12-14');
+    assert.equal(s.weeks, 2);
+    assert.equal(s.throughLastWeek, 1);
+  });
+  await check('a real alarm on the plant is pushed once; a device that is gone is removed', async () => {
+    await addUser('esi');
+    const sw = longSwitch();
+    const left = sw.startMs - HOUR;
+    const save = savedAt(left);
+    await admin.query('insert into px_living_plant (user_id, data, saved_at_ms) values ($1, $2::jsonb, $3)', [
+      'esi',
+      JSON.stringify(save),
+      save.savedAtMs,
+    ]);
+    await store.savePushSubscription(db, 'esi', { endpoint: 'https://fcm.googleapis.com/fcm/send/esi', keys: KEYS });
+    await store.savePushSubscription(db, 'esi', { endpoint: 'https://fcm.googleapis.com/fcm/send/gone', keys: KEYS });
+    const now = sw.endMs + 2 * HOUR;
+    const before = pushes.length;
+    await jobs.sendDailyPushes(db, now);
+    const mine = pushes.slice(before).filter((p) => p.target.endpoint.endsWith('/esi'));
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].message.tag, 'alarm');
+    assert.equal((await admin.query("select count(*)::int as n from px_push_sub where user_id = 'esi'")).rows[0].n, 1);
+    const seen = await admin.query("select alarm_seen_ms::text as ms from px_week_settings where user_id = 'esi'");
+    assert.ok(Number(seen.rows[0].ms) > left);
+    const again = pushes.length;
+    await jobs.sendDailyPushes(db, now + HOUR);
+    assert.equal(pushes.slice(again).filter((p) => p.target.endpoint.endsWith('/esi')).length, 0);
+  });
+  await check('the daily job needs the cron secret', async () => {
+    const url = 'http://localhost:3001/api/cron/daily';
+    process.env.CRON_SECRET = 'cron-secret-for-tests-0123456789';
+    assert.equal((await cronRoute.GET(new Request(url))).status, 401);
+    assert.equal((await cronRoute.GET(new Request(url, { headers: { authorization: 'Bearer wrong' } }))).status, 401);
+    const ok = await cronRoute.GET(new Request(url, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+    assert.equal(ok.status, 200);
+    delete process.env.CRON_SECRET;
+    assert.equal((await cronRoute.GET(new Request(url, { headers: { authorization: 'Bearer undefined' } }))).status, 401);
+  });
+  mailer.captureEmailsForTests(null);
+  push.capturePushesForTests(null);
   await admin.end();
   await closePool();
 }
