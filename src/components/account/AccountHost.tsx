@@ -12,6 +12,10 @@ import {
   setAccountHint,
   syncHomeCookie,
 } from '@/lib/account/state';
+import { FIRST_WIN_EVENT } from '@/lib/capture/firstWin';
+import { track } from '@/lib/analytics/track';
+import { readWinAsk, writeWinAsk } from '@/lib/frontDoor/memory';
+import { shouldAskSignInAfterWin } from '@/lib/frontDoor/rules';
 
 const AccountPanel = dynamic(() => import('./AccountPanel').then((m) => m.AccountPanel), { ssr: false });
 
@@ -38,6 +42,15 @@ export function AccountHost() {
     // People who signed in before the cookie existed get it now, so their next visit skips the cover.
     syncHomeCookie(accountHint() !== null);
     const off = onOpenAccountPanel((r) => setReason(r));
+    // Right after a win, while it still feels like one: offer to keep it. Three asks at most.
+    const onWin = () => {
+      const state = readWinAsk();
+      if (!shouldAskSignInAfterWin(state, accountHint() !== null, ACCOUNTS_ENABLED)) return;
+      writeWinAsk({ asks: state.asks + 1 });
+      track('signin_prompt_shown', { after: 'win' });
+      setReason('win');
+    };
+    window.addEventListener(FIRST_WIN_EVENT, onWin);
 
     const url = new URL(window.location.href);
     if (url.searchParams.has(AUTH_ERROR_PARAM)) {
@@ -52,6 +65,7 @@ export function AccountHost() {
       });
       return () => {
         off();
+        window.removeEventListener(FIRST_WIN_EVENT, onWin);
         cancelNotice();
       };
     }
@@ -68,7 +82,10 @@ export function AccountHost() {
         await sync.startCloudSync();
         setReason('header');
       })();
-      return off;
+      return () => {
+        off();
+        window.removeEventListener(FIRST_WIN_EVENT, onWin);
+      };
     }
 
     const cancel = accountHint()
@@ -76,6 +93,7 @@ export function AccountHost() {
       : () => undefined;
     return () => {
       off();
+      window.removeEventListener(FIRST_WIN_EVENT, onWin);
       cancel();
     };
   }, []);
