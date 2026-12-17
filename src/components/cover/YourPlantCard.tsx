@@ -44,6 +44,13 @@ export function YourPlantCard() {
           Sign in to get your own Home
         </button>
       )}
+      <Link
+        href="/predict"
+        className="focus-ring mt-2 block text-[13px] font-semibold"
+        style={{ color: C.accentPrimary }}
+      >
+        Today&rsquo;s prediction · 3 min →
+      </Link>
     </>
   );
 }

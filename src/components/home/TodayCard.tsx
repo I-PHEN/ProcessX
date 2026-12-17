@@ -3,35 +3,55 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { C } from '@/lib/design/tokens';
-import { shiftForDay, utcDayKey } from '@/lib/plant/shift';
+import { PREDICT_BANK } from '@/lib/predict/bank';
+import { dailyQuestions, TOPIC_LABELS, weekTopic } from '@/lib/predict/schedule';
+import { squares } from '@/lib/predict/scoring';
+import { readRecord } from '@/lib/predict/store';
+import { utcDayKey } from '@/lib/plant/shift';
 
 const noopSubscribe = () => () => undefined;
 
-/**
- * Today's one thing to do. Until Daily Predict (phase 3, piece 3) lands, that is the shift of the
- * day: the same shift for everyone, read on the device because the server does not know its day.
- */
+/** Today's one thing: Daily Predict. No solver loads here; the page it opens does that. */
 export function TodayCard() {
   const day = useSyncExternalStore(noopSubscribe, () => utcDayKey(Date.now()), () => null);
+  const done = useSyncExternalStore(noopSubscribe, () => (day ? readRecord(day)?.completedAt != null : false), () => false);
+  const bands = useSyncExternalStore(noopSubscribe, () => (day ? (readRecord(day)?.bands ?? []).join(',') : ''), () => '');
   if (!day) return <div className="h-[188px] rounded-3xl" style={{ backgroundColor: C.bgElevated }} aria-hidden="true" />;
-  const scenario = shiftForDay(day);
+  const first = dailyQuestions(day)[0];
+  const template = PREDICT_BANK.find((t) => t.id === first.templateId)!;
+  const bandList = bands.split(',').filter(Boolean);
   return (
     <section className="rounded-3xl p-5" style={{ backgroundColor: C.bgElevated }} aria-labelledby="today-title">
       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-        Today · shift of the day
+        Today · {TOPIC_LABELS[weekTopic(day)]} · 3 min
       </div>
-      <h2 id="today-title" className="mt-1.5 text-[19px] font-bold leading-snug">
-        {scenario.title}
-      </h2>
-      <p className="mt-1.5 line-clamp-3 text-[13.5px] leading-relaxed" style={{ color: C.textSecondary }}>
-        {scenario.handover}
-      </p>
-      <Link
-        href="/plant?open=shift"
-        className="focus-ring mt-4 block rounded-full py-3 text-center text-sm font-extrabold"
-        style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
-      >
-        Run today&rsquo;s shift
+      {done ? (
+        <>
+          <h2 id="today-title" className="mt-1.5 text-[19px] font-bold leading-snug">Done for today</h2>
+          {bandList.length > 0 && (
+            <p className="mt-2 text-[28px] leading-none">{squares(bandList as Parameters<typeof squares>[0])}</p>
+          )}
+          <Link href="/predict" className="focus-ring mt-4 block text-[13px] underline underline-offset-4" style={{ color: C.textSecondary }}>
+            See today&rsquo;s answers again
+          </Link>
+        </>
+      ) : (
+        <>
+          <h2 id="today-title" className="mt-1.5 text-[19px] font-bold leading-snug">{template.change(first.value)}</h2>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: C.textSecondary }}>
+            {template.question}
+          </p>
+          <Link
+            href="/predict"
+            className="focus-ring mt-4 block rounded-full py-3 text-center text-sm font-extrabold"
+            style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
+          >
+            Predict
+          </Link>
+        </>
+      )}
+      <Link href="/plant?open=shift" className="focus-ring mt-3 block text-center text-[12.5px]" style={{ color: C.textMuted }}>
+        Or run today&rsquo;s shift
       </Link>
     </section>
   );
