@@ -265,4 +265,39 @@ await check('a broken script is caught, with the step named', () => {
   );
 });
 
+const gibbs = await import('../src/lib/plant/gibbs');
+
+console.log('\nThe workbench is not tied to the camera');
+await check("Gibbs's camera tool has no workbench switch", () => {
+  const focus = gibbs.PLANT_FUNCTION_DECLARATIONS.find((d) => d.name === 'focus_plant_unit')!;
+  assert.ok(focus, 'focus_plant_unit is declared');
+  assert.ok(!('workbenchTab' in focus.parameters.properties));
+  assert.doesNotMatch(focus.description, /workbench/i);
+});
+await check('a focus call that still asks for a tab flies the camera and nothing else', () => {
+  const ctx = gibbs.PlantGibbsUiContextSchema.parse({
+    mode: 'lab', workbenchTab: 'tanks', focusedUnit: 'overview', drawerOpen: false,
+    input: BASELINE_PLANT_INPUT, baselineInput: null, viewingBaseline: false, shellMode: 'cutaway',
+    colorMode: 'temperature', overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+    activePresetId: 'overview',
+  });
+  const events: Array<{ type: string; action?: Record<string, unknown> }> = [];
+  gibbs.executePlantToolCall(
+    'focus_plant_unit',
+    { narration: 'Looking at the reactor.', focusedUnit: 'r100', workbenchTab: 'operate' },
+    { ctx, workingInput: structuredClone(BASELINE_PLANT_INPUT), touchedUnits: [], touchedTopics: [] },
+    (ev) => events.push(ev as never),
+  );
+  const action = events.find((e) => e.type === 'action')!.action!;
+  assert.equal(action.kind, 'focus_plant_unit');
+  assert.equal(action.focusedUnit, 'r100');
+  assert.ok(!('workbenchTab' in action));
+});
+await check('the plant page clears the stage when the story ends and never opens the drawer on focus', () => {
+  const src = fs.readFileSync('src/components/plant/PlantArena.tsx', 'utf8');
+  assert.match(src, /setBeatStage\(resolveBeatStage\(beat\)\)/);
+  assert.ok((src.match(/setBeatStage\(emptyStage\(\)\)/g) ?? []).length >= 2, 'cleared on stop and on completion');
+  assert.doesNotMatch(src, /action\.workbenchTab/);
+});
+
 console.log(`\n${passed} stage checks passed.`);
