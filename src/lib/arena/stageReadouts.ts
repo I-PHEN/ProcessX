@@ -1,0 +1,55 @@
+/**
+ * Live readouts for pinned labels. A typed key names a number in a solver result; this one
+ * formatter turns it into text. A label never carries typed text, so the story cannot drift from
+ * the model.
+ */
+
+export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'kW' | 'kg_h' | 's' | 'bar';
+
+export interface ReadoutDef<TResult> {
+  /** Short name shown on the label, e.g. "Conversion". */
+  label: string;
+  unit: ReadoutUnit;
+  /** Null when what it measures is out of service (V-102 bypassed). */
+  read: (result: TResult) => number | null;
+}
+
+export interface FormattedReadout {
+  key: string;
+  label: string;
+  text: string;
+}
+
+const SUFFIX: Record<ReadoutUnit, string> = {
+  fraction_pct: '%',
+  pct: '%',
+  degC: '°C',
+  kW: 'kW',
+  kg_h: 'kg/h',
+  s: 's',
+  bar: 'bar',
+};
+
+function threeFigures(v: number): string {
+  return Number(v.toPrecision(3)).toLocaleString('en-US', { maximumFractionDigits: 3 });
+}
+
+/** The one way a stage number is written: sensible rounding, always with its unit. */
+export function formatReadoutValue(value: number | null, unit: ReadoutUnit): string {
+  if (value === null || !Number.isFinite(value)) return '—';
+  const v = unit === 'fraction_pct' ? value * 100 : value;
+  let num: string;
+  if (unit === 'fraction_pct' || unit === 'pct') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
+  else if (unit === 'degC') num = v.toFixed(0);
+  else num = threeFigures(v);
+  return `${num} ${SUFFIX[unit]}`;
+}
+
+export function formatReadout<TResult, K extends string>(
+  registry: Record<K, ReadoutDef<TResult>>,
+  key: K,
+  result: TResult,
+): FormattedReadout {
+  const def = registry[key];
+  return { key, label: def.label, text: formatReadoutValue(def.read(result), def.unit) };
+}

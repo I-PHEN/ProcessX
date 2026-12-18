@@ -9,11 +9,16 @@ import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOver
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
 import { YourTurnSheet } from '@/components/plant/YourTurnSheet';
-import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN } from '@/data/plant/director-scripts';
+import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, type PlantStageVocabulary } from '@/data/plant/director-scripts';
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { emptyStage, resolveBeatStage, type BeatStage } from '@/lib/arena/stageActions';
+import { chemicalParticleBudget } from '@/lib/three/chemicalParticles';
+import { plantHighlightFor } from '@/lib/plant/stageAnchors';
+import { buildPlantChemicalTracks } from '@/lib/plant/stageChemicals';
+import { buildPlantStageLabels } from '@/lib/plant/stageReadouts';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
@@ -145,6 +150,11 @@ const PLANT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
+function subscribeResize(onChange: () => void): () => void {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+}
+
 export function PlantArena() {
   const persistentReady = usePersistentStageReady();
   const { isMobile, isConstrained } = useDeviceGraphicsProfile();
@@ -177,6 +187,9 @@ export function PlantArena() {
   const [shellMode, setShellMode] = useState<ShellMode>('cutaway');
   const [colorMode, setColorMode] = useState<ColorMode3D>('temperature');
   const [overlays, setOverlays] = useState<StageOverlays3D>(DEFAULT_OVERLAYS_3D);
+  /** What the current walkthrough step shows: its labels, chemicals and highlighted part. */
+  const [beatStage, setBeatStage] = useState<BeatStage<PlantStageVocabulary>>(() => emptyStage());
+  const viewportWidth = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1440);
 
   const [input, setInput] = useState<PlantInput>(() => structuredClone(BASELINE_PLANT_INPUT));
   /** The student's own settings, put back when the walkthrough ends. */
@@ -399,6 +412,14 @@ export function PlantArena() {
     [result, focusedUnit, runner, openTank, openV102],
   );
 
+  const particleBudget = chemicalParticleBudget({ isMobile, isConstrained: lowPower, viewportWidth });
+  const chemicalTracks = useMemo(
+    () => (beatStage.chemicals ? buildPlantChemicalTracks(result, beatStage.chemicals, particleBudget) : null),
+    [beatStage.chemicals, result, particleBudget],
+  );
+  const stageLabels = useMemo(() => buildPlantStageLabels(beatStage.labels, result), [beatStage.labels, result]);
+  const highlightedPartId = plantHighlightFor(beatStage.highlightedPartId, focusedUnit);
+
   // Gibbs sees the tanks rounded, so this page re-renders only when a reading moves by a whole unit.
   const tankDigest = useSyncExternalStore(
     runner.subscribe,
@@ -496,7 +517,7 @@ export function PlantArena() {
   );
 
   // Start with Gibbs: the recorded cooling-water walkthrough, driven beat by beat on this plant.
-  const director = useDirectorEngine<PlantInput, PlantResult>({
+  const director = useDirectorEngine<PlantInput, PlantResult, PlantStageVocabulary>({
     manifest: plantGuideManifest,
     solve: solvePlant,
     getCurrentInput: () => inputRef.current,
@@ -504,16 +525,21 @@ export function PlantArena() {
       setInput(resolvedInput);
       if (beat.colorMode) setColorMode(beat.colorMode);
       if (beat.cameraPreset) handleSelectPreset(beat.cameraPreset);
+      // After the camera: a view change opens a closed shell, the step's own shell wins.
+      if (beat.shellMode) setShellMode(beat.shellMode);
+      setBeatStage(resolveBeatStage(beat));
     },
     muted: voiceMuted,
     onComplete: () => {
       track('walkthrough_complete', { plant: 'pg' });
+      setBeatStage(emptyStage());
       setYourTurnOpen(true);
     },
   });
 
   const endWalkthrough = useCallback(() => {
     director.stop();
+    setBeatStage(emptyStage());
     walkthroughActiveRef.current = false;
     setWalkthroughActive(false);
     setYourTurnOpen(false);
@@ -636,7 +662,6 @@ export function PlantArena() {
       if (action.kind === 'focus_plant_unit') {
         handleFocusUnit(action.focusedUnit);
         if (action.shellMode) setShellMode(action.shellMode);
-        if (action.workbenchTab) setWorkbenchTab(action.workbenchTab);
       } else if (action.kind === 'update_plant_controls') {
         if (action.pinBaselineFirst) {
           setBaselineInput(input);
@@ -751,6 +776,9 @@ export function PlantArena() {
             plantState={plant3dState}
             overlays={overlays}
             lowPower={lowPower}
+            highlightedPartId={highlightedPartId}
+            stageLabels={stageLabels}
+            chemicalTracks={chemicalTracks}
             onReady={() => setStageReadyLocal(true)}
             cameraPresets={plantPresets}
             activePresetId={activePresetId}

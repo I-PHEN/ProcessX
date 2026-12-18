@@ -115,7 +115,6 @@ export type PlantGibbsClientAction =
       focusedUnit: PlantFocusId;
       cameraPreset?: string;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
-      workbenchTab?: 'operate' | 'tanks' | 'streams' | 'autopsy' | 'sources';
     }
   | {
       kind: 'update_plant_controls';
@@ -301,18 +300,17 @@ ${activeAutopsy.caseNumber}: "${activeAutopsy.title}". Symptom: ${activeAutopsy.
   return sections.join('\n\n');
 }
 
-const PLANT_FUNCTION_DECLARATIONS = [
+export const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'focus_plant_unit',
     description:
-      'Fly 3D Smart-LOD camera to focus R-100, E-100, T-101, or Full Plant overview and optionally open cutaway/glass view or switch workbench tab.',
+      'Fly the 3D camera to R-100, E-100, T-101 or the whole plant, optionally opening it up in cutaway or glass. Never changes the side panel.',
     parameters: {
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
         focusedUnit: { type: 'STRING', description: 'overview, r100, e100, or t101' },
         shellMode: { type: 'STRING', description: 'assembled, cutaway, or glass' },
-        workbenchTab: { type: 'STRING', description: 'operate, tanks, streams, autopsy, or sources' },
       },
       required: ['narration', 'focusedUnit'],
     },
@@ -388,14 +386,14 @@ const PLANT_FUNCTION_DECLARATIONS = [
   },
 ];
 
-interface PlantToolState {
+export interface PlantToolState {
   ctx: PlantGibbsUiContext;
   workingInput: PlantInput;
   touchedUnits: PlantFocusId[];
   touchedTopics: string[];
 }
 
-function executePlantToolCall(
+export function executePlantToolCall(
   name: string,
   args: Record<string, unknown>,
   state: PlantToolState,
@@ -445,15 +443,6 @@ function executePlantToolCall(
       args.shellMode === 'assembled' || args.shellMode === 'glass' || args.shellMode === 'cutaway'
         ? args.shellMode
         : undefined;
-    const tab =
-      args.workbenchTab === 'operate' ||
-      args.workbenchTab === 'tanks' ||
-      args.workbenchTab === 'streams' ||
-      args.workbenchTab === 'autopsy' ||
-      args.workbenchTab === 'sources'
-        ? args.workbenchTab
-        : undefined;
-
     emit({
       type: 'action',
       action: {
@@ -462,7 +451,6 @@ function executePlantToolCall(
         focusedUnit,
         cameraPreset: focusedUnit,
         shellMode: shell,
-        workbenchTab: tab,
       },
     });
     const solved = solvePlant(state.workingInput);

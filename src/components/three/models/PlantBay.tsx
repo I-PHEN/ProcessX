@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useFrame } from '@react-three/fiber';
 import { OPEN_LAB_EVENT } from '@/lib/arena/events';
 import { V102_PLANT_ORIGIN } from '@/lib/flash/layout';
+import { PLANT_UNIT_PLACEMENT } from '@/lib/plant/stageAnchors';
 import { approach } from '@/lib/three/motion';
 import { createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
@@ -437,7 +438,7 @@ export const PlantBayModel = memo(function PlantBayModel({
   return (
     <group name="plant_bay_root">
       {/* 1. Persistently Mounted Big-3 Unit Rigs (Smart-LOD via Props Only) */}
-      <group position={[-5.4, 0, 0]}>
+      <group position={PLANT_UNIT_PLACEMENT.r100.position}>
         <CstrReactorModel
           shellMode={r100Open ? shellMode : 'assembled'}
           colorMode={r100Open ? colorMode : 'realistic'}
@@ -454,7 +455,7 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
-      <group position={[-0.5, E100_LIFT, 0]} rotation={[0, -Math.PI / 2, 0]}>
+      <group position={PLANT_UNIT_PLACEMENT.e100.position} rotation={[0, PLANT_UNIT_PLACEMENT.e100.yaw, 0]}>
         <ShellAndTubeModel
           shellMode={e100Open ? shellMode : 'assembled'}
           colorMode={e100Open ? colorMode : 'realistic'}
@@ -470,7 +471,7 @@ export const PlantBayModel = memo(function PlantBayModel({
         />
       </group>
 
-      <group position={[4.8, 0, 0]}>
+      <group position={PLANT_UNIT_PLACEMENT.t101.position}>
         <DistillationColumnModel
           shellMode={t101Open ? shellMode : 'assembled'}
           colorMode={t101Open ? colorMode : 'realistic'}

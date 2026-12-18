@@ -8,11 +8,21 @@
  * the same for everyone whatever they changed before.
  */
 import type { DirectorBeat, DirectorScript } from '@/lib/arena/directorTypes';
+import type { PlantPartId } from '@/lib/plant/stageAnchors';
+import type { PlantChemicalTrackId } from '@/lib/plant/stageChemicals';
+import type { PlantReadoutKey } from '@/lib/plant/stageReadouts';
 import { BASELINE_PLANT_INPUT as B, PLANT_SPEC, type PlantInput, type PlantResult } from '@/lib/plant/schema';
 import { solvePlant } from '@/lib/plant/solver';
 
-export type PlantDirectorBeat = DirectorBeat<PlantInput, PlantResult>;
-export type PlantDirectorScript = DirectorScript<PlantInput, PlantResult>;
+/** What a plant script may put on stage; check 2 (validate:stage) proves each name exists. */
+export interface PlantStageVocabulary {
+  readout: PlantReadoutKey;
+  part: PlantPartId;
+  stream: PlantChemicalTrackId;
+}
+
+export type PlantDirectorBeat = DirectorBeat<PlantInput, PlantResult, PlantStageVocabulary>;
+export type PlantDirectorScript = DirectorScript<PlantInput, PlantResult, PlantStageVocabulary>;
 
 /** The shared cooling-water header at a fraction of its normal flow. */
 function header(fraction: number): Partial<PlantInput> {
@@ -43,6 +53,8 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       audioKey: 'plant_cooling_story/beat_01_overview',
       cameraPreset: 'overview',
       colorMode: 'temperature',
+      labels: [{ at: 't101', readout: 't101.pgKgH' }],
+      chemicals: { streams: ['s1', 'r100', 's2', 's3', 'v102_liquid', 's7', 't101_bottom'] },
       inputPatch: { r100: { ...B.r100 }, e100: { ...B.e100 }, t101: { ...B.t101 }, v102: B.v102 ? { ...B.v102 } : undefined },
       buildNarration: ({ result }) =>
         `This plant turns propylene oxide and water into ${result.pgProdKgH.toFixed(0)} kilograms an hour of propylene glycol. One cooling water header feeds two units: the reactor jacket and the product cooler. Watch what happens when it weakens.`,
@@ -53,6 +65,12 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       audioKey: 'plant_cooling_story/beat_02_r100',
       cameraPreset: 'r100',
       colorMode: 'temperature',
+      targetPartId: 'r100:cooling_jacket',
+      labels: [
+        { at: 'r100', readout: 'r100.tempC' },
+        { at: 'r100:cooling_jacket', readout: 'r100.jacketHeatKW' },
+      ],
+      chemicals: { streams: ['r100'] },
       inputPatch: header(0.5),
       buildNarration: ({ result }) =>
         `I've cut the header to half. Less heat leaves R-100's jacket, so the reactor climbs from ${f1(baselineResult().r100.tempC)} to ${f1(result.r100.tempC)} degrees, past its ${PLANT_SPEC.r100MaxTempC} degree limit. A hotter reaction runs faster and makes even more heat.`,
@@ -63,6 +81,8 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       audioKey: 'plant_cooling_story/beat_03_e100',
       cameraPreset: 'e100',
       colorMode: 'temperature',
+      labels: [{ at: 'e100', readout: 'e100.hotOutC' }],
+      chemicals: { streams: ['s2', 's3'] },
       buildNarration: ({ result }) =>
         `E-100 now gets a hotter feed and half the cooling water. Its outlet rises from ${f1(baselineResult().e100.tHotOutC)} to ${f1(result.e100.tHotOutC)} degrees, above the ${PLANT_SPEC.e100MaxOutletTempC} degree target.`,
     },
@@ -72,6 +92,8 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       audioKey: 'plant_cooling_story/beat_04_v102',
       cameraPreset: 'v102',
       colorMode: 'temperature',
+      labels: [{ at: 'v102', readout: 'v102.vapourPct' }],
+      chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
         `A hotter liquid reaching the vacuum drum flashes more. Vapour goes from ${f1(baselineResult().v102?.vapourMolPct ?? 0)} to ${f1(result.v102?.vapourMolPct ?? 0)} mole percent, carrying light material away from the column.`,
     },
@@ -81,6 +103,8 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       audioKey: 'plant_cooling_story/beat_05_t101',
       cameraPreset: 't101',
       colorMode: 'temperature',
+      labels: [{ at: 't101', readout: 't101.topPurity' }],
+      chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
       buildNarration: ({ result }) =>
         `The column feels it last. Its top product purity falls from ${pct(baselineResult().t101.xD)} to ${pct(result.t101.xD)} percent, below the ${pct(PLANT_SPEC.t101MinXd)} percent specification. One weak header, three units off target.`,
     },
@@ -96,6 +120,9 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
     },
   ],
 };
+
+/** Every plant script, for check 2 (validate:stage). PR 2 adds the new story here. */
+export const PLANT_DIRECTOR_SCRIPTS: PlantDirectorScript[] = [PLANT_WALKTHROUGH];
 
 export type YourTurnChoice = 'up' | 'same' | 'down';
 
