@@ -923,6 +923,50 @@ function CameraMotionTracker({ motionRef }: { motionRef: React.MutableRefObject<
 }
 
 /**
+ * Part picking stands aside while the student drags the camera. Every pointer move otherwise
+ * raycasts the whole plant to find what is under the finger, and as a finger sweeps across the
+ * units on a phone the hover label flips from one to the next, redrawing the stage's React tree
+ * each time: on a phone that is most of a dropped frame for every unit the drag passes over. A tap
+ * (no camera move) still picks, and picking is back as soon as the drag ends.
+ */
+function PickingPausedWhileDragging() {
+  const controls = useThree((s) => s.controls) as unknown as {
+    addEventListener?: (type: 'start' | 'change' | 'end', fn: () => void) => void;
+    removeEventListener?: (type: 'start' | 'change' | 'end', fn: () => void) => void;
+  } | null;
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    if (!controls?.addEventListener) return;
+    let pressed = false;
+    const setPicking = (on: boolean) => {
+      const events = get().events;
+      if (events.enabled !== on) events.enabled = on;
+    };
+    const onStart = () => {
+      pressed = true;
+    };
+    // Only a real camera move pauses picking: a tap starts and ends without one.
+    const onChange = () => {
+      if (pressed) setPicking(false);
+    };
+    const onEnd = () => {
+      pressed = false;
+      setPicking(true);
+    };
+    controls.addEventListener('start', onStart);
+    controls.addEventListener('change', onChange);
+    controls.addEventListener('end', onEnd);
+    return () => {
+      controls.removeEventListener?.('start', onStart);
+      controls.removeEventListener?.('change', onChange);
+      controls.removeEventListener?.('end', onEnd);
+      setPicking(true);
+    };
+  }, [controls, get]);
+  return null;
+}
+
+/**
  * The lights and most of the plant never move, so shadows are redrawn at about 15 Hz instead of
  * every frame. Moving parts (impellers, valves) still cast live-looking shadows.
  *
@@ -1202,7 +1246,8 @@ function ShaderWarmup({ onWarm, gentle = false }: { onWarm: () => void; gentle?:
  * The home page tour opens units as it goes (V-102's cutaway, its flash mist), and the warm-up only
  * compiles what the first frame draws. Once the stage is showing and the page is idle, compile the
  * hidden parts the tour will show (marked `userData.precompile`) in the background, so no chapter
- * stalls on a shader mid-scroll (a quarter of a second on a phone). Stand-ins sharing their
+ * stalls on a shader mid-scroll (a quarter of a second on a phone). /plant opens the same parts from
+ * its view buttons. Stand-ins sharing their
  * geometry and material go in a scratch scene, lit by the real one, so nothing is moved or shown.
  */
 function IdleShaderPrecompile() {
@@ -1248,7 +1293,7 @@ const CADENCE_SETTLE_S = 3;
 const CADENCE_MISS_SHARE = 0.25;
 
 /**
- * On a phone the home page's live plant either holds every refresh or it lurches between one and
+ * On a phone the live plant (home page and /plant) either holds every refresh or it lurches between one and
  * two refreshes a frame, which reads as stutter even at 40-odd frames a second. If it misses more
  * than a quarter of its refreshes for two windows running, draw a steady 30 frames a second
  * instead. The frame callbacks (camera, animation) still run on every refresh; only the draw, which
@@ -1511,7 +1556,8 @@ export default function ModelStage({
   const theme = useStageTheme();
   const { isConstrained } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
-  // Phones on the home page that cannot hold every display refresh switch to every other one.
+  // Phones that cannot hold every display refresh on the home page or the connected plant (the
+  // two whole-site scenes) switch to every other one.
   const [halfRate, setHalfRate] = useState(false);
   const onHalfRate = useCallback(() => setHalfRate(true), []);
   const effectiveShell: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
@@ -1605,6 +1651,27 @@ export default function ModelStage({
     if (preview) setStoppedInPreview(true);
   }, [preview]);
 
+  // The hover label is for a mouse: a finger has no hover, and while a button is held the student
+  // is moving the camera. Read in the capture phase, so it is current before the 3D picking runs.
+  const hoverAllowedRef = useRef(true);
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el) return;
+    const note = (e: PointerEvent) => {
+      hoverAllowedRef.current = e.pointerType !== 'touch' && e.buttons === 0;
+    };
+    el.addEventListener('pointerdown', note, true);
+    el.addEventListener('pointermove', note, true);
+    return () => {
+      el.removeEventListener('pointerdown', note, true);
+      el.removeEventListener('pointermove', note, true);
+    };
+  }, []);
+  const handlePartHover = useCallback((part: { id: string; label: string } | null) => {
+    if (part && !hoverAllowedRef.current) return;
+    setHoveredPart((prev) => (prev?.id === part?.id && prev?.label === part?.label ? prev : part));
+  }, []);
+
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const container = stageContainerRef.current;
     const tip = tooltipRef.current;
@@ -1679,7 +1746,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
           onFocusUnit={preview ? undefined : onPlantFocusUnit}
         />
       );
@@ -1698,7 +1765,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1715,7 +1782,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1732,7 +1799,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1749,7 +1816,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1766,7 +1833,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1853,6 +1920,7 @@ export default function ModelStage({
               />
             )}
             <CameraMotionTracker motionRef={cameraMotionRef} />
+            {!preview && <PickingPausedWhileDragging />}
             <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
             <StudioEnvironment dark={theme.dark} plantMode={isPlantBay} />
@@ -1945,8 +2013,8 @@ export default function ModelStage({
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
-            {shadersWarm && preview && <IdleShaderPrecompile key={warmKey} />}
-            {shadersWarm && preview && isConstrained && (
+            {shadersWarm && (preview || isPlantBay) && <IdleShaderPrecompile key={warmKey} />}
+            {shadersWarm && (preview || isPlantBay) && isConstrained && (
               <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
             )}
             {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once

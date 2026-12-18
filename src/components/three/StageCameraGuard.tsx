@@ -21,6 +21,7 @@ import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
+  cacheColliderBoxes,
   collectColliders,
   collidersBounds,
   guardCameraStep,
@@ -86,6 +87,35 @@ export function StageCameraGuard({
     checkTrapRef.current = true;
   }, [contentKey]);
 
+  // The first collision pass needs a bounding box for every part (about 800 on the plant), which
+  // three works out on first use: on a phone that held up the first frame of the first drag for a
+  // tenth of a second. Work them out while the page is idle instead.
+  useEffect(() => {
+    if (!enabled) return;
+    let idle = 0;
+    const warm = () => {
+      for (const root of [equipmentRef.current, hallRef?.current]) {
+        root?.traverse((obj) => {
+          const mesh = obj as THREE.Mesh & Partial<Pick<THREE.InstancedMesh, 'boundingBox' | 'boundingSphere' | 'computeBoundingBox' | 'computeBoundingSphere'>>;
+          if (!mesh.isMesh || !mesh.geometry) return;
+          if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+          // Instanced meshes keep their own box around every instance.
+          if (mesh.boundingBox === null) mesh.computeBoundingBox?.();
+          if (mesh.boundingSphere === null) mesh.computeBoundingSphere?.();
+        });
+      }
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 2_000 });
+      else warm();
+    }, 800);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
+    };
+  }, [enabled, contentKey, equipmentRef, hallRef]);
+
   useEffect(() => {
     const ctrl = controlsRef.current;
     if (!ctrl || !enabled) return;
@@ -134,6 +164,7 @@ export function StageCameraGuard({
       boundsRef.current = collidersBounds(equipment);
       const hallRoot = hallRef?.current;
       collidersRef.current = hallRoot ? [...equipment, ...collectColliders(hallRoot)] : equipment;
+      cacheColliderBoxes(collidersRef.current);
       refreshedAtRef.current = now;
       dirtyRef.current = false;
     }
