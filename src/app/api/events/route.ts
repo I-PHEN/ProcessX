@@ -8,6 +8,8 @@ import { getAuth, sessionUser } from '@/lib/server/auth';
 import { getPool } from '@/lib/server/db';
 import { checkRateLimitDurable, requestClientKey } from '@/lib/server/rateLimit';
 import { readJsonWithLimit } from '@/lib/server/validation';
+import { recordPlayedDay } from '@/lib/server/weekStore';
+import { dayKeyOf } from '@/lib/week/rules';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,5 +47,9 @@ export async function POST(req: Request) {
       parsed.data.props ? JSON.stringify(parsed.data.props) : null,
     ])
     .catch((err: Error) => console.error('[events] insert failed', err.message));
+  if (user && parsed.data.name === 'walkthrough_complete') {
+    // A walkthrough is finished on the device only; with a session it also counts toward the week.
+    await recordPlayedDay(db, user.id, dayKeyOf(Date.now()), 'walkthrough');
+  }
   return NO_CONTENT();
 }

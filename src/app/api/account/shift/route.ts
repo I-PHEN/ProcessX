@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { replayShift, shiftForDay, ShiftActionsSchema, utcDayKey } from '@/lib/plant/shift';
 import { json, requireAccount, type AccountRequest } from '@/lib/server/accountRoute';
 import { readJsonWithLimit } from '@/lib/server/validation';
+import { recordPlayedDay } from '@/lib/server/weekStore';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,5 +71,6 @@ export async function PUT(req: Request) {
   await ctx.db.query('insert into px_active_day (user_id, day) values ($1, current_date) on conflict do nothing', [
     ctx.user.id,
   ]);
+  await recordPlayedDay(ctx.db, ctx.user.id, day, 'shift');
   return json({ score: outcome.score, penalties: outcome.penalties, ...(await standing(ctx, day)) });
 }

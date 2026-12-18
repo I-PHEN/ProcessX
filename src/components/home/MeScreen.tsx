@@ -13,6 +13,7 @@ import {
   openAccountPanel,
   subscribeAccountHint,
 } from '@/lib/account/state';
+import { WeekSettingsPanel } from '@/components/week/WeekSettingsPanel';
 import { C } from '@/lib/design/tokens';
 import { currentInstallPlatform, openInstallSheet, subscribeInstall } from '@/lib/frontDoor/install';
 
@@ -42,6 +43,8 @@ export function MeScreen() {
             </p>
           </div>
         </div>
+
+        {ACCOUNTS_ENABLED && hint && <WeekSettingsPanel />}
 
         <div className="mt-6 grid gap-2">
           {ACCOUNTS_ENABLED && (

@@ -26,6 +26,7 @@
     "validate:events": "bun scripts/validate-events.ts",
     "validate:front-door": "bun scripts/validate-front-door.ts",
     "validate:predict": "bun scripts/validate-predict.ts",
+    "validate:week": "bun scripts/validate-week.ts",
     "stats:day7": "node scripts/stats-day7.mjs",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",
@@ -98,6 +99,7 @@
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.186.0",
     "vaul": "^1.1.2",
+    "web-push": "^3.6.7",
     "zod": "^4.0.2",
     "zustand": "^5.0.6"
   },
@@ -107,6 +109,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "bun-types": "^1.3.4",
     "eslint": "^9",
     "eslint-config-next": "16.1.3",

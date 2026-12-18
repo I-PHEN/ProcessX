@@ -735,8 +735,10 @@ await check('export holds the person\'s data and none of the sign-in secrets', a
     livingPlant: unknown;
     shiftScores: unknown[];
     dailyPredict: unknown[];
+    weeklyLoop: { playedDays: Array<{ source: string }> };
   };
   assert.ok(Array.isArray(data.dailyPredict), 'the daily predict results are in the export');
+  assert.ok(data.weeklyLoop.playedDays.some((d) => d.source === 'shift'), 'the scored shift counted as a played day');
   assert.ok(data.livingPlant, 'the living plant is in the export');
   assert.equal(data.shiftScores.length, 1);
   assert.equal(data.user.email, null);
@@ -770,6 +772,13 @@ await check('deleting the account removes every row and signs the browser out', 
     ['px_active_day', 'user_id'],
     ['px_living_plant', 'user_id'],
     ['px_shift_score', 'user_id'],
+    ['px_predict_result', 'user_id'],
+    ['px_played_day', 'user_id'],
+    ['px_week_goal', 'user_id'],
+    ['px_week_settings', 'user_id'],
+    ['px_push_sub', 'user_id'],
+    ['px_push_log', 'user_id'],
+    ['px_report_send', 'user_id'],
   ]) {
     const r = await admin.query(`select count(*)::int as n from ${table} where ${col} = $1`, [amaId]);
     assert.equal(r.rows[0].n, 0, `${table} still has rows`);

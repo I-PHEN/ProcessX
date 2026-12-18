@@ -8,6 +8,7 @@ import { gradeSubmission } from '@/lib/predict/solve';
 import { json, requireAccount } from '@/lib/server/accountRoute';
 import { getPool } from '@/lib/server/db';
 import { readJsonWithLimit } from '@/lib/server/validation';
+import { recordPlayedDay } from '@/lib/server/weekStore';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
       [ctx.user.id, parsed.data.day, r.index, r.templateId, r.value, r.guess, r.truth, r.band, r.confidence],
     );
   }
+  await recordPlayedDay(ctx.db, ctx.user.id, parsed.data.day, 'predict');
   const { rows } = await ctx.db.query<{ band: string }>(
     'select band from px_predict_result where user_id = $1 and day = $2 order by q_index',
     [ctx.user.id, parsed.data.day],
