@@ -232,4 +232,37 @@ await check('all particles are one instanced mesh with one material (at most one
   assert.match(src, /MAX_CHEMICAL_PARTICLES/);
 });
 
+const { PLANT_DIRECTOR_SCRIPTS, PLANT_WALKTHROUGH } = await import('../src/data/plant/director-scripts');
+const { checkPlantStageScript } = await import('../src/lib/plant/stageChecks');
+
+console.log('\nCheck 2: every name on stage is real, every control in range');
+await check('every plant script passes', () => {
+  assert.ok(PLANT_DIRECTOR_SCRIPTS.includes(PLANT_WALKTHROUGH));
+  for (const s of PLANT_DIRECTOR_SCRIPTS) assert.deepEqual(checkPlantStageScript(s), [], s.id);
+});
+await check('the cooling story now shows labels and chemicals', () => {
+  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.labels ?? []).length > 0));
+  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.chemicals?.streams ?? []).length > 0));
+  assert.ok(PLANT_WALKTHROUGH.beats.at(-1)!.labels === undefined, 'the last step clears the stage');
+});
+await check('a broken script is caught, with the step named', () => {
+  type AnyBeat = (typeof PLANT_WALKTHROUGH.beats)[number];
+  const broken = (patch: Record<string, unknown>) => ({
+    ...PLANT_WALKTHROUGH,
+    beats: [{ ...PLANT_WALKTHROUGH.beats[0], ...patch } as unknown as AnyBeat],
+  });
+  const first = (patch: Record<string, unknown>) => checkPlantStageScript(broken(patch)).join('\n');
+  assert.match(first({ labels: [{ at: 'r100', readout: 'r100.nope' }] }), /beat_01_overview: unknown readout "r100.nope"/);
+  assert.match(first({ labels: [{ at: 'r100:nope', readout: 'r100.tempC' }] }), /unknown part "r100:nope"/);
+  assert.match(first({ labels: Array(4).fill({ at: 'r100', readout: 'r100.tempC' }) }), /4 labels \(max 3\)/);
+  assert.match(first({ chemicals: { streams: ['s9'] } }), /unknown chemical stream "s9"/);
+  assert.match(first({ targetPartId: 'v102:mesh_pad' }), /cannot point at "v102:mesh_pad"/);
+  assert.match(first({ cameraPreset: 'nowhere' }), /camera view "nowhere"/);
+  assert.match(first({ workbenchTab: 'operate', inputPatch: undefined }), /opens the workbench without changing a control/);
+  assert.match(
+    first({ inputPatch: { r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: 99 } } }),
+    /control out of range \(r100\.coolantFlowKgS\)/,
+  );
+});
+
 console.log(`\n${passed} stage checks passed.`);
