@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { accountHint } from '@/lib/account/state';
 import { track } from '@/lib/analytics/track';
 import { fetchWeek, saveWeek, setWeekFlag, weekFlag } from '@/lib/week/client';
 import type { WeekGoal } from '@/lib/week/rules';
@@ -18,6 +19,7 @@ export function HomeWeek() {
   const [sheet, setSheet] = useState<'card' | 'goal' | null>(null);
 
   useEffect(() => {
+    if (!accountHint()) return; // a guest has no week: no request, no 401
     let cancelled = false;
     void fetchWeek().then((s) => {
       if (cancelled || !s) return;

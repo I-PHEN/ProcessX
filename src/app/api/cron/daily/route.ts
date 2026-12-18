@@ -18,8 +18,22 @@ export async function GET(req: Request) {
   const db = getPool();
   if (!db) return json({ skipped: 'no database' });
   const t0 = Date.now();
-  const pushes = await sendDailyPushes(db, t0, { deadlineMs: t0 + 90_000 });
-  const reports = await sendWeeklyReports(db, t0, { deadlineMs: t0 + 270_000 });
+  // The two halves stand alone: a failure in one is logged (no secrets, no addresses) and the other still runs.
+  let pushes: unknown;
+  try {
+    pushes = await sendDailyPushes(db, t0, { deadlineMs: t0 + 90_000 });
+  } catch (err) {
+    console.error('[cron] pushes failed', (err as { code?: unknown } | null)?.code ?? 'error');
+    pushes = { error: 'failed' };
+  }
+  let reports: unknown;
+  try {
+    // 240 s leaves room for the send in flight and the reply inside maxDuration.
+    reports = await sendWeeklyReports(db, t0, { deadlineMs: t0 + 240_000 });
+  } catch (err) {
+    console.error('[cron] reports failed', (err as { code?: unknown } | null)?.code ?? 'error');
+    reports = { error: 'failed' };
+  }
   console.info('[cron] daily', JSON.stringify({ pushes, reports }));
   return json({ day: dayKeyOf(t0), pushes, reports });
 }

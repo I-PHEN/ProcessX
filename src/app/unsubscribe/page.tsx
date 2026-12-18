@@ -14,7 +14,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
   const q = await searchParams;
   const one = (k: string) => (typeof q[k] === 'string' ? (q[k] as string) : '');
   const done = one('done') === '1';
-  const bad = one('bad') === '1';
+  const bad = one('bad') === '1' || (!done && (!one('u') || !one('t')));
   const action = `/api/week/unsubscribe?u=${encodeURIComponent(one('u'))}&t=${encodeURIComponent(one('t'))}`;
   return (
     <main className="mx-auto grid min-h-dvh max-w-md place-content-center px-6" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>

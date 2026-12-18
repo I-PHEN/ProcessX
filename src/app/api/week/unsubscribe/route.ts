@@ -13,14 +13,30 @@ export const dynamic = 'force-dynamic';
 // Redirect to the configured address, never one built from the request's own headers.
 const back = (query: string) => Response.redirect(new URL(`/unsubscribe?${query}`, authBaseUrl()), 303);
 
+/**
+ * The List-Unsubscribe https address also gets opened by link checkers and people: answer a GET with a
+ * redirect to the page that asks first. It changes nothing.
+ */
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const q = new URLSearchParams();
+  q.set('u', url.searchParams.get('u') ?? '');
+  q.set('t', url.searchParams.get('t') ?? '');
+  return back(q.toString());
+}
+
 export async function POST(req: Request) {
   const url = new URL(req.url);
   const userId = url.searchParams.get('u') ?? '';
   const token = url.searchParams.get('t') ?? '';
-  const quota = await checkRateLimitDurable(`unsubscribe:${requestClientKey(req)}`, 30, 60_000);
-  if (!quota.allowed) return back('bad=1');
   const db = getPool();
-  if (!db || !verifyUnsubscribe(userId, token, process.env.BETTER_AUTH_SECRET ?? '')) return back('bad=1');
+  // Verify first, and limit per verified student: mail providers send many students' clicks from
+  // shared addresses. Only links that fail verification are limited per address.
+  const valid = Boolean(db) && verifyUnsubscribe(userId, token, process.env.BETTER_AUTH_SECRET ?? '');
+  const quota = valid
+    ? await checkRateLimitDurable(`unsubscribe:user:${userId}`, 10, 60_000)
+    : await checkRateLimitDurable(`unsubscribe:bad:${requestClientKey(req)}`, 30, 60_000);
+  if (!valid || !db || !quota.allowed) return back('bad=1');
   await db.query(
     `insert into px_week_settings (user_id, email_report)
      select id, false from "user" where id = $1

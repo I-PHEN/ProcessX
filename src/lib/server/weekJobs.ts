@@ -19,7 +19,7 @@ import { addDays, computeStreak, dayKeyOf, dayOfWeek, weekOf } from '@/lib/week/
 import { unsubscribeUrls } from '@/lib/week/unsubscribe';
 import { authBaseUrl, PASSKEY_EMAIL_DOMAIN } from './auth';
 import { emailConfigured, sendEmail } from './mailer';
-import { sendPush, type PushTarget } from './push';
+import { pushConfigured, sendPush, type PushTarget } from './push';
 import { loadTallies, readSettings, reportFor } from './weekStore';
 
 export const REPORTS_PER_RUN = 400;
@@ -45,6 +45,14 @@ async function markReport(db: Pool, userId: string, week: string, status: 'sent'
     week,
     status,
   ]);
+}
+
+function mailErrorCode(err: unknown): string {
+  const e = err as { code?: unknown; responseCode?: unknown; message?: unknown } | null;
+  if (typeof e?.code === 'string') return e.code.slice(0, 40);
+  if (typeof e?.responseCode === 'number') return `smtp ${e.responseCode}`;
+  const http = typeof e?.message === 'string' ? /\(HTTP (\d{3})\)/.exec(e.message) : null;
+  return http ? `http ${http[1]}` : 'error';
 }
 
 export async function sendWeeklyReports(
@@ -79,7 +87,8 @@ export async function sendWeeklyReports(
          and exists (select 1 from px_played_day p where p.user_id = u.id and p.day >= $1::date and p.day < $2::date)
          and coalesce((select s.email_report from px_week_settings s where s.user_id = u.id), true)
          and not exists (select 1 from px_report_send r where r.user_id = u.id and r.week = $1::date
-                         and (r.status <> 'failed' or r.attempts >= $5))
+                         and (not (r.status = 'failed' or (r.status = 'sending' and r.updated_at < now() - interval '1 hour'))
+                              or r.attempts >= $5))
          and u.id <> all($6::text[])
        order by u.id limit $4`,
       [week, addDays(week, 7), `%@${PASSKEY_EMAIL_DOMAIN}`, PAGE, MAX_ATTEMPTS, tried],
@@ -91,7 +100,9 @@ export async function sendWeeklyReports(
       const claim = await db.query(
         `insert into px_report_send (user_id, week, status) values ($1, $2::date, 'sending')
          on conflict (user_id, week) do update set status = 'sending', attempts = px_report_send.attempts + 1, updated_at = now()
-           where px_report_send.status = 'failed' and px_report_send.attempts < $3
+           where (px_report_send.status = 'failed'
+                  or (px_report_send.status = 'sending' and px_report_send.updated_at < now() - interval '1 hour'))
+             and px_report_send.attempts < $3
          returning user_id`,
         [u.id, week, MAX_ATTEMPTS],
       );
@@ -118,7 +129,8 @@ export async function sendWeeklyReports(
         await markReport(db, u.id, week, 'sent');
         out.sent += 1;
       } catch (err) {
-        console.error('[week] report email failed', (err as Error).message);
+        // A code only: mailer messages can carry the recipient's address.
+        console.error('[week] report email failed', mailErrorCode(err));
         await markReport(db, u.id, week, 'failed');
         out.failed += 1;
       }
@@ -131,10 +143,14 @@ export interface PushRun {
   sent: number;
   gone: number;
   considered: number;
+  /** Students whose turn threw; the run went on without them. */
+  errors: number;
 }
 
 export async function sendDailyPushes(db: Pool, nowMs: number, opts: JobClock = {}): Promise<PushRun> {
-  const out: PushRun = { sent: 0, gone: 0, considered: 0 };
+  const out: PushRun = { sent: 0, gone: 0, considered: 0, errors: 0 };
+  // Without VAPID keys nothing can go out: write no log rows and move no alarm marker.
+  if (!pushConfigured()) return out;
   const today = dayKeyOf(nowMs);
   const week = weekOf(today);
   const clock = opts.clock ?? Date.now;
@@ -145,8 +161,20 @@ export async function sendDailyPushes(db: Pool, nowMs: number, opts: JobClock = 
   for (const { user_id: userId } of users) {
     if (clock() >= deadline) break;
     out.considered += 1;
+    try {
+      await pushOne(db, userId, nowMs, today, week, out);
+    } catch (err) {
+      out.errors += 1;
+      console.error('[push] one student failed', (err as { code?: unknown } | null)?.code ?? 'error');
+    }
+  }
+  return out;
+}
+
+async function pushOne(db: Pool, userId: string, nowMs: number, today: string, week: string, out: PushRun): Promise<void> {
+  {
     const settings = await readSettings(db, userId);
-    if (!settings.pushStreak && !settings.pushAlarm) continue;
+    if (!settings.pushStreak && !settings.pushAlarm) return;
     const { rows: log } = await db.query<{ last_day: string | null; streak_sent: boolean }>(
       `select to_char(max(day), 'YYYY-MM-DD') as last_day,
               coalesce(bool_or(kind = 'streak' and day >= $2::date), false) as streak_sent
@@ -154,7 +182,7 @@ export async function sendDailyPushes(db: Pool, nowMs: number, opts: JobClock = 
       [userId, week],
     );
     const lastSentDay = log[0]?.last_day ?? null;
-    if (lastSentDay === today) continue;
+    if (lastSentDay === today) return;
 
     let risk = false;
     let needed = 0;
@@ -194,14 +222,14 @@ export async function sendDailyPushes(db: Pool, nowMs: number, opts: JobClock = 
       streakRisk: risk,
       newAlarm: alarm !== null,
     });
-    if (!kind) continue;
+    if (!kind) return;
     // The daily cap: whoever inserts today's row sends; anyone else does nothing.
     const claim = await db.query(
       `insert into px_push_log (user_id, day, kind) values ($1, $2::date, $3)
        on conflict (user_id, day) do nothing returning user_id`,
       [userId, today, kind],
     );
-    if (claim.rowCount === 0) continue;
+    if (claim.rowCount === 0) return;
     const message = kind === 'streak' || !alarm ? streakMessage({ needed, streakWeeks }) : alarmMessage({ tag: alarm.tag, kind: alarm.kind });
     if (kind === 'alarm' && alarm) {
       await db.query(
@@ -222,7 +250,6 @@ export async function sendDailyPushes(db: Pool, nowMs: number, opts: JobClock = 
       }
     }
   }
-  return out;
 }
 
 /** Vercel sends `Authorization: Bearer <CRON_SECRET>` when the CRON_SECRET setting exists. */

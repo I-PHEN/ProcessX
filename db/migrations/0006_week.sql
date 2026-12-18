@@ -8,7 +8,6 @@ create table if not exists px_played_day (
   source text not null check (source in ('predict', 'shift', 'walkthrough')),
   primary key (user_id, day, source)
 );
-create index if not exists px_played_day_day_idx on px_played_day (day);
 
 -- The goal each week was played against: fixed when the week's first day is played, and when the
 -- student changes it during that week, so a new goal never rewrites past weeks.

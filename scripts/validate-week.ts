@@ -487,6 +487,9 @@ if (TEST_DB) {
   mailer.captureEmailsForTests(outbox as never);
   const pushes: Array<{ target: { endpoint: string }; message: { tag: string; body: string } }> = [];
   push.capturePushesForTests(pushes as never, ['https://fcm.googleapis.com/fcm/send/gone']);
+  process.env.VAPID_PUBLIC_KEY = 'test-public';
+  process.env.VAPID_PRIVATE_KEY = 'test-private';
+  process.env.VAPID_SUBJECT = 'mailto:test@example.com';
   const KEYS = { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) };
   const MONDAY = Date.parse('2026-12-21T07:00:00Z');
   const play = async (user: string, days: string[]) => {
@@ -624,6 +627,87 @@ if (TEST_DB) {
     assert.equal(ok.status, 200);
     delete process.env.CRON_SECRET;
     assert.equal((await cronRoute.GET(new Request(url, { headers: { authorization: 'Bearer undefined' } }))).status, 401);
+  });
+  await check('GET on the unsubscribe address redirects to the page on the configured host and changes nothing', async () => {
+    const { unsubscribeUrls } = await import('../src/lib/week/unsubscribe');
+    const links = unsubscribeUrls('http://localhost:3001', 'rep-flaky', process.env.BETTER_AUTH_SECRET!);
+    const before = (await store.readSettings(db, 'rep-flaky')).emailReport;
+    const res = await unsubRoute.GET(new Request(links.oneClick.replace('localhost:3001', 'evil.example')));
+    assert.equal(res.status, 303);
+    const loc = res.headers.get('location') ?? '';
+    assert.ok(loc.startsWith('http://localhost:3001/unsubscribe?u=rep-flaky&t='), loc);
+    assert.equal((await store.readSettings(db, 'rep-flaky')).emailReport, before);
+  });
+  await check('unsubscribing is limited per verified student, not per shared address', async () => {
+    const { unsubscribeUrls } = await import('../src/lib/week/unsubscribe');
+    for (const id of ['rl-a', 'rl-b']) await addUser(id);
+    const hit = (id: string) =>
+      unsubRoute.POST(new Request(unsubscribeUrls('http://localhost:3001', id, process.env.BETTER_AUTH_SECRET!).oneClick, { method: 'POST' }));
+    // Many students from one address (headers identical): none is throttled by the others.
+    for (let i = 0; i < 12; i++) {
+      assert.match((await hit(i % 2 ? 'rl-a' : 'rl-b')).headers.get('location') ?? '', /done=1$/);
+    }
+  });
+  await check('a stale sending claim counts as a failed try; a fresh one is left alone', async () => {
+    await addUser('rep-stale');
+    await addUser('rep-fresh');
+    await play('rep-stale', ['2026-12-15']);
+    await play('rep-fresh', ['2026-12-15']);
+    await admin.query(
+      `insert into px_report_send (user_id, week, status, attempts, updated_at) values
+       ('rep-stale', '2026-12-14', 'sending', 1, now() - interval '2 hours'),
+       ('rep-fresh', '2026-12-14', 'sending', 1, now() - interval '5 minutes')`,
+    );
+    const run = await jobs.sendWeeklyReports(db, Date.parse('2026-12-22T11:00:00Z'));
+    assert.ok(run.sent >= 1);
+    const rows = await admin.query("select user_id, status, attempts from px_report_send where user_id in ('rep-stale','rep-fresh') order by user_id");
+    assert.deepEqual(rows.rows, [
+      { user_id: 'rep-fresh', status: 'sending', attempts: 1 },
+      { user_id: 'rep-stale', status: 'sent', attempts: 2 },
+    ]);
+    await admin.query("update px_report_send set status = 'sending', attempts = 3, updated_at = now() - interval '2 hours' where user_id = 'rep-stale'");
+    assert.equal((await jobs.sendWeeklyReports(db, Date.parse('2026-12-22T12:00:00Z'))).sent, 0, 'three tries is the cap');
+  });
+  await check('without push keys the daily job writes nothing', async () => {
+    const keep = process.env.VAPID_PRIVATE_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    const logs = (await admin.query('select count(*)::int as n from px_push_log')).rows[0].n;
+    const seen = (await admin.query('select coalesce(sum(alarm_seen_ms),0)::text as n from px_week_settings')).rows[0].n;
+    const run = await jobs.sendDailyPushes(db, Date.parse('2026-12-26T07:00:00Z'));
+    process.env.VAPID_PRIVATE_KEY = keep;
+    assert.equal(run.considered, 0);
+    assert.equal((await admin.query('select count(*)::int as n from px_push_log')).rows[0].n, logs);
+    assert.equal((await admin.query('select coalesce(sum(alarm_seen_ms),0)::text as n from px_week_settings')).rows[0].n, seen);
+  });
+  await check('one student whose turn throws does not stop the others, and the reports still run', async () => {
+    await addUser('boom');
+    await addUser('after-boom');
+    await store.savePushSubscription(db, 'boom', { endpoint: 'https://fcm.googleapis.com/fcm/send/boom', keys: KEYS });
+    await store.savePushSubscription(db, 'after-boom', { endpoint: 'https://fcm.googleapis.com/fcm/send/zzz-after', keys: KEYS });
+    await play('after-boom', ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-15']);
+    // A plant row that is not valid jsonb for the reader cannot be stored, so make the student's read throw instead.
+    await admin.query(
+      `create or replace function px_boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$`,
+    );
+    await admin.query(`create trigger px_boom_t before insert on px_push_log for each row when (new.user_id = 'boom') execute function px_boom()`);
+    await play('boom', ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-15']);
+    const before = pushes.length;
+    const run = await jobs.sendDailyPushes(db, Date.parse('2026-12-19T10:00:00Z'));
+    await admin.query('drop trigger px_boom_t on px_push_log');
+    assert.equal(run.errors, 1);
+    assert.ok(pushes.slice(before).some((p) => p.target.endpoint.endsWith('/zzz-after')), 'the next student still got theirs');
+    // And at the route: a push half that throws leaves the reports half running.
+    process.env.CRON_SECRET = 'cron-secret-for-tests-0123456789';
+    const orig = db.query.bind(db);
+    (db as { query: unknown }).query = (text: unknown, ...rest: unknown[]) =>
+      typeof text === 'string' && text.includes('from px_push_sub order by') ? Promise.reject(new Error('db down')) : (orig as never as (...a: unknown[]) => unknown)(text, ...rest);
+    const res = await cronRoute.GET(new Request('http://localhost:3001/api/cron/daily', { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+    (db as { query: unknown }).query = orig;
+    delete process.env.CRON_SECRET;
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { pushes: { error?: string }; reports: unknown };
+    assert.equal(body.pushes.error, 'failed');
+    assert.ok(body.reports && typeof body.reports === 'object');
   });
   mailer.captureEmailsForTests(null);
   push.capturePushesForTests(null);
