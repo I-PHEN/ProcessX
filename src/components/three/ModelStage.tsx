@@ -49,6 +49,7 @@ import {
   type PlantBay3dState,
   type ShellMode,
   type StageOverlays3D,
+  type StageLabel3D,
 } from '@/lib/three/types';
 import { CentrifugalPumpModel } from './models/CentrifugalPump';
 import { FlashDrumModel } from './models/FlashDrum';
@@ -64,6 +65,9 @@ import {
   type StageProbeHit,
 } from '@/lib/three/probe';
 import { ProbePins } from './ProbePins';
+import { ChemicalParticles } from './ChemicalParticles';
+import { StageLabels } from './StageLabels';
+import type { ChemicalTrack } from '@/lib/three/chemicalParticles';
 import { PidTagsOverlay, SpatialCallout } from './SpatialCallout';
 import { StageLoader } from './StageLoader';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1345,6 +1349,10 @@ export interface ModelStageProps {
   onProbeEvent?: (ev: ProbeStageEvent) => void;
   /** Vessel volume used when a probe click lands in open space inside a cutaway. */
   probeVolume?: ProbeVolume;
+  /** Live-value labels pinned by a director step. */
+  stageLabels?: StageLabel3D[];
+  /** Chemical particle tracks for this step; null or omitted shows none. */
+  chemicalTracks?: ChemicalTrack[] | null;
   onPlantFocusUnit?: (unit: 'overview' | 'r100' | 'e100' | 't101') => void;
   focusTarget?: SpatialTarget | null;
   useTargetCamera?: boolean;
@@ -1492,6 +1500,8 @@ export default function ModelStage({
   probePins,
   onProbeEvent,
   probeVolume,
+  stageLabels,
+  chemicalTracks,
   onPlantFocusUnit,
   focusTarget = null,
   useTargetCamera = false,
@@ -1884,6 +1894,10 @@ export default function ModelStage({
             {!preview && probePins && probePins.length > 0 && (
               <ProbePins pins={probePins} dark={theme.dark} />
             )}
+            {!preview && stageLabels && stageLabels.length > 0 && (
+              <StageLabels labels={stageLabels} dark={theme.dark} />
+            )}
+            {!preview && <ChemicalParticles tracks={chemicalTracks ?? null} />}
 
             {!preview && overlays.pidTags && primaryTags.length > 0 && (
               <PidTagsOverlay

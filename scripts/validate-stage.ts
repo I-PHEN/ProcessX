@@ -214,4 +214,22 @@ await check('plant tracks follow the solver: PO in R-100 turns into PG', () => {
   }
 });
 
+const fs = await import('node:fs');
+
+console.log('\nThe stage receives labels and particles');
+await check('the persistent stage passes on new labels and particle tracks', () => {
+  const provider = fs.readFileSync('src/components/three/PersistentStageProvider.tsx', 'utf8');
+  assert.match(provider, /a\.stageLabels !== b\.stageLabels/);
+  assert.match(provider, /a\.chemicalTracks !== b\.chemicalTracks/);
+  const stage = fs.readFileSync('src/components/three/ModelStage.tsx', 'utf8');
+  assert.match(stage, /<StageLabels /);
+  assert.match(stage, /<ChemicalParticles /);
+});
+await check('all particles are one instanced mesh with one material (at most one draw call)', () => {
+  const src = fs.readFileSync('src/components/three/ChemicalParticles.tsx', 'utf8');
+  assert.equal(src.match(/<instancedMesh/g)?.length, 1);
+  assert.doesNotMatch(src, /<mesh[\s>]/);
+  assert.match(src, /MAX_CHEMICAL_PARTICLES/);
+});
+
 console.log(`\n${passed} stage checks passed.`);

@@ -94,6 +94,8 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     Boolean(a.probeMode) !== Boolean(b.probeMode) ||
     a.probePins !== b.probePins ||
     a.probeVolume !== b.probeVolume ||
+    a.stageLabels !== b.stageLabels ||
+    a.chemicalTracks !== b.chemicalTracks ||
     Boolean(a.cinemaMode) !== Boolean(b.cinemaMode)
   ) {
     return false;
