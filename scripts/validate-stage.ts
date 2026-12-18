@@ -137,4 +137,81 @@ await check('at most three labels, stacked when they share a part', () => {
   assert.deepEqual(labels.map((l) => l.title), ['Reactor', 'Conversion', 'Hot out']);
 });
 
+const cp = await import('../src/lib/three/chemicalParticles');
+const { buildPlantChemicalTracks, isPlantChemicalTrack, PLANT_CHEMICAL_TRACKS } = await import('../src/lib/plant/stageChemicals');
+
+console.log('\nChemical particles');
+await check('one colour language: PO orange, water blue, PG green, and entries for methanol and the keys', () => {
+  assert.equal(cp.CHEMICAL_COLORS.po, '#f97316');
+  assert.equal(cp.CHEMICAL_COLORS.h2o, '#38bdf8');
+  assert.equal(cp.CHEMICAL_COLORS.pg, '#22c55e');
+  for (const s of cp.CHEMICAL_SPECIES) assert.match(cp.CHEMICAL_COLORS[s], /^#[0-9a-f]{6}$/);
+  assert.equal(new Set(Object.values(cp.CHEMICAL_COLORS)).size, cp.CHEMICAL_SPECIES.length);
+});
+await check('check 5: phones get fewer particles, nobody gets more than the cap', () => {
+  const phone = cp.chemicalParticleBudget({ isMobile: true, isConstrained: true, viewportWidth: 375 });
+  const tablet = cp.chemicalParticleBudget({ isMobile: true, isConstrained: true, viewportWidth: 768 });
+  const laptop = cp.chemicalParticleBudget({ isMobile: false, isConstrained: true, viewportWidth: 1280 });
+  const desktop = cp.chemicalParticleBudget({ isMobile: false, isConstrained: false, viewportWidth: 1440 });
+  assert.equal(phone, 120);
+  assert.ok(phone < tablet && tablet < laptop && laptop < desktop, `${phone} ${tablet} ${laptop} ${desktop}`);
+  assert.equal(desktop, cp.MAX_CHEMICAL_PARTICLES);
+  assert.ok(cp.MAX_CHEMICAL_PARTICLES <= 480);
+});
+await check('particles are shared out by path length and never exceed the budget', () => {
+  const counts = cp.allocateParticles([1, 3, 0.2], 120);
+  assert.ok(counts.reduce((a, b) => a + b, 0) <= 120);
+  assert.ok(counts[1] > counts[0] && counts.every((c) => c >= 6));
+  assert.deepEqual(cp.allocateParticles([], 120), []);
+  assert.ok(cp.allocateParticles(Array(30).fill(1), 120).reduce((a, b) => a + b, 0) <= 120);
+});
+await check('the colours shown match the mix, even with few particles', () => {
+  const mix = cp.normaliseMix({ po: 2, h2o: 5, pg: 3 });
+  const n = 200;
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < n; i++) {
+    const s = cp.pickSpeciesAt(mix, mix, 0, cp.particleSeed(i));
+    counts[s] = (counts[s] ?? 0) + 1;
+  }
+  assert.ok(Math.abs(counts.po / n - 0.2) < 0.02 && Math.abs(counts.pg / n - 0.3) < 0.02, JSON.stringify(counts));
+});
+await check('along a reacting track the mix turns from the inlet into the outlet', () => {
+  const from = cp.normaliseMix({ po: 1 });
+  const to = cp.normaliseMix({ pg: 1 });
+  assert.equal(cp.pickSpeciesAt(from, to, 0, 0.5), 'po');
+  assert.equal(cp.pickSpeciesAt(from, to, 1, 0.5), 'pg');
+});
+await check('particles fade out before the streams change, then fade the new ones in', () => {
+  let f: { shownKey: string | null; level: number } = { shownKey: null, level: 0 };
+  const run = (key: string | null, sec: number) => {
+    for (let t = 0; t < sec; t += 1 / 60) f = cp.stepParticleFade(f, key, 1 / 60);
+  };
+  run('a', 1);
+  assert.equal(f.shownKey, 'a');
+  assert.ok(f.level > 0.95);
+  f = cp.stepParticleFade(f, 'b', 1 / 60);
+  assert.equal(f.shownKey, 'a', 'old streams stay until faded');
+  run('b', 1.5);
+  assert.equal(f.shownKey, 'b');
+  assert.ok(f.level > 0.9);
+  run(null, 1.5);
+  assert.deepEqual(f, { shownKey: null, level: 0 });
+});
+await check('plant tracks follow the solver: PO in R-100 turns into PG', () => {
+  assert.ok(isPlantChemicalTrack('r100') && !isPlantChemicalTrack('s4'));
+  const tracks = buildPlantChemicalTracks(base, { streams: ['s1', 'r100', 's6'] }, 120);
+  assert.deepEqual(tracks.map((t) => t.id), ['s1', 'r100', 's6']);
+  assert.ok(tracks.reduce((a, t) => a + t.count, 0) <= 120);
+  const r = tracks[1];
+  assert.ok((r.from.po ?? 0) > (r.to.po ?? 0), 'less PO leaves than enters');
+  assert.ok((r.to.pg ?? 0) > 0 && (r.from.pg ?? 0) === 0, 'PG appears in the reactor');
+  const mole = buildPlantChemicalTracks(base, { streams: ['s1'], basis: 'mole' }, 120)[0];
+  assert.ok((tracks[0].from.po ?? 0) > (mole.from.po ?? 0), 'by mass, PO shows more than by moles');
+  for (const id of PLANT_CHEMICAL_TRACKS) {
+    const [t] = buildPlantChemicalTracks(base, { streams: [id] }, 120);
+    assert.ok(t.points.length >= 2 && cp.polylineLength(t.points) > 0.3, `${id} has no path`);
+    for (const p of t.points) assert.ok(p.every(Number.isFinite), `${id} has a broken point`);
+  }
+});
+
 console.log(`\n${passed} stage checks passed.`);
