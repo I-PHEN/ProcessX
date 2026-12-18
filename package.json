@@ -26,6 +26,7 @@
     "validate:events": "bun scripts/validate-events.ts",
     "validate:front-door": "bun scripts/validate-front-door.ts",
     "validate:predict": "bun scripts/validate-predict.ts",
+    "validate:stage": "bun scripts/validate-stage.ts",
     "validate:week": "bun scripts/validate-week.ts",
     "stats:day7": "node scripts/stats-day7.mjs",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
