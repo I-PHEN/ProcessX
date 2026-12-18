@@ -66,6 +66,14 @@ export const DEFAULT_OVERLAYS_3D: StageOverlays3D = {
   explode: 0,
 };
 
+/** A live-value label pinned in 3D by a director step (or, later, by Gibbs). */
+export interface StageLabel3D {
+  id: string;
+  position: [number, number, number];
+  title: string;
+  value: string;
+}
+
 export interface ModelEntry {
   id: string;
   src?: string;

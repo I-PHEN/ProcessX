@@ -69,4 +69,72 @@ await check('an empty chemicals list shows no particles', () => {
   assert.equal(resolveBeatStage({ id: 'c', title: 'C', buildNarration: () => '', chemicals: { streams: [] } }).chemicals, null);
 });
 
+const { solvePlant } = await import('../src/lib/plant/solver');
+const { BASELINE_PLANT_INPUT } = await import('../src/lib/plant/schema');
+const { PLANT_READOUTS, isPlantReadoutKey, formatPlantReadout, buildPlantStageLabels } = await import('../src/lib/plant/stageReadouts');
+const { plantStageParts, isPlantPartId, plantPartAnchor, toPlantFrame, plantHighlightFor, PLANT_UNIT_PLACEMENT } = await import('../src/lib/plant/stageAnchors');
+const { E100_LIFT } = await import('../src/lib/plant/piping');
+const base = solvePlant(BASELINE_PLANT_INPUT);
+
+console.log('\nPlant readouts and anchors');
+await check('PlantBay placement table equals the values it used to hard-code', () => {
+  assert.deepEqual(PLANT_UNIT_PLACEMENT.r100.position, [-5.4, 0, 0]);
+  assert.deepEqual(PLANT_UNIT_PLACEMENT.e100.position, [-0.5, E100_LIFT, 0]);
+  assert.equal(PLANT_UNIT_PLACEMENT.e100.yaw, -Math.PI / 2);
+  assert.deepEqual(PLANT_UNIT_PLACEMENT.t101.position, [4.8, 0, 0]);
+  assert.equal(PLANT_UNIT_PLACEMENT.r100.yaw, 0);
+  assert.equal(PLANT_UNIT_PLACEMENT.t101.yaw, 0);
+});
+await check('every plant readout reads a real number at the design point', () => {
+  for (const [key, def] of Object.entries(PLANT_READOUTS)) {
+    const v = def.read(base);
+    assert.ok(v !== null && Number.isFinite(v), `${key} reads ${v}`);
+  }
+  assert.ok(isPlantReadoutKey('r100.conversion'));
+  assert.ok(!isPlantReadoutKey('r100.nope'));
+});
+await check('labels show the live value, formatted once', () => {
+  assert.equal(formatPlantReadout('r100.conversion', base).text, '88 %');
+  assert.equal(formatPlantReadout('e100.hotOutC', base).text, '52 °C');
+  const hot = solvePlant({ ...BASELINE_PLANT_INPUT, r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: BASELINE_PLANT_INPUT.r100.coolantFlowKgS * 0.5 } });
+  assert.notEqual(formatPlantReadout('r100.tempC', hot).text, formatPlantReadout('r100.tempC', base).text);
+});
+await check('E-100 is turned a quarter: its local +x points along plant +z', () => {
+  const [x, y, z] = toPlantFrame('e100', [1, 0, 0]);
+  assert.ok(Math.abs(x + 0.5) < 1e-9 && Math.abs(y - 0.25) < 1e-9 && Math.abs(z - 1) < 1e-9, `${x},${y},${z}`);
+});
+await check('every part anchor sits inside the plant bay', () => {
+  assert.ok(plantStageParts().size > 40, `only ${plantStageParts().size} parts`);
+  for (const a of plantStageParts().values()) {
+    const [x, y, z] = a.position;
+    assert.ok(Math.abs(x) <= 14 && y >= 0 && y <= 7 && Math.abs(z) <= 4, `${a.id} at ${a.position.join(',')}`);
+  }
+  for (const id of ['r100', 'e100', 't101', 'v102', 'r100:cooling_jacket', 't101:feed_nozzle', 'v102:mesh_pad']) {
+    assert.ok(isPlantPartId(id), id);
+  }
+  assert.ok(!isPlantPartId('v102:p101'), 'V-102 lab pipework is not in the plant');
+  assert.ok(!isPlantPartId('r100:nope'));
+  assert.ok(plantPartAnchor('r100')!.position[1] > plantPartAnchor('r100:vessel_shell')!.position[1]);
+});
+await check('a part glows only while its unit is in focus', () => {
+  assert.equal(plantHighlightFor('r100:cooling_jacket', 'r100'), 'cooling_jacket');
+  assert.equal(plantHighlightFor('r100:cooling_jacket', 'overview'), null);
+  assert.equal(plantHighlightFor('r100', 'r100'), null);
+  assert.equal(plantHighlightFor(null, 'r100'), null);
+});
+await check('at most three labels, stacked when they share a part', () => {
+  const labels = buildPlantStageLabels(
+    [
+      { at: 'r100', readout: 'r100.tempC' },
+      { at: 'r100', readout: 'r100.conversion' },
+      { at: 'e100', readout: 'e100.hotOutC' },
+      { at: 't101', readout: 't101.pgKgH' },
+    ],
+    base,
+  );
+  assert.equal(labels.length, 3);
+  assert.notEqual(labels[0].position[1], labels[1].position[1]);
+  assert.deepEqual(labels.map((l) => l.title), ['Reactor', 'Conversion', 'Hot out']);
+});
+
 console.log(`\n${passed} stage checks passed.`);
