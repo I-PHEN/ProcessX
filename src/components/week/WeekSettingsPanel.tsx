@@ -41,7 +41,7 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
 export function WeekSettingsPanel() {
   const [summary, setSummary] = useState<WeekSummary | null>(null);
   const [deviceOn, setDeviceOn] = useState(false);
-  const [availability, setAvailability] = useState<PushAvailability>('unsupported');
+  const [availability, setAvailability] = useState<PushAvailability | 'checking'>('checking');
   const [note, setNote] = useState('');
 
   useEffect(() => {
@@ -62,14 +62,21 @@ export function WeekSettingsPanel() {
   if (!summary) return null;
   const settings = summary.settings;
 
-  const update = async (patch: Partial<WeekSettings>) => {
+  /** Applies the change at once; on failure puts back only the keys this call changed. */
+  const update = async (patch: Partial<WeekSettings>): Promise<boolean> => {
     setNote('');
-    const before = summary;
-    setSummary({ ...summary, settings: { ...settings, ...patch }, goal: patch.goal ?? summary.goal });
-    if (!(await saveWeek(patch))) {
-      setSummary(before);
+    const keys = Object.keys(patch) as (keyof WeekSettings)[];
+    const previous: Partial<WeekSettings> = {};
+    for (const k of keys) (previous as Record<string, unknown>)[k] = settings[k];
+    setSummary((cur) => (cur ? { ...cur, settings: { ...cur.settings, ...patch }, goal: patch.goal ?? cur.goal } : cur));
+    const saved = await saveWeek(patch);
+    if (!saved) {
+      setSummary((cur) => (cur ? { ...cur, settings: { ...cur.settings, ...previous }, goal: previous.goal ?? cur.goal } : cur));
       setNote('Could not save that. Check your connection and try again.');
+      return false;
     }
+    setSummary((cur) => (cur ? { ...cur, settings: { ...cur.settings, ...saved }, goal: saved.goal } : cur));
+    return true;
   };
 
   const pickGoal = (goal: WeekGoal) => void update({ goal, goalAsked: true });
@@ -100,8 +107,9 @@ export function WeekSettingsPanel() {
 
   const toggleKind = (kind: 'streak' | 'alarm') => {
     const next = kind === 'streak' ? !settings.pushStreak : !settings.pushAlarm;
-    track(next ? 'push_opt_in' : 'push_opt_out', { kind });
-    void update(kind === 'streak' ? { pushStreak: next } : { pushAlarm: next });
+    void update(kind === 'streak' ? { pushStreak: next } : { pushAlarm: next }).then((ok) => {
+      if (ok) track(next ? 'push_opt_in' : 'push_opt_out', { kind });
+    });
   };
 
   return (
