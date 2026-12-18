@@ -6,6 +6,7 @@ import { AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { HomePlantCard } from '@/components/home/HomePlantCard';
 import { TodayCard } from '@/components/home/TodayCard';
+import { HomeWeek } from '@/components/week/HomeWeek';
 import {
   ACCOUNTS_ENABLED,
   accountHint,
@@ -66,7 +67,8 @@ export function HomeScreen() {
         <AccountButton />
       </header>
       <main className="mx-auto max-w-md px-5">
-        <h1 className="mb-4 mt-3 text-[24px] font-bold tracking-tight">{firstName ? `Hi ${firstName}` : 'Hi'}</h1>
+        <h1 className="mt-3 text-[24px] font-bold tracking-tight">{firstName ? `Hi ${firstName}` : 'Hi'}</h1>
+        <HomeWeek />
         <TodayCard />
         <HomePlantCard />
       </main>
