@@ -44,4 +44,29 @@ await check('a registry entry formats through its own label and unit', () => {
   assert.deepEqual(formatReadout(reg, 'x.t', { t: 52.02 }), { key: 'x.t', label: 'Reactor', text: '52 °C' });
 });
 
+const { resolveBeatStage, emptyStage } = await import('../src/lib/arena/stageActions');
+const { MAX_STAGE_LABELS } = await import('../src/lib/arena/directorTypes');
+
+console.log('\nOne step shows only its own stage');
+await check('at most three labels a step, extra ones dropped', () => {
+  assert.equal(MAX_STAGE_LABELS, 3);
+  const beat = {
+    id: 'b', title: 'B', buildNarration: () => '',
+    labels: [1, 2, 3, 4].map((i) => ({ at: 'r100', readout: `k${i}` })),
+  };
+  assert.equal(resolveBeatStage(beat).labels.length, 3);
+});
+await check('a step without stage actions clears what the step before showed', () => {
+  const shown = resolveBeatStage({
+    id: 'a', title: 'A', buildNarration: () => '', targetPartId: 'r100:cooling_jacket',
+    labels: [{ at: 'r100', readout: 'r100.tempC' }], chemicals: { streams: ['s1'] },
+  });
+  assert.equal(shown.highlightedPartId, 'r100:cooling_jacket');
+  assert.deepEqual(resolveBeatStage({ id: 'b', title: 'B', buildNarration: () => '' }), emptyStage());
+  assert.deepEqual(resolveBeatStage(null), emptyStage());
+});
+await check('an empty chemicals list shows no particles', () => {
+  assert.equal(resolveBeatStage({ id: 'c', title: 'C', buildNarration: () => '', chemicals: { streams: [] } }).chemicals, null);
+});
+
 console.log(`\n${passed} stage checks passed.`);

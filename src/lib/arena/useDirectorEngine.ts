@@ -24,28 +24,29 @@ import type {
   DirectorPlaybackStatus,
   DirectorScript,
   GuideAudioManifest,
+  StageVocabulary,
 } from './directorTypes';
 
-export interface UseDirectorEngineOptions<TInput, TResult> {
+export interface UseDirectorEngineOptions<TInput, TResult, V extends StageVocabulary = StageVocabulary> {
   manifest: GuideAudioManifest | null;
   solve: (input: TInput) => TResult;
   getCurrentInput: () => TInput;
   onApplyBeat: (params: {
-    beat: DirectorBeat<TInput, TResult>;
+    beat: DirectorBeat<TInput, TResult, V>;
     resolvedInput: TInput;
     beatIndex: number;
     totalBeats: number;
   }) => void;
   muted: boolean;
-  onComplete?: (script: DirectorScript<TInput, TResult>) => void;
+  onComplete?: (script: DirectorScript<TInput, TResult, V>) => void;
 }
 
-export interface DirectorEngineState<TInput, TResult> {
-  script: DirectorScript<TInput, TResult> | null;
+export interface DirectorEngineState<TInput, TResult, V extends StageVocabulary = StageVocabulary> {
+  script: DirectorScript<TInput, TResult, V> | null;
   status: DirectorPlaybackStatus;
   beatIndex: number;
   totalBeats: number;
-  activeBeat: DirectorBeat<TInput, TResult> | null;
+  activeBeat: DirectorBeat<TInput, TResult, V> | null;
   cues: SubtitleCue[];
   cueIndex: number;
   activeCue: SubtitleCue | null;
@@ -55,7 +56,7 @@ export interface DirectorEngineState<TInput, TResult> {
   toggleCaptions: () => void;
   setCaptionsEnabled: (next: boolean) => void;
   registerProgressBar: (el: HTMLDivElement | null) => void;
-  playScript: (nextScript: DirectorScript<TInput, TResult>, startBeatIndex?: number) => void;
+  playScript: (nextScript: DirectorScript<TInput, TResult, V>, startBeatIndex?: number) => void;
   jumpToBeat: (idx: number) => void;
   nextBeat: () => void;
   prevBeat: () => void;
@@ -65,12 +66,12 @@ export interface DirectorEngineState<TInput, TResult> {
   stop: () => void;
 }
 
-export function useDirectorEngine<TInput extends object, TResult>(
-  options: UseDirectorEngineOptions<TInput, TResult>,
-): DirectorEngineState<TInput, TResult> {
+export function useDirectorEngine<TInput extends object, TResult, V extends StageVocabulary = StageVocabulary>(
+  options: UseDirectorEngineOptions<TInput, TResult, V>,
+): DirectorEngineState<TInput, TResult, V> {
   const { manifest, solve, getCurrentInput, onApplyBeat, muted, onComplete } = options;
 
-  const [script, setScript] = useState<DirectorScript<TInput, TResult> | null>(null);
+  const [script, setScript] = useState<DirectorScript<TInput, TResult, V> | null>(null);
   const [status, setStatus] = useState<DirectorPlaybackStatus>('idle');
   const [beatIndex, setBeatIndex] = useState<number>(0);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
@@ -142,11 +143,11 @@ export function useDirectorEngine<TInput extends object, TResult>(
   }, []);
 
   const launchBeatRef = useRef<
-    (nextScript: DirectorScript<TInput, TResult>, targetIdx: number) => void
+    (nextScript: DirectorScript<TInput, TResult, V>, targetIdx: number) => void
   >(() => {});
 
   const startClockLoop = useCallback(
-    (myToken: number, nextScript: DirectorScript<TInput, TResult>, idx: number) => {
+    (myToken: number, nextScript: DirectorScript<TInput, TResult, V>, idx: number) => {
       clearTimers();
 
       const tick = () => {
@@ -214,7 +215,7 @@ export function useDirectorEngine<TInput extends object, TResult>(
   );
 
   const launchBeat = useCallback(
-    (nextScript: DirectorScript<TInput, TResult>, idx: number) => {
+    (nextScript: DirectorScript<TInput, TResult, V>, idx: number) => {
       if (idx < 0 || idx >= nextScript.beats.length) return;
 
       clearTimers();
@@ -359,7 +360,7 @@ export function useDirectorEngine<TInput extends object, TResult>(
   }, [launchBeat]);
 
   const playScript = useCallback(
-    (nextScript: DirectorScript<TInput, TResult>, startBeatIndex = 0) => {
+    (nextScript: DirectorScript<TInput, TResult, V>, startBeatIndex = 0) => {
       runningInputRef.current = null;
       prevResultRef.current = null;
       launchBeat(nextScript, Math.max(0, Math.min(nextScript.beats.length - 1, startBeatIndex)));

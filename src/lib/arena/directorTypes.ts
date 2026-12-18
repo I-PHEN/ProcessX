@@ -5,7 +5,33 @@ export type DirectorViewMode = 'callout' | 'ghost' | 'isolate' | 'overview';
 
 export type DirectorPlaybackStatus = 'idle' | 'playing' | 'paused' | 'completed';
 
-export interface DirectorBeat<TInput, TResult> {
+/**
+ * The names a lab's stage understands: its readout keys, its part ids and its chemical streams.
+ * Each lab narrows these to its own unions; the defaults keep untyped scripts compiling.
+ */
+export interface StageVocabulary {
+  readout: string;
+  part: string;
+  stream: string;
+}
+
+/** pinLabel: a tag on a part showing a live solver readout (never typed text). */
+export interface LabelSpec<V extends StageVocabulary = StageVocabulary> {
+  at: V['part'];
+  readout: V['readout'];
+}
+
+/** showChemicals: coloured particles by chemical along these streams; the mix follows the solver. */
+export interface ChemicalFlowSpec<V extends StageVocabulary = StageVocabulary> {
+  streams: Array<V['stream']>;
+  /** Share of each chemical by mass (default) or by moles. */
+  basis?: 'mass' | 'mole';
+}
+
+/** One step = one idea: at most this many labels, and one highlighted part. */
+export const MAX_STAGE_LABELS = 3;
+
+export interface DirectorBeat<TInput, TResult, V extends StageVocabulary = StageVocabulary> {
   id: string;
   title: string;
   targetPartId?: string | null;
@@ -19,15 +45,19 @@ export interface DirectorBeat<TInput, TResult> {
   pinBaselineBeforePatch?: boolean;
   audioKey?: string;
   fallbackDurationSec?: number;
+  /** Up to MAX_STAGE_LABELS live-value labels; cleared when the step ends. */
+  labels?: Array<LabelSpec<V>>;
+  /** Chemical particles for this step; fade away when the step ends. */
+  chemicals?: ChemicalFlowSpec<V>;
   buildNarration: (ctx: { result: TResult; prevResult: TResult | null }) => string;
 }
 
-export interface DirectorScript<TInput, TResult> {
+export interface DirectorScript<TInput, TResult, V extends StageVocabulary = StageVocabulary> {
   id: string;
   chapterIndex?: number;
   title: string;
   source: 'guide' | 'live_demo';
-  beats: Array<DirectorBeat<TInput, TResult>>;
+  beats: Array<DirectorBeat<TInput, TResult, V>>;
 }
 
 export interface GuideAudioManifestEntry {
