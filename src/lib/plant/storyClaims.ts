@@ -57,6 +57,8 @@ function drumWithoutE100(result: PlantResult, input: PlantInput) {
 }
 /** How much richer in the vapour than in the liquid a species is (the K-value). */
 const kValue = (d: Drum, sp: 'po' | 'meoh') => d.core.y[sp] / Math.max(1e-12, d.core.x[sp]);
+/** Methanol and propylene oxide reaching T-101. */
+const lightIn = (r: PlantResult) => r.streams.s7.speciesKmolH.meoh + r.streams.s7.speciesKmolH.po;
 const n = (v: number | undefined, d = 2) => (v === undefined ? 'n/a' : v.toFixed(d));
 
 const UNREACTED_ONE_IN_SIX_TO_TEN: StoryClaim = {
@@ -281,7 +283,12 @@ export const PLANT_YOUR_TURN_CLAIMS: Readonly<Record<string, readonly StoryClaim
       shows: ({ result, base }) => `${n(base.r100.qJacketKW, 0)} → ${n(result.r100.qJacketKW, 0)} kW`,
     },
     {
-      says: 'Hotter means faster: the reaction releases more heat',
+      says: 'Hotter means faster: more of the propylene oxide reacts',
+      holds: ({ result, base }) => result.r100.conversion > base.r100.conversion + 0.01,
+      shows: ({ result, base }) => `conversion ${n(base.r100.conversion, 3)} → ${n(result.r100.conversion, 3)}`,
+    },
+    {
+      says: 'More reaction releases more heat',
       holds: ({ result, base }) => result.r100.qGenKW > base.r100.qGenKW,
       shows: ({ result, base }) => `${n(base.r100.qGenKW, 0)} → ${n(result.r100.qGenKW, 0)} kW`,
     },
@@ -305,21 +312,30 @@ export const PLANT_YOUR_TURN_CLAIMS: Readonly<Record<string, readonly StoryClaim
       shows: ({ result, base }) => `${n(drum(base)?.vapourMolPct)} → ${n(drum(result)?.vapourMolPct)} mol %`,
     },
     {
-      says: 'It carries more of the leftover propylene oxide',
-      holds: ({ result, base }) => (drum(result)?.poRecoveryPct ?? 0) > (drum(base)?.poRecoveryPct ?? 0),
-      shows: ({ result, base }) => `${n(drum(base)?.poRecoveryPct, 1)} → ${n(drum(result)?.poRecoveryPct, 1)} %`,
-    },
-    {
-      says: 'More methanol goes with it',
-      holds: ({ result, base }) => (drum(result)?.meohToVapourPct ?? 0) > (drum(base)?.meohToVapourPct ?? 0),
+      says: 'It takes much more of the methanol with it (over 1.5 times the share)',
+      holds: ({ result, base }) => (drum(result)?.meohToVapourPct ?? 0) > 1.5 * (drum(base)?.meohToVapourPct ?? Infinity),
       shows: ({ result, base }) => `${n(drum(base)?.meohToVapourPct, 1)} → ${n(drum(result)?.meohToVapourPct, 1)} %`,
     },
   ],
   beat_04_t101: [
     {
-      says: 'Less light material reaches T-101',
-      holds: ({ result, base }) => result.t101.zFeedLight < base.t101.zFeedLight,
-      shows: ({ result, base }) => `${n(base.t101.zFeedLight, 4)} → ${n(result.t101.zFeedLight, 4)}`,
+      says: 'Less methanol reaches T-101',
+      holds: ({ result, base }) => result.streams.s7.speciesKmolH.meoh < base.streams.s7.speciesKmolH.meoh,
+      shows: ({ result, base }) =>
+        `${n(base.streams.s7.speciesKmolH.meoh, 1)} → ${n(result.streams.s7.speciesKmolH.meoh, 1)} kmol/h`,
+    },
+    {
+      says: 'Less light material (methanol and propylene oxide) reaches T-101',
+      holds: ({ result, base }) => lightIn(result) < lightIn(base),
+      shows: ({ result, base }) => `${n(lightIn(base), 1)} → ${n(lightIn(result), 1)} kmol/h`,
+    },
+    {
+      says: 'There is not enough light material to fill the top draw: even a perfect column would miss the specification, which the plant as designed could meet',
+      holds: ({ result, base, input }) =>
+        result.t101.zFeedLight / input.t101.distillateFrac < PLANT_SPEC.t101MinXd &&
+        base.t101.zFeedLight / B.t101.distillateFrac >= PLANT_SPEC.t101MinXd,
+      shows: ({ result, base, input }) =>
+        `best possible top purity ${n(base.t101.zFeedLight / B.t101.distillateFrac, 3)} → ${n(result.t101.zFeedLight / input.t101.distillateFrac, 3)}`,
     },
     {
       says: 'The column still draws the same share off the top',
@@ -338,6 +354,11 @@ export const PLANT_YOUR_TURN_CLAIMS: Readonly<Record<string, readonly StoryClaim
     },
   ],
   beat_05_back: [
+    {
+      says: 'The hotter reactor makes more glycol',
+      holds: ({ result, base }) => result.pgProdKgH > base.pgProdKgH,
+      shows: ({ result, base }) => `${n(base.pgProdKgH, 0)} → ${n(result.pgProdKgH, 0)} kg/h`,
+    },
     {
       says: 'Three units are off target: the reactor, the cooler and the column',
       holds: ({ result }) =>

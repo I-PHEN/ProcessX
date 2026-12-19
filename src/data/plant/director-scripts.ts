@@ -204,7 +204,7 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       inputPatch: coolingWaterAt(0.5),
       workbenchTab: 'operate',
       buildNarration: ({ result }) =>
-        `You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from ${say('r100.tempC', baselineResult())} to ${say('r100.tempC', result)}, past its ${PLANT_LIMIT_TEXT.r100MaxTempC} limit. Hotter means faster, so it now releases ${say('r100.heatReleasedKW', result)}.`,
+        `You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from ${say('r100.tempC', baselineResult())} to ${say('r100.tempC', result)}, past its ${PLANT_LIMIT_TEXT.r100MaxTempC} limit. Hotter means a faster reaction, so more of the propylene oxide reacts: ${say('r100.conversion', baselineResult())} becomes ${say('r100.conversion', result)}. More reaction releases more heat, ${say('r100.heatReleasedKW', result)} instead of ${say('r100.heatReleasedKW', baselineResult())}.`,
     },
     {
       id: 'beat_02_e100',
@@ -228,13 +228,10 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       cameraPreset: 'v102',
       shellMode: 'cutaway',
       colorMode: 'temperature',
-      labels: [
-        { at: 'v102', readout: 'v102.vapourPct' },
-        { at: 'v102:mesh_pad', readout: 'v102.poToVapourPct' },
-      ],
+      labels: [{ at: 'v102', readout: 'v102.vapourPct' }],
       chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
-        `That hotter liquid boils harder in V-102. Vapour goes from ${say('v102.vapourPct', baselineResult())} to ${say('v102.vapourPct', result)} of the feed, and it now carries ${say('v102.poToVapourPct', result)} of the leftover propylene oxide, with more methanol too.`,
+        `That hotter liquid boils harder in V-102. Vapour goes from ${say('v102.vapourPct', baselineResult())} to ${say('v102.vapourPct', result)} of what enters the drum, and it takes much more of the methanol with it.`,
     },
     {
       id: 'beat_04_t101',
@@ -246,7 +243,7 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       labels: [{ at: 't101:condenser', readout: 't101.topPurity' }],
       chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
       buildNarration: ({ result }) =>
-        `So less light material reaches T-101, but the column still draws the same share off the top. Water fills the gap: top purity falls from ${say('t101.topPurity', baselineResult())} to ${say('t101.topPurity', result)}, below the ${PLANT_LIMIT_TEXT.t101MinXd} specification.`,
+        `So less methanol reaches T-101, but the column still draws the same share of its feed off the top. There isn't enough light material to fill that draw, so water fills the gap: top purity falls from ${say('t101.topPurity', baselineResult())} to ${say('t101.topPurity', result)}, below the ${PLANT_LIMIT_TEXT.t101MinXd} specification.`,
     },
     {
       id: 'beat_05_back',
@@ -260,7 +257,7 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
         { at: 't101', readout: 't101.topPurity' },
       ],
       buildNarration: () =>
-        'One supply, three units off target: the reactor, the cooler and the column. Now put the cooling water back and watch the plant recover.',
+        'One supply, three units off target: the reactor is over its limit even though it makes more glycol, the cooler is over its target, and the top of the column is off specification. Now put the cooling water back and watch the plant recover.',
     },
   ],
 };

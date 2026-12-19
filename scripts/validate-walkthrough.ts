@@ -5,6 +5,7 @@
  *   bun scripts/validate-walkthrough.ts
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { planDirectorResume } from '../src/lib/arena/directorResume';
@@ -251,6 +252,26 @@ await check('every step has a manifest entry whose words match the script', () =
       assert.ok(fs.existsSync(path.join(process.cwd(), 'public', entry.audioUrl)), `${entry.audioUrl} is missing`);
     }
   }
+});
+await check('every recording was made from these exact spoken words (text hash)', () => {
+  const manifest = readManifest();
+  for (const s of allSteps()) {
+    const entry = manifest.beats[s.key];
+    const hash = createHash('sha256').update(`${manifest.voice}:${toSpoken(s.narration)}`).digest('hex').slice(0, 16);
+    assert.equal(entry.textHash, hash, `${s.key} was recorded from other words: run npm run generate:plant-audio`);
+  }
+});
+await check('no recording is left over from a step that no longer exists', () => {
+  const manifest = readManifest();
+  const live = new Set(allSteps().map((s) => s.key));
+  assert.deepEqual(Object.keys(manifest.beats).filter((k) => !live.has(k)), []);
+  const dir = path.join(process.cwd(), 'public', 'audio', 'guide-plant');
+  const used = new Set(Object.values(manifest.beats).map((e) => e.audioUrl).filter(Boolean));
+  const files = fs.existsSync(dir)
+    ? fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.wav'))
+    : [];
+  const orphans = files.map((f) => `/audio/guide-plant/${f.replace(/\\/g, '/')}`).filter((u) => !used.has(u));
+  assert.deepEqual(orphans, [], 'delete WAVs no step uses');
 });
 {
   // Caption-only is allowed (a Gemini quota day must not break the build), but never silently.
