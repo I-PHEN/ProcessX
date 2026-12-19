@@ -4,7 +4,7 @@
  * the model.
  */
 
-export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'kW' | 'kg_h' | 's' | 'bar';
+export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'K' | 'kW' | 'kg_h' | 's' | 'bar';
 
 export interface ReadoutDef<TResult> {
   /** Short name shown on the label, e.g. "Conversion". */
@@ -24,6 +24,7 @@ const SUFFIX: Record<ReadoutUnit, string> = {
   fraction_pct: '%',
   pct: '%',
   degC: '°C',
+  K: 'K',
   kW: 'kW',
   kg_h: 'kg/h',
   s: 's',
@@ -40,7 +41,7 @@ export function formatReadoutValue(value: number | null, unit: ReadoutUnit): str
   const v = unit === 'fraction_pct' ? value * 100 : value;
   let num: string;
   if (unit === 'fraction_pct' || unit === 'pct') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
-  else if (unit === 'degC') num = v.toFixed(0);
+  else if (unit === 'degC' || unit === 'K') num = v.toFixed(0);
   else num = threeFigures(v);
   return `${num} ${SUFFIX[unit]}`;
 }

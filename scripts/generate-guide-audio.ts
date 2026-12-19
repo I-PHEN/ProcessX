@@ -17,7 +17,7 @@ import { BASELINE_INPUT, type DistillationInput, type DistillationResult } from 
 import { solveDistillation } from '../src/lib/distillation/solver';
 import { BASELINE_HX_INPUT, type HeatExchangerInput, type HeatExchangerResult } from '../src/lib/heatExchanger/schema';
 import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
-import { PLANT_WALKTHROUGH } from '../src/data/plant/director-scripts';
+import { PLANT_DIRECTOR_SCRIPTS } from '../src/data/plant/director-scripts';
 import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from '../src/lib/plant/schema';
 import { solvePlant } from '../src/lib/plant/solver';
 
@@ -504,7 +504,7 @@ async function main() {
   if (eqArg === 'plant' || eqArg === 'all') {
     await synthesizeTargetSet<PlantInput, PlantResult>({
       label: 'PLANT',
-      scripts: [PLANT_WALKTHROUGH],
+      scripts: PLANT_DIRECTOR_SCRIPTS,
       baseline: BASELINE_PLANT_INPUT,
       solve: solvePlant,
       manifestPath: path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json'),

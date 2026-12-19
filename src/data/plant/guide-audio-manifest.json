@@ -1,240 +1,534 @@
 {
-  "generatedAt": "2026-12-16T22:30:09.340Z",
+  "generatedAt": "2026-12-19T02:37:26.916Z",
   "voice": "Kore",
   "model": "gemini-2.5-flash-preview-tts",
   "beats": {
-    "plant_cooling_story/beat_01_overview": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_01_overview.wav",
-      "durationSec": 13.63,
-      "textHash": "d9fa8a9f13ebd9c7",
-      "narration": "This plant turns propylene oxide and water into 3117 kilograms an hour of propylene glycol. One cooling water header feeds two units: the reactor jacket and the product cooler. Watch what happens when it weakens.",
+    "plant_molecule_story/stop_01_job": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_01_job.wav",
+      "durationSec": 16.3,
+      "textHash": "8f71e5b7697b7224",
+      "narration": "This plant makes propylene glycol: 3,120 kg/h of it, from one reaction. Propylene oxide plus water gives glycol. Let's follow one propylene oxide molecule from the feed to the product, and see why each unit has to be there.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.827,
+          "endSec": 5.586,
           "lines": [
-            "This plant turns propylene",
-            "oxide and water into"
+            "This plant makes propylene glycol:",
+            "3,120 kg/h of it, from one reaction."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.827,
-          "endSec": 5.73,
+          "startSec": 5.586,
+          "endSec": 8.574,
           "lines": [
-            "3117 kilograms an hour",
-            "of propylene glycol."
+            "Propylene oxide plus water gives glycol."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.73,
-          "endSec": 8.364,
+          "startSec": 8.574,
+          "endSec": 13.444,
           "lines": [
-            "One cooling water header feeds two units:"
+            "Let's follow one propylene oxide",
+            "molecule from the feed to the product,"
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 8.364,
-          "endSec": 11.208,
+          "startSec": 13.444,
+          "endSec": 16.3,
           "lines": [
-            "the reactor jacket and the product cooler."
+            "and see why each unit has to be there."
+          ]
+        }
+      ]
+    },
+    "plant_molecule_story/stop_02_r100": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_02_r100.wav",
+      "durationSec": 18.17,
+      "textHash": "8ab19f3ab81e24db",
+      "narration": "R-100 is where the reaction happens, and it needs time and mixing. On average the liquid spends 625 s in the tank, long enough to convert 88 % of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.981,
+          "lines": [
+            "R-100 is where the reaction happens,",
+            "and it needs time and mixing."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.981,
+          "endSec": 8.329,
+          "lines": [
+            "On average the liquid",
+            "spends 625 s in the tank,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.329,
+          "endSec": 12.113,
+          "lines": [
+            "long enough to convert 88 %",
+            "of the propylene oxide."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.113,
+          "endSec": 18.17,
+          "lines": [
+            "The stirrer keeps every corner alike, so",
+            "the whole tank reacts at one temperature."
+          ]
+        }
+      ]
+    },
+    "plant_molecule_story/stop_03_heat": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_03_heat.wav",
+      "durationSec": 22.54,
+      "textHash": "607bfc62d6a0302b",
+      "narration": "The reaction gives off 964 kW of heat. With no cooling at all, it could heat the incoming feed by up to 95 K. Instead, 630 kW warms the cold incoming feed and the jacket removes 335 kW, holding R-100 at 75 °C. Cold feed is part of the cooling.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.62,
+          "lines": [
+            "The reaction gives off 964 kW of heat."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.62,
+          "endSec": 10.149,
+          "lines": [
+            "With no cooling at all, it could heat",
+            "the incoming feed by up to 95 K."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 10.149,
+          "endSec": 16.89,
+          "lines": [
+            "Instead, 630 kW warms the cold incoming",
+            "feed and the jacket removes 335 kW,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 16.89,
+          "endSec": 22.54,
+          "lines": [
+            "holding R-100 at 75 °C. Cold",
+            "feed is part of the cooling."
+          ]
+        }
+      ]
+    },
+    "plant_molecule_story/stop_04_e100": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_04_e100.wav",
+      "durationSec": 15.91,
+      "textHash": "a325e1d48d33424b",
+      "narration": "The liquid leaves R-100 at 75 °C, too hot for the next step, a vacuum drum. E-100 uses cooling water to bring it down to 52 °C, so only a small, controlled part boils off when the pressure drops in V-102.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 6.106,
+          "lines": [
+            "The liquid leaves R-100 at 75 °C,",
+            "too hot for the next step, a vacuum drum."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 6.106,
+          "endSec": 11.339,
+          "lines": [
+            "E-100 uses cooling water to bring",
+            "it down to 52 °C, so only a small,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 11.339,
+          "endSec": 15.91,
+          "lines": [
+            "controlled part boils off when",
+            "the pressure drops in V-102."
+          ]
+        }
+      ]
+    },
+    "plant_molecule_story/stop_05_v102": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_05_v102.wav",
+      "durationSec": 20.35,
+      "textHash": "4a771e3ecc2bbdff",
+      "narration": "12 % of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and light material flashes off: 3.3 % of the liquid. It is mostly methanol, simply because there's more of it, and it carries 27 % of the leftover propylene oxide. A cheap first cut before the column.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.072,
+          "lines": [
+            "12 % of the propylene oxide did not react."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.072,
+          "endSec": 7.866,
+          "lines": [
+            "In V-102 the pressure drops to a vacuum",
+            "and light material flashes off:"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.866,
+          "endSec": 9.881,
+          "lines": [
+            "3.3 % of the liquid."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.881,
+          "endSec": 13.947,
+          "lines": [
+            "It is mostly methanol,",
+            "simply because there's more of it,"
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 11.208,
-          "endSec": 13.63,
+          "startSec": 13.947,
+          "endSec": 17.668,
           "lines": [
-            "Watch what happens when it weakens."
+            "and it carries 27 %",
+            "of the leftover propylene oxide."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.668,
+          "endSec": 20.35,
+          "lines": [
+            "A cheap first cut before the column."
           ]
         }
       ]
     },
-    "plant_cooling_story/beat_02_r100": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_02_r100.wav",
-      "durationSec": 16.43,
-      "textHash": "bfebb7b1721789bc",
-      "narration": "I've cut the header to half. Less heat leaves R-100's jacket, so the reactor climbs from 74.6 to 83.4 degrees, past its 82 degree limit. A hotter reaction runs faster and makes even more heat.",
+    "plant_molecule_story/stop_06_t101": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_06_t101.wav",
+      "durationSec": 16.66,
+      "textHash": "60505021f837002a",
+      "narration": "T-101 finishes the job. Light material, the methanol and the last propylene oxide, rises and leaves the top at 91 % purity. Glycol and water fall to the bottom, and that bottom stream is the product: 3,120 kg/h of propylene glycol.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.466,
+          "endSec": 1.99,
           "lines": [
-            "I've cut the header to half."
+            "T-101 finishes the job."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.466,
-          "endSec": 9.665,
+          "startSec": 1.99,
+          "endSec": 6.072,
           "lines": [
-            "Less heat leaves R-100's jacket, so the",
-            "reactor climbs from 74.6 to 83.4 degrees,"
+            "Light material, the methanol",
+            "and the last propylene oxide,"
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 9.665,
-          "endSec": 11.963,
+          "startSec": 6.072,
+          "endSec": 8.979,
           "lines": [
-            "past its 82 degree limit."
+            "rises and leaves the top at 91 % purity."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 11.963,
-          "endSec": 16.43,
+          "startSec": 8.979,
+          "endSec": 14.152,
           "lines": [
-            "A hotter reaction runs faster",
-            "and makes even more heat."
+            "Glycol and water fall to the bottom,",
+            "and that bottom stream is the product:"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.152,
+          "endSec": 16.66,
+          "lines": [
+            "3,120 kg/h of propylene glycol."
           ]
         }
       ]
     },
-    "plant_cooling_story/beat_03_e100": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_03_e100.wav",
-      "durationSec": 12.11,
-      "textHash": "76f767e69e677fd3",
-      "narration": "E-100 now gets a hotter feed and half the cooling water. Its outlet rises from 52.0 to 63.9 degrees, above the 55 degree target.",
+    "plant_molecule_story/stop_07_your_turn": {
+      "audioUrl": "/audio/guide-plant/plant_molecule_story/stop_07_your_turn.wav",
+      "durationSec": 16.9,
+      "textHash": "a9e2f66b46911f66",
+      "narration": "Every unit is linked, and two of them share one cooling water supply: the R-100 jacket, removing 335 kW, and E-100. Your turn. If that water is cut to half, what happens downstream? Make your predictions before you look.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.918,
+          "endSec": 4.725,
           "lines": [
-            "E-100 now gets a hotter feed",
-            "and half the cooling water."
+            "Every unit is linked, and two of them",
+            "share one cooling water supply:"
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 4.918,
-          "endSec": 12.11,
+          "startSec": 4.725,
+          "endSec": 8.263,
           "lines": [
-            "Its outlet rises from 52.0 to 63.9",
-            "degrees, above the 55 degree target."
-          ]
-        }
-      ]
-    },
-    "plant_cooling_story/beat_04_v102": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_04_v102.wav",
-      "durationSec": 10.251,
-      "textHash": "7a9463d8d3165104",
-      "narration": "A hotter liquid reaching the vacuum drum flashes more. Vapour goes from 3.3 to 5.5 mole percent, carrying light material away from the column.",
-      "cues": [
-        {
-          "id": "cue-0",
-          "startSec": 0,
-          "endSec": 3.708,
-          "lines": [
-            "A hotter liquid reaching",
-            "the vacuum drum flashes more."
-          ]
-        },
-        {
-          "id": "cue-1",
-          "startSec": 3.708,
-          "endSec": 7.106,
-          "lines": [
-            "Vapour goes from 3.3 to 5.5 mole percent,"
+            "the R-100 jacket,",
+            "removing 335 kW, and E-100."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 7.106,
-          "endSec": 10.251,
+          "startSec": 8.263,
+          "endSec": 10.227,
           "lines": [
-            "carrying light material",
-            "away from the column."
-          ]
-        }
-      ]
-    },
-    "plant_cooling_story/beat_05_t101": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_05_t101.wav",
-      "durationSec": 15.971,
-      "textHash": "be5964cfafbaae5c",
-      "narration": "The column feels it last. Its top product purity falls from 91.3 to 86.0 percent, below the 88.0 percent specification. One weak header, three units off target.",
-      "cues": [
-        {
-          "id": "cue-0",
-          "startSec": 0,
-          "endSec": 2.54,
-          "lines": [
-            "The column feels it last."
-          ]
-        },
-        {
-          "id": "cue-1",
-          "startSec": 2.54,
-          "endSec": 8.138,
-          "lines": [
-            "Its top product purity falls",
-            "from 91.3 to 86.0 percent,"
-          ]
-        },
-        {
-          "id": "cue-2",
-          "startSec": 8.138,
-          "endSec": 12.033,
-          "lines": [
-            "below the 88.0 percent specification."
+            "Your turn."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 12.033,
-          "endSec": 15.971,
+          "startSec": 10.227,
+          "endSec": 14.159,
           "lines": [
-            "One weak header, three units off target."
+            "If that water is cut to half,",
+            "what happens downstream?"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.159,
+          "endSec": 16.9,
+          "lines": [
+            "Make your predictions before you look."
           ]
         }
       ]
     },
-    "plant_cooling_story/beat_06_fix": {
-      "audioUrl": "/audio/guide-plant/plant_cooling_story/beat_06_fix.wav",
-      "durationSec": 16.171,
-      "textHash": "8efa6051f919c40e",
-      "narration": "I've restored the header. R-100 settles back to 74.6 degrees and the column's top product returns to 91.3 percent. In a connected plant, a change in one place travels downstream. Now it's your turn.",
+    "plant_cooling_your_turn/beat_01_r100": {
+      "audioUrl": "/audio/guide-plant/plant_cooling_your_turn/beat_01_r100.wav",
+      "durationSec": 28.76,
+      "textHash": "4fbdadefaa6c7c45",
+      "narration": "You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from 75 °C to 83 °C, past its 82 °C limit. Hotter means a faster reaction, so more of the propylene oxide reacts: 88 % becomes 93 %. More reaction releases more heat, 1,020 kW instead of 964 kW.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.831,
+          "endSec": 3.196,
           "lines": [
-            "I've restored the header. R-100",
-            "settles back to 74.6 degrees"
+            "You cut the cooling water to half."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 4.831,
-          "endSec": 9.182,
+          "startSec": 3.196,
+          "endSec": 8.371,
           "lines": [
-            "and the column's top product",
-            "returns to 91.3 percent."
+            "R-100 feels it first:",
+            "less heat leaves through the jacket,"
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 9.182,
-          "endSec": 14.048,
+          "startSec": 8.371,
+          "endSec": 14.237,
           "lines": [
-            "In a connected plant, a change",
-            "in one place travels downstream."
+            "so the reactor climbs from 75 °C",
+            "to 83 °C, past its 82 °C limit."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 14.048,
-          "endSec": 16.171,
+          "startSec": 14.237,
+          "endSec": 20.389,
           "lines": [
-            "Now it's your turn."
+            "Hotter means a faster reaction,",
+            "so more of the propylene oxide reacts:"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 20.389,
+          "endSec": 22.912,
+          "lines": [
+            "88 % becomes 93 %."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 22.912,
+          "endSec": 28.76,
+          "lines": [
+            "More reaction releases more heat,",
+            "1,020 kW instead of 964 kW."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_02_e100": {
+      "audioUrl": "/audio/guide-plant/plant_cooling_your_turn/beat_02_e100.wav",
+      "durationSec": 11.77,
+      "textHash": "123e45b52da1dc02",
+      "narration": "E-100 now gets hotter liquid and half the water. Its outlet rises from 52 °C to 64 °C, above its 55 °C target.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 5.125,
+          "lines": [
+            "E-100 now gets hotter",
+            "liquid and half the water."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 5.125,
+          "endSec": 11.77,
+          "lines": [
+            "Its outlet rises from 52 °C to 64 °C,",
+            "above its 55 °C target."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_03_v102": {
+      "audioUrl": "/audio/guide-plant/plant_cooling_your_turn/beat_03_v102.wav",
+      "durationSec": 11.82,
+      "textHash": "2647e69f249fce62",
+      "narration": "That hotter liquid boils harder in V-102. Vapour goes from 3.3 % to 5.5 % of what enters the drum, and it takes much more of the methanol with it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.258,
+          "lines": [
+            "That hotter liquid boils harder in V-102."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.258,
+          "endSec": 8.14,
+          "lines": [
+            "Vapour goes from 3.3 % to 5.5 %",
+            "of what enters the drum,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.14,
+          "endSec": 11.82,
+          "lines": [
+            "and it takes much more",
+            "of the methanol with it."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_04_t101": {
+      "audioUrl": "/audio/guide-plant/plant_cooling_your_turn/beat_04_t101.wav",
+      "durationSec": 17.48,
+      "textHash": "a1a5e5efd761a595",
+      "narration": "So less methanol reaches T-101, but the column still draws the same share of its feed off the top. There isn't enough light material to fill that draw, so water fills the gap: top purity falls from 91 % to 86 %, below the 88 % specification.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.274,
+          "lines": [
+            "So less methanol reaches T-101,"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.274,
+          "endSec": 7.071,
+          "lines": [
+            "but the column still draws the same",
+            "share of its feed off the top."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.071,
+          "endSec": 12.562,
+          "lines": [
+            "There isn't enough light material to fill",
+            "that draw, so water fills the gap:"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.562,
+          "endSec": 17.48,
+          "lines": [
+            "top purity falls from 91 % to 86 %,",
+            "below the 88 % specification."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_05_back": {
+      "audioUrl": "/audio/guide-plant/plant_cooling_your_turn/beat_05_back.wav",
+      "durationSec": 14.051,
+      "textHash": "10cb33441f362071",
+      "narration": "One supply, three units off target: the reactor is over its limit even though it makes more glycol, the cooler is over its target, and the top of the column is off specification. Now put the cooling water back and watch the plant recover.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.221,
+          "lines": [
+            "One supply, three units off target:"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.221,
+          "endSec": 5.822,
+          "lines": [
+            "the reactor is over its limit",
+            "even though it makes more glycol,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.822,
+          "endSec": 10.533,
+          "lines": [
+            "the cooler is over its target, and the top",
+            "of the column is off specification."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.533,
+          "endSec": 14.051,
+          "lines": [
+            "Now put the cooling water back",
+            "and watch the plant recover."
           ]
         }
       ]

@@ -2,63 +2,74 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { C } from '@/lib/design/tokens';
-import { answerYourTurn, type YourTurnChoice, type YourTurnQuestion } from '@/data/plant/director-scripts';
+import { scoreYourTurn, type YourTurnChallenge } from '@/data/plant/director-scripts';
 import type { PlantResult } from '@/lib/plant/schema';
+import { formatPlantReadout } from '@/lib/plant/stageReadouts';
 
-const CHOICES: Array<{ id: YourTurnChoice; label: string }> = [
-  { id: 'up', label: 'Goes up' },
-  { id: 'same', label: 'Stays about the same' },
-  { id: 'down', label: 'Goes down' },
-];
+export type YourTurnPhase = 'predict' | 'watching' | 'reveal';
 
 /**
- * One prediction on the same plant, then the truth. `onRun` applies the change to the live plant
- * and returns the before and after results, so the student watches the answer arrive.
+ * Your turn after "Follow one molecule": call three knock-on effects, cut the cooling water, step
+ * aside while Gibbs walks the effects back through the plant, then see which calls were right and
+ * put the water back. The sheet stays mounted while watching, so the calls are kept.
  */
 export function YourTurnSheet({
-  question,
+  challenge,
+  phase,
   current,
-  onRun,
+  outcome,
+  onCut,
+  onRestore,
   onDone,
   onSkip,
   drawerOpen = false,
 }: {
-  question: YourTurnQuestion;
+  challenge: YourTurnChallenge;
+  phase: YourTurnPhase;
+  /** The live plant: shows the recovery after the water goes back. */
   current: PlantResult;
-  onRun: () => { before: PlantResult; after: PlantResult };
-  onDone: (outcome: { guess: YourTurnChoice; truth: YourTurnChoice }) => void;
+  /** Before and after the cut, frozen when the follow-up ends. */
+  outcome: { before: PlantResult; after: PlantResult } | null;
+  onCut: () => void;
+  onRestore: () => void;
+  onDone: (score: { right: number; total: number }) => void;
   /** Leave without answering; no win is recorded. */
   onSkip?: () => void;
   /** On desktop, centre over the stage beside the open workbench drawer (same offset as ArenaBottomDock). */
   drawerOpen?: boolean;
 }) {
-  const [guess, setGuess] = useState<YourTurnChoice | null>(null);
-  const [outcome, setOutcome] = useState<{ truth: YourTurnChoice; before: number; after: number } | null>(null);
-
+  const [guesses, setGuesses] = useState<Record<string, boolean>>({});
+  const [restored, setRestored] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const showingOutcome = outcome !== null;
 
-  // Move focus to the heading when the sheet opens and again when the result appears.
+  const rows = phase === 'reveal' && outcome ? scoreYourTurn(challenge, guesses, outcome.before, outcome.after) : [];
+  const right = rows.filter((r) => r.right).length;
+  const allCalled = challenge.claims.every((c) => typeof guesses[c.id] === 'boolean');
+
+  // Move focus to the heading when the sheet opens, when the reveal appears and after the restore.
   useEffect(() => {
     headingRef.current?.focus();
-  }, [showingOutcome]);
+  }, [phase, restored]);
 
-  // Escape skips the question, but on the result it finishes like "Explore the plant" so the win counts.
+  // Escape skips before the cut; on the reveal it finishes like "Explore the plant", so the win counts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (outcome && guess) onDone({ guess, truth: outcome.truth });
-      else if (!outcome) onSkip?.();
+      if (phase === 'predict') onSkip?.();
+      else if (phase === 'reveal') onDone({ right, total: rows.length });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onSkip, onDone, outcome, guess]);
+  }, [phase, onSkip, onDone, right, rows.length]);
 
-  const run = () => {
-    if (!guess) return;
-    const { before, after } = onRun();
-    setOutcome({ truth: answerYourTurn(question, before, after), before: question.measure(before), after: question.measure(after) });
-  };
+  if (phase === 'watching') return null;
+
+  const kicker = (text: string) => (
+    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
+      {text}
+    </div>
+  );
+  const primary = 'mt-4 w-full rounded-full py-3 text-sm font-extrabold disabled:opacity-40';
 
   return (
     <div
@@ -70,40 +81,53 @@ export function YourTurnSheet({
       }`}
       style={{ backgroundColor: C.bgElevated, borderColor: C.glassBorder, color: C.textPrimary }}
     >
-      {!outcome ? (
+      {phase === 'predict' ? (
         <>
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-            Your turn
-          </div>
-          <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-base font-bold leading-snug outline-none">{question.prompt}</h2>
+          {kicker('Your turn')}
+          <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-base font-bold leading-snug outline-none">
+            {challenge.prompt}
+          </h2>
           <p className="mt-1 text-[12.5px]" style={{ color: C.textSecondary }}>
-            {question.detail(current)}
+            {challenge.detail}
           </p>
           <div className="mt-3 grid gap-2">
-            {CHOICES.map((c) => (
-              <button
+            {challenge.claims.map((c) => (
+              <div
                 key={c.id}
-                type="button"
-                aria-pressed={guess === c.id}
-                onClick={() => setGuess(c.id)}
-                className="rounded-xl border px-3 py-2.5 text-left text-sm font-semibold"
-                style={{
-                  borderColor: guess === c.id ? C.accentPrimary : C.glassBorder,
-                  backgroundColor: guess === c.id ? 'rgba(245,165,36,0.08)' : 'transparent',
-                }}
+                role="group"
+                aria-label={c.prompt}
+                className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                style={{ borderColor: C.glassBorder }}
               >
-                {c.label}
-              </button>
+                <span className="text-sm font-semibold">{c.prompt}</span>
+                <span className="flex shrink-0 gap-1.5">
+                  {([true, false] as const).map((yes) => (
+                    <button
+                      key={String(yes)}
+                      type="button"
+                      aria-pressed={guesses[c.id] === yes}
+                      onClick={() => setGuesses((g) => ({ ...g, [c.id]: yes }))}
+                      className="rounded-full border px-3 py-1 text-[13px] font-bold"
+                      style={{
+                        borderColor: guesses[c.id] === yes ? C.accentPrimary : C.glassBorder,
+                        backgroundColor: guesses[c.id] === yes ? 'rgba(245,165,36,0.08)' : 'transparent',
+                      }}
+                    >
+                      {yes ? 'Yes' : 'No'}
+                    </button>
+                  ))}
+                </span>
+              </div>
             ))}
           </div>
           <button
             type="button"
-            disabled={!guess}
-            onClick={run}
-            className="mt-4 w-full rounded-full py-3 text-sm font-extrabold disabled:opacity-40"
+            disabled={!allCalled}
+            onClick={onCut}
+            className={primary}
             style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
           >
-            Lock in and run it
+            {challenge.cutLabel}
           </button>
           {onSkip && (
             <button
@@ -118,23 +142,50 @@ export function YourTurnSheet({
         </>
       ) : (
         <div aria-live="polite">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-            {guess === outcome.truth ? 'You called it' : 'Not quite'}
-          </div>
+          {kicker(right === rows.length ? 'You called it' : `You called ${right} of ${rows.length}`)}
           <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-xl font-bold outline-none">
-            {question.format(outcome.before)} → {question.format(outcome.after)}
+            {restored ? 'The plant is back' : 'What really happened'}
           </h2>
-          <p className="mt-2 text-[13px] leading-relaxed" style={{ color: C.textSecondary }}>
-            {question.why(outcome.before, outcome.after)}
-          </p>
-          <button
-            type="button"
-            onClick={() => onDone({ guess: guess!, truth: outcome.truth })}
-            className="mt-4 w-full rounded-full py-3 text-sm font-extrabold"
-            style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
-          >
-            Explore the plant
-          </button>
+          {!restored ? (
+            <>
+              <ul className="mt-2 grid gap-1.5">
+                {rows.map((r) => (
+                  <li key={r.id} className="text-[13px] leading-snug">
+                    <span className="font-semibold">{r.prompt}:</span>{' '}
+                    <span style={{ color: C.textSecondary }}>
+                      {r.truth ? 'Yes' : 'No'}, {r.before} → {r.after}. You said {r.guess ? 'yes' : 'no'}.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  onRestore();
+                  setRestored(true);
+                }}
+                className={primary}
+                style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
+              >
+                {challenge.restoreLabel}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-[13px] leading-relaxed" style={{ color: C.textSecondary }}>
+                R-100 is back at {formatPlantReadout('r100.tempC', current).text} and the column’s top product at{' '}
+                {formatPlantReadout('t101.topPurity', current).text}.
+              </p>
+              <button
+                type="button"
+                onClick={() => onDone({ right, total: rows.length })}
+                className={primary}
+                style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
+              >
+                Explore the plant
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

@@ -34,6 +34,9 @@ await check('temperatures to the degree, power, flow and time to three figures',
   assert.equal(formatReadoutValue(624.99, 's'), '625 s');
   assert.equal(formatReadoutValue(0.15, 'bar'), '0.15 bar');
 });
+await check('temperature differences in kelvin, to the degree', () => {
+  assert.equal(formatReadoutValue(95.36, 'K'), '95 K');
+});
 await check('a missing or broken value shows a dash, never NaN', () => {
   assert.equal(formatReadoutValue(null, 'kW'), '—');
   assert.equal(formatReadoutValue(Number.NaN, 'degC'), '—');
@@ -238,12 +241,14 @@ const { checkPlantStageScript } = await import('../src/lib/plant/stageChecks');
 console.log('\nCheck 2: every name on stage is real, every control in range');
 await check('every plant script passes', () => {
   assert.ok(PLANT_DIRECTOR_SCRIPTS.includes(PLANT_WALKTHROUGH));
+  assert.equal(PLANT_DIRECTOR_SCRIPTS.length, 2, 'the story and the your-turn follow-up');
   for (const s of PLANT_DIRECTOR_SCRIPTS) assert.deepEqual(checkPlantStageScript(s), [], s.id);
 });
-await check('the cooling story now shows labels and chemicals', () => {
-  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.labels ?? []).length > 0));
-  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.chemicals?.streams ?? []).length > 0));
-  assert.ok(PLANT_WALKTHROUGH.beats.at(-1)!.labels === undefined, 'the last step clears the stage');
+await check('every stop of the story shows labels or chemicals, never more than three labels', () => {
+  for (const b of PLANT_WALKTHROUGH.beats) {
+    assert.ok((b.labels ?? []).length > 0 || (b.chemicals?.streams ?? []).length > 0, `${b.id} shows nothing`);
+    assert.ok((b.labels ?? []).length <= 3, b.id);
+  }
 });
 await check('a broken script is caught, with the step named', () => {
   type AnyBeat = (typeof PLANT_WALKTHROUGH.beats)[number];
@@ -252,13 +257,14 @@ await check('a broken script is caught, with the step named', () => {
     beats: [{ ...PLANT_WALKTHROUGH.beats[0], ...patch } as unknown as AnyBeat],
   });
   const first = (patch: Record<string, unknown>) => checkPlantStageScript(broken(patch)).join('\n');
-  assert.match(first({ labels: [{ at: 'r100', readout: 'r100.nope' }] }), /beat_01_overview: unknown readout "r100.nope"/);
+  assert.match(first({ labels: [{ at: 'r100', readout: 'r100.nope' }] }), /stop_01_job: unknown readout "r100.nope"/);
   assert.match(first({ labels: [{ at: 'r100:nope', readout: 'r100.tempC' }] }), /unknown part "r100:nope"/);
   assert.match(first({ labels: Array(4).fill({ at: 'r100', readout: 'r100.tempC' }) }), /4 labels \(max 3\)/);
   assert.match(first({ chemicals: { streams: ['s9'] } }), /unknown chemical stream "s9"/);
   assert.match(first({ targetPartId: 'v102:mesh_pad' }), /cannot point at "v102:mesh_pad"/);
   assert.match(first({ cameraPreset: 'nowhere' }), /camera view "nowhere"/);
   assert.match(first({ workbenchTab: 'operate', inputPatch: undefined }), /opens the workbench without changing a control/);
+  assert.match(first({ workbenchTab: 'nowhere', inputPatch: {} }), /opens unknown workbench tab "nowhere"/);
   assert.match(
     first({ inputPatch: { r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: 99 } } }),
     /control out of range \(r100\.coolantFlowKgS\)/,
@@ -298,6 +304,8 @@ await check('the plant page clears the stage when the story ends and never opens
   assert.match(src, /setBeatStage\(resolveBeatStage\(beat\)\)/);
   assert.ok((src.match(/setBeatStage\(emptyStage\(\)\)/g) ?? []).length >= 2, 'cleared on stop and on completion');
   assert.doesNotMatch(src, /action\.workbenchTab/);
+  // A step that changes a control shows it: the tab switches; only desktop opens the drawer.
+  assert.match(src, /if \(beat\.workbenchTab && beat\.inputPatch\) \{\s*setWorkbenchTab\(beat\.workbenchTab as PlantWorkbenchTab\);\s*if \(!isMobile\) setDrawerOverride\(true\);/);
 });
 
 console.log(`\n${passed} stage checks passed.`);

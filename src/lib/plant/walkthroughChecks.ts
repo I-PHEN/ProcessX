@@ -1,18 +1,21 @@
 /**
- * Is the plant walkthrough still true? Replays the script exactly as the Director engine does and
- * checks each claim the narration makes against the solver. Returns the problems found; empty means
- * the story holds. Used by validate:walkthrough and the poison test.
+ * Is the plant walkthrough still true? Replays each script exactly as the Director engine does,
+ * tests every claim its narration makes (storyClaims.ts) against the solver, and proves every
+ * number it speaks is a live readout written like the labels. Returns the problems found; empty
+ * means the story holds. Used by validate:walkthrough and the poison test.
  */
 import {
+  PLANT_COOLING_CHALLENGE,
+  PLANT_LIMIT_TEXT,
   PLANT_WALKTHROUGH,
-  PLANT_YOUR_TURN,
-  answerYourTurn,
   baselineResult,
   type PlantDirectorScript,
-  type YourTurnQuestion,
+  type YourTurnChallenge,
 } from '@/data/plant/director-scripts';
-import { BASELINE_PLANT_INPUT, PLANT_SPEC, type PlantInput, type PlantResult } from './schema';
+import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from './schema';
 import { solvePlant } from './solver';
+import { PLANT_READOUTS, formatPlantReadout, type PlantReadoutKey } from './stageReadouts';
+import { PLANT_STORY_CLAIMS, PLANT_YOUR_TURN_CLAIMS, type StoryClaim } from './storyClaims';
 
 export interface WalkthroughState {
   beatId: string;
@@ -48,71 +51,99 @@ export function perturbedPlantInput(): PlantInput {
   return p;
 }
 
-export function checkPlantWalkthrough(
-  script: PlantDirectorScript = PLANT_WALKTHROUGH,
-  question: YourTurnQuestion = PLANT_YOUR_TURN,
+const sameInput = (a: PlantInput, b: PlantInput) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Runs every listed claim on the step it belongs to. Every step must list at least one. */
+export function checkScriptClaims(
+  script: PlantDirectorScript,
+  claims: Readonly<Record<string, readonly StoryClaim[]>>,
+  start: PlantInput = BASELINE_PLANT_INPUT,
 ): string[] {
   const problems: string[] = [];
   const base = baselineResult();
-  const at = new Map(walkthroughStates(script).map((s) => [s.beatId, s.result]));
-  const need = (id: string): PlantResult | null => {
-    const r = at.get(id);
-    if (!r) problems.push(`missing step ${id}`);
-    return r ?? null;
-  };
+  const ids = new Set(script.beats.map((b) => b.id));
+  for (const id of Object.keys(claims)) {
+    if (!ids.has(id)) problems.push(`${script.id}: claims listed for a step that does not exist (${id})`);
+  }
+  for (const s of walkthroughStates(script, start)) {
+    const list = claims[s.beatId] ?? [];
+    if (list.length === 0) problems.push(`${script.id}/${s.beatId}: no claims listed`);
+    for (const c of list) {
+      const ctx = { result: s.result, base, input: s.input };
+      if (!c.holds(ctx)) {
+        const kind = c.scenarioRule ? 'scenario rule ' : '';
+        problems.push(`${script.id}/${s.beatId}: ${kind}"${c.says}" is false (${c.shows(ctx)})`);
+      }
+    }
+  }
+  return problems;
+}
 
-  const r100 = need('beat_02_r100');
-  if (r100 && !(r100.r100.tempC > PLANT_SPEC.r100MaxTempC)) {
-    problems.push(`R-100 should pass ${PLANT_SPEC.r100MaxTempC} °C but is ${r100.r100.tempC.toFixed(1)} °C`);
-  }
-  const e100 = need('beat_03_e100');
-  if (e100 && !(e100.e100.tHotOutC > PLANT_SPEC.e100MaxOutletTempC)) {
-    problems.push(`E-100 outlet should pass ${PLANT_SPEC.e100MaxOutletTempC} °C but is ${e100.e100.tHotOutC.toFixed(1)} °C`);
-  }
-  const v102 = need('beat_04_v102');
-  const v0 = base.v102?.vapourMolPct;
-  const v1 = v102?.v102?.vapourMolPct;
-  if (v102 && (v0 === undefined || v1 === undefined)) {
-    problems.push('V-102 should be in service in the story');
-  } else if (v102 && v0 !== undefined && v1 !== undefined && !(v1 > v0 + 1)) {
-    problems.push(`V-102 vapour should rise by over 1 mol % but went ${v0.toFixed(2)} → ${v1.toFixed(2)}`);
-  }
-  const t101 = need('beat_05_t101');
-  if (t101 && !(t101.t101.xD < PLANT_SPEC.t101MinXd)) {
-    problems.push(`T-101 top purity should fall below ${PLANT_SPEC.t101MinXd} but is ${t101.t101.xD.toFixed(3)}`);
-  }
-  // Beat 5 says "three units off target": R-100, E-100 and T-101 must all still be past their limits there.
-  if (t101) {
-    const off = [
-      t101.r100.tempC > PLANT_SPEC.r100MaxTempC,
-      t101.e100.tHotOutC > PLANT_SPEC.e100MaxOutletTempC,
-      t101.t101.xD < PLANT_SPEC.t101MinXd,
-    ].filter(Boolean).length;
-    if (off !== 3) problems.push(`beat 5 says three units are off target but ${off} are`);
-  }
-  const fix = need('beat_06_fix');
-  if (fix && Math.abs(fix.r100.tempC - base.r100.tempC) > 1e-6) {
-    problems.push(`the fix should return R-100 to ${base.r100.tempC.toFixed(2)} °C, not ${fix.r100.tempC.toFixed(2)} °C`);
-  }
+/** Equipment tags carry digits that are names, not numbers. */
+const TAG = /\b[A-Z]{1,3}-\d{3}\b/g;
 
-  // Beat 1 must reset every unit, so the story is the same whatever the student changed first.
+/**
+ * Every digit spoken must belong to a live readout of this step or of the plant as designed, or
+ * to a spec limit, each written by the label formatter. Anything else is a typed number.
+ */
+export function narrationNumberProblems(script: PlantDirectorScript, start: PlantInput = BASELINE_PLANT_INPUT): string[] {
+  const problems: string[] = [];
+  const base = baselineResult();
+  const keys = Object.keys(PLANT_READOUTS) as PlantReadoutKey[];
+  for (const s of walkthroughStates(script, start)) {
+    const allowed = [
+      ...keys.map((k) => formatPlantReadout(k, s.result).text),
+      ...keys.map((k) => formatPlantReadout(k, base).text),
+      ...Object.values(PLANT_LIMIT_TEXT),
+    ]
+      .filter((t) => /\d/.test(t))
+      .sort((a, b) => b.length - a.length);
+    let rest = s.narration.replace(TAG, ' ');
+    for (const t of allowed) rest = rest.split(t).join(' ');
+    const stray = rest.match(/\d[\d,.]*/g);
+    if (stray) problems.push(`${script.id}/${s.beatId}: typed number(s) ${stray.join(', ')}; speak live readouts only`);
+  }
+  return problems;
+}
+
+/** Check 1 for "Follow one molecule". */
+export function checkPlantStory(script: PlantDirectorScript = PLANT_WALKTHROUGH): string[] {
+  const problems = [...checkScriptClaims(script, PLANT_STORY_CLAIMS), ...narrationNumberProblems(script)];
+  // Stop 1 resets every unit, so the story is the same whatever the student changed first.
   const first = walkthroughStates(script, perturbedPlantInput())[0];
   if (first) {
     for (const unit of ['r100', 'e100', 't101', 'v102'] as const) {
       if (JSON.stringify(first.input[unit]) !== JSON.stringify(BASELINE_PLANT_INPUT[unit])) {
-        problems.push(`beat 1 does not reset ${unit} to baseline`);
+        problems.push(`stop 1 does not reset ${unit} to baseline`);
       }
     }
   }
+  // The your-turn starts where the story leaves the plant: as designed.
+  const last = walkthroughStates(script).at(-1);
+  if (last && !sameInput(last.input, BASELINE_PLANT_INPUT)) problems.push('the story does not end on the plant as designed');
+  return problems;
+}
 
-  const before = solvePlant(BASELINE_PLANT_INPUT);
-  const after = solvePlant(question.apply(structuredClone(BASELINE_PLANT_INPUT)));
-  const delta = question.measure(after) - question.measure(before);
-  if (Math.abs(delta) < 2 * question.sameBand) {
-    problems.push(`your-turn change (${delta.toFixed(3)}) is too close to "about the same"`);
+/** Check 1 for the your-turn: its follow-up's claims, its live numbers, its answers and its restore. */
+export function checkPlantYourTurn(challenge: YourTurnChallenge = PLANT_COOLING_CHALLENGE): string[] {
+  const script = challenge.followUp;
+  const problems = [...checkScriptClaims(script, PLANT_YOUR_TURN_CLAIMS), ...narrationNumberProblems(script)];
+  const states = walkthroughStates(script);
+  const end = states.at(-1);
+  if (end) {
+    // The narration and the reveal must agree: every prediction comes true at the cut.
+    const before = baselineResult();
+    for (const c of challenge.claims) {
+      if (!c.happened(before, end.result)) problems.push(`your turn: "${c.prompt}" should happen but does not`);
+    }
+    if (!sameInput(challenge.restore(end.input), BASELINE_PLANT_INPUT)) {
+      problems.push('putting the cooling water back does not restore the plant as designed');
+    }
   }
-  if (answerYourTurn(question, before, after) === 'same' && Math.abs(delta) >= question.sameBand) {
-    problems.push('your-turn answer and its band disagree');
-  }
+  // Only the step that changes a control may show the workbench (spec 2.2).
+  script.beats.forEach((b, i) => {
+    if (i === 0 && !(b.workbenchTab && b.inputPatch)) problems.push(`${script.id}/${b.id}: the cut should change and show its control`);
+    if (i > 0 && (b.workbenchTab || b.inputPatch)) problems.push(`${script.id}/${b.id}: only the first step changes a control`);
+  });
   return problems;
 }

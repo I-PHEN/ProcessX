@@ -70,6 +70,10 @@ export function toSpoken(input: string): string {
     .replace(/\bD\/F\b/g, ' D over F ')
     .replace(/\u00B0\s*C\b/g, ' degrees Celsius')
     .replace(/\u00B0\s*F\b/g, ' degrees Fahrenheit')
+    // Story units after a number (the plant walkthrough): no other lab's narration uses these forms.
+    .replace(/(\d)\s*kW\b/g, '$1 kilowatts')
+    .replace(/(\d) s\b/g, '$1 seconds')
+    .replace(/(\d) K\b/g, '$1 degrees')
     .replace(/\\%|%/g, ' percent')
     .replace(/\bMW\b/g, ' megawatts')
     .replace(/\bbar\b/gi, ' bar')

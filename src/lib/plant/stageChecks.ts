@@ -11,6 +11,9 @@ import { HIGHLIGHTABLE_UNITS, isPlantPartId } from './stageAnchors';
 import { isPlantChemicalTrack } from './stageChemicals';
 import { isPlantReadoutKey } from './stageReadouts';
 
+/** Workbench tabs a script may open (autopsy and sources are not destinations for a story). */
+export const PLANT_SCRIPT_TABS = ['operate', 'tanks', 'streams'] as const;
+
 export function checkPlantStageScript(script: PlantDirectorScript, base: PlantInput = BASELINE_PLANT_INPUT): string[] {
   const problems: string[] = [];
   const views = new Set(getPlantPresets().map((p) => p.id));
@@ -37,6 +40,9 @@ export function checkPlantStageScript(script: PlantDirectorScript, base: PlantIn
     }
     if (beat.workbenchTab && !beat.inputPatch) {
       problems.push(`${at}: opens the workbench without changing a control`);
+    }
+    if (beat.workbenchTab && !(PLANT_SCRIPT_TABS as readonly string[]).includes(beat.workbenchTab)) {
+      problems.push(`${at}: opens unknown workbench tab "${beat.workbenchTab}"`);
     }
     if (beat.inputPatch) {
       input = { ...input, ...beat.inputPatch };

@@ -10,6 +10,8 @@ import { plantPartAnchor } from './stageAnchors';
 
 export const PLANT_READOUTS = {
   'r100.conversion': { label: 'Conversion', unit: 'fraction_pct', read: (r) => r.r100.conversion },
+  'r100.poLeftPct': { label: 'PO unreacted', unit: 'fraction_pct', read: (r) => 1 - r.r100.conversion },
+  'r100.adiabaticRiseK': { label: 'Rise if uncooled', unit: 'K', read: (r) => r.r100.adiabaticTempRiseK },
   'r100.tempC': { label: 'Reactor', unit: 'degC', read: (r) => r.r100.tempC },
   'r100.heatReleasedKW': { label: 'Heat released', unit: 'kW', read: (r) => r.r100.qGenKW },
   'r100.feedHeatKW': { label: 'Warms the feed', unit: 'kW', read: (r) => r.r100.qSensibleFeedKW },

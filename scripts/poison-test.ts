@@ -489,21 +489,31 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
   // A walkthrough whose story is no longer true must be caught.
   {
     const { PLANT_WALKTHROUGH } = await import('../src/data/plant/director-scripts');
-    const { checkPlantWalkthrough } = await import('../src/lib/plant/walkthroughChecks');
-    const weak = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
-    // Poison: cut the header by only 5 %, so no unit should leave its limit.
-    weak.beats[1] = {
-      ...PLANT_WALKTHROUGH.beats[1],
-      inputPatch: {
-        r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: BASELINE_PLANT_INPUT.r100.coolantFlowKgS * 0.95 },
-        e100: { ...BASELINE_PLANT_INPUT.e100, mColdKgS: BASELINE_PLANT_INPUT.e100.mColdKgS * 0.95 },
-      },
+    const { checkPlantStory } = await import('../src/lib/plant/walkthroughChecks');
+    // Poison: warm feed makes R-100 run hot and convert nearly everything; stop 2's claim is false.
+    const warm = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+    warm.beats[0] = {
+      ...PLANT_WALKTHROUGH.beats[0],
+      inputPatch: { ...PLANT_WALKTHROUGH.beats[0].inputPatch, r100: { ...BASELINE_PLANT_INPUT.r100, feedTempC: 35 } },
     };
-    assert(checkPlantWalkthrough(weak).length > 0, 'POISON LEAK: a weak walkthrough story passed its check!');
-    // Poison: beat 1 stops resetting the plant.
+    assert(checkPlantStory(warm).length > 0, 'POISON LEAK: a story claim the solver no longer supports passed its check!');
+    // Poison: stop 1 stops resetting the plant.
     const noReset = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
     noReset.beats[0] = { ...PLANT_WALKTHROUGH.beats[0], inputPatch: undefined };
-    assert(checkPlantWalkthrough(noReset).length > 0, 'POISON LEAK: a walkthrough that does not reset the plant passed its check!');
+    assert(checkPlantStory(noReset).length > 0, 'POISON LEAK: a walkthrough that does not reset the plant passed its check!');
+    // Poison: a stop speaks a typed number instead of a live readout.
+    const typed = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+    typed.beats[0] = { ...PLANT_WALKTHROUGH.beats[0], buildNarration: () => 'This plant makes 3117 kilograms an hour of glycol.' };
+    assert(checkPlantStory(typed).length > 0, 'POISON LEAK: a walkthrough with a typed number passed its check!');
+    // Poison: the your-turn cut is too small to move any unit off target.
+    const { PLANT_COOLING_CHALLENGE, coolingWaterAt } = await import('../src/data/plant/director-scripts');
+    const { checkPlantYourTurn } = await import('../src/lib/plant/walkthroughChecks');
+    const weakCut = { ...PLANT_COOLING_CHALLENGE.followUp, beats: [...PLANT_COOLING_CHALLENGE.followUp.beats] };
+    weakCut.beats[0] = { ...weakCut.beats[0], inputPatch: coolingWaterAt(0.95) };
+    assert(
+      checkPlantYourTurn({ ...PLANT_COOLING_CHALLENGE, followUp: weakCut }).length > 0,
+      'POISON LEAK: a your-turn whose cut changes nothing passed its check!',
+    );
     console.log('✓ Poison caught red: a plant walkthrough whose story is no longer true');
   }
 
