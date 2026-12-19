@@ -34,6 +34,9 @@ await check('temperatures to the degree, power, flow and time to three figures',
   assert.equal(formatReadoutValue(624.99, 's'), '625 s');
   assert.equal(formatReadoutValue(0.15, 'bar'), '0.15 bar');
 });
+await check('temperature differences in kelvin, to the degree', () => {
+  assert.equal(formatReadoutValue(95.36, 'K'), '95 K');
+});
 await check('a missing or broken value shows a dash, never NaN', () => {
   assert.equal(formatReadoutValue(null, 'kW'), '—');
   assert.equal(formatReadoutValue(Number.NaN, 'degC'), '—');

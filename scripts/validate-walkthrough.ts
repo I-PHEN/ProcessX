@@ -40,6 +40,33 @@ await check('muted, live demos, missing audio and the last moments carry on sile
   assert.equal(planDirectorResume({ ...base, muted: false, elapsedSec: 11.9 }).kind, 'silent');
 });
 
+const { toSpoken } = await import('../src/lib/audio/spoken');
+
+console.log('\nSpoken units');
+await check('kilowatts, seconds and kelvin after a number are read out in words', () => {
+  assert.equal(toSpoken('It releases 964 kW.'), 'It releases 964 kilowatts.');
+  assert.equal(toSpoken('Each drop stays about 625 s in the tank.'), 'Each drop stays about 625 seconds in the tank.');
+  assert.equal(toSpoken('by another 95 K.'), 'by another 95 degrees.');
+  assert.equal(toSpoken('the 3 stages and 2 Kelvin'), 'the 3 stages and 2 Kelvin');
+});
+await check("no other lab's recorded narration changes its spoken form", () => {
+  for (const lab of ['distillation', 'heat-exchanger', 'cstr']) {
+    const file = path.join(process.cwd(), 'src', 'data', lab, 'guide-audio-manifest.json');
+    const m = JSON.parse(fs.readFileSync(file, 'utf8')) as { beats: Record<string, { narration: string }> };
+    for (const [key, e] of Object.entries(m.beats)) {
+      assert.doesNotMatch(e.narration, /\d\s*kW\b|\d s\b|\d K\b/, `${lab}/${key} would be re-spoken`);
+    }
+  }
+});
+await check('the two readouts the story adds', async () => {
+  const { formatPlantReadout } = await import('../src/lib/plant/stageReadouts');
+  const { solvePlant } = await import('../src/lib/plant/solver');
+  const { BASELINE_PLANT_INPUT } = await import('../src/lib/plant/schema');
+  const r = solvePlant(BASELINE_PLANT_INPUT);
+  assert.equal(formatPlantReadout('r100.poLeftPct', r).text, '12 %');
+  assert.equal(formatPlantReadout('r100.adiabaticRiseK', r).text, '95 K');
+});
+
 const { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, answerYourTurn } = await import('../src/data/plant/director-scripts');
 const { checkPlantWalkthrough, walkthroughStates, perturbedPlantInput } = await import('../src/lib/plant/walkthroughChecks');
 const { solvePlant } = await import('../src/lib/plant/solver');
