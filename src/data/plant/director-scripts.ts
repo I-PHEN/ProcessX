@@ -350,36 +350,3 @@ export function scoreYourTurn(
     };
   });
 }
-
-export type YourTurnChoice = 'up' | 'same' | 'down';
-
-export interface YourTurnQuestion {
-  id: string;
-  prompt: string;
-  detail: (r: PlantResult) => string;
-  apply: (input: PlantInput) => PlantInput;
-  measure: (r: PlantResult) => number;
-  format: (v: number) => string;
-  /** Changes smaller than this count as "about the same". */
-  sameBand: number;
-  why: (before: number, after: number) => string;
-}
-
-export const PLANT_YOUR_TURN: YourTurnQuestion = {
-  id: 'feed_up_flooding',
-  prompt: 'The feed to R-100 goes up by a quarter. What happens to the column’s flooding?',
-  detail: (r) => `T-101 is at ${(r.t101.maxFloodFrac * 100).toFixed(0)} % of flooding now.`,
-  apply: (input) => ({ ...input, r100: { ...input.r100, feedFlowM3s: input.r100.feedFlowM3s * 1.25 } }),
-  measure: (r) => r.t101.maxFloodFrac,
-  format: (v) => `${(v * 100).toFixed(0)} %`,
-  sameBand: 0.02,
-  why: (before, after) =>
-    `More feed means more liquid and vapour moving through the trays, so the column runs closer to flooding: ${(before * 100).toFixed(0)} % to ${(after * 100).toFixed(0)} %. Flooding limits how much a column can take.`,
-};
-
-export function answerYourTurn(q: YourTurnQuestion, before: PlantResult, after: PlantResult): YourTurnChoice {
-  const delta = q.measure(after) - q.measure(before);
-  if (delta > q.sameBand) return 'up';
-  if (delta < -q.sameBand) return 'down';
-  return 'same';
-}

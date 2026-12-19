@@ -67,9 +67,7 @@ await check('the two readouts the story adds', async () => {
   assert.equal(formatPlantReadout('r100.adiabaticRiseK', r).text, '95 K');
 });
 
-const { PLANT_WALKTHROUGH, PLANT_DIRECTOR_SCRIPTS, PLANT_YOUR_TURN, answerYourTurn, say } = await import(
-  '../src/data/plant/director-scripts'
-);
+const { PLANT_WALKTHROUGH, PLANT_DIRECTOR_SCRIPTS, say } = await import('../src/data/plant/director-scripts');
 const { checkPlantStory, narrationNumberProblems, walkthroughStates, perturbedPlantInput } = await import(
   '../src/lib/plant/walkthroughChecks'
 );
@@ -133,15 +131,6 @@ await check('a claim the model no longer supports fails the check', () => {
   };
   assert.match(checkPlantStory(warm).join('\n'), /stop_02_r100: "Between one in six and one in ten/);
 });
-// The old feed ×1.25 question stays checked until Task 5 replaces it.
-await check('your turn has one clear answer, computed by the solver', () => {
-  const before = solvePlant(BASELINE_PLANT_INPUT);
-  const after = solvePlant(PLANT_YOUR_TURN.apply(structuredClone(BASELINE_PLANT_INPUT)));
-  assert.equal(answerYourTurn(PLANT_YOUR_TURN, before, after), 'up');
-  const delta = PLANT_YOUR_TURN.measure(after) - PLANT_YOUR_TURN.measure(before);
-  assert.ok(Math.abs(delta) >= 2 * PLANT_YOUR_TURN.sameBand, `change ${delta} is too close to "about the same"`);
-});
-
 const { buildPlantGibbsSystemPrompt, PlantGibbsUiContextSchema } = await import('../src/lib/plant/gibbs');
 
 console.log('\nGibbs during the walkthrough');
@@ -220,6 +209,27 @@ await check('a cut too small to matter fails the follow-up check', () => {
   const problems = checkPlantYourTurn({ ...PLANT_COOLING_CHALLENGE, followUp: weak }).join('\n');
   assert.match(problems, /beat_01_r100: "R-100 passes its/);
   assert.match(problems, /should happen but does not/);
+});
+
+console.log('\nThe plant page');
+await check('analytics and the first win fire exactly as before', () => {
+  const src = fs.readFileSync('src/components/plant/PlantArena.tsx', 'utf8');
+  assert.equal(src.match(/track\('walkthrough_start', \{ plant: 'pg' \}\)/g)?.length, 1);
+  assert.equal(src.match(/track\('walkthrough_complete', \{ plant: 'pg' \}\)/g)?.length, 1);
+  assert.match(src, /if \(script\.id === PLANT_WALKTHROUGH\.id\) \{\s*track\('walkthrough_complete', \{ plant: 'pg' \}\);/);
+  assert.equal(src.match(/recordWin\('walkthrough'\)/g)?.length, 1);
+  assert.match(src, /if \(recordWin\('walkthrough'\)\.first\) track\('first_win', \{ source: 'walkthrough' \}\);\s*endWalkthrough\(\);/);
+});
+await check('the cut plays the follow-up, and the old feed question is gone', () => {
+  const src = fs.readFileSync('src/components/plant/PlantArena.tsx', 'utf8');
+  assert.match(src, /director\.playScript\(PLANT_COOLING_CHALLENGE\.followUp, 0\)/);
+  assert.match(src, /script\.id === PLANT_COOLING_CHALLENGE\.followUp\.id/);
+  assert.doesNotMatch(src, /PLANT_YOUR_TURN\b/);
+  const data = fs.readFileSync('src/data/plant/director-scripts.ts', 'utf8');
+  assert.doesNotMatch(data, /feed_up_flooding|answerYourTurn|YourTurnQuestion/);
+  const sheet = fs.readFileSync('src/components/plant/YourTurnSheet.tsx', 'utf8');
+  assert.match(sheet, /if \(phase === 'watching'\) return null;/);
+  assert.match(sheet, /challenge\.restoreLabel/);
 });
 
 console.log('\nRecorded voice (check 3)');

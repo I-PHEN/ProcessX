@@ -8,8 +8,8 @@ import { ArenaHeader } from '@/components/arena/ArenaHeader';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
-import { YourTurnSheet } from '@/components/plant/YourTurnSheet';
-import { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, type PlantStageVocabulary } from '@/data/plant/director-scripts';
+import { YourTurnSheet, type YourTurnPhase } from '@/components/plant/YourTurnSheet';
+import { PLANT_COOLING_CHALLENGE, PLANT_WALKTHROUGH, baselineResult, type PlantStageVocabulary } from '@/data/plant/director-scripts';
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
@@ -171,8 +171,10 @@ export function PlantArena() {
   const [walkthroughActive, setWalkthroughActive] = useState(false);
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
   const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
-  // Rendered by the your-turn sheet (Task 6); the walkthrough's end opens it.
-  const [yourTurnOpen, setYourTurnOpen] = useState(false);
+  /** Your turn after the story: predict, watch the cut play out, then the reveal. Null when closed. */
+  const [yourTurnPhase, setYourTurnPhase] = useState<YourTurnPhase | null>(null);
+  /** The plant before and after the cut, frozen when the follow-up ends. */
+  const [yourTurnOutcome, setYourTurnOutcome] = useState<{ before: PlantResult; after: PlantResult } | null>(null);
   const [workbenchTab, setWorkbenchTab] = useState<PlantWorkbenchTab>('operate');
   // Phones open on the 3D; the workbench sheet is one tap away.
   const [drawerOverride, setDrawerOverride] = useState<boolean | null>(null);
@@ -536,10 +538,15 @@ export function PlantArena() {
       setBeatStage(resolveBeatStage(beat));
     },
     muted: voiceMuted,
-    onComplete: () => {
-      track('walkthrough_complete', { plant: 'pg' });
+    onComplete: (script) => {
       setBeatStage(emptyStage());
-      setYourTurnOpen(true);
+      if (script.id === PLANT_WALKTHROUGH.id) {
+        track('walkthrough_complete', { plant: 'pg' });
+        setYourTurnPhase('predict');
+      } else if (script.id === PLANT_COOLING_CHALLENGE.followUp.id) {
+        setYourTurnOutcome({ before: baselineResult(), after: solvePlant(inputRef.current) });
+        setYourTurnPhase('reveal');
+      }
     },
   });
 
@@ -548,7 +555,8 @@ export function PlantArena() {
     setBeatStage(emptyStage());
     walkthroughActiveRef.current = false;
     setWalkthroughActive(false);
-    setYourTurnOpen(false);
+    setYourTurnPhase(null);
+    setYourTurnOutcome(null);
     if (inputBeforeWalkthroughRef.current) setInput(inputBeforeWalkthroughRef.current);
     inputBeforeWalkthroughRef.current = null;
     handleSelectPreset('overview');
@@ -565,6 +573,13 @@ export function PlantArena() {
     if (isMobile) setDrawerOverride(false);
     director.playScript(PLANT_WALKTHROUGH, 0);
   }, [director, isMobile]);
+
+  // Your turn: the student has called the effects and cuts the water; the follow-up walks them back.
+  const handleYourTurnCut = useCallback(() => {
+    if (!walkthroughActiveRef.current) return;
+    setYourTurnPhase('watching');
+    director.playScript(PLANT_COOLING_CHALLENGE.followUp, 0);
+  }, [director]);
 
   // First visit: offer the walkthrough once the stage is up and nothing else holds the screen.
   useEffect(() => {
@@ -1005,22 +1020,21 @@ export function PlantArena() {
           />
         )}
 
-        {yourTurnOpen && walkthroughActive && (
+        {yourTurnPhase && walkthroughActive && (
           <YourTurnSheet
-            question={PLANT_YOUR_TURN}
+            challenge={PLANT_COOLING_CHALLENGE}
+            phase={yourTurnPhase}
             current={result}
+            outcome={yourTurnOutcome}
             drawerOpen={drawerOpen}
             onSkip={endWalkthrough}
-            onRun={() => {
-              if (!walkthroughActiveRef.current) return { before: result, after: result };
-              const beforeInput = inputRef.current;
-              const afterInput = PLANT_YOUR_TURN.apply(beforeInput);
-              setInput(afterInput);
-              handleSelectPreset('t101');
-              return { before: solvePlant(beforeInput), after: solvePlant(afterInput) };
+            onCut={handleYourTurnCut}
+            onRestore={() => {
+              if (!walkthroughActiveRef.current) return;
+              setInput(PLANT_COOLING_CHALLENGE.restore(inputRef.current));
+              handleSelectPreset('overview');
             }}
             onDone={() => {
-              setYourTurnOpen(false);
               if (recordWin('walkthrough').first) track('first_win', { source: 'walkthrough' });
               endWalkthrough();
             }}
