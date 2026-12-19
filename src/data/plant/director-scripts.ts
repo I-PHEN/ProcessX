@@ -1,16 +1,19 @@
 /**
- * "Start with Gibbs" on the connected plant: one story through every unit. The cooling-water header
- * that feeds both the R-100 jacket and E-100 drops to half; Gibbs follows the effect downstream,
- * then puts it back. Every number is read from the solver at that step, never typed.
+ * "Start with Gibbs" on the connected plant: Follow one molecule. Seven stops follow propylene
+ * oxide from the feed to the glycol product; each says what happens at that unit and why the unit
+ * has to exist. Every number is read from the solver at that step through the label formatter
+ * (`say`, `PLANT_LIMIT_TEXT`), never typed, so a caption and the label beside it always agree.
+ * Every claim is listed beside a solver assertion in src/lib/plant/storyClaims.ts.
  *
  * Running input follows the engine and the audio generator: start from the student's input, shallow
- * merge each beat's inputPatch. Beat 1 therefore resets every unit to the baseline, so the story is
+ * merge each beat's inputPatch. Stop 1 therefore resets every unit to the baseline, so the story is
  * the same for everyone whatever they changed before.
  */
 import type { DirectorBeat, DirectorScript } from '@/lib/arena/directorTypes';
+import { formatReadoutValue } from '@/lib/arena/stageReadouts';
 import type { PlantPartId } from '@/lib/plant/stageAnchors';
 import type { PlantChemicalTrackId } from '@/lib/plant/stageChemicals';
-import type { PlantReadoutKey } from '@/lib/plant/stageReadouts';
+import { formatPlantReadout, type PlantReadoutKey } from '@/lib/plant/stageReadouts';
 import { BASELINE_PLANT_INPUT as B, PLANT_SPEC, type PlantInput, type PlantResult } from '@/lib/plant/schema';
 import { solvePlant } from '@/lib/plant/solver';
 
@@ -24,11 +27,16 @@ export interface PlantStageVocabulary {
 export type PlantDirectorBeat = DirectorBeat<PlantInput, PlantResult, PlantStageVocabulary>;
 export type PlantDirectorScript = DirectorScript<PlantInput, PlantResult, PlantStageVocabulary>;
 
-/** The shared cooling-water header at a fraction of its normal flow. */
-function header(fraction: number): Partial<PlantInput> {
+/**
+ * The whole plant as designed, with the shared cooling-water supply (R-100's jacket and E-100) at
+ * a fraction of its normal flow. At 1 it is the baseline exactly.
+ */
+export function coolingWaterAt(fraction: number): Partial<PlantInput> {
   return {
     r100: { ...B.r100, coolantFlowKgS: B.r100.coolantFlowKgS * fraction },
     e100: { ...B.e100, mColdKgS: B.e100.mColdKgS * fraction },
+    t101: { ...B.t101 },
+    v102: B.v102 ? { ...B.v102 } : undefined,
   };
 }
 
@@ -39,89 +47,134 @@ export function baselineResult(): PlantResult {
   return baseResult;
 }
 
-const f1 = (v: number) => v.toFixed(1);
-const pct = (v: number) => (v * 100).toFixed(1);
+/** A live number, written exactly as its label writes it. The only way a number enters narration. */
+export function say(key: PlantReadoutKey, r: PlantResult): string {
+  return formatPlantReadout(key, r).text;
+}
+
+/** The spec limits the story names, written by the same formatter as the labels. */
+export const PLANT_LIMIT_TEXT = {
+  r100MaxTempC: formatReadoutValue(PLANT_SPEC.r100MaxTempC, 'degC'),
+  e100MaxOutletTempC: formatReadoutValue(PLANT_SPEC.e100MaxOutletTempC, 'degC'),
+  t101MinXd: formatReadoutValue(PLANT_SPEC.t101MinXd, 'fraction_pct'),
+} as const;
+
+const STORY = 'plant_molecule_story';
 
 export const PLANT_WALKTHROUGH: PlantDirectorScript = {
-  id: 'plant_cooling_story',
-  title: 'When the cooling water fails',
+  id: STORY,
+  title: 'Follow one molecule',
   source: 'guide',
   beats: [
     {
-      id: 'beat_01_overview',
-      title: 'One plant, one cooling header',
-      audioKey: 'plant_cooling_story/beat_01_overview',
+      id: 'stop_01_job',
+      title: 'The job',
+      audioKey: `${STORY}/stop_01_job`,
       cameraPreset: 'overview',
       colorMode: 'temperature',
       labels: [{ at: 't101', readout: 't101.pgKgH' }],
       chemicals: { streams: ['s1', 'r100', 's2', 's3', 'v102_liquid', 's7', 't101_bottom'] },
-      inputPatch: { r100: { ...B.r100 }, e100: { ...B.e100 }, t101: { ...B.t101 }, v102: B.v102 ? { ...B.v102 } : undefined },
+      inputPatch: coolingWaterAt(1),
       buildNarration: ({ result }) =>
-        `This plant turns propylene oxide and water into ${result.pgProdKgH.toFixed(0)} kilograms an hour of propylene glycol. One cooling water header feeds two units: the reactor jacket and the product cooler. Watch what happens when it weakens.`,
+        `This plant makes propylene glycol: ${say('t101.pgKgH', result)} of it, from one reaction. Propylene oxide plus water gives glycol. Let's follow one propylene oxide molecule from the feed to the product, and see why each unit has to be there.`,
     },
     {
-      id: 'beat_02_r100',
-      title: 'R-100 runs hotter',
-      audioKey: 'plant_cooling_story/beat_02_r100',
+      id: 'stop_02_r100',
+      title: 'R-100: the reaction',
+      audioKey: `${STORY}/stop_02_r100`,
       cameraPreset: 'r100',
+      shellMode: 'cutaway',
+      colorMode: 'temperature',
+      targetPartId: 'r100:impellers',
+      labels: [
+        { at: 'r100', readout: 'r100.conversion' },
+        { at: 'r100:impellers', readout: 'r100.residenceTimeS' },
+      ],
+      chemicals: { streams: ['s1', 'r100', 's2'] },
+      buildNarration: ({ result }) =>
+        `R-100 is where the reaction happens, and it needs time and mixing. Each drop stays about ${say('r100.residenceTimeS', result)} in the tank, long enough to convert ${say('r100.conversion', result)} of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.`,
+    },
+    {
+      id: 'stop_03_heat',
+      title: 'R-100: the heat',
+      audioKey: `${STORY}/stop_03_heat`,
+      cameraPreset: 'r100',
+      shellMode: 'cutaway',
       colorMode: 'temperature',
       targetPartId: 'r100:cooling_jacket',
       labels: [
-        { at: 'r100', readout: 'r100.tempC' },
+        { at: 'r100', readout: 'r100.heatReleasedKW' },
+        { at: 'r100:feed_diptube', readout: 'r100.feedHeatKW' },
         { at: 'r100:cooling_jacket', readout: 'r100.jacketHeatKW' },
       ],
-      chemicals: { streams: ['r100'] },
-      inputPatch: header(0.5),
+      chemicals: { streams: ['s1', 'r100'] },
       buildNarration: ({ result }) =>
-        `I've cut the header to half. Less heat leaves R-100's jacket, so the reactor climbs from ${f1(baselineResult().r100.tempC)} to ${f1(result.r100.tempC)} degrees, past its ${PLANT_SPEC.r100MaxTempC} degree limit. A hotter reaction runs faster and makes even more heat.`,
+        `The reaction gives off ${say('r100.heatReleasedKW', result)} of heat, nearly a megawatt. Left alone, that would heat the liquid by another ${say('r100.adiabaticRiseK', result)}. Instead, ${say('r100.feedHeatKW', result)} warms the cold incoming feed and the jacket removes ${say('r100.jacketHeatKW', result)}, holding R-100 at ${say('r100.tempC', result)}. Cold feed is part of the cooling.`,
     },
     {
-      id: 'beat_03_e100',
-      title: 'E-100 cannot keep up',
-      audioKey: 'plant_cooling_story/beat_03_e100',
+      id: 'stop_04_e100',
+      title: 'E-100: cool it',
+      audioKey: `${STORY}/stop_04_e100`,
       cameraPreset: 'e100',
+      shellMode: 'cutaway',
       colorMode: 'temperature',
-      labels: [{ at: 'e100', readout: 'e100.hotOutC' }],
+      targetPartId: 'e100:bundle',
+      labels: [
+        { at: 'e100', readout: 'e100.hotInC' },
+        { at: 'e100', readout: 'e100.hotOutC' },
+      ],
       chemicals: { streams: ['s2', 's3'] },
       buildNarration: ({ result }) =>
-        `E-100 now gets a hotter feed and half the cooling water. Its outlet rises from ${f1(baselineResult().e100.tHotOutC)} to ${f1(result.e100.tHotOutC)} degrees, above the ${PLANT_SPEC.e100MaxOutletTempC} degree target.`,
+        `The liquid leaves R-100 at ${say('e100.hotInC', result)}, too hot for the next step, a vacuum drum. E-100 uses cooling water to bring it down to ${say('e100.hotOutC', result)}, so only a small, controlled part boils off when the pressure drops in V-102.`,
     },
     {
-      id: 'beat_04_v102',
-      title: 'V-102 flashes more',
-      audioKey: 'plant_cooling_story/beat_04_v102',
+      id: 'stop_05_v102',
+      title: 'V-102: catch leftover PO',
+      audioKey: `${STORY}/stop_05_v102`,
       cameraPreset: 'v102',
+      shellMode: 'cutaway',
       colorMode: 'temperature',
-      labels: [{ at: 'v102', readout: 'v102.vapourPct' }],
+      labels: [
+        { at: 'v102:inlet_device', readout: 'r100.poLeftPct' },
+        { at: 'v102', readout: 'v102.vapourPct' },
+        { at: 'v102:mesh_pad', readout: 'v102.poToVapourPct' },
+      ],
       chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
-        `A hotter liquid reaching the vacuum drum flashes more. Vapour goes from ${f1(baselineResult().v102?.vapourMolPct ?? 0)} to ${f1(result.v102?.vapourMolPct ?? 0)} mole percent, carrying light material away from the column.`,
+        `${say('r100.poLeftPct', result)} of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and the lightest material boils off: ${say('v102.vapourPct', result)} of the liquid, mostly methanol from the feed, carrying ${say('v102.poToVapourPct', result)} of the leftover propylene oxide. A cheap first cut before the column.`,
     },
     {
-      id: 'beat_05_t101',
-      title: 'T-101 goes off spec',
-      audioKey: 'plant_cooling_story/beat_05_t101',
+      id: 'stop_06_t101',
+      title: 'T-101: separate the product',
+      audioKey: `${STORY}/stop_06_t101`,
       cameraPreset: 't101',
+      shellMode: 'cutaway',
       colorMode: 'temperature',
-      labels: [{ at: 't101', readout: 't101.topPurity' }],
+      labels: [
+        { at: 't101:condenser', readout: 't101.topPurity' },
+        { at: 't101:reboiler', readout: 't101.pgKgH' },
+      ],
       chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
       buildNarration: ({ result }) =>
-        `The column feels it last. Its top product purity falls from ${pct(baselineResult().t101.xD)} to ${pct(result.t101.xD)} percent, below the ${pct(PLANT_SPEC.t101MinXd)} percent specification. One weak header, three units off target.`,
+        `T-101 finishes the job. Light material, the methanol and the last propylene oxide, rises and leaves the top at ${say('t101.topPurity', result)} purity. Glycol and water fall to the bottom, and that bottom stream is the product: ${say('t101.pgKgH', result)} of propylene glycol.`,
     },
     {
-      id: 'beat_06_fix',
-      title: 'Put the cooling back',
-      audioKey: 'plant_cooling_story/beat_06_fix',
+      id: 'stop_07_your_turn',
+      title: 'Your turn',
+      audioKey: `${STORY}/stop_07_your_turn`,
       cameraPreset: 'overview',
       colorMode: 'temperature',
-      inputPatch: header(1),
+      labels: [
+        { at: 'r100:cooling_jacket', readout: 'r100.jacketHeatKW' },
+        { at: 'e100', readout: 'e100.hotOutC' },
+      ],
       buildNarration: ({ result }) =>
-        `I've restored the header. R-100 settles back to ${f1(result.r100.tempC)} degrees and the column's top product returns to ${pct(result.t101.xD)} percent. In a connected plant, a change in one place travels downstream. Now it's your turn.`,
+        `Every unit is linked, and two of them share one cooling water supply: the R-100 jacket, removing ${say('r100.jacketHeatKW', result)}, and E-100. Your turn. If that water is cut to half, what happens downstream? Make your predictions before you look.`,
     },
   ],
 };
 
-/** Every plant script, for check 2 (validate:stage). PR 2 adds the new story here. */
+/** Every plant script, for check 2 (validate:stage), check 1 and the audio generator. */
 export const PLANT_DIRECTOR_SCRIPTS: PlantDirectorScript[] = [PLANT_WALKTHROUGH];
 
 export type YourTurnChoice = 'up' | 'same' | 'down';

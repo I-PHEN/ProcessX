@@ -67,25 +67,55 @@ await check('the two readouts the story adds', async () => {
   assert.equal(formatPlantReadout('r100.adiabaticRiseK', r).text, '95 K');
 });
 
-const { PLANT_WALKTHROUGH, PLANT_YOUR_TURN, answerYourTurn } = await import('../src/data/plant/director-scripts');
-const { checkPlantWalkthrough, walkthroughStates, perturbedPlantInput } = await import('../src/lib/plant/walkthroughChecks');
+const { PLANT_WALKTHROUGH, PLANT_DIRECTOR_SCRIPTS, PLANT_YOUR_TURN, answerYourTurn, say } = await import(
+  '../src/data/plant/director-scripts'
+);
+const { checkPlantStory, narrationNumberProblems, walkthroughStates, perturbedPlantInput } = await import(
+  '../src/lib/plant/walkthroughChecks'
+);
+const { PLANT_STORY_CLAIMS } = await import('../src/lib/plant/storyClaims');
 const { solvePlant } = await import('../src/lib/plant/solver');
 const { BASELINE_PLANT_INPUT } = await import('../src/lib/plant/schema');
 
-console.log('\nThe cooling-water story');
-await check('every step of the story is still true in the solver', () => {
-  assert.deepEqual(checkPlantWalkthrough(), []);
+console.log('\nFollow one molecule');
+await check('seven stops in the spec order, one audio key each', () => {
+  assert.equal(PLANT_WALKTHROUGH.id, 'plant_molecule_story');
+  assert.deepEqual(
+    PLANT_WALKTHROUGH.beats.map((b) => b.id),
+    ['stop_01_job', 'stop_02_r100', 'stop_03_heat', 'stop_04_e100', 'stop_05_v102', 'stop_06_t101', 'stop_07_your_turn'],
+  );
+  for (const b of PLANT_WALKTHROUGH.beats) assert.equal(b.audioKey, `${PLANT_WALKTHROUGH.id}/${b.id}`);
 });
-await check('six steps, unique audio keys, short enough to record', () => {
-  assert.equal(PLANT_WALKTHROUGH.beats.length, 6);
-  const keys = PLANT_WALKTHROUGH.beats.map((b) => b.audioKey);
-  assert.equal(new Set(keys).size, keys.length);
-  for (const s of walkthroughStates(PLANT_WALKTHROUGH)) {
-    assert.ok(s.narration.length <= 320, `${s.beatId} narration is ${s.narration.length} characters`);
-    assert.doesNotMatch(s.narration, /NaN|undefined|Infinity/);
+await check('every claim the story makes is true in the solver (check 1)', () => {
+  assert.deepEqual(checkPlantStory(), []);
+});
+await check('every stop lists its claims, including the headline ones', () => {
+  for (const b of PLANT_WALKTHROUGH.beats) assert.ok((PLANT_STORY_CLAIMS[b.id] ?? []).length > 0, `${b.id} has no claims`);
+  const all = Object.values(PLANT_STORY_CLAIMS).flat().map((c) => c.says).join('\n');
+  for (const must of [/larger share/, /one in six and one in ten/, /bubble point at line pressure/, /more than 80 K/, /bottoms carry the glycol/]) {
+    assert.match(all, must);
   }
 });
-await check('the story ends with the plant back exactly where it started', () => {
+await check('every number spoken is a live readout, written exactly as the labels write it', () => {
+  assert.deepEqual(narrationNumberProblems(PLANT_WALKTHROUGH), []);
+  const first = walkthroughStates(PLANT_WALKTHROUGH)[0];
+  assert.ok(first.narration.includes(say('t101.pgKgH', first.result)), 'stop 1 speaks the PG label value');
+  const typed = {
+    ...PLANT_WALKTHROUGH,
+    beats: [{ ...PLANT_WALKTHROUGH.beats[0], buildNarration: () => 'This plant makes 3117 kilograms an hour.' }],
+  };
+  assert.match(narrationNumberProblems(typed).join('\n'), /stop_01_job: typed number\(s\) 3117/);
+});
+await check('short enough to record, chemical names spoken in full, nothing broken', () => {
+  for (const script of PLANT_DIRECTOR_SCRIPTS) {
+    for (const s of walkthroughStates(script)) {
+      assert.ok(s.narration.length <= 320, `${s.beatId} narration is ${s.narration.length} characters`);
+      assert.doesNotMatch(s.narration, /NaN|undefined|Infinity|—/);
+      assert.doesNotMatch(s.narration, /\bP[OG]\b/, `${s.beatId}: say the chemical names in full`);
+    }
+  }
+});
+await check('stop 1 resets the plant and the story ends on the plant as designed', () => {
   const meddled = perturbedPlantInput();
   assert.notDeepEqual(meddled, BASELINE_PLANT_INPUT);
   const states = walkthroughStates(PLANT_WALKTHROUGH, meddled);
@@ -93,8 +123,17 @@ await check('the story ends with the plant back exactly where it started', () =>
   assert.deepEqual(states.at(-1)!.input, BASELINE_PLANT_INPUT);
   const noReset = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
   noReset.beats[0] = { ...noReset.beats[0], inputPatch: undefined };
-  assert.ok(checkPlantWalkthrough(noReset).some((p) => /does not reset/.test(p)));
+  assert.ok(checkPlantStory(noReset).some((p) => /stop 1 does not reset/.test(p)));
 });
+await check('a claim the model no longer supports fails the check', () => {
+  const warm = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
+  warm.beats[0] = {
+    ...warm.beats[0],
+    inputPatch: { ...warm.beats[0].inputPatch, r100: { ...BASELINE_PLANT_INPUT.r100, feedTempC: 35 } },
+  };
+  assert.match(checkPlantStory(warm).join('\n'), /stop_02_r100: "Between one in six and one in ten/);
+});
+// The old feed ×1.25 question stays checked until Task 5 replaces it.
 await check('your turn has one clear answer, computed by the solver', () => {
   const before = solvePlant(BASELINE_PLANT_INPUT);
   const after = solvePlant(PLANT_YOUR_TURN.apply(structuredClone(BASELINE_PLANT_INPUT)));
@@ -136,15 +175,21 @@ await check('older clients without a walkthrough step still parse', () => {
   assert.ok(ok.success);
 });
 
-console.log('\nRecorded voice');
+console.log('\nRecorded voice (check 3)');
+const manifestFile = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
+type ManifestEntry = { narration: string; audioUrl: string | null; textHash: string };
+const readManifest = () =>
+  JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { voice: string; beats: Record<string, ManifestEntry> };
+const allSteps = () =>
+  PLANT_DIRECTOR_SCRIPTS.flatMap((script) => walkthroughStates(script).map((s) => ({ ...s, key: `${script.id}/${s.beatId}` })));
+
 await check('every step has a manifest entry whose words match the script', () => {
-  const file = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
-  assert.ok(fs.existsSync(file), 'run npm run generate:plant-audio');
-  const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { beats: Record<string, { narration: string; audioUrl: string | null }> };
-  for (const s of walkthroughStates(PLANT_WALKTHROUGH)) {
-    const entry = manifest.beats[`plant_cooling_story/${s.beatId}`];
-    assert.ok(entry, `no recording entry for ${s.beatId}`);
-    assert.equal(entry.narration, s.narration, `${s.beatId} words changed: run npm run generate:plant-audio`);
+  assert.ok(fs.existsSync(manifestFile), 'run npm run generate:plant-audio');
+  const manifest = readManifest();
+  for (const s of allSteps()) {
+    const entry = manifest.beats[s.key];
+    assert.ok(entry, `no recording entry for ${s.key}`);
+    assert.equal(entry.narration, s.narration, `${s.key} words changed: run npm run generate:plant-audio`);
     if (entry.audioUrl) {
       assert.ok(fs.existsSync(path.join(process.cwd(), 'public', entry.audioUrl)), `${entry.audioUrl} is missing`);
     }
@@ -152,12 +197,11 @@ await check('every step has a manifest entry whose words match the script', () =
 });
 {
   // Caption-only is allowed (a Gemini quota day must not break the build), but never silently.
-  const file = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { beats: Record<string, { audioUrl: string | null }> };
-  const states = walkthroughStates(PLANT_WALKTHROUGH);
-  const silent = states.filter((s) => !manifest.beats[`plant_cooling_story/${s.beatId}`]?.audioUrl).map((s) => s.beatId);
+  const manifest = readManifest();
+  const steps = allSteps();
+  const silent = steps.filter((s) => !manifest.beats[s.key]?.audioUrl).map((s) => s.key);
   if (silent.length > 0) {
-    console.warn(`  ⚠ ${silent.length} of ${states.length} walkthrough steps have captions only (${silent.join(', ')}): run npm run generate:plant-audio`);
+    console.warn(`  ⚠ ${silent.length} of ${steps.length} walkthrough steps have captions only (${silent.join(', ')}): run npm run generate:plant-audio`);
   }
 }
 

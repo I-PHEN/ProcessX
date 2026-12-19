@@ -243,10 +243,11 @@ await check('every plant script passes', () => {
   assert.ok(PLANT_DIRECTOR_SCRIPTS.includes(PLANT_WALKTHROUGH));
   for (const s of PLANT_DIRECTOR_SCRIPTS) assert.deepEqual(checkPlantStageScript(s), [], s.id);
 });
-await check('the cooling story now shows labels and chemicals', () => {
-  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.labels ?? []).length > 0));
-  assert.ok(PLANT_WALKTHROUGH.beats.some((b) => (b.chemicals?.streams ?? []).length > 0));
-  assert.ok(PLANT_WALKTHROUGH.beats.at(-1)!.labels === undefined, 'the last step clears the stage');
+await check('every stop of the story shows labels or chemicals, never more than three labels', () => {
+  for (const b of PLANT_WALKTHROUGH.beats) {
+    assert.ok((b.labels ?? []).length > 0 || (b.chemicals?.streams ?? []).length > 0, `${b.id} shows nothing`);
+    assert.ok((b.labels ?? []).length <= 3, b.id);
+  }
 });
 await check('a broken script is caught, with the step named', () => {
   type AnyBeat = (typeof PLANT_WALKTHROUGH.beats)[number];
@@ -255,7 +256,7 @@ await check('a broken script is caught, with the step named', () => {
     beats: [{ ...PLANT_WALKTHROUGH.beats[0], ...patch } as unknown as AnyBeat],
   });
   const first = (patch: Record<string, unknown>) => checkPlantStageScript(broken(patch)).join('\n');
-  assert.match(first({ labels: [{ at: 'r100', readout: 'r100.nope' }] }), /beat_01_overview: unknown readout "r100.nope"/);
+  assert.match(first({ labels: [{ at: 'r100', readout: 'r100.nope' }] }), /stop_01_job: unknown readout "r100.nope"/);
   assert.match(first({ labels: [{ at: 'r100:nope', readout: 'r100.tempC' }] }), /unknown part "r100:nope"/);
   assert.match(first({ labels: Array(4).fill({ at: 'r100', readout: 'r100.tempC' }) }), /4 labels \(max 3\)/);
   assert.match(first({ chemicals: { streams: ['s9'] } }), /unknown chemical stream "s9"/);
