@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T00:19:07.557Z",
+  "generatedAt": "2026-12-19T02:08:35.129Z",
   "voice": "Kore",
   "model": "gemini-2.5-flash-preview-tts",
   "beats": {
@@ -47,9 +47,9 @@
     },
     "plant_molecule_story/stop_02_r100": {
       "audioUrl": null,
-      "durationSec": 16.979,
-      "textHash": "ccdfe717a7eceb44",
-      "narration": "R-100 is where the reaction happens, and it needs time and mixing. Each drop stays about 625 s in the tank, long enough to convert 88 % of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.",
+      "durationSec": 17.431,
+      "textHash": "8ab19f3ab81e24db",
+      "narration": "R-100 is where the reaction happens, and it needs time and mixing. On average the liquid spends 625 s in the tank, long enough to convert 88 % of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.",
       "cues": [
         {
           "id": "cue-0",
@@ -63,15 +63,16 @@
         {
           "id": "cue-1",
           "startSec": 4.778,
-          "endSec": 7.539,
+          "endSec": 7.99,
           "lines": [
-            "Each drop stays about 625 s in the tank,"
+            "On average the liquid",
+            "spends 625 s in the tank,"
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 7.539,
-          "endSec": 11.169,
+          "startSec": 7.99,
+          "endSec": 11.621,
           "lines": [
             "long enough to convert 88 %",
             "of the propylene oxide."
@@ -79,8 +80,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.169,
-          "endSec": 16.979,
+          "startSec": 11.621,
+          "endSec": 17.431,
           "lines": [
             "The stirrer keeps every corner alike, so",
             "the whole tank reacts at one temperature."
@@ -90,32 +91,31 @@
     },
     "plant_molecule_story/stop_03_heat": {
       "audioUrl": null,
-      "durationSec": 17.822,
-      "textHash": "e2d49396d1b5907b",
-      "narration": "The reaction gives off 964 kW of heat, nearly a megawatt. Left alone, that would heat the liquid by another 95 K. Instead, 630 kW warms the cold incoming feed and the jacket removes 335 kW, holding R-100 at 75 °C. Cold feed is part of the cooling.",
+      "durationSec": 17.384,
+      "textHash": "607bfc62d6a0302b",
+      "narration": "The reaction gives off 964 kW of heat. With no cooling at all, it could heat the incoming feed by up to 95 K. Instead, 630 kW warms the cold incoming feed and the jacket removes 335 kW, holding R-100 at 75 °C. Cold feed is part of the cooling.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.197,
+          "endSec": 2.792,
           "lines": [
-            "The reaction gives off 964 kW",
-            "of heat, nearly a megawatt."
+            "The reaction gives off 964 kW of heat."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 4.197,
-          "endSec": 8.266,
+          "startSec": 2.792,
+          "endSec": 7.828,
           "lines": [
-            "Left alone, that would heat",
-            "the liquid by another 95 K."
+            "With no cooling at all, it could heat",
+            "the incoming feed by up to 95 K."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 8.266,
-          "endSec": 13.465,
+          "startSec": 7.828,
+          "endSec": 13.026,
           "lines": [
             "Instead, 630 kW warms the cold incoming",
             "feed and the jacket removes 335 kW,"
@@ -123,8 +123,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 13.465,
-          "endSec": 17.822,
+          "startSec": 13.026,
+          "endSec": 17.384,
           "lines": [
             "holding R-100 at 75 °C. Cold",
             "feed is part of the cooling."
@@ -169,9 +169,9 @@
     },
     "plant_molecule_story/stop_05_v102": {
       "audioUrl": null,
-      "durationSec": 18.094,
-      "textHash": "8576f0609cadf4ab",
-      "narration": "12 % of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and the lightest material boils off: 3.3 % of the liquid, mostly methanol from the feed, carrying 27 % of the leftover propylene oxide. A cheap first cut before the column.",
+      "durationSec": 20.205,
+      "textHash": "4a771e3ecc2bbdff",
+      "narration": "12 % of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and light material flashes off: 3.3 % of the liquid. It is mostly methanol, simply because there's more of it, and it carries 27 % of the leftover propylene oxide. A cheap first cut before the column.",
       "cues": [
         {
           "id": "cue-0",
@@ -184,34 +184,42 @@
         {
           "id": "cue-1",
           "startSec": 3.05,
-          "endSec": 8.133,
+          "endSec": 7.81,
           "lines": [
             "In V-102 the pressure drops to a vacuum",
-            "and the lightest material boils off:"
+            "and light material flashes off:"
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 8.133,
-          "endSec": 12.123,
+          "startSec": 7.81,
+          "endSec": 9.81,
           "lines": [
-            "3.3 % of the liquid,",
-            "mostly methanol from the feed,"
+            "3.3 % of the liquid."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 12.123,
-          "endSec": 15.431,
+          "startSec": 9.81,
+          "endSec": 13.848,
           "lines": [
-            "carrying 27 % of the leftover",
-            "propylene oxide."
+            "It is mostly methanol,",
+            "simply because there's more of it,"
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 15.431,
-          "endSec": 18.094,
+          "startSec": 13.848,
+          "endSec": 17.543,
+          "lines": [
+            "and it carries 27 %",
+            "of the leftover propylene oxide."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.543,
+          "endSec": 20.205,
           "lines": [
             "A cheap first cut before the column."
           ]

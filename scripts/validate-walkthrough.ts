@@ -45,7 +45,7 @@ const { toSpoken } = await import('../src/lib/audio/spoken');
 console.log('\nSpoken units');
 await check('kilowatts, seconds and kelvin after a number are read out in words', () => {
   assert.equal(toSpoken('It releases 964 kW.'), 'It releases 964 kilowatts.');
-  assert.equal(toSpoken('Each drop stays about 625 s in the tank.'), 'Each drop stays about 625 seconds in the tank.');
+  assert.equal(toSpoken('On average the liquid spends 625 s in the tank.'), 'On average the liquid spends 625 seconds in the tank.');
   assert.equal(toSpoken('by another 95 K.'), 'by another 95 degrees.');
   assert.equal(toSpoken('the 3 stages and 2 Kelvin'), 'the 3 stages and 2 Kelvin');
 });

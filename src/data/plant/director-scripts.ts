@@ -92,7 +92,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s1', 'r100', 's2'] },
       buildNarration: ({ result }) =>
-        `R-100 is where the reaction happens, and it needs time and mixing. Each drop stays about ${say('r100.residenceTimeS', result)} in the tank, long enough to convert ${say('r100.conversion', result)} of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.`,
+        `R-100 is where the reaction happens, and it needs time and mixing. On average the liquid spends ${say('r100.residenceTimeS', result)} in the tank, long enough to convert ${say('r100.conversion', result)} of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.`,
     },
     {
       id: 'stop_03_heat',
@@ -109,7 +109,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s1', 'r100'] },
       buildNarration: ({ result }) =>
-        `The reaction gives off ${say('r100.heatReleasedKW', result)} of heat, nearly a megawatt. Left alone, that would heat the liquid by another ${say('r100.adiabaticRiseK', result)}. Instead, ${say('r100.feedHeatKW', result)} warms the cold incoming feed and the jacket removes ${say('r100.jacketHeatKW', result)}, holding R-100 at ${say('r100.tempC', result)}. Cold feed is part of the cooling.`,
+        `The reaction gives off ${say('r100.heatReleasedKW', result)} of heat. With no cooling at all, it could heat the incoming feed by up to ${say('r100.adiabaticRiseK', result)}. Instead, ${say('r100.feedHeatKW', result)} warms the cold incoming feed and the jacket removes ${say('r100.jacketHeatKW', result)}, holding R-100 at ${say('r100.tempC', result)}. Cold feed is part of the cooling.`,
     },
     {
       id: 'stop_04_e100',
@@ -141,7 +141,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
-        `${say('r100.poLeftPct', result)} of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and the lightest material boils off: ${say('v102.vapourPct', result)} of the liquid, mostly methanol from the feed, carrying ${say('v102.poToVapourPct', result)} of the leftover propylene oxide. A cheap first cut before the column.`,
+        `${say('r100.poLeftPct', result)} of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and light material flashes off: ${say('v102.vapourPct', result)} of the liquid. It is mostly methanol, simply because there's more of it, and it carries ${say('v102.poToVapourPct', result)} of the leftover propylene oxide. A cheap first cut before the column.`,
     },
     {
       id: 'stop_06_t101',

@@ -63,7 +63,10 @@ export function checkScriptClaims(
     if (list.length === 0) problems.push(`${script.id}/${s.beatId}: no claims listed`);
     for (const c of list) {
       const ctx = { result: s.result, base, input: s.input };
-      if (!c.holds(ctx)) problems.push(`${script.id}/${s.beatId}: "${c.says}" is false (${c.shows(ctx)})`);
+      if (!c.holds(ctx)) {
+        const kind = c.scenarioRule ? 'scenario rule ' : '';
+        problems.push(`${script.id}/${s.beatId}: ${kind}"${c.says}" is false (${c.shows(ctx)})`);
+      }
     }
   }
   return problems;

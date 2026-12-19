@@ -4,7 +4,10 @@
  * script; PR 3's Gibbs brief reads the same sentences, so the story and Gibbs cannot disagree.
  * A model change that falsifies a claim fails the check: change the words, not the assertion.
  */
-import { BASELINE_PLANT_INPUT as B, PLANT_MW, PLANT_SPEC, type PlantInput, type PlantResult } from './schema';
+import { BASELINE_FLASH_INPUT } from '@/lib/flash/schema';
+import { solveFlashForFeed } from '@/lib/flash/solver';
+import { BASELINE_PLANT_INPUT as B, BASELINE_V102_INPUT, PLANT_MW, PLANT_SPEC, type PlantInput, type PlantResult } from './schema';
+import { PLANT_V102_DIAMETER_M } from './solver';
 
 export interface ClaimContext {
   /** The plant at this step, as the engine solves it. */
@@ -21,6 +24,11 @@ export interface StoryClaim {
   holds: (c: ClaimContext) => boolean;
   /** The numbers behind the verdict, for the failure message. */
   shows: (c: ClaimContext) => string;
+  /**
+   * True when the claim is a rule of the scenario (how the exercise is set up), not something the
+   * solver calculates. It is still checked, but it is not physics and must not be read as physics.
+   */
+  scenarioRule?: true;
 }
 
 type Drum = NonNullable<PlantResult['v102']>;
@@ -29,6 +37,26 @@ const unreacted = (r: PlantResult) => 1 - r.r100.conversion;
 const lightTop = (r: PlantResult) => r.streams.s4.moleFrac.po + r.streams.s4.moleFrac.meoh;
 const pgToBottoms = (r: PlantResult) =>
   r.streams.s5.speciesKmolH.pg / Math.max(1e-12, r.streams.s5.speciesKmolH.pg + r.streams.s4.speciesKmolH.pg);
+/** V-102 fed straight from R-100, as if E-100 were not there: the same call the plant solver makes. */
+function drumWithoutE100(result: PlantResult, input: PlantInput) {
+  const v = input.v102 ?? BASELINE_V102_INPUT;
+  return solveFlashForFeed(
+    {
+      ...BASELINE_FLASH_INPUT,
+      drumPressureBar: v.drumPressureBar,
+      vacuumOn: v.vacuumOn,
+      levelSetPct: v.levelSetPct,
+      demister: v.demister,
+      inletDevice: v.inletDevice,
+      foamingPct: v.foamingPct,
+      drumDiameterM: PLANT_V102_DIAMETER_M,
+      feedTempC: result.r100.tempC,
+    },
+    result.streams.s2.speciesKmolH,
+  );
+}
+/** How much richer in the vapour than in the liquid a species is (the K-value). */
+const kValue = (d: Drum, sp: 'po' | 'meoh') => d.core.y[sp] / Math.max(1e-12, d.core.x[sp]);
 const n = (v: number | undefined, d = 2) => (v === undefined ? 'n/a' : v.toFixed(d));
 
 const UNREACTED_ONE_IN_SIX_TO_TEN: StoryClaim = {
@@ -55,14 +83,18 @@ export const PLANT_STORY_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>>
   ],
   stop_03_heat: [
     {
-      says: 'The reaction releases nearly a megawatt (800 to 1,000 kW)',
-      holds: ({ result }) => result.r100.qGenKW >= 800 && result.r100.qGenKW < 1000,
-      shows: ({ result }) => `${n(result.r100.qGenKW, 0)} kW`,
-    },
-    {
-      says: 'Left alone it would heat the liquid by more than 80 K',
+      says: 'With no cooling it could heat the incoming feed by more than 80 K',
       holds: ({ result }) => result.r100.adiabaticTempRiseK > 80,
       shows: ({ result }) => `adiabatic rise ${n(result.r100.adiabaticTempRiseK, 1)} K`,
+    },
+    {
+      says: 'That rise is measured from the cold feed: feed plus rise is above the reactor, but not by another full rise',
+      holds: ({ result: { r100: q } }) => {
+        const ceiling = q.inputs.feedTempC + q.adiabaticTempRiseK;
+        return ceiling > q.tempC && ceiling < q.tempC + q.adiabaticTempRiseK;
+      },
+      shows: ({ result: { r100: q } }) =>
+        `feed ${n(q.inputs.feedTempC, 1)} °C + rise ${n(q.adiabaticTempRiseK, 1)} K = ${n(q.inputs.feedTempC + q.adiabaticTempRiseK, 1)} °C, reactor ${n(q.tempC, 1)} °C`,
     },
     {
       says: 'Warming the cold feed takes the larger share of the heat; the jacket takes the rest',
@@ -111,6 +143,15 @@ export const PLANT_STORY_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>>
       shows: ({ result }) => `outlet ${n(result.e100.tHotOutC, 1)} °C, bubble point at the drum ${n(drum(result)?.feedBubbleAtDrumC, 1)} °C`,
     },
     {
+      says: 'Too hot for V-102 straight from R-100: without E-100 the drum would boil off more than twice as much',
+      holds: ({ result, input }) => {
+        const d = drum(result);
+        return !!d && drumWithoutE100(result, input).vapourMolPct > 2 * d.vapourMolPct;
+      },
+      shows: ({ result, input }) =>
+        `vapour ${n(drum(result)?.vapourMolPct)} mol % with E-100, ${n(drumWithoutE100(result, input).vapourMolPct)} mol % without`,
+    },
+    {
       says: 'Only a small part boils off (under 5 mol %)',
       holds: ({ result }) => {
         const d = drum(result);
@@ -141,6 +182,23 @@ export const PLANT_STORY_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>>
       says: 'The methanol came in with the feed',
       holds: ({ result }) => result.streams.s1.moleFrac.meoh > 0.1,
       shows: ({ result }) => `S-1 methanol ${n(result.streams.s1.moleFrac.meoh, 3)}`,
+    },
+    {
+      says: 'Methanol is not the lightest: propylene oxide is enriched in the vapour more than methanol is',
+      holds: ({ result }) => {
+        const d = drum(result);
+        return !!d && kValue(d, 'po') > kValue(d, 'meoh');
+      },
+      shows: ({ result }) => {
+        const d = drum(result);
+        return d ? `K propylene oxide ${n(kValue(d, 'po'))}, K methanol ${n(kValue(d, 'meoh'))}` : 'no drum';
+      },
+    },
+    {
+      says: 'The vapour is mostly methanol because there is more of it: over 5 times the propylene oxide in the drum feed',
+      holds: ({ result }) => result.streams.s3.moleFrac.meoh > 5 * result.streams.s3.moleFrac.po,
+      shows: ({ result }) =>
+        `S-3 methanol ${n(result.streams.s3.moleFrac.meoh, 3)}, propylene oxide ${n(result.streams.s3.moleFrac.po, 4)}`,
     },
     {
       says: 'Propylene oxide is light: far richer in the vapour than in the liquid',
@@ -190,7 +248,10 @@ export const PLANT_STORY_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>>
       shows: ({ result }) => `status ${result.overallStatus}`,
     },
     {
-      says: 'The R-100 jacket and E-100 both use cooling water',
+      // How this exercise is set up, not something the solver calculates: the solver takes the
+      // jacket and E-100 cooling water as two separate inputs. The your-turn step halves both.
+      scenarioRule: true,
+      says: 'The R-100 jacket and E-100 share one cooling water supply, both at design flow',
       holds: ({ input }) => input.r100.coolantFlowKgS === B.r100.coolantFlowKgS && input.e100.mColdKgS === B.e100.mColdKgS,
       shows: ({ input }) => `jacket ${input.r100.coolantFlowKgS} kg/s, E-100 ${input.e100.mColdKgS} kg/s`,
     },
