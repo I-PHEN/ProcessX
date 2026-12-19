@@ -242,12 +242,21 @@ const LAB_HALL: HallBounds = {
   backWallZ: LAB_BACK_WALL_Z + 0.5,
   halfWidthX: LAB_HALL_HALF_WIDTH - 0.6,
   frontZ: 60,
+  // A rear orbit rises along the back wall up to just under the eaves, instead of zooming in.
+  maxEyeY: 8.5,
 };
+/**
+ * The plant stands in an open-air yard: no back wall and no side walls, only the light masts and
+ * the pipe rack (which the lens collides with). The limits sit just in front of the far skyline
+ * (its nearest tank is at z ≈ -32), so orbiting behind the plant keeps its distance; past them the
+ * eye rises into the open sky rather than being pulled in.
+ */
 const PLANT_HALL: HallBounds = {
   minEyeY: 0.15,
-  backWallZ: PLANT_BACK_WALL_Z + 0.5,
-  halfWidthX: PLANT_HALL_HALF_WIDTH - 0.6,
+  backWallZ: -30,
+  halfWidthX: 40,
   frontZ: 60,
+  maxEyeY: 45,
 };
 /** Hall meshes the camera guard should ignore (lamp lenses, floor paint). */
 const NO_COLLIDE = { noCollide: true };
