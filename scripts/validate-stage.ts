@@ -264,6 +264,7 @@ await check('a broken script is caught, with the step named', () => {
   assert.match(first({ targetPartId: 'v102:mesh_pad' }), /cannot point at "v102:mesh_pad"/);
   assert.match(first({ cameraPreset: 'nowhere' }), /camera view "nowhere"/);
   assert.match(first({ workbenchTab: 'operate', inputPatch: undefined }), /opens the workbench without changing a control/);
+  assert.match(first({ workbenchTab: 'nowhere', inputPatch: {} }), /opens unknown workbench tab "nowhere"/);
   assert.match(
     first({ inputPatch: { r100: { ...BASELINE_PLANT_INPUT.r100, coolantFlowKgS: 99 } } }),
     /control out of range \(r100\.coolantFlowKgS\)/,
@@ -303,6 +304,8 @@ await check('the plant page clears the stage when the story ends and never opens
   assert.match(src, /setBeatStage\(resolveBeatStage\(beat\)\)/);
   assert.ok((src.match(/setBeatStage\(emptyStage\(\)\)/g) ?? []).length >= 2, 'cleared on stop and on completion');
   assert.doesNotMatch(src, /action\.workbenchTab/);
+  // A step that changes a control shows it: the tab switches; only desktop opens the drawer.
+  assert.match(src, /if \(beat\.workbenchTab && beat\.inputPatch\) \{\s*setWorkbenchTab\(beat\.workbenchTab as PlantWorkbenchTab\);\s*if \(!isMobile\) setDrawerOverride\(true\);/);
 });
 
 console.log(`\n${passed} stage checks passed.`);

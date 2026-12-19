@@ -527,6 +527,12 @@ export function PlantArena() {
       if (beat.cameraPreset) handleSelectPreset(beat.cameraPreset);
       // After the camera: a view change opens a closed shell, the step's own shell wins.
       if (beat.shellMode) setShellMode(beat.shellMode);
+      // Spec 2.2: only a step that changes a control shows the workbench, on that control's tab.
+      // Phones keep the 3D in view and only switch the tab; the sheet is one tap away.
+      if (beat.workbenchTab && beat.inputPatch) {
+        setWorkbenchTab(beat.workbenchTab as PlantWorkbenchTab);
+        if (!isMobile) setDrawerOverride(true);
+      }
       setBeatStage(resolveBeatStage(beat));
     },
     muted: voiceMuted,
