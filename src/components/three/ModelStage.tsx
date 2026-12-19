@@ -919,6 +919,49 @@ const CAMERA_SETTLE_MS = 260;
 const cameraMoving = (motion: CameraMotion, now = performance.now()) => now - motion.lastMoveMs < CAMERA_SETTLE_MS;
 
 /** Notes every camera move the controls make (drags, wheel, damping glide, auto-rotate). */
+/**
+ * Pauses pointer picking while the student drags the camera. react-three-fiber ray-tests every
+ * interactive part on each pointer move to drive hover; mid-drag that work is wasted and was a
+ * large share of the long frames while panning the plant. Picking pauses only once a drag has
+ * moved the camera, so a plain click on a part (no camera change) still selects it.
+ */
+function PausePickingWhileDragging() {
+  const controls = useThree((s) => s.controls) as unknown as {
+    addEventListener?: (type: 'start' | 'change' | 'end', fn: () => void) => void;
+    removeEventListener?: (type: 'start' | 'change' | 'end', fn: () => void) => void;
+  } | null;
+  const setEvents = useThree((s) => s.setEvents);
+  useEffect(() => {
+    if (!controls?.addEventListener) return;
+    let dragging = false;
+    let paused = false;
+    const onStart = () => {
+      dragging = true;
+    };
+    const onChange = () => {
+      if (!dragging || paused) return;
+      paused = true;
+      setEvents({ enabled: false });
+    };
+    const onEnd = () => {
+      dragging = false;
+      if (!paused) return;
+      paused = false;
+      setEvents({ enabled: true });
+    };
+    controls.addEventListener('start', onStart);
+    controls.addEventListener('change', onChange);
+    controls.addEventListener('end', onEnd);
+    return () => {
+      controls.removeEventListener?.('start', onStart);
+      controls.removeEventListener?.('change', onChange);
+      controls.removeEventListener?.('end', onEnd);
+      if (paused) setEvents({ enabled: true });
+    };
+  }, [controls, setEvents]);
+  return null;
+}
+
 function CameraMotionTracker({ motionRef }: { motionRef: React.MutableRefObject<CameraMotion> }) {
   const controls = useThree((s) => s.controls) as unknown as {
     addEventListener?: (type: 'change', fn: () => void) => void;
@@ -1872,6 +1915,7 @@ export default function ModelStage({
               />
             )}
             <CameraMotionTracker motionRef={cameraMotionRef} />
+            {!preview && <PausePickingWhileDragging />}
             <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
             <StudioEnvironment dark={theme.dark} plantMode={isPlantBay} />
