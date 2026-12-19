@@ -175,6 +175,53 @@ await check('older clients without a walkthrough step still parse', () => {
   assert.ok(ok.success);
 });
 
+const { PLANT_COOLING_CHALLENGE, PLANT_COOLING_FOLLOW_UP, scoreYourTurn, coolingWaterAt } = await import(
+  '../src/data/plant/director-scripts'
+);
+const { checkPlantYourTurn } = await import('../src/lib/plant/walkthroughChecks');
+const { PLANT_YOUR_TURN_CLAIMS } = await import('../src/lib/plant/storyClaims');
+
+console.log('\nYour turn: half the cooling water');
+await check('the follow-up walks back through the same units, one audio key each', () => {
+  assert.equal(PLANT_COOLING_CHALLENGE.followUp, PLANT_COOLING_FOLLOW_UP);
+  assert.deepEqual(PLANT_DIRECTOR_SCRIPTS, [PLANT_WALKTHROUGH, PLANT_COOLING_FOLLOW_UP]);
+  assert.deepEqual(
+    PLANT_COOLING_FOLLOW_UP.beats.map((b) => b.cameraPreset),
+    ['r100', 'e100', 'v102', 't101', 'overview'],
+  );
+  for (const b of PLANT_COOLING_FOLLOW_UP.beats) assert.equal(b.audioKey, `${PLANT_COOLING_FOLLOW_UP.id}/${b.id}`);
+});
+await check('every claim the follow-up makes is true in the solver, every number is live (check 1)', () => {
+  assert.deepEqual(checkPlantYourTurn(), []);
+  for (const b of PLANT_COOLING_FOLLOW_UP.beats) assert.ok((PLANT_YOUR_TURN_CLAIMS[b.id] ?? []).length > 0, b.id);
+});
+await check('three predictions, each answered by the solver, all true at half cooling', () => {
+  assert.deepEqual(PLANT_COOLING_CHALLENGE.claims.map((c) => c.id), ['r100_hotter', 'v102_more_vapour', 't101_off_spec']);
+  const before = solvePlant(BASELINE_PLANT_INPUT);
+  const after = solvePlant({ ...BASELINE_PLANT_INPUT, ...coolingWaterAt(0.5) });
+  const rows = scoreYourTurn(PLANT_COOLING_CHALLENGE, { r100_hotter: true, v102_more_vapour: false, t101_off_spec: true }, before, after);
+  assert.deepEqual(rows.map((r) => r.truth), [true, true, true]);
+  assert.deepEqual(rows.map((r) => r.right), [true, false, true]);
+  assert.deepEqual(rows.map((r) => [r.before, r.after]), [['75 °C', '83 °C'], ['3.3 %', '5.5 %'], ['91 %', '86 %']]);
+});
+await check('only the cut changes a control and shows the workbench; putting the water back restores the design', () => {
+  const [cut, ...rest] = PLANT_COOLING_FOLLOW_UP.beats;
+  assert.equal(cut.workbenchTab, 'operate');
+  assert.ok(cut.inputPatch);
+  for (const b of rest) assert.ok(!b.workbenchTab && !b.inputPatch, b.id);
+  const halved = { ...BASELINE_PLANT_INPUT, ...coolingWaterAt(0.5) };
+  assert.equal(halved.r100.coolantFlowKgS, BASELINE_PLANT_INPUT.r100.coolantFlowKgS / 2);
+  assert.equal(halved.e100.mColdKgS, BASELINE_PLANT_INPUT.e100.mColdKgS / 2);
+  assert.deepEqual(PLANT_COOLING_CHALLENGE.restore(halved), BASELINE_PLANT_INPUT);
+});
+await check('a cut too small to matter fails the follow-up check', () => {
+  const weak = { ...PLANT_COOLING_FOLLOW_UP, beats: [...PLANT_COOLING_FOLLOW_UP.beats] };
+  weak.beats[0] = { ...weak.beats[0], inputPatch: coolingWaterAt(0.95) };
+  const problems = checkPlantYourTurn({ ...PLANT_COOLING_CHALLENGE, followUp: weak }).join('\n');
+  assert.match(problems, /beat_01_r100: "R-100 passes its/);
+  assert.match(problems, /should happen but does not/);
+});
+
 console.log('\nRecorded voice (check 3)');
 const manifestFile = path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json');
 type ManifestEntry = { narration: string; audioUrl: string | null; textHash: string };

@@ -174,8 +174,182 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
   ],
 };
 
+const FOLLOW_UP = 'plant_cooling_your_turn';
+
+/**
+ * Your turn, after the student cuts the cooling water: Gibbs walks the knock-on effects back
+ * through the same units with live numbers. The first step makes the cut on the whole plant as
+ * designed (whatever the student touched while predicting) and shows the Operate tab, where both
+ * cooling-water sliders sit. The student puts the water back from the sheet.
+ */
+export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
+  id: FOLLOW_UP,
+  title: 'Your turn: half the cooling water',
+  source: 'guide',
+  beats: [
+    {
+      id: 'beat_01_r100',
+      title: 'R-100 runs hotter',
+      audioKey: `${FOLLOW_UP}/beat_01_r100`,
+      cameraPreset: 'r100',
+      shellMode: 'cutaway',
+      colorMode: 'temperature',
+      targetPartId: 'r100:cooling_jacket',
+      labels: [
+        { at: 'r100', readout: 'r100.tempC' },
+        { at: 'r100:cooling_jacket', readout: 'r100.jacketHeatKW' },
+        { at: 'r100:impellers', readout: 'r100.heatReleasedKW' },
+      ],
+      chemicals: { streams: ['r100'] },
+      inputPatch: coolingWaterAt(0.5),
+      workbenchTab: 'operate',
+      buildNarration: ({ result }) =>
+        `You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from ${say('r100.tempC', baselineResult())} to ${say('r100.tempC', result)}, past its ${PLANT_LIMIT_TEXT.r100MaxTempC} limit. Hotter means faster, so it now releases ${say('r100.heatReleasedKW', result)}.`,
+    },
+    {
+      id: 'beat_02_e100',
+      title: 'E-100 cannot keep up',
+      audioKey: `${FOLLOW_UP}/beat_02_e100`,
+      cameraPreset: 'e100',
+      shellMode: 'cutaway',
+      colorMode: 'temperature',
+      labels: [
+        { at: 'e100', readout: 'e100.hotInC' },
+        { at: 'e100', readout: 'e100.hotOutC' },
+      ],
+      chemicals: { streams: ['s2', 's3'] },
+      buildNarration: ({ result }) =>
+        `E-100 now gets hotter liquid and half the water. Its outlet rises from ${say('e100.hotOutC', baselineResult())} to ${say('e100.hotOutC', result)}, above its ${PLANT_LIMIT_TEXT.e100MaxOutletTempC} target.`,
+    },
+    {
+      id: 'beat_03_v102',
+      title: 'V-102 boils off more',
+      audioKey: `${FOLLOW_UP}/beat_03_v102`,
+      cameraPreset: 'v102',
+      shellMode: 'cutaway',
+      colorMode: 'temperature',
+      labels: [
+        { at: 'v102', readout: 'v102.vapourPct' },
+        { at: 'v102:mesh_pad', readout: 'v102.poToVapourPct' },
+      ],
+      chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
+      buildNarration: ({ result }) =>
+        `That hotter liquid boils harder in V-102. Vapour goes from ${say('v102.vapourPct', baselineResult())} to ${say('v102.vapourPct', result)} of the feed, and it now carries ${say('v102.poToVapourPct', result)} of the leftover propylene oxide, with more methanol too.`,
+    },
+    {
+      id: 'beat_04_t101',
+      title: 'T-101 goes off spec',
+      audioKey: `${FOLLOW_UP}/beat_04_t101`,
+      cameraPreset: 't101',
+      shellMode: 'cutaway',
+      colorMode: 'temperature',
+      labels: [{ at: 't101:condenser', readout: 't101.topPurity' }],
+      chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
+      buildNarration: ({ result }) =>
+        `So less light material reaches T-101, but the column still draws the same share off the top. Water fills the gap: top purity falls from ${say('t101.topPurity', baselineResult())} to ${say('t101.topPurity', result)}, below the ${PLANT_LIMIT_TEXT.t101MinXd} specification.`,
+    },
+    {
+      id: 'beat_05_back',
+      title: 'Put it back',
+      audioKey: `${FOLLOW_UP}/beat_05_back`,
+      cameraPreset: 'overview',
+      colorMode: 'temperature',
+      labels: [
+        { at: 'r100', readout: 'r100.tempC' },
+        { at: 'e100', readout: 'e100.hotOutC' },
+        { at: 't101', readout: 't101.topPurity' },
+      ],
+      buildNarration: () =>
+        'One supply, three units off target: the reactor, the cooler and the column. Now put the cooling water back and watch the plant recover.',
+    },
+  ],
+};
+
 /** Every plant script, for check 2 (validate:stage), check 1 and the audio generator. */
-export const PLANT_DIRECTOR_SCRIPTS: PlantDirectorScript[] = [PLANT_WALKTHROUGH];
+export const PLANT_DIRECTOR_SCRIPTS: PlantDirectorScript[] = [PLANT_WALKTHROUGH, PLANT_COOLING_FOLLOW_UP];
+
+/** One yes-or-no prediction; the solver decides what really happened. */
+export interface YourTurnClaim {
+  id: string;
+  prompt: string;
+  /** The live number that shows the answer, before → after. */
+  readout: PlantReadoutKey;
+  happened: (before: PlantResult, after: PlantResult) => boolean;
+}
+
+export interface YourTurnChallenge {
+  id: string;
+  prompt: string;
+  detail: string;
+  cutLabel: string;
+  claims: YourTurnClaim[];
+  /** Plays after the cut; its first step makes the change. */
+  followUp: PlantDirectorScript;
+  restoreLabel: string;
+  restore: (input: PlantInput) => PlantInput;
+}
+
+export const PLANT_COOLING_CHALLENGE: YourTurnChallenge = {
+  id: 'cooling_water_half',
+  prompt: 'The cooling water is cut to half. What happens downstream?',
+  detail: 'Call all three, then cut the water and watch.',
+  cutLabel: 'Lock in and cut the water',
+  claims: [
+    {
+      id: 'r100_hotter',
+      prompt: 'R-100 runs hotter',
+      readout: 'r100.tempC',
+      happened: (b, a) => a.r100.tempC > b.r100.tempC + 1,
+    },
+    {
+      id: 'v102_more_vapour',
+      prompt: 'More vapour leaves V-102',
+      readout: 'v102.vapourPct',
+      happened: (b, a) => (a.v102?.vapourMolPct ?? 0) > (b.v102?.vapourMolPct ?? 0) + 0.5,
+    },
+    {
+      id: 't101_off_spec',
+      prompt: 'T-101’s top product goes off spec',
+      readout: 't101.topPurity',
+      happened: (b, a) => b.t101.xD >= PLANT_SPEC.t101MinXd && a.t101.xD < PLANT_SPEC.t101MinXd,
+    },
+  ],
+  followUp: PLANT_COOLING_FOLLOW_UP,
+  restoreLabel: 'Put the cooling water back',
+  restore: (input) => ({ ...input, ...coolingWaterAt(1) }),
+};
+
+export interface YourTurnRow {
+  id: string;
+  prompt: string;
+  guess: boolean | null;
+  truth: boolean;
+  right: boolean;
+  /** Live readouts, written as the labels write them. */
+  before: string;
+  after: string;
+}
+
+export function scoreYourTurn(
+  ch: YourTurnChallenge,
+  guesses: Readonly<Record<string, boolean>>,
+  before: PlantResult,
+  after: PlantResult,
+): YourTurnRow[] {
+  return ch.claims.map((c) => {
+    const truth = c.happened(before, after);
+    const guess = typeof guesses[c.id] === 'boolean' ? guesses[c.id] : null;
+    return {
+      id: c.id,
+      prompt: c.prompt,
+      guess,
+      truth,
+      right: guess === truth,
+      before: say(c.readout, before),
+      after: say(c.readout, after),
+    };
+  });
+}
 
 export type YourTurnChoice = 'up' | 'same' | 'down';
 

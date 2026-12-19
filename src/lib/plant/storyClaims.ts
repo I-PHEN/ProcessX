@@ -257,3 +257,97 @@ export const PLANT_STORY_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>>
     },
   ],
 };
+
+/** Claims of the your-turn follow-up, against the plant as designed (`base`). */
+export const PLANT_YOUR_TURN_CLAIMS: Readonly<Record<string, readonly StoryClaim[]>> = {
+  beat_01_r100: [
+    {
+      says: 'The cut halves the cooling water to both users and leaves the rest of the plant as designed',
+      holds: ({ input }) =>
+        input.r100.coolantFlowKgS === B.r100.coolantFlowKgS / 2 &&
+        input.e100.mColdKgS === B.e100.mColdKgS / 2 &&
+        JSON.stringify(input.t101) === JSON.stringify(B.t101) &&
+        JSON.stringify(input.v102) === JSON.stringify(B.v102),
+      shows: ({ input }) => `jacket ${input.r100.coolantFlowKgS} kg/s, E-100 ${input.e100.mColdKgS} kg/s`,
+    },
+    {
+      says: `R-100 passes its ${PLANT_SPEC.r100MaxTempC} °C limit`,
+      holds: ({ result }) => result.r100.tempC > PLANT_SPEC.r100MaxTempC,
+      shows: ({ result }) => `${n(result.r100.tempC, 1)} °C`,
+    },
+    {
+      says: 'Less heat leaves through the jacket',
+      holds: ({ result, base }) => result.r100.qJacketKW < base.r100.qJacketKW,
+      shows: ({ result, base }) => `${n(base.r100.qJacketKW, 0)} → ${n(result.r100.qJacketKW, 0)} kW`,
+    },
+    {
+      says: 'Hotter means faster: the reaction releases more heat',
+      holds: ({ result, base }) => result.r100.qGenKW > base.r100.qGenKW,
+      shows: ({ result, base }) => `${n(base.r100.qGenKW, 0)} → ${n(result.r100.qGenKW, 0)} kW`,
+    },
+  ],
+  beat_02_e100: [
+    {
+      says: 'E-100 gets hotter liquid',
+      holds: ({ result, base }) => result.e100.tHotInC > base.e100.tHotInC + 1,
+      shows: ({ result, base }) => `${n(base.e100.tHotInC, 1)} → ${n(result.e100.tHotInC, 1)} °C`,
+    },
+    {
+      says: `Its outlet goes above its ${PLANT_SPEC.e100MaxOutletTempC} °C target`,
+      holds: ({ result }) => result.e100.tHotOutC > PLANT_SPEC.e100MaxOutletTempC,
+      shows: ({ result }) => `${n(result.e100.tHotOutC, 1)} °C`,
+    },
+  ],
+  beat_03_v102: [
+    {
+      says: 'Vapour from V-102 rises by more than 1 mol % point',
+      holds: ({ result, base }) => (drum(result)?.vapourMolPct ?? 0) > (drum(base)?.vapourMolPct ?? 0) + 1,
+      shows: ({ result, base }) => `${n(drum(base)?.vapourMolPct)} → ${n(drum(result)?.vapourMolPct)} mol %`,
+    },
+    {
+      says: 'It carries more of the leftover propylene oxide',
+      holds: ({ result, base }) => (drum(result)?.poRecoveryPct ?? 0) > (drum(base)?.poRecoveryPct ?? 0),
+      shows: ({ result, base }) => `${n(drum(base)?.poRecoveryPct, 1)} → ${n(drum(result)?.poRecoveryPct, 1)} %`,
+    },
+    {
+      says: 'More methanol goes with it',
+      holds: ({ result, base }) => (drum(result)?.meohToVapourPct ?? 0) > (drum(base)?.meohToVapourPct ?? 0),
+      shows: ({ result, base }) => `${n(drum(base)?.meohToVapourPct, 1)} → ${n(drum(result)?.meohToVapourPct, 1)} %`,
+    },
+  ],
+  beat_04_t101: [
+    {
+      says: 'Less light material reaches T-101',
+      holds: ({ result, base }) => result.t101.zFeedLight < base.t101.zFeedLight,
+      shows: ({ result, base }) => `${n(base.t101.zFeedLight, 4)} → ${n(result.t101.zFeedLight, 4)}`,
+    },
+    {
+      says: 'The column still draws the same share off the top',
+      holds: ({ input }) => input.t101.distillateFrac === B.t101.distillateFrac,
+      shows: ({ input }) => `D/F ${input.t101.distillateFrac}`,
+    },
+    {
+      says: 'Water fills the gap in the top product',
+      holds: ({ result, base }) => result.streams.s4.moleFrac.h2o > base.streams.s4.moleFrac.h2o,
+      shows: ({ result, base }) => `${n(base.streams.s4.moleFrac.h2o, 3)} → ${n(result.streams.s4.moleFrac.h2o, 3)}`,
+    },
+    {
+      says: 'Top purity falls below the specification',
+      holds: ({ result }) => result.t101.xD < PLANT_SPEC.t101MinXd,
+      shows: ({ result }) => `${n(result.t101.xD, 3)}`,
+    },
+  ],
+  beat_05_back: [
+    {
+      says: 'Three units are off target: the reactor, the cooler and the column',
+      holds: ({ result }) =>
+        [
+          result.r100.tempC > PLANT_SPEC.r100MaxTempC,
+          result.e100.tHotOutC > PLANT_SPEC.e100MaxOutletTempC,
+          result.t101.xD < PLANT_SPEC.t101MinXd,
+        ].every(Boolean),
+      shows: ({ result }) =>
+        `R-100 ${n(result.r100.tempC, 1)} °C, E-100 ${n(result.e100.tHotOutC, 1)} °C, top ${n(result.t101.xD, 3)}`,
+    },
+  ],
+};

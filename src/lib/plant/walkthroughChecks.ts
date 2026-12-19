@@ -4,11 +4,18 @@
  * number it speaks is a live readout written like the labels. Returns the problems found; empty
  * means the story holds. Used by validate:walkthrough and the poison test.
  */
-import { PLANT_LIMIT_TEXT, PLANT_WALKTHROUGH, baselineResult, type PlantDirectorScript } from '@/data/plant/director-scripts';
+import {
+  PLANT_COOLING_CHALLENGE,
+  PLANT_LIMIT_TEXT,
+  PLANT_WALKTHROUGH,
+  baselineResult,
+  type PlantDirectorScript,
+  type YourTurnChallenge,
+} from '@/data/plant/director-scripts';
 import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from './schema';
 import { solvePlant } from './solver';
 import { PLANT_READOUTS, formatPlantReadout, type PlantReadoutKey } from './stageReadouts';
-import { PLANT_STORY_CLAIMS, type StoryClaim } from './storyClaims';
+import { PLANT_STORY_CLAIMS, PLANT_YOUR_TURN_CLAIMS, type StoryClaim } from './storyClaims';
 
 export interface WalkthroughState {
   beatId: string;
@@ -114,5 +121,29 @@ export function checkPlantStory(script: PlantDirectorScript = PLANT_WALKTHROUGH)
   // The your-turn starts where the story leaves the plant: as designed.
   const last = walkthroughStates(script).at(-1);
   if (last && !sameInput(last.input, BASELINE_PLANT_INPUT)) problems.push('the story does not end on the plant as designed');
+  return problems;
+}
+
+/** Check 1 for the your-turn: its follow-up's claims, its live numbers, its answers and its restore. */
+export function checkPlantYourTurn(challenge: YourTurnChallenge = PLANT_COOLING_CHALLENGE): string[] {
+  const script = challenge.followUp;
+  const problems = [...checkScriptClaims(script, PLANT_YOUR_TURN_CLAIMS), ...narrationNumberProblems(script)];
+  const states = walkthroughStates(script);
+  const end = states.at(-1);
+  if (end) {
+    // The narration and the reveal must agree: every prediction comes true at the cut.
+    const before = baselineResult();
+    for (const c of challenge.claims) {
+      if (!c.happened(before, end.result)) problems.push(`your turn: "${c.prompt}" should happen but does not`);
+    }
+    if (!sameInput(challenge.restore(end.input), BASELINE_PLANT_INPUT)) {
+      problems.push('putting the cooling water back does not restore the plant as designed');
+    }
+  }
+  // Only the step that changes a control may show the workbench (spec 2.2).
+  script.beats.forEach((b, i) => {
+    if (i === 0 && !(b.workbenchTab && b.inputPatch)) problems.push(`${script.id}/${b.id}: the cut should change and show its control`);
+    if (i > 0 && (b.workbenchTab || b.inputPatch)) problems.push(`${script.id}/${b.id}: only the first step changes a control`);
+  });
   return problems;
 }

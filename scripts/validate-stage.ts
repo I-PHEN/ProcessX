@@ -241,6 +241,7 @@ const { checkPlantStageScript } = await import('../src/lib/plant/stageChecks');
 console.log('\nCheck 2: every name on stage is real, every control in range');
 await check('every plant script passes', () => {
   assert.ok(PLANT_DIRECTOR_SCRIPTS.includes(PLANT_WALKTHROUGH));
+  assert.equal(PLANT_DIRECTOR_SCRIPTS.length, 2, 'the story and the your-turn follow-up');
   for (const s of PLANT_DIRECTOR_SCRIPTS) assert.deepEqual(checkPlantStageScript(s), [], s.id);
 });
 await check('every stop of the story shows labels or chemicals, never more than three labels', () => {

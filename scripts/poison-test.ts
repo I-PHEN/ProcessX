@@ -505,6 +505,15 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
     const typed = { ...PLANT_WALKTHROUGH, beats: [...PLANT_WALKTHROUGH.beats] };
     typed.beats[0] = { ...PLANT_WALKTHROUGH.beats[0], buildNarration: () => 'This plant makes 3117 kilograms an hour of glycol.' };
     assert(checkPlantStory(typed).length > 0, 'POISON LEAK: a walkthrough with a typed number passed its check!');
+    // Poison: the your-turn cut is too small to move any unit off target.
+    const { PLANT_COOLING_CHALLENGE, coolingWaterAt } = await import('../src/data/plant/director-scripts');
+    const { checkPlantYourTurn } = await import('../src/lib/plant/walkthroughChecks');
+    const weakCut = { ...PLANT_COOLING_CHALLENGE.followUp, beats: [...PLANT_COOLING_CHALLENGE.followUp.beats] };
+    weakCut.beats[0] = { ...weakCut.beats[0], inputPatch: coolingWaterAt(0.95) };
+    assert(
+      checkPlantYourTurn({ ...PLANT_COOLING_CHALLENGE, followUp: weakCut }).length > 0,
+      'POISON LEAK: a your-turn whose cut changes nothing passed its check!',
+    );
     console.log('✓ Poison caught red: a plant walkthrough whose story is no longer true');
   }
 

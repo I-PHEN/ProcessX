@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T02:08:35.129Z",
+  "generatedAt": "2026-12-19T02:17:06.385Z",
   "voice": "Kore",
   "model": "gemini-2.5-flash-preview-tts",
   "beats": {
@@ -323,6 +323,177 @@
           "endSec": 17.21,
           "lines": [
             "Make your predictions before you look."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_01_r100": {
+      "audioUrl": null,
+      "durationSec": 15.146,
+      "textHash": "be8e620efe726186",
+      "narration": "You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from 75 °C to 83 °C, past its 82 °C limit. Hotter means faster, so it now releases 1,020 kW.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.534,
+          "lines": [
+            "You cut the cooling water to half."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.534,
+          "endSec": 6.635,
+          "lines": [
+            "R-100 feels it first:",
+            "less heat leaves through the jacket,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.635,
+          "endSec": 11.285,
+          "lines": [
+            "so the reactor climbs from 75 °C",
+            "to 83 °C, past its 82 °C limit."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.285,
+          "endSec": 15.146,
+          "lines": [
+            "Hotter means faster,",
+            "so it now releases 1,020 kW."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_02_e100": {
+      "audioUrl": null,
+      "durationSec": 7.892,
+      "textHash": "123e45b52da1dc02",
+      "narration": "E-100 now gets hotter liquid and half the water. Its outlet rises from 52 °C to 64 °C, above its 55 °C target.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.437,
+          "lines": [
+            "E-100 now gets hotter",
+            "liquid and half the water."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.437,
+          "endSec": 7.892,
+          "lines": [
+            "Its outlet rises from 52 °C to 64 °C,",
+            "above its 55 °C target."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_03_v102": {
+      "audioUrl": null,
+      "durationSec": 12.365,
+      "textHash": "dba5e22c93f09df6",
+      "narration": "That hotter liquid boils harder in V-102. Vapour goes from 3.3 % to 5.5 % of the feed, and it now carries 41 % of the leftover propylene oxide, with more methanol too.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.985,
+          "lines": [
+            "That hotter liquid boils harder in V-102."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.985,
+          "endSec": 6.684,
+          "lines": [
+            "Vapour goes from 3.3 %",
+            "to 5.5 % of the feed,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.684,
+          "endSec": 12.365,
+          "lines": [
+            "and it now carries 41 % of the leftover",
+            "propylene oxide, with more methanol too."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_04_t101": {
+      "audioUrl": null,
+      "durationSec": 12.575,
+      "textHash": "755af8a9902b9f55",
+      "narration": "So less light material reaches T-101, but the column still draws the same share off the top. Water fills the gap: top purity falls from 91 % to 86 %, below the 88 % specification.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.567,
+          "lines": [
+            "So less light material reaches T-101,"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.567,
+          "endSec": 6.391,
+          "lines": [
+            "but the column still draws",
+            "the same share off the top."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.391,
+          "endSec": 10.364,
+          "lines": [
+            "Water fills the gap:",
+            "top purity falls from 91 % to 86 %,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.364,
+          "endSec": 12.575,
+          "lines": [
+            "below the 88 % specification."
+          ]
+        }
+      ]
+    },
+    "plant_cooling_your_turn/beat_05_back": {
+      "audioUrl": null,
+      "durationSec": 9.865,
+      "textHash": "cca1eaed3f1838db",
+      "narration": "One supply, three units off target: the reactor, the cooler and the column. Now put the cooling water back and watch the plant recover.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 5.719,
+          "lines": [
+            "One supply, three units off target:",
+            "the reactor, the cooler and the column."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 5.719,
+          "endSec": 9.865,
+          "lines": [
+            "Now put the cooling water back",
+            "and watch the plant recover."
           ]
         }
       ]
