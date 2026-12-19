@@ -32,6 +32,7 @@ import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
+import { plantTanksForGibbs } from '@/lib/plant/tanksForGibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
 import { markTourSeen, PLANT_TOUR_ID } from '@/lib/tour/progress';
 import { getPlantPresets } from '@/lib/plant/presets';
@@ -58,7 +59,7 @@ import {
   type ShiftStanding,
 } from '@/lib/plant/shiftStore';
 import { TankSimRunner } from '@/lib/plant/tankRunner';
-import { DEFAULT_DRIVERS, standingAlarms, type TankId } from '@/lib/plant/tanks';
+import { DEFAULT_DRIVERS, type TankId } from '@/lib/plant/tanks';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import {
   type ColorMode3D,
@@ -154,6 +155,8 @@ function subscribeResize(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
   return () => window.removeEventListener('resize', onChange);
 }
+
+
 
 export function PlantArena() {
   const persistentReady = usePersistentStageReady();
@@ -422,57 +425,9 @@ export function PlantArena() {
   const stageLabels = useMemo(() => buildPlantStageLabels(beatStage.labels, result), [beatStage.labels, result]);
   const highlightedPartId = plantHighlightFor(beatStage.highlightedPartId, focusedUnit);
 
-  // Gibbs sees the tanks rounded, so this page re-renders only when a reading moves by a whole unit.
-  const tankDigest = useSyncExternalStore(
-    runner.subscribe,
-    () => {
-      const st = runner.state;
-      const t = (id: TankId) => {
-        const k = st.tanks[id];
-        const l = st.loops[id];
-        return `${Math.round(k.levelPct)}|${l.setPointPct}|${l.mode}|${l.tuning}|${Math.round(k.valvePct)}|${k.inM3h.toFixed(1)}|${k.outM3h.toFixed(1)}|${Math.round(k.tempC)}`;
-      };
-      const alarms = standingAlarms(st).map((a) => `${a.tag}${a.active ? '' : ' (cleared)'}${a.acked ? '' : ' unacked'}`);
-      const c = runner.cooler;
-      const ci = runner.coolerInputs;
-      const e104 = `${c.hotOutC.toFixed(1)}|${ci.setPointC}|${Math.round(c.valvePct)}|${Math.round(c.dutyKW)}|${c.saturated ? 1 : 0}|${ci.cwAvailable ? 1 : 0}`;
-      return `${Math.floor(st.timeS / 60)}#${runner.speed}#${t('t100')}#${t('t102')}#${alarms.join(',')}#${e104}`;
-    },
-    () => '',
-  );
-  const tanksContext = useMemo(() => {
-    if (!tankDigest) return undefined;
-    const [min, speed, a, b, alarms, cool] = tankDigest.split('#');
-    const parse = (row: string) => {
-      const [levelPct, setPointPct, mode, tuning, valvePct, inM3h, outM3h, tempC] = row.split('|');
-      return {
-        levelPct: Number(levelPct),
-        setPointPct: Number(setPointPct),
-        mode: mode as 'auto' | 'manual',
-        tuning: tuning as 'tight' | 'standard' | 'averaging',
-        valvePct: Number(valvePct),
-        inM3h: Number(inM3h),
-        outM3h: Number(outM3h),
-        tempC: Number(tempC),
-      };
-    };
-    const [outC, spC, bypass, duty, atLimit, cwOn] = cool.split('|');
-    return {
-      plantTimeMin: Number(min),
-      speed: Number(speed),
-      t100: parse(a),
-      t102: parse(b),
-      standingAlarms: alarms ? alarms.split(',').slice(0, 8) : [],
-      e104: {
-        productOutC: Number(outC),
-        setPointC: Number(spC),
-        tv104BypassPct: Number(bypass),
-        dutyKW: Number(duty),
-        atLimit: atLimit === '1',
-        cwInService: cwOn === '1',
-      },
-    };
-  }, [tankDigest]);
+  // Gibbs reads the tank farm when a question is sent (see resolveGibbsContext below). Subscribing
+  // here re-rendered the whole page, 3D stage included, every few seconds as the tanks ticked:
+  // 80-90 ms on a laptop GPU, a visible stutter while panning.
 
   // The 3D plant asks for a unit's own lab (P-100 has no focus view here).
   const router = useRouter();
@@ -716,7 +671,6 @@ export function PlantArena() {
       activeAutopsyId,
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
-      tanks: tanksContext,
       walkthroughStep:
         (director.status === 'playing' || director.status === 'paused') && director.script && director.activeBeat
           ? {
@@ -741,7 +695,6 @@ export function PlantArena() {
       activeAutopsyId,
       revealedCluesByCase,
       autopsySolvedIds,
-      tanksContext,
       director.status,
       director.script,
       director.activeBeat,
@@ -749,6 +702,11 @@ export function PlantArena() {
       director.totalBeats,
       director.cues,
     ],
+  );
+
+  const resolveGibbsContext = useCallback(
+    (ctx: PlantGibbsUiContext): PlantGibbsUiContext => ({ ...ctx, tanks: plantTanksForGibbs(runner) }),
+    [runner],
   );
 
   const captionSlot =
@@ -1062,6 +1020,7 @@ export function PlantArena() {
             <GibbsVoiceBar<PlantGibbsUiContext, PlantGibbsClientAction>
               equipment="plant"
               context={gibbsContext}
+              resolveContext={resolveGibbsContext}
               pendingPrompt={pendingGibbsPrompt}
               onExecuteAction={handleExecuteGibbsAction}
               onFocusPart={(partId) => {
