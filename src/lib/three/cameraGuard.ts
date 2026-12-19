@@ -15,6 +15,12 @@ export interface HallBounds {
   halfWidthX: number;
   /** Largest z the eye may reach (the front of the hall is open). */
   frontZ: number;
+  /**
+   * When a wall or side limit stops the eye, it rises up to this height to keep its distance from
+   * the target, instead of being pulled in (which read as the view zooming in on its own). Leave
+   * unset to keep the old behaviour: the eye is simply clamped and the distance shrinks.
+   */
+  maxEyeY?: number;
 }
 
 /** Stand-off kept between the lens and any solid surface (m). */
@@ -214,9 +220,23 @@ export function guardCameraStep(
 
   // 3. Stay above the floor and inside the hall.
   const before = _shift.copy(pos);
+  const reach = pos.distanceTo(target);
   if (pos.y < hall.minEyeY) pos.y = hall.minEyeY;
   pos.x = THREE.MathUtils.clamp(pos.x, -hall.halfWidthX, hall.halfWidthX);
   pos.z = THREE.MathUtils.clamp(pos.z, hall.backWallZ, hall.frontZ);
+  const sideClamped = pos.x !== before.x || pos.z !== before.z;
+  // A wall or side limit pulled the eye in: rise to keep the same distance from the target, so
+  // orbiting along the limit does not zoom the view in by itself (and leave it zoomed in).
+  if (sideClamped && hall.maxEyeY !== undefined) {
+    const flat = Math.hypot(pos.x - target.x, pos.z - target.z);
+    const rise = Math.sqrt(Math.max(0, reach * reach - flat * flat));
+    const y = Math.min(hall.maxEyeY, Math.max(pos.y, target.y + rise));
+    if (y > pos.y) {
+      _desired.set(pos.x, y, pos.z);
+      if (collide) sweep(colliders, _slideFrom.copy(pos), _desired, pos);
+      else pos.copy(_desired);
+    }
+  }
   result.hallClamped = !before.equals(pos);
 
   return result;

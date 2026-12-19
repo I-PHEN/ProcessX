@@ -109,6 +109,11 @@ export interface GibbsVoiceBarProps<
 > {
   equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump' | 'flash-drum';
   context: TContext;
+  /**
+   * Fills in live readings at the moment a question is sent, so the page does not have to
+   * re-render to keep them fresh in `context` (the plant's tank farm ticks every 100 ms).
+   */
+  resolveContext?: (context: TContext) => TContext;
   pendingPrompt: PendingGibbsPrompt | null;
   onExecuteAction: (action: TAction) => void;
   onFocusPart: (partId: string) => void;
@@ -198,6 +203,7 @@ export function GibbsVoiceBar<
 >({
   equipment = 'distillation',
   context,
+  resolveContext,
   pendingPrompt,
   onExecuteAction,
   onFocusPart,
@@ -244,6 +250,7 @@ export function GibbsVoiceBar<
   const [capNotice, setCapNotice] = useState<string | null>(null);
 
   const contextRef = useRef(context);
+  const resolveContextRef = useRef(resolveContext);
   const turnsRef = useRef(turns);
   const mutedRef = useRef(muted);
   const onExecuteActionRef = useRef(onExecuteAction);
@@ -268,6 +275,7 @@ export function GibbsVoiceBar<
 
   useEffect(() => {
     contextRef.current = context;
+    resolveContextRef.current = resolveContext;
     turnsRef.current = turns;
     mutedRef.current = muted;
     onExecuteActionRef.current = onExecuteAction;
@@ -580,7 +588,7 @@ export function GibbsVoiceBar<
           body: JSON.stringify({
             equipment,
             messages: historyMessages,
-            context: contextRef.current,
+            context: resolveContextRef.current ? resolveContextRef.current(contextRef.current) : contextRef.current,
             learner: loadLearner() ?? undefined,
           }),
           signal: ctrl.signal,

@@ -104,6 +104,44 @@ check('the eye stays in front of the back wall and inside the hall', () => {
   assert.ok(pos.x <= HALL.halfWidthX);
 });
 
+check('orbiting along a limit keeps the distance by rising, instead of zooming in', () => {
+  const hall: HallBounds = { ...HALL, maxEyeY: 40 };
+  const target = new THREE.Vector3(0, 1.2, 0);
+  const from = new THREE.Vector3(6, 4, -6);
+  const to = new THREE.Vector3(2, 4, -14); // past the back limit at z = -8
+  const reach = to.distanceTo(target);
+  const pos = to.clone();
+  const res = guardCameraStep(pos, from, target, null, [], hall);
+  assert.ok(res.hallClamped);
+  assert.ok(pos.z >= hall.backWallZ);
+  assert.ok(Math.abs(pos.distanceTo(target) - reach) < 1e-6, `distance ${pos.distanceTo(target).toFixed(3)} vs ${reach.toFixed(3)}`);
+  assert.ok(pos.y > to.y, 'the eye rose');
+});
+
+check('the rise stops at the height cap, and without a cap the old clamp applies', () => {
+  const target = new THREE.Vector3(0, 1.2, 0);
+  const to = new THREE.Vector3(0, 2, -40);
+  const capped = to.clone();
+  guardCameraStep(capped, new THREE.Vector3(0, 2, -6), target, null, [], { ...HALL, maxEyeY: 6 });
+  assert.equal(capped.y, 6);
+  const plain = to.clone();
+  guardCameraStep(plain, new THREE.Vector3(0, 2, -6), target, null, [], HALL);
+  assert.equal(plain.y, 2);
+  assert.equal(plain.z, HALL.backWallZ);
+});
+
+check('rising along a limit still stops under solid steel', () => {
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), steel());
+  roof.position.set(0, 6, -8);
+  const root = new THREE.Group();
+  root.add(roof);
+  root.updateMatrixWorld(true);
+  const colliders = collectColliders(root);
+  const pos = new THREE.Vector3(0, 3, -20);
+  guardCameraStep(pos, new THREE.Vector3(0, 3, -6), new THREE.Vector3(0, 1.2, 0), null, colliders, { ...HALL, maxEyeY: 40 });
+  assert.ok(pos.y < 6 - 0.1, `eye at y=${pos.y.toFixed(2)} went through the roof`);
+});
+
 check('panning far away keeps the target over the unit and keeps the framing', () => {
   const root = vessel();
   const from = new THREE.Vector3(0, 1.6, 4);

@@ -7,6 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
 import { solvePlant } from '../src/lib/plant/solver';
 import { E104, e104UaKWK, liquidCpKJkgK, rateE104, solveProductCooler } from '../src/lib/plant/productCooler';
@@ -372,6 +373,39 @@ check('tank temperature mixes exactly: a full tank cools by shell loss alone whe
   stepTankSim(s, 8 * 3600);
   // One loss time constant: 20 + (60 - 20)/e.
   near(s.tanks.t102.tempC, 20 + 40 / Math.E, 0.01, 'after 8 h');
+});
+
+const { plantTanksForGibbs } = await import('../src/lib/plant/tanksForGibbs');
+const { PlantGibbsUiContextSchema } = await import('../src/lib/plant/gibbs');
+
+check('Gibbs reads the tank farm when a question is sent, in the shape its context accepts', () => {
+  const runner = new TankSimRunner(DEFAULT_DRIVERS, solvePlant(BASELINE_PLANT_INPUT));
+  runner.advance(1);
+  const tanks = plantTanksForGibbs(runner);
+  const ctx = PlantGibbsUiContextSchema.parse({
+    mode: 'lab',
+    workbenchTab: 'tanks',
+    focusedUnit: 'overview',
+    drawerOpen: true,
+    input: BASELINE_PLANT_INPUT,
+    baselineInput: BASELINE_PLANT_INPUT,
+    viewingBaseline: false,
+    shellMode: 'assembled',
+    colorMode: 'temperature',
+    overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+    activePresetId: 'overview',
+    activeAutopsyId: null,
+    revealedClueCount: 0,
+    autopsySolved: false,
+    tanks,
+  });
+  assert.equal(ctx.tanks?.t100.levelPct, Math.round(runner.state.tanks.t100.levelPct));
+});
+
+check('the plant page does not re-render on tank ticks (no tank subscription in PlantArena)', () => {
+  const src = fs.readFileSync('src/components/plant/PlantArena.tsx', 'utf8');
+  assert.doesNotMatch(src, /useSyncExternalStore\(\s*runner\.subscribe/);
+  assert.match(src, /resolveContext=\{resolveGibbsContext\}/);
 });
 
 console.log(`\nAll ${passed} tank checks passed.`);
