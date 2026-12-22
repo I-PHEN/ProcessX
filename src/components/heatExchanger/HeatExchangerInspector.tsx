@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowUpRight, Maximize2, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, ChevronDown, ChevronUp, Eye, Layers, Maximize2, Sparkles, X } from 'lucide-react';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { C } from '@/lib/design/tokens';
 import type { HxComponentRecord } from '@/lib/heatExchanger/schema';
@@ -59,6 +60,10 @@ export interface HeatExchangerInspectorProps {
   onClose: () => void;
   onFocusCamera: (presetId: string) => void;
   onOpenProvenance: (provenanceId: string) => void;
+  ghostActive?: boolean;
+  isolateActive?: boolean;
+  onToggleGhost?: () => void;
+  onToggleIsolate?: () => void;
   onAskGibbs?: (prompt: string) => void;
 }
 
@@ -68,8 +73,13 @@ export function HeatExchangerInspector({
   onClose,
   onFocusCamera,
   onOpenProvenance,
+  ghostActive = false,
+  isolateActive = false,
+  onToggleGhost,
+  onToggleIsolate,
   onAskGibbs,
 }: HeatExchangerInspectorProps) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   if (!open) return null;
 
   if (!record) {
@@ -108,60 +118,87 @@ export function HeatExchangerInspector({
 
   const tierStyle = HX_TIER_STYLE[record.tier] ?? HX_TIER_STYLE.core;
   const entries = Object.entries(record.liveValues).slice(0, 6);
+  const mobileExpanded = expandedId === record.id;
 
   return (
     <aside
-      className="glass-strong absolute inset-x-2 bottom-2 top-auto z-40 max-h-[42dvh] overflow-y-auto rounded-[20px] p-3.5 md:inset-x-auto md:bottom-auto md:left-3 md:top-[104px] md:z-20 md:max-h-[calc(100vh-195px)] md:w-[292px] md:p-4"
+      className={`glass-strong absolute inset-x-2 bottom-2 top-auto z-40 overflow-y-auto rounded-[20px] md:inset-x-auto md:bottom-auto md:left-3 md:top-[104px] md:z-20 md:max-h-[calc(100vh-195px)] md:w-[292px] md:p-4 ${
+        mobileExpanded ? 'max-h-[54dvh] p-3' : 'max-h-[30dvh] p-2.5'
+      }`}
       aria-label={`Hardware inspector for ${record.title}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="rounded-full border px-2 py-0.5 text-[11.5px] font-medium"
+              className="rounded-full border px-2 py-0.5 text-[10px] font-medium md:text-[11.5px]"
               style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase, color: C.accentPrimary }}
             >
               {record.tag}
             </span>
             <span
-              className="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+              className="rounded-full px-2 py-0.5 text-[10px] font-medium md:text-[11.5px]"
               style={{ backgroundColor: tierStyle.bg, color: tierStyle.text }}
             >
               {tierStyle.label}
             </span>
           </div>
-          <h2 className="mt-1.5 text-[14.5px] font-bold leading-snug" style={{ color: C.textPrimary }}>
+          <h2 className="mt-0.5 truncate text-[14px] font-bold leading-snug md:mt-1.5 md:whitespace-normal md:text-[14.5px]" style={{ color: C.textPrimary }}>
             {record.title}
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Hide hardware inspector"
-          className="focus-ring hover-band rounded-md border p-1"
-          style={{ borderColor: C.glassBorder, color: C.textSecondary }}
-        >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setExpandedId(mobileExpanded ? null : record.id)}
+            aria-expanded={mobileExpanded}
+            className="focus-ring hover-band inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold md:hidden"
+            style={{ borderColor: C.glassBorder, color: C.textSecondary, backgroundColor: C.bgBase }}
+          >
+            {mobileExpanded ? (
+              <>
+                Less <ChevronDown className="h-3 w-3" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                More <ChevronUp className="h-3 w-3" aria-hidden="true" />
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Hide hardware inspector"
+            className="focus-ring hover-band rounded-md border p-1"
+            style={{ borderColor: C.glassBorder, color: C.textSecondary }}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: C.textSecondary }}>
+      <p
+        className={`mt-1.5 text-[11.5px] leading-relaxed md:text-[12px] ${
+          mobileExpanded ? '' : 'line-clamp-2 md:line-clamp-none'
+        }`}
+        style={{ color: C.textSecondary }}
+      >
         <MathText text={record.summary} />
       </p>
 
       {entries.length > 0 && (
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-          {entries.map(([k, val]) => (
+        <div className="mt-2 grid grid-cols-2 gap-1.5 md:mt-2.5">
+          {entries.map(([k, val], idx) => (
             <div
               key={k}
-              className="rounded-xl border px-2 py-1.5"
+              className={`rounded-xl border px-2 py-1 md:py-1.5 ${!mobileExpanded && idx >= 2 ? 'hidden md:block' : ''}`}
               style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}
             >
-              <div className="font-mono text-[10px] tracking-wider" style={{ color: C.textMuted }}>
+              <div className="truncate font-mono text-[10px] tracking-wider" style={{ color: C.textMuted }}>
                 <MathText text={HX_TELEMETRY_LABELS[k] ?? k} />
               </div>
-              <div className="mt-0.5 font-mono text-[12px] font-bold" style={{ color: C.textPrimary }}>
+              <div className="mt-0.5 font-mono text-[11.5px] font-bold md:text-[12px]" style={{ color: C.textPrimary }}>
                 {String(val)}
               </div>
             </div>
@@ -169,9 +206,46 @@ export function HeatExchangerInspector({
         </div>
       )}
 
-      <EquationBlock equation={record.equation} label="Governing Model" compact className="mt-2.5" />
+      <EquationBlock
+        equation={record.equation}
+        label="Governing Model"
+        compact
+        className={`mt-2.5 ${mobileExpanded ? 'block' : 'hidden md:block'}`}
+      />
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 md:mt-2.5">
+        {onToggleGhost && (
+          <button
+            type="button"
+            onClick={onToggleGhost}
+            aria-pressed={ghostActive}
+            className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-bold"
+            style={{
+              borderColor: ghostActive ? C.accentPrimary : C.glassBorder,
+              backgroundColor: ghostActive ? C.chipBg : C.bgBase,
+              color: ghostActive ? C.accentPrimary : C.textPrimary,
+            }}
+          >
+            <Layers className="h-3 w-3" aria-hidden="true" />
+            {ghostActive ? 'Ghosting' : 'Ghost'}
+          </button>
+        )}
+        {onToggleIsolate && (
+          <button
+            type="button"
+            onClick={onToggleIsolate}
+            aria-pressed={isolateActive}
+            className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-bold"
+            style={{
+              borderColor: isolateActive ? C.accentPrimary : C.glassBorder,
+              backgroundColor: isolateActive ? C.chipBg : C.bgBase,
+              color: isolateActive ? C.accentPrimary : C.textPrimary,
+            }}
+          >
+            <Eye className="h-3 w-3" aria-hidden="true" />
+            {isolateActive ? 'Show all' : 'Isolate'}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onFocusCamera(record.cameraPreset)}
@@ -201,7 +275,9 @@ export function HeatExchangerInspector({
             key={pid}
             type="button"
             onClick={() => onOpenProvenance(pid)}
-            className="focus-ring hover-band inline-flex items-center gap-0.5 rounded-full border px-2 py-1 font-mono text-[10px] font-bold"
+            className={`focus-ring hover-band items-center gap-0.5 rounded-full border px-2 py-1 font-mono text-[10px] font-bold ${
+              mobileExpanded ? 'inline-flex' : 'hidden md:inline-flex'
+            }`}
             style={{ borderColor: C.glassBorder, color: C.textSecondary }}
           >
             {pid}

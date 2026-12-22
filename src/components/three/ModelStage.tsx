@@ -478,14 +478,23 @@ const MAX_FIT_FACTOR = 2.6;
 /** How far past the widest preset a student may zoom out. */
 const MAX_ZOOM_OUT_OF_PRESETS = 2;
 
-function arenaFrameInsets(width: number, height: number, drawerOffsetPx: number): FrameInsets {
+function arenaFrameInsets(
+  width: number,
+  height: number,
+  drawerOffsetPx: number,
+  inspectorOpen = false,
+): FrameInsets {
   if (width < 768) {
-    // Phones: header + toolbar on top, part chips + Gibbs bar (or the workbench sheet) at the bottom.
+    // Phones: header + toolbar on top, part chips + Gibbs bar (or workbench / compact inspector sheet) at the bottom.
     const sheetOpen = drawerOffsetPx > 0;
     return {
       top: width < 640 ? 144 : 112,
       right: 0,
-      bottom: sheetOpen ? Math.round(height * 0.55) : 104,
+      bottom: sheetOpen
+        ? Math.round(height * 0.55)
+        : inspectorOpen
+          ? Math.round(height * 0.34)
+          : 104,
       left: 0,
     };
   }
@@ -986,6 +995,7 @@ function ShadowThrottle({ enabled, motionRef }: { enabled: boolean; motionRef: R
 function FramedCamera({
   preview,
   drawerOffsetPx,
+  inspectorOpen = false,
   frameContentAspect,
   frameLongAxis,
   frameAxisMaxDeg = 20,
@@ -994,6 +1004,7 @@ function FramedCamera({
   frameAxisMaxDeg?: number;
   preview: boolean;
   drawerOffsetPx: number;
+  inspectorOpen?: boolean;
   frameContentAspect?: number;
   frameLongAxis?: 'x' | 'z';
   presets?: CameraPreset[];
@@ -1012,8 +1023,8 @@ function FramedCamera({
   const height = useThree((s) => s.size.height);
   const framed = Boolean(frameContentAspect) && !preview;
   const insets = useMemo(
-    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx) : null),
-    [framed, width, height, drawerOffsetPx],
+    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen) : null),
+    [framed, width, height, drawerOffsetPx, inspectorOpen],
   );
   const freeAspect = insets
     ? (width - insets.left - insets.right) / Math.max(1, height - insets.top - insets.bottom)
@@ -1420,6 +1431,8 @@ export interface ModelStageProps {
   spin?: boolean;
   /** Desktop side drawer width in px to optically center camera in free viewport */
   drawerOffsetPx?: number;
+  /** Shifts camera framing upward on mobile when the compact bottom inspector is open */
+  inspectorOpen?: boolean;
   /** Full-stage unobstructed Cinema view (tightens FOV without changing 1:1 mesh scale) */
   cinemaMode?: boolean;
   /**
@@ -1567,6 +1580,7 @@ export default function ModelStage({
   onAskGibbs,
   spin = false,
   drawerOffsetPx = 0,
+  inspectorOpen = false,
   cinemaMode = false,
   cameraProgressRef,
   frameContentAspect,
@@ -2024,6 +2038,7 @@ export default function ModelStage({
             <FramedCamera
               preview={preview}
               drawerOffsetPx={drawerOffsetPx}
+              inspectorOpen={inspectorOpen}
               frameContentAspect={frameContentAspect}
               frameLongAxis={frameLongAxis}
               frameAxisMaxDeg={frameAxisMaxDeg}

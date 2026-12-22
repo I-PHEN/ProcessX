@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowUpRight, Maximize2, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, ChevronDown, ChevronUp, Eye, Layers, Maximize2, Sparkles, X } from 'lucide-react';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { C } from '@/lib/design/tokens';
 import type { FlashComponentRecord } from '@/lib/flash/schema';
@@ -54,6 +55,10 @@ export interface FlashInspectorProps {
   onClose: () => void;
   onFocusCamera: (presetId: string) => void;
   onOpenProvenance: (provenanceId: string) => void;
+  ghostActive?: boolean;
+  isolateActive?: boolean;
+  onToggleGhost?: () => void;
+  onToggleIsolate?: () => void;
   onAskGibbs?: (prompt: string) => void;
 }
 
@@ -63,8 +68,13 @@ export function FlashInspector({
   onClose,
   onFocusCamera,
   onOpenProvenance,
+  ghostActive = false,
+  isolateActive = false,
+  onToggleGhost,
+  onToggleIsolate,
   onAskGibbs,
 }: FlashInspectorProps) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   if (!open) return null;
 
   if (!record) {
@@ -103,17 +113,20 @@ export function FlashInspector({
 
   const tierStyle = FLASH_TIER_STYLE[record.tier] ?? FLASH_TIER_STYLE.core;
   const entries = Object.entries(record.liveValues).slice(0, 6);
+  const mobileExpanded = expandedId === record.id;
 
   return (
     <aside
-      className="glass-strong cstr-inspector-aside absolute inset-x-2 bottom-2 top-auto z-40 max-h-[42dvh] overflow-y-auto rounded-[20px] p-3.5 md:inset-x-auto md:bottom-auto md:left-3 md:z-20 md:w-[292px] md:p-4"
+      className={`glass-strong cstr-inspector-aside absolute inset-x-2 bottom-2 top-auto z-40 overflow-y-auto rounded-[20px] md:inset-x-auto md:bottom-auto md:left-3 md:z-20 md:max-h-[calc(100dvh-230px)] md:w-[292px] md:p-4 ${
+        mobileExpanded ? 'max-h-[54dvh] p-3' : 'max-h-[30dvh] p-2.5'
+      }`}
       aria-label={`Hardware inspector for ${record.title}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="rounded-full border px-2 py-0.5 text-[11.5px] font-medium"
+              className="rounded-full border px-2 py-0.5 text-[10px] font-medium md:text-[11.5px]"
               style={{
                 borderColor: C.glassBorder,
                 backgroundColor: tierStyle.bg,
@@ -126,37 +139,69 @@ export function FlashInspector({
               {record.tag}
             </span>
           </div>
-          <h2 className="mt-1 text-[14px] font-bold leading-snug" style={{ color: C.textPrimary }}>
+          <h2 className="mt-0.5 truncate text-[14px] font-bold leading-snug md:mt-1 md:whitespace-normal" style={{ color: C.textPrimary }}>
             {record.title}
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close inspector"
-          className="focus-ring hover-band shrink-0 rounded-md border p-1"
-          style={{ borderColor: C.glassBorder, color: C.textSecondary }}
-        >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setExpandedId(mobileExpanded ? null : record.id)}
+            aria-expanded={mobileExpanded}
+            className="focus-ring hover-band inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold md:hidden"
+            style={{ borderColor: C.glassBorder, color: C.textSecondary, backgroundColor: C.bgBase }}
+          >
+            {mobileExpanded ? (
+              <>
+                Less <ChevronDown className="h-3 w-3" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                More <ChevronUp className="h-3 w-3" aria-hidden="true" />
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close inspector"
+            className="focus-ring hover-band shrink-0 rounded-md border p-1"
+            style={{ borderColor: C.glassBorder, color: C.textSecondary }}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <p className="mt-2 text-[11.5px] leading-relaxed" style={{ color: C.textSecondary }}>
+      <p
+        className={`mt-1.5 text-[11.5px] leading-relaxed md:mt-2 ${
+          mobileExpanded ? '' : 'line-clamp-2 md:line-clamp-none'
+        }`}
+        style={{ color: C.textSecondary }}
+      >
         <MathText text={record.summary} />
       </p>
-      <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.textMuted }}>
+      <p
+        className={`mt-1 text-[11px] leading-relaxed ${mobileExpanded ? 'block' : 'hidden md:block'}`}
+        style={{ color: C.textMuted }}
+      >
         <MathText text={record.detail} />
       </p>
 
-      <EquationBlock equation={record.equation} label="Governing Model" compact className="mt-2.5" />
+      <EquationBlock
+        equation={record.equation}
+        label="Governing Model"
+        compact
+        className={`mt-2.5 ${mobileExpanded ? 'block' : 'hidden md:block'}`}
+      />
 
       {entries.length > 0 && (
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-          {entries.map(([k, v]) => (
+        <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[10px] md:mt-2.5">
+          {entries.map(([k, v], idx) => (
             <div
               key={k}
-              className="rounded-lg border px-2 py-1"
+              className={`rounded-lg border px-2 py-1 ${!mobileExpanded && idx >= 2 ? 'hidden md:block' : ''}`}
               style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}
             >
               <div className="truncate text-[10px]" style={{ color: C.textMuted }}>
@@ -170,7 +215,39 @@ export function FlashInspector({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 md:mt-3">
+        {onToggleGhost && (
+          <button
+            type="button"
+            onClick={onToggleGhost}
+            aria-pressed={ghostActive}
+            className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-bold"
+            style={{
+              borderColor: ghostActive ? C.accentPrimary : C.glassBorder,
+              color: ghostActive ? C.accentPrimary : C.textPrimary,
+              backgroundColor: ghostActive ? C.chipBg : C.bgElevated,
+            }}
+          >
+            <Layers className="h-3 w-3" aria-hidden="true" />
+            {ghostActive ? 'Ghosting' : 'Ghost'}
+          </button>
+        )}
+        {onToggleIsolate && (
+          <button
+            type="button"
+            onClick={onToggleIsolate}
+            aria-pressed={isolateActive}
+            className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-bold"
+            style={{
+              borderColor: isolateActive ? C.accentPrimary : C.glassBorder,
+              color: isolateActive ? C.accentPrimary : C.textPrimary,
+              backgroundColor: isolateActive ? C.chipBg : C.bgElevated,
+            }}
+          >
+            <Eye className="h-3 w-3" aria-hidden="true" />
+            {isolateActive ? 'Show all' : 'Isolate'}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onFocusCamera(record.cameraPreset)}
@@ -196,7 +273,10 @@ export function FlashInspector({
       </div>
 
       {record.provenanceIds.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1 border-t pt-2" style={{ borderColor: C.glassBorder }}>
+        <div
+          className={`mt-2.5 flex-wrap gap-1 border-t pt-2 ${mobileExpanded ? 'flex' : 'hidden md:flex'}`}
+          style={{ borderColor: C.glassBorder }}
+        >
           {record.provenanceIds.map((pid) => (
             <button
               key={pid}

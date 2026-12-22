@@ -1,6 +1,6 @@
-import { I, N_SP, SP, SPECIES, type Moles } from '@/lib/engine/species';
-import { prEnthalpyDep, prFugacityBinary } from '@/lib/engine/pr';
-import { enthalpyRate, fracs, total } from '@/lib/engine/thermo';
+import { I, N_SP, SP, SPECIES, type Moles } from '@/lib/distillation/thermo/species';
+import { prEnthalpyDep, prFugacityBinary } from '@/lib/distillation/thermo/pr';
+import { enthalpyRate, fracs, total } from '@/lib/distillation/thermo/thermo';
 import provenanceCatalogJson from '@/data/distillation/provenance.json';
 import {
   buildInfeasibleHydraulics,

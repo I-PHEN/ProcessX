@@ -586,6 +586,7 @@ export function PumpLabArena() {
               onToggleIsolate={() => setOverlays((p) => ({ ...p, isolate: !p.isolate, ghost: p.isolate ? p.ghost : false }))}
               onAskGibbs={handleAskGibbs}
               drawerOffsetPx={drawerOpen ? 372 : 0}
+              inspectorOpen={inspectorOpen}
               frameContentAspect={1.9}
               cinemaMode={cinemaMode}
             />
@@ -711,6 +712,14 @@ export function PumpLabArena() {
               setWorkbenchTab('provenance');
               setDrawerOverride(true);
             }}
+            ghostActive={Boolean(overlays.ghost)}
+            isolateActive={Boolean(overlays.isolate)}
+            onToggleGhost={() =>
+              setOverlays((p) => ({ ...p, ghost: !p.ghost, isolate: p.ghost ? p.isolate : false }))
+            }
+            onToggleIsolate={() =>
+              setOverlays((p) => ({ ...p, isolate: !p.isolate, ghost: p.isolate ? p.ghost : false }))
+            }
             onAskGibbs={handleAskGibbs}
           />
         }

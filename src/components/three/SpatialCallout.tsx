@@ -53,6 +53,8 @@ export const SpatialCallout = memo(function SpatialCallout({
   onClose,
 }: SpatialCalloutProps) {
   const scene = useThree((s) => s.scene);
+  const viewportWidth = useThree((s) => s.size.width);
+  const compactMobile = viewportWidth < 768;
   const cardDomRef = useRef<HTMLDivElement | null>(null);
   const lastCamPosRef = useRef(new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN));
   const frameCounterRef = useRef(0);
@@ -152,19 +154,21 @@ export const SpatialCallout = memo(function SpatialCallout({
         <meshBasicMaterial color={accentHex} depthTest={false} />
       </mesh>
 
-      {/* Crisp 3-point CAD elbow leader line */}
-      <Line
-        points={linePoints}
-        color={accentHex}
-        lineWidth={1.6}
-        transparent
-        opacity={0.92}
-        depthTest={false}
-        renderOrder={12}
-        raycast={NO_RAYCAST}
-      />
+      {!compactMobile && (
+        <>
+          {/* Crisp 3-point CAD elbow leader line */}
+          <Line
+            points={linePoints}
+            color={accentHex}
+            lineWidth={1.6}
+            transparent
+            opacity={0.92}
+            depthTest={false}
+            renderOrder={12}
+            raycast={NO_RAYCAST}
+          />
 
-      <Html position={tipPos} zIndexRange={[18, 14]} eps={0.01}>
+          <Html position={tipPos} zIndexRange={[18, 14]} eps={0.01}>
         <div
           ref={cardDomRef}
           onPointerDown={(e) => e.stopPropagation()}
@@ -267,6 +271,8 @@ export const SpatialCallout = memo(function SpatialCallout({
           </div>
         </div>
       </Html>
+        </>
+      )}
     </group>
   );
 });

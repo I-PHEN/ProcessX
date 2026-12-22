@@ -268,6 +268,7 @@ export function EquipmentArenaShell({
 
         <ArenaBottomDock
           drawerOpen={headerProps.drawerOpen}
+          inspectorOpen={inspectorOpen}
           captionSlot={captionSlot}
           phaseLegendSlot={phaseLegendSlot}
           copilotSlot={copilotSlot}

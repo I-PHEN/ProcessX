@@ -23,7 +23,7 @@ import {
   type EaseTimes,
 } from '@/lib/three/motion';
 import { getDistillationPresets, TRAY_START_Y, TRAY_TOP_Y } from '@/lib/distillation/presets';
-import { colorComposition, colorTemperature } from '@/lib/flowsheet/colormaps';
+import { colorComposition, colorTemperature } from '@/lib/three/colormaps';
 import { mergeStaticParts } from '@/lib/three/geometryMerge';
 import {
   type FeedSplitVisuals,

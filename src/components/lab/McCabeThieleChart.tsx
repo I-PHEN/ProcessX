@@ -7,7 +7,7 @@ import type {
   McCabeThieleData,
   StaircaseStep,
 } from '@/lib/distillation/schema';
-import { colorComposition } from '@/lib/flowsheet/colormaps';
+import { colorComposition } from '@/lib/three/colormaps';
 
 const PAD = 34;
 const SIZE = 320;

@@ -1,5 +1,5 @@
-import { I, RG, SP } from '@/lib/engine/species';
-import { prZBinary } from '@/lib/engine/pr';
+import { I, RG, SP } from '@/lib/distillation/thermo/species';
+import { prZBinary } from '@/lib/distillation/thermo/pr';
 import {
   DEFAULT_TRAY_DESIGN,
   type DistillationInput,

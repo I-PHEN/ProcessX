@@ -883,6 +883,7 @@ export function DistillationLabArena() {
             trayExtractEnabled={trayExtractEnabled}
             lowPower={lowPower}
             drawerOffsetPx={drawerOpen ? 364 : 0}
+            inspectorOpen={inspectorOpen}
             frameContentAspect={0.75}
             cinemaMode={cinemaMode}
             cameraPresets={cameraPresets}
@@ -1025,6 +1026,10 @@ export function DistillationLabArena() {
           onOpenProvenance={handleOpenProvenance}
           trayExtractEnabled={trayExtractEnabled}
           onToggleTrayExtract={() => setTrayExtractEnabled((v) => !v)}
+          ghostActive={Boolean(overlays.ghost)}
+          isolateActive={Boolean(overlays.isolate)}
+          onToggleGhost={handleToggleGhostFromCallout}
+          onToggleIsolate={handleToggleIsolateFromCallout}
           onAskGibbs={handleAskGibbs}
         />
       }
