@@ -607,6 +607,45 @@ class PhysicsAudioEngine {
     }
   }
 
+  /**
+   * One-shot metallic/elastomeric landing thud when T-101 settles onto the desk in Tabletop AR.
+   * Respects mute/visibility state and creates zero permanent audio nodes.
+   */
+  playSkidLandingThud(intensity = 1): void {
+    if (!this.enabled || this.tabHidden) return;
+    this.ensureGraphAndResume(true);
+    const g = this.graph;
+    if (!g) return;
+    const lvl = Math.max(0.1, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+    const now = g.ctx.currentTime;
+
+    // 1. Damped heavy steel-skid body thud (108 Hz -> 38 Hz over 140 ms)
+    const bodyOsc = g.ctx.createOscillator();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(108, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+
+    const bodyEnv = g.ctx.createGain();
+    bodyEnv.gain.setValueAtTime(0.0001, now);
+    bodyEnv.gain.linearRampToValueAtTime(0.26 * lvl, now + 0.006);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+    bodyOsc.connect(bodyEnv);
+    bodyEnv.connect(g.impulseBus);
+    bodyOsc.onended = () => {
+      bodyOsc.disconnect();
+      bodyEnv.disconnect();
+    };
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.16);
+
+    // 2. Broadband elastomeric pad contact thump (210 Hz, Q=1.8, 65 ms)
+    this.triggerNoisePop(g, now, 0.065, 210, 1.8, 0.18 * lvl);
+
+    // 3. Subtle steel column frame ring (640 Hz, Q=9, 90 ms)
+    this.triggerNoisePop(g, now + 0.004, 0.09, 640, 9.0, 0.07 * lvl);
+  }
+
   private triggerNoisePop(
     g: AudioGraph,
     startTime: number,

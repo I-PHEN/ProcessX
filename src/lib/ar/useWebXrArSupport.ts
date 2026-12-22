@@ -139,20 +139,20 @@ export async function requestTabletopArSession(
         try {
           const session = await xr.requestSession('immersive-ar', {
             requiredFeatures: ['hit-test'],
-            optionalFeatures: ['dom-overlay'],
+            optionalFeatures: ['dom-overlay', 'light-estimation'],
             domOverlay: { root: domOverlayRoot },
           });
           const hasDomOverlay = Boolean((session as unknown as { domOverlayState?: unknown }).domOverlayState);
           return { ok: true, mode: 'webxr', session, hasDomOverlay };
         } catch (err) {
           webXrError = err instanceof Error ? err.message : String(err);
-          // Fallback without dom-overlay if an older ARCore/Chromium build rejects it
+          // Fallback without dom-overlay/light-estimation if an older ARCore/Chromium build rejects it
         }
       }
 
       const session = await xr.requestSession('immersive-ar', {
         requiredFeatures: ['hit-test'],
-        optionalFeatures: ['local'],
+        optionalFeatures: ['local', 'light-estimation'],
       });
       return { ok: true, mode: 'webxr', session, hasDomOverlay: false };
     } catch (err) {
@@ -167,6 +167,15 @@ export async function requestTabletopArSession(
   });
 
   if (canPassthrough) {
+    // Request iOS Safari motion permission inside user gesture without awaiting so getUserMedia keeps activation.
+    if (typeof DeviceMotionEvent !== 'undefined') {
+      const req = (
+        DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> }
+      ).requestPermission;
+      if (typeof req === 'function') {
+        void req().catch(() => undefined);
+      }
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {

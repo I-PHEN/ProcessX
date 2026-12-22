@@ -27,12 +27,14 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import type { ArSurfaceStatus } from '@/components/ar/T101ArCanvas';
 import type { T101ArSessionMode } from '@/lib/ar/t101ArConfig';
 import {
   requestTabletopArSession,
   useCanLaunchMobileAr,
   useWebXrArSupport,
 } from '@/lib/ar/useWebXrArSupport';
+import { buildProbePins, type StageProbeHit } from '@/lib/three/probe';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import {
@@ -210,14 +212,29 @@ export function DistillationLabArena() {
   const arCameraStreamRef = useRef<MediaStream | null>(null);
   const [arMode, setArMode] = useState<T101ArSessionMode>('webxr');
   const [arSurfaceFound, setArSurfaceFound] = useState(false);
+  const [arSurfaceStatus, setArSurfaceStatus] = useState<ArSurfaceStatus>({
+    found: false,
+    confidence: 0,
+    hint: 'move_steady',
+  });
   const [arPlaced, setArPlaced] = useState(false);
   const [arScale, setArScale] = useState(1.0);
   const [arExtraYaw, setArExtraYaw] = useState(0);
   const [arPlaceNonce, setArPlaceNonce] = useState(0);
   const [arRepositionNonce, setArRepositionNonce] = useState(0);
+  const [arAutoXray, setArAutoXray] = useState(true);
+  const [arProxXrayActive, setArProxXrayActive] = useState(false);
+  const [arAimHit, setArAimHit] = useState<StageProbeHit | null>(null);
+  const [arProbeHits, setArProbeHits] = useState<Array<StageProbeHit & { id: string }>>([]);
   const [arError, setArError] = useState<string | null>(null);
   const [arFallbackOpen, setArFallbackOpen] = useState(false);
   const arActive = Boolean(xrSession || arCameraStream);
+  const arProbePins = useMemo(
+    () => buildProbePins(arProbeHits, displayedResult, sampleDistillationProbe),
+    [arProbeHits, displayedResult],
+  );
+  const arEffectiveShellMode: ShellMode =
+    arAutoXray && arProxXrayActive && shellMode === 'assembled' ? 'cutaway' : shellMode;
 
   useEffect(() => {
     xrSessionRef.current = xrSession;
@@ -253,7 +270,15 @@ export function DistillationLabArena() {
     setArCameraStream(null);
     setArSurfaceFound(false);
     setArPlaced(false);
+    setArAimHit(null);
+    setArProxXrayActive(false);
   }, []);
+
+  const handlePinArAim = useCallback(() => {
+    if (!arAimHit) return;
+    const id = `ar-pin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setArProbeHits((prev) => [...prev.slice(-1), { ...arAimHit, id }]);
+  }, [arAimHit]);
 
   const handleOpenAr = useCallback(() => {
     setArError(null);
@@ -274,8 +299,10 @@ export function DistillationLabArena() {
       if (res.mode === 'camera-passthrough') {
         setArCameraStream(res.stream);
         setXrSession(null);
-        setArSurfaceFound(true);
-        setArPlaced(true);
+        // Start in honest surface-scan mode so T-101 drops onto the desk instead of floating immediately
+        setArSurfaceFound(false);
+        setArPlaced(false);
+        setArAimHit(null);
         return;
       }
       setArCameraStream(null);
@@ -1321,12 +1348,17 @@ export function DistillationLabArena() {
       active={arActive}
       mode={arMode}
       surfaceFound={arSurfaceFound}
+      surfaceConfidence={arSurfaceStatus.confidence}
+      surfaceHint={arSurfaceStatus.hint}
       placed={arPlaced}
       scaleMultiplier={arScale}
       onScaleChange={setArScale}
       onRotateStep={() => setArExtraYaw((y) => y + Math.PI / 4)}
       onPlaceNow={() => setArPlaceNonce((n) => n + 1)}
-      onReposition={() => setArRepositionNonce((n) => n + 1)}
+      onReposition={() => {
+        setArAimHit(null);
+        setArRepositionNonce((n) => n + 1);
+      }}
       onExit={handleExitAr}
       input={input}
       result={displayedResult}
@@ -1334,12 +1366,18 @@ export function DistillationLabArena() {
         setViewingBaseline(false);
         setInput(next);
       }}
-      shellMode={shellMode}
+      shellMode={arEffectiveShellMode}
       onShellModeChange={setShellMode}
       overlays={overlays}
       onToggleTeardown={() =>
         setOverlays((prev) => ({ ...prev, explode: prev.explode > 0.1 ? 0 : 0.65 }))
       }
+      autoXray={arAutoXray}
+      onToggleAutoXray={() => setArAutoXray((v) => !v)}
+      aimHit={arAimHit}
+      probePins={arProbePins}
+      onPinAim={handlePinArAim}
+      onClearPins={() => setArProbeHits([])}
       physicsAudio={physicsAudio}
       errorMessage={arError}
     />
@@ -1347,7 +1385,7 @@ export function DistillationLabArena() {
       <T101ArCanvas
         session={xrSession}
         cameraStream={arCameraStream}
-        shellMode={shellMode}
+        shellMode={arEffectiveShellMode}
         colorMode={colorMode}
         distillState={distillState}
         overlays={overlays}
@@ -1355,8 +1393,16 @@ export function DistillationLabArena() {
         extraYawRad={arExtraYaw}
         placeNonce={arPlaceNonce}
         repositionNonce={arRepositionNonce}
+        autoXray={arAutoXray}
+        probePins={arProbePins}
+        onScaleChange={setArScale}
+        onExtraYawChange={setArExtraYaw}
         onSurfaceFoundChange={setArSurfaceFound}
+        onSurfaceStatusChange={setArSurfaceStatus}
         onPlacedChange={setArPlaced}
+        onImpact={(intensity) => physicsAudio.playImpactThud?.(intensity)}
+        onAimHitChange={setArAimHit}
+        onProximityXrayChange={setArProxXrayActive}
         onSessionError={(msg) => setArError(msg)}
       />
     )}

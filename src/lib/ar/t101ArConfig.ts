@@ -17,14 +17,14 @@ export const T101_AR_CENTER_OFFSET_X = -0.38;
 export const T101_AR_SCALE_PRESETS = [
   { id: 'compact', label: '0.6×', multiplier: 0.6 },
   { id: 'desk', label: '1×', multiplier: 1.0 },
-  { id: 'large', label: '1.5×', multiplier: 1.5 },
+  { id: 'pilot', label: '2×', multiplier: 2.0 },
 ] as const;
 
 export type T101ArScaleMultiplier = (typeof T101_AR_SCALE_PRESETS)[number]['multiplier'];
 
 export function clampArScaleMultiplier(v: number): number {
   if (!Number.isFinite(v)) return 1.0;
-  return Math.max(0.4, Math.min(2.0, v));
+  return Math.max(0.4, Math.min(2.4, v));
 }
 
 export function t101TabletopScale(multiplier = 1.0): number {

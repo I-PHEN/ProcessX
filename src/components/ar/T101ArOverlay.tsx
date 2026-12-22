@@ -1,10 +1,12 @@
 'use client';
 
 /**
- * Lightweight UI layer for T-101 Tabletop AR:
- * 1. Android Chrome WebXR `dom-overlay` HUD (zero `backdrop-filter: blur()`, `beforexrselect`
- *    guards so dragging sliders never re-places T-101, live solver readouts + sound toggle).
- * 2. Clean, honest iOS / Desktop fallback modal with 1-tap copy link + direct interactive 3D cutaway CTA.
+ * Lightweight zero-blur UI layer for T-101 Grounded Spatial Tabletop AR:
+ * 1. Live surface-lock guidance pill with confidence bar when scanning the desk.
+ * 2. Center Aim-to-Probe X-ray crosshair + live stage/equipment readout + 1-tap "+ Pin" compare.
+ * 3. Bottom controls deck: scale (0.6× / 1× / 2×), Turn, Re-anchor, Auto X-Ray,
+ *    live Reflux/Feed sliders, and 1-tap Flood / Weep / Reset fault triggers.
+ * 4. Honest iOS / Desktop fallback modal.
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -13,11 +15,15 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Crosshair,
+  Droplets,
   Flame,
   Layers,
   Move,
+  Pin,
   RotateCcw,
   RotateCw,
+  ScanEye,
   Smartphone,
   Sparkles,
   Volume2,
@@ -32,9 +38,12 @@ import {
   type T101ArSessionMode,
   type WebXrArStatus,
 } from '@/lib/ar/t101ArConfig';
+import type { SurfaceGuidanceHint } from '@/lib/ar/visualInertialTracker';
 import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
+import { sampleDistillationProbe } from '@/lib/distillation/probe';
 import type { DistillationInput, DistillationResult } from '@/lib/distillation/schema';
+import { formatReading, type ProbePin, type StageProbeHit } from '@/lib/three/probe';
 import type { ShellMode, StageOverlays3D } from '@/lib/three/types';
 
 export interface T101ArDomOverlayProps {
@@ -42,6 +51,8 @@ export interface T101ArDomOverlayProps {
   active: boolean;
   mode?: T101ArSessionMode;
   surfaceFound: boolean;
+  surfaceConfidence?: number;
+  surfaceHint?: SurfaceGuidanceHint;
   placed: boolean;
   scaleMultiplier: number;
   onScaleChange: (mult: number) => void;
@@ -56,6 +67,12 @@ export interface T101ArDomOverlayProps {
   onShellModeChange: (mode: ShellMode) => void;
   overlays: StageOverlays3D;
   onToggleTeardown: () => void;
+  autoXray?: boolean;
+  onToggleAutoXray?: () => void;
+  aimHit?: StageProbeHit | null;
+  probePins?: ProbePin[];
+  onPinAim?: () => void;
+  onClearPins?: () => void;
   physicsAudio: PhysicsAudioControl;
   errorMessage: string | null;
 }
@@ -65,11 +82,20 @@ const SOLID_HUD_STYLE = {
   borderColor: 'rgba(255, 255, 255, 0.14)',
 } as const;
 
+const HINT_COPY: Record<SurfaceGuidanceHint, string> = {
+  tilt_down: 'Tilt phone slightly down toward your desk',
+  move_steady: 'Hold steady — locking onto desk surface…',
+  low_texture: 'Point at a textured surface (wood, mat, notebook)',
+  ready: 'Desk surface locked — tap anywhere to drop T-101',
+};
+
 export function T101ArDomOverlay({
   hostRef,
   active,
   mode = 'webxr',
   surfaceFound,
+  surfaceConfidence = 0,
+  surfaceHint = 'move_steady',
   placed,
   scaleMultiplier,
   onScaleChange,
@@ -84,6 +110,12 @@ export function T101ArDomOverlay({
   onShellModeChange,
   overlays,
   onToggleTeardown,
+  autoXray = true,
+  onToggleAutoXray,
+  aimHit = null,
+  probePins = [],
+  onPinAim,
+  onClearPins,
   physicsAudio,
   errorMessage,
 }: T101ArDomOverlayProps) {
@@ -111,8 +143,14 @@ export function T101ArDomOverlay({
     result.hydraulics.regime === 'flooding' ||
     result.hydraulics.regime === 'downcomer_flood' ||
     floodPct >= 85;
-  const caution = !flooding && (result.hydraulics.regime === 'near_flood' || result.hydraulics.regime === 'weeping' || result.hydraulics.regime === 'dumping');
+  const caution =
+    !flooding &&
+    (result.hydraulics.regime === 'near_flood' ||
+      result.hydraulics.regime === 'weeping' ||
+      result.hydraulics.regime === 'dumping');
   const dims = t101TabletopDimensionsM(scaleMultiplier);
+  const aimSample = placed && aimHit ? sampleDistillationProbe(aimHit, result) : null;
+  const lockPct = Math.round(Math.max(0, Math.min(1, surfaceConfidence)) * 100);
 
   return (
     <div
@@ -126,11 +164,28 @@ export function T101ArDomOverlay({
     >
       {active && (
         <>
-          {/* Top Bar: live solver telemetry, Sound toggle, Exit AR */}
-          <div ref={topBarRef} className="pointer-events-auto flex flex-col gap-2">
+          {/* Center-screen X-ray aim crosshair while placed */}
+          {placed && (
+            <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
+              <div
+                className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                  aimSample ? 'border-sky-400/90' : 'border-white/30'
+                }`}
+              >
+                <div
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    aimSample ? 'bg-sky-400' : 'bg-white/50'
+                  }`}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Top Bar: live solver telemetry, Sound toggle, Exit AR + Scan/Aim Scanner */}
+          <div ref={topBarRef} className="pointer-events-auto flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <div
-                className="flex items-center gap-2.5 rounded-full border px-3 py-1.5 font-mono text-[11px]"
+                className="flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px]"
                 style={SOLID_HUD_STYLE}
               >
                 <span className="font-bold text-sky-300">T-101 AR</span>
@@ -146,7 +201,7 @@ export function T101ArDomOverlay({
                         : 'text-emerald-300'
                   }
                 >
-                  Flood {floodPct}%
+                  Fld {floodPct}%
                 </span>
               </div>
 
@@ -183,7 +238,7 @@ export function T101ArDomOverlay({
                   aria-label="Exit Tabletop AR"
                   className="inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[12px] font-semibold text-white"
                   style={{
-                    backgroundColor: 'rgba(220, 38, 38, 0.82)',
+                    backgroundColor: 'rgba(220, 38, 38, 0.85)',
                     borderColor: 'rgba(248, 113, 113, 0.5)',
                   }}
                 >
@@ -199,43 +254,126 @@ export function T101ArDomOverlay({
               </div>
             )}
 
+            {/* Surface Scan Lock Pill */}
             {!placed && (
               <div className="flex items-center justify-center">
                 <div
-                  className="flex items-center gap-2.5 rounded-full border px-3.5 py-2 text-[12.5px] font-medium text-white shadow-lg"
+                  className="flex flex-col gap-1.5 rounded-2xl border px-3.5 py-2 text-[12px] font-medium text-white shadow-lg"
                   style={SOLID_HUD_STYLE}
                 >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      surfaceFound ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'
-                    }`}
-                  />
-                  <span>
-                    {surfaceFound
-                      ? 'Desk found — tap to place T-101'
-                      : 'Move phone slowly over your desk…'}
-                  </span>
-                  {surfaceFound && (
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        surfaceFound ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'
+                      }`}
+                    />
+                    <span>{HINT_COPY[surfaceFound ? 'ready' : surfaceHint]}</span>
                     <button
                       type="button"
                       onClick={onPlaceNow}
-                      className="rounded-full bg-sky-500 px-2.5 py-0.5 text-[11.5px] font-semibold text-slate-950"
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        surfaceFound
+                          ? 'bg-emerald-400 text-slate-950'
+                          : 'border border-sky-400/50 bg-sky-500/20 text-sky-200'
+                      }`}
                     >
-                      Place here
+                      Drop here
+                    </button>
+                  </div>
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className={`h-full rounded-full transition-all duration-150 ${
+                        surfaceFound ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                      style={{ width: `${Math.max(12, lockPct)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Aim-to-Probe Live X-Ray Scanner */}
+            {placed && aimSample && (
+              <div className="flex items-center justify-center">
+                <div
+                  className="flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] shadow-lg"
+                  style={{ ...SOLID_HUD_STYLE, borderColor: 'rgba(56, 189, 248, 0.45)' }}
+                >
+                  <Crosshair className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                  <span className="truncate font-semibold text-sky-200">
+                    {aimSample.title}
+                    {aimSample.subtitle ? ` (${aimSample.subtitle})` : ''}
+                  </span>
+                  <span className="hidden truncate font-mono text-[10.5px] text-slate-200 min-[360px]:inline">
+                    {aimSample.readings
+                      .slice(0, 2)
+                      .map((r) => `${r.key} ${formatReading(r)}`)
+                      .join(' · ')}
+                  </span>
+                  {onPinAim && (
+                    <button
+                      type="button"
+                      onClick={onPinAim}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500 px-2 py-0.5 text-[10.5px] font-bold text-slate-950"
+                    >
+                      <Pin className="h-2.5 w-2.5" aria-hidden="true" />
+                      Pin
                     </button>
                   )}
                 </div>
               </div>
             )}
+
+            {/* Pinned Stage Comparison Badges (Pin 1 vs Pin 2 with live ΔT / Δx) */}
+            {placed && probePins.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {probePins.map((pin) => {
+                  const color = pin.index === 1 ? '#38BDF8' : '#C084FC';
+                  return (
+                    <div
+                      key={pin.id}
+                      className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-medium"
+                      style={{ ...SOLID_HUD_STYLE, borderColor: color }}
+                    >
+                      <span
+                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[9.5px] font-bold text-slate-950"
+                        style={{ backgroundColor: color }}
+                      >
+                        {pin.index}
+                      </span>
+                      <span className="font-semibold text-white">{pin.title}</span>
+                      <span className="font-mono text-slate-200">
+                        {pin.readings[0] ? formatReading(pin.readings[0]) : ''}
+                      </span>
+                      {pin.delta && pin.delta[0] && (
+                        <span className="font-mono text-amber-300">
+                          Δ{pin.delta[0].key} {formatReading(pin.delta[0], true)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                {onClearPins && (
+                  <button
+                    type="button"
+                    onClick={onClearPins}
+                    className="rounded-full border border-white/15 px-2 py-1 text-[10.5px] text-slate-300"
+                    style={SOLID_HUD_STYLE}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Bottom Deck: collapsible live solver sliders, scale/rotate, 1-tap flood */}
-          <div ref={bottomBarRef} className="pointer-events-auto mx-auto w-full max-w-[440px]">
+          {/* Bottom Deck: collapsible controls */}
+          <div ref={bottomBarRef} className="pointer-events-auto mx-auto w-full max-w-[460px]">
             <div className="rounded-[18px] border p-3 shadow-2xl" style={SOLID_HUD_STYLE}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1">
                   {T101_AR_SCALE_PRESETS.map((preset) => {
-                    const activeScale = Math.abs(scaleMultiplier - preset.multiplier) < 0.05;
+                    const activeScale = Math.abs(scaleMultiplier - preset.multiplier) < 0.08;
                     return (
                       <button
                         key={preset.id}
@@ -256,19 +394,35 @@ export function T101ArDomOverlay({
                     type="button"
                     onClick={onRotateStep}
                     aria-label="Rotate T-101 45 degrees"
-                    className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-slate-200"
+                    className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2 py-1 text-[11px] font-medium text-slate-200"
                   >
                     <RotateCw className="h-3 w-3" aria-hidden="true" />
                     Turn
                   </button>
-                  {placed && mode === 'webxr' && (
+                  {placed && (
                     <button
                       type="button"
                       onClick={onReposition}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-slate-200"
+                      className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2 py-1 text-[11px] font-medium text-slate-200"
                     >
                       <Move className="h-3 w-3" aria-hidden="true" />
-                      Move
+                      Re-anchor
+                    </button>
+                  )}
+                  {onToggleAutoXray && (
+                    <button
+                      type="button"
+                      onClick={onToggleAutoXray}
+                      aria-pressed={autoXray}
+                      className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium"
+                      style={{
+                        borderColor: autoXray ? '#38bdf8' : 'rgba(255,255,255,0.15)',
+                        backgroundColor: autoXray ? 'rgba(56,189,248,0.18)' : 'transparent',
+                        color: autoXray ? '#e0f2fe' : '#cbd5e1',
+                      }}
+                    >
+                      <ScanEye className="h-3 w-3" aria-hidden="true" />
+                      X-Ray
                     </button>
                   )}
                 </div>
@@ -277,7 +431,7 @@ export function T101ArDomOverlay({
                   type="button"
                   onClick={() => setControlsCollapsed((v) => !v)}
                   aria-label={controlsCollapsed ? 'Expand controls' : 'Collapse controls'}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 text-slate-200"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-slate-200"
                 >
                   {controlsCollapsed ? (
                     <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -289,7 +443,6 @@ export function T101ArDomOverlay({
 
               {!controlsCollapsed && (
                 <div className="mt-2.5 space-y-2.5 border-t border-white/10 pt-2.5">
-                  {/* Live Reflux Ratio & Feed Flow sliders */}
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block text-[11px]">
                       <div className="flex justify-between text-slate-300">
@@ -331,7 +484,6 @@ export function T101ArDomOverlay({
                     </label>
                   </div>
 
-                  {/* Quick view & 1-tap physics fault triggers */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1">
                       <button
@@ -379,7 +531,15 @@ export function T101ArDomOverlay({
                         className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200"
                       >
                         <Flame className="h-3 w-3" aria-hidden="true" />
-                        Flood it
+                        Flood
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onInputChange(T101_AR_SCENARIOS.weep)}
+                        className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200"
+                      >
+                        <Droplets className="h-3 w-3" aria-hidden="true" />
+                        Weep
                       </button>
                       <button
                         type="button"
@@ -395,8 +555,8 @@ export function T101ArDomOverlay({
                   <div className="flex items-center justify-between text-[10.5px] text-slate-400">
                     <span>
                       {mode === 'camera-passthrough'
-                        ? 'Pinch & drag to position on desk · Peng–Robinson + Fair'
-                        : `Tabletop height: ${Math.round(dims.heightM * 100)} cm · Peng–Robinson + Fair`}
+                        ? `Drag to slide · Pinch/twist · ${Math.round(dims.heightM * 100)} cm`
+                        : `${Math.round(dims.heightM * 100)} cm · Peng–Robinson + Fair`}
                     </span>
                     <span className="truncate text-slate-300">{result.hydraulics.regimeLabel}</span>
                   </div>
@@ -459,7 +619,8 @@ export function T101ArFallbackModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold"
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold"
             style={{
               borderColor: C.accentPrimary,
               backgroundColor: C.chipBg,
