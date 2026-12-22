@@ -1667,6 +1667,27 @@ export default function ModelStage({
     if (preview) setStoppedInPreview(true);
   }, [preview]);
 
+  // The hover label is for a mouse: a finger has no hover, and while a button is held the student
+  // is moving the camera. Read in the capture phase, so it is current before the 3D picking runs.
+  const hoverAllowedRef = useRef(true);
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el) return;
+    const note = (e: PointerEvent) => {
+      hoverAllowedRef.current = e.pointerType !== 'touch' && e.buttons === 0;
+    };
+    el.addEventListener('pointerdown', note, true);
+    el.addEventListener('pointermove', note, true);
+    return () => {
+      el.removeEventListener('pointerdown', note, true);
+      el.removeEventListener('pointermove', note, true);
+    };
+  }, []);
+  const handlePartHover = useCallback((part: { id: string; label: string } | null) => {
+    if (part && !hoverAllowedRef.current) return;
+    setHoveredPart((prev) => (prev?.id === part?.id && prev?.label === part?.label ? prev : part));
+  }, []);
+
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const container = stageContainerRef.current;
     const tip = tooltipRef.current;
@@ -1741,7 +1762,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
           onFocusUnit={preview ? undefined : onPlantFocusUnit}
         />
       );
@@ -1760,7 +1781,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1777,7 +1798,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1794,7 +1815,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1811,7 +1832,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -1828,7 +1849,7 @@ export default function ModelStage({
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
-          onPartHover={preview ? undefined : setHoveredPart}
+          onPartHover={preview ? undefined : handlePartHover}
         />
       );
     }
@@ -2012,8 +2033,8 @@ export default function ModelStage({
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
-            {shadersWarm && preview && <IdleShaderPrecompile key={warmKey} />}
-            {shadersWarm && preview && isConstrained && (
+            {shadersWarm && (preview || isPlantBay) && <IdleShaderPrecompile key={warmKey} />}
+            {shadersWarm && (preview || isPlantBay) && isConstrained && (
               <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
             )}
             {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once

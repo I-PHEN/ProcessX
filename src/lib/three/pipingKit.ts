@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { mergeStaticParts, type MergePart } from './geometryMerge';
 import type { IndustrialMaterialSet } from './pbr';
-import { getFlangeGeos } from './pipeBuilder';
+import { getFlangeGeos } from './flangeGeos';
 
 export type V3 = readonly [number, number, number];
 

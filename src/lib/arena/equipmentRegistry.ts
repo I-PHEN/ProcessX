@@ -47,7 +47,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Hot-lift cavitation, blocked strainer, reverse rotation, worn rings, gas lock & more',
     href: '/lab/pump',
     availableInLab: true,
-    access: 'account',
+    access: 'free',
   },
   {
     id: 'cstr',
@@ -79,23 +79,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     autopsySummary: 'Vacuum trip, set-point drift, foam-over, torn and plugged mesh pads, low level',
     href: '/lab/flash-drum',
     availableInLab: true,
-    access: 'account',
-  },
-  {
-    id: 'vr-bay',
-    slug: 'vr-bay',
-    tag: 'XR-BAY',
-    name: 'Reactors & WebXR Spatial Bay',
-    shortTitle: 'WebXR Spatial Lab',
-    status: 'roadmap',
-    statusLabel: 'ROADMAP',
-    versionLabel: 'NEXT',
-    systemSummary: 'CSTR / Flash Drum + WebXR Headset Mode',
-    physicsSummary: 'Shared React Three Fiber 1:1 metric rigs with voice-first Gibbs in VR',
-    autopsySummary: 'Walk-up spatial teardown and live fault rescue inside headsets',
-    href: '/lab/vr-bay',
-    availableInLab: false,
-    access: 'account',
+    access: 'free',
   },
 ];
 

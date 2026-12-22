@@ -53,8 +53,8 @@ export function getPlantPresets(): CameraPreset[] {
       id: 't100',
       label: 'T-100 Feed Tank',
       // From the front right of the tank farm: T-100, the P-100 pair and the LV-100 fill station.
-      position: [-9.6, 3.9, 5.4],
-      target: [-11.4, 1.3, -2.6],
+      position: [-10.0, 3.9, 5.8],
+      target: [-11.9, 1.35, -2.7],
       fov: 42,
       portraitSwing: false,
     },

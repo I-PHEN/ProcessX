@@ -743,7 +743,7 @@ export function PlantArena() {
 
   return (
     <div
-      className="relative flex h-dvh flex-col overflow-hidden"
+      className="px-plant-arena relative flex h-dvh flex-col overflow-hidden"
       style={{ backgroundColor: C.bgBase }}
     >
       <main className="relative min-h-0 flex-1">

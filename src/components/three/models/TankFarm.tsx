@@ -21,6 +21,7 @@ import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 import type { IndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
 import { controlValveLength, gateValveLength, getPipingMaterials } from '@/lib/three/pipingKit';
+import { P100_PLANT_SCALE } from '@/lib/plant/piping';
 import {
   CUT_FROM_ABOVE_BOTTOM,
   FILL_R,
@@ -32,6 +33,7 @@ import {
   LV102_BLOCK_B,
   NOZZLE_PROJECTION,
   OUTLET_ABOVE_BOTTOM,
+  T100_OUTLET_ABOVE_BOTTOM,
   P104_AXIS_Y,
   P104_BLOCK_AT,
   P104_ORIGIN,
@@ -233,9 +235,10 @@ function getTankGeos(id: TankId): TankGeos {
     });
   };
   const yawOf = (d: [number, number]) => Math.atan2(d[0], d[1]);
-  const outletR = id === 't100' ? 0.0445 : PUMP_SUCTION_R;
+  const outletR = id === 't100' ? 0.0445 * P100_PLANT_SCALE : PUMP_SUCTION_R;
+  const outletY = B + (id === 't100' ? T100_OUTLET_ABOVE_BOTTOM : OUTLET_ABOVE_BOTTOM);
   const inletR = id === 't100' ? FILL_R : S5_R;
-  neck(yawOf(pl.outletDir), B + OUTLET_ABOVE_BOTTOM, outletR, outletR * 2.25);
+  neck(yawOf(pl.outletDir), outletY, outletR, outletR * 2.25);
   neck(yawOf(pl.inletDir), pl.inletY, inletR, inletR * 2.4);
 
   // Shell manway: 24" neck, davit-hung blind cover.

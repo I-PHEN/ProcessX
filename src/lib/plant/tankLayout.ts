@@ -36,6 +36,8 @@ export const TANK_RADIUS: Record<TankId, number> = {
 
 /** P-100's suction stub flange face, in plant coordinates. */
 export const P100_SUCTION_STUB: V3 = p100ToPlant([P100_LAB_TANK_X + P100_LAB_TANK_R - 0.03, SUCTION_Y, P100_LAB_TANK_Z]);
+/** T-100 outlet nozzle height above its bottom plate, matching P-100's scaled suction stub. */
+export const T100_OUTLET_ABOVE_BOTTOM = P100_SUCTION_STUB[1] - TANK_BASE_Y;
 /** The way the suction stub faces, out of the skid towards T-100 (unit XZ, plant frame). */
 const P100_STUB_DIR: [number, number] = (() => {
   const a = p100ToPlant([0, 0, 0]);
@@ -331,7 +333,7 @@ export const BUND_WALL_H = 0.3;
 export const BUND_WALL_T = 0.2;
 export const TANK_FARM_BUND = {
   x0: T100_FILL_POINTS[0][0] - 0.5,
-  x1: P100_DISCHARGE_FLANGE[0] + 0.44,
+  x1: Math.max(P100_DISCHARGE_FLANGE[0] + 0.44, p100ToPlant([1.15, 0, 0])[0]),
   z0: TANK_PLACEMENTS.t100.center[1] - TANK_RADIUS.t100 - 0.75,
   z1: T100_FILL_POINTS[0][2] + 0.32,
 } as const;

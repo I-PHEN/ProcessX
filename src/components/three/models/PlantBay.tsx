@@ -33,6 +33,7 @@ import {
   E100_CWS,
   E100_LIFT,
   P100_ORIGIN,
+  P100_PLANT_SCALE,
   P100_YAW,
   p100ToPlant,
   R100_PLANT_ROUTES,
@@ -489,7 +490,7 @@ export const PlantBayModel = memo(function PlantBayModel({
       </group>
 
       {/* P-100 feed pump skid in the tank farm: always a neighbour here; clicking it opens the pump's own lab. */}
-      <group position={P100_ORIGIN} rotation={[0, P100_YAW, 0]}>
+      <group position={P100_ORIGIN} rotation={[0, P100_YAW, 0]} scale={P100_PLANT_SCALE}>
         <CentrifugalPumpModel
           variant="plant"
           shellMode="assembled"
@@ -636,8 +637,8 @@ export const PlantBayModel = memo(function PlantBayModel({
       <BayStatusPad
         x={P100_PAD_CENTER[0]}
         z={P100_PAD_CENTER[2]}
-        width={3.3}
-        depth={2.0}
+        width={3.3 * P100_PLANT_SCALE}
+        depth={2.0 * P100_PLANT_SCALE}
         status={pumpStatus(plantState?.pumpState?.warnings)}
         focused={false}
         label="P-100"

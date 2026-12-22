@@ -39,19 +39,24 @@ export const CWR_Z = -1.05;
  * square to the plant grid (not turned), its suction header towards T-100 on the west and its
  * discharge header pointing east at R-100's feed side.
  */
-export const P100_ORIGIN: [number, number, number] = [-9.5, 0, -2.2];
+export const P100_ORIGIN: [number, number, number] = [-9.9, 0, -2.2];
 /** Turn of the P-100 skid about Y. The skid model's discharge runs along its own +X. */
 export const P100_YAW = 0;
+/** Plant-yard scale for the P-100 skid so it reads clearly beside T-100 and R-100. */
+export const P100_PLANT_SCALE = 1.25;
 
 /** A point in the P-100 skid's own frame, placed in the plant. */
 export function p100ToPlant([x, y, z]: readonly [number, number, number]): [number, number, number] {
+  const sx = x * P100_PLANT_SCALE;
+  const sy = y * P100_PLANT_SCALE;
+  const sz = z * P100_PLANT_SCALE;
   const c = Math.cos(P100_YAW);
   const sn = Math.sin(P100_YAW);
-  return [P100_ORIGIN[0] + x * c + z * sn, P100_ORIGIN[1] + y, P100_ORIGIN[2] - x * sn + z * c];
+  return [P100_ORIGIN[0] + sx * c + sz * sn, P100_ORIGIN[1] + sy, P100_ORIGIN[2] - sx * sn + sz * c];
 }
 
-/** The skid's discharge flange, where S-1 starts (the plant skid stops short of FV-100). */
-export const P100_DISCHARGE_FLANGE = p100ToPlant([P100_FV100_X - 0.09, P100_DISCHARGE_Y, 0]);
+/** The skid's discharge flange, where S-1 starts (meets the skid end flange face-to-face). */
+export const P100_DISCHARGE_FLANGE = p100ToPlant([P100_FV100_X - 0.092, P100_DISCHARGE_Y, 0]);
 /** S-1 comes forward on this line, clear of R-100's west platform, then drops to the feed skid. */
 const S1_X = -8.25;
 const R100_FEED_INLET: [number, number, number] = [-7.18, 0.42, 0.02];

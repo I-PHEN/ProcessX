@@ -150,7 +150,7 @@ function npshColor(ratio: number, out: THREE.Color): THREE.Color {
   return out.set('#16a34a');
 }
 
-/** Reducer with a flat top (eccentric, as fitted on pump suctions). */
+/** Reducer with a flat top (eccentric, as fitted on pump suctions), aligned to AXIS_Y. */
 function createEccentricReducer(x0: number, x1: number, rBig: number, rSmall: number): THREE.BufferGeometry {
   const g = createXCylinder(rBig, rSmall, x0, x1, 28, true);
   const pos = g.attributes.position as THREE.BufferAttribute;
@@ -159,6 +159,7 @@ function createEccentricReducer(x0: number, x1: number, rBig: number, rSmall: nu
     pos.setY(i, pos.getY(i) - (rBig - rSmall) * (1 - t));
   }
   pos.needsUpdate = true;
+  g.translate(0, AXIS_Y, 0);
   g.computeVertexNormals();
   return g;
 }
@@ -389,7 +390,7 @@ export function CentrifugalPumpModel({
       [
         [CASING_X, DISCHARGE_NOZZLE_TOP_Y, PUMP_B_Z],
         [CASING_X, DISCHARGE_Y, PUMP_B_Z],
-        [CASING_X, DISCHARGE_Y, -0.05],
+        [CASING_X, DISCHARGE_Y, 0],
       ],
       DISCHARGE_PIPE_R,
       0.12,
@@ -514,7 +515,7 @@ export function CentrifugalPumpModel({
         points: [
           [CASING_X, AXIS_Y + IMPELLER_R + 0.02, PUMP_B_Z],
           [CASING_X, DISCHARGE_Y, PUMP_B_Z],
-          [CASING_X, DISCHARGE_Y, -0.05],
+          [CASING_X, DISCHARGE_Y, 0],
         ],
         r: coreD,
         bend: 0.12,
@@ -1028,21 +1029,21 @@ export function CentrifugalPumpModel({
               <cylinderGeometry args={[0.038, 0.044, CASING_FRONT_X - SUCTION_FLANGE_X + 0.01, 28, 1, glass]} />
             </mesh>
             {flange(`sf${z}`, SUCTION_FLANGE_X + 0.009, AXIS_Y, 0, 'x', 0.083, 0.018, casingMat(id, paint))}
-            {/* Discharge neck and nozzle */}
+            {/* Discharge neck and nozzle (seated into the volute wall at 90°, where r ≈ 0.131 m) */}
             <mesh
-              position={[CASING_X, AXIS_Y + CASING_R_MAX - 0.02, -0.035]}
+              position={[CASING_X, AXIS_Y + 0.16, -0.025]}
               material={casingMat(id, paint)}
               castShadow
             >
-              <boxGeometry args={[0.07, 0.08, 0.1]} />
+              <boxGeometry args={[0.074, 0.095, 0.105]} />
             </mesh>
             <mesh
-              position={[CASING_X, (AXIS_Y + CASING_R_MAX + DISCHARGE_NOZZLE_TOP_Y) / 2, 0]}
+              position={[CASING_X, (AXIS_Y + 0.125 + DISCHARGE_NOZZLE_TOP_Y) / 2, 0]}
               material={casingMat(id, paint)}
               castShadow
             >
               <cylinderGeometry
-                args={[0.031, 0.036, DISCHARGE_NOZZLE_TOP_Y - AXIS_Y - CASING_R_MAX + 0.02, 28, 1, glass]}
+                args={[0.031, 0.038, DISCHARGE_NOZZLE_TOP_Y - (AXIS_Y + 0.125) + 0.01, 28, 1, glass]}
               />
             </mesh>
             {flange(`df${z}`, CASING_X, DISCHARGE_NOZZLE_TOP_Y - 0.009, 0, 'y', 0.075, 0.018, casingMat(id, paint))}
@@ -1526,7 +1527,7 @@ export function CentrifugalPumpModel({
         {inPlant &&
           flange(
             'tankstub',
-            TANK_X + TANK_R - 0.03,
+            TANK_X + TANK_R - 0.02,
             SUCTION_Y,
             TANK_Z,
             'x',
@@ -1559,7 +1560,7 @@ export function CentrifugalPumpModel({
           <sphereGeometry args={[DISCHARGE_PIPE_R * 1.35, 18, 12]} />
         </mesh>
         {inPlant ? (
-          flange('end', FV100_X - 0.1, DISCHARGE_Y, 0, 'x', 0.075, 0.018, pickMat('discharge_line', 'flangeSteel'))
+          flange('end', FV100_X - 0.109, DISCHARGE_Y, 0, 'x', 0.075, 0.018, pickMat('discharge_line', 'flangeSteel'))
         ) : (
           <>
             <mesh geometry={geo.downstream.geometry} material={downstreamMat('discharge_line')} castShadow />
