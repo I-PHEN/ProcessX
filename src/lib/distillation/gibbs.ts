@@ -13,6 +13,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
 import { compareDistillationRuns, SPEC_MAX_XB, SPEC_MIN_XD } from './compare';
@@ -86,6 +87,8 @@ export const GibbsUiContextSchema = z.object({
   autopsySolved: z.boolean().default(false),
   activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: GibbsDirectorBeatContextSchema.nullable().optional(),
+  cinemaMode: z.boolean().optional(),
+  physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
 
 export const GibbsRequestSchema = z.object({
@@ -144,6 +147,11 @@ export type GibbsClientAction =
       trayExtractEnabled?: boolean;
       workbenchTab?: 'operate' | 'mccabe' | 'hydraulics' | 'provenance';
       focusedProvenanceId?: string;
+      drawerOpen?: boolean;
+      inspectorOpen?: boolean;
+      cinemaMode?: boolean;
+      viewingBaseline?: boolean;
+      physicsAudioEnabled?: boolean;
     }
   | {
       kind: 'navigate_mode';
@@ -375,7 +383,21 @@ export function buildGibbsSystemPrompt(
 
     // Tier 2: Compact Live Telemetry
     `## LIVE COLUMN SNAPSHOT
-- UI: mode=${ctx.mode}, tab=${ctx.workbenchTab}, shell=${ctx.shellMode}, color=${ctx.colorMode}, flow=${ctx.overlays.flowPath}, heat=${ctx.overlays.heatPath}, isolate=${ctx.overlays.isolate}, ghost=${Boolean(ctx.overlays.ghost)}, explode=${ctx.overlays.explode.toFixed(2)}, preset=${ctx.activePresetId}, baseline=${ctx.viewingBaseline}
+${formatGibbsEnvironmentPrompt({
+  mode: ctx.mode,
+  workbenchTab: ctx.workbenchTab,
+  drawerOpen: ctx.drawerOpen,
+  inspectorOpen: ctx.inspectorOpen,
+  cinemaMode: ctx.cinemaMode,
+  viewingBaseline: ctx.viewingBaseline,
+  hasBaseline: Boolean(ctx.baselineInput),
+  shellMode: ctx.shellMode,
+  colorMode: ctx.colorMode,
+  activePresetId: ctx.activePresetId,
+  selectedPartId: ctx.selectedPartId,
+  overlays: ctx.overlays,
+  physicsAudio: ctx.physicsAudio,
+})}
 - Selected: ${ctx.selectedPartId ?? 'none'}${activePart ? ` (${activePart.tag} — ${activePart.title}: ${JSON.stringify(activePart.liveValues)})` : ''}
 - Solver: ${JSON.stringify(summarizeSolvedState(solved, userQuery, ctx.selectedPartId))}`,
   ];
@@ -538,6 +560,11 @@ const GIBBS_FUNCTION_DECLARATIONS = [
         trayExtractEnabled: { type: 'BOOLEAN' },
         workbenchTab: { type: 'STRING', description: 'operate, mccabe, hydraulics, or provenance' },
         focusedProvenanceId: { type: 'STRING' },
+        drawerOpen: { type: 'BOOLEAN', description: 'Open or close the Workbench drawer' },
+        inspectorOpen: { type: 'BOOLEAN', description: 'Open or close the part Inspector' },
+        cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
+        viewingBaseline: { type: 'BOOLEAN', description: 'Toggle viewing pinned baseline' },
+        physicsAudioEnabled: { type: 'BOOLEAN', description: 'Turn live column physics audio (vapor hiss, tray flooding chug, weeping) on or off' },
       },
       required: ['narration'],
     },
@@ -998,6 +1025,13 @@ export function executeGibbsToolCall(
           : {}),
         ...(workbenchTab ? { workbenchTab } : {}),
         ...(focusedProvenanceId ? { focusedProvenanceId } : {}),
+        ...(typeof rawArgs.drawerOpen === 'boolean' ? { drawerOpen: rawArgs.drawerOpen } : {}),
+        ...(typeof rawArgs.inspectorOpen === 'boolean' ? { inspectorOpen: rawArgs.inspectorOpen } : {}),
+        ...(typeof rawArgs.cinemaMode === 'boolean' ? { cinemaMode: rawArgs.cinemaMode } : {}),
+        ...(typeof rawArgs.viewingBaseline === 'boolean' ? { viewingBaseline: rawArgs.viewingBaseline } : {}),
+        ...(typeof rawArgs.physicsAudioEnabled === 'boolean'
+          ? { physicsAudioEnabled: rawArgs.physicsAudioEnabled }
+          : {}),
       },
     });
 

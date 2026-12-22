@@ -19,31 +19,36 @@ interface AudioGraph {
   duckGain: GainNode;
   whiteBuffer: AudioBuffer;
 
-  // Pump motor hum + blade-pass + flow rush
+  // Pump motor hum + blade-pass + warm hydraulic casing bed + cavitation sizzle + flow rush
   motorOsc: OscillatorNode;
   bladeOsc: OscillatorNode;
   motorGain: GainNode;
+  casingBedGain: GainNode;
+  cavBedGain: GainNode;
   flowGain: GainNode;
 
-  // Column vapor hiss + rhythmic flooding chug
+  // Column vapor hiss + organic twin-LFO rhythmic flooding chug
   vaporGain: GainNode;
   floodFilter: BiquadFilterNode;
   floodGain: GainNode;
   floodLfo: OscillatorNode;
+  floodLfo2: OscillatorNode;
   floodLfoGain: GainNode;
   floodFilterLfoGain: GainNode;
 
-  // Reactor agitator + thermal boiling rumble + PSV relief shriek
+  // Reactor agitator + thermal boiling rumble + dual-band PSV relief jet & whistle
   agitatorOsc: OscillatorNode;
   agitatorGain: GainNode;
   boilFilter: BiquadFilterNode;
   boilGain: GainNode;
+  psvLowJetGain: GainNode;
   psvJetGain: GainNode;
   psvWhistleOsc: OscillatorNode;
   psvWhistleGain: GainNode;
 
   // Impulse bus for cavitation gravel & weeping drips
   impulseBus: GainNode;
+  analyser: AnalyserNode;
 }
 
 const STORAGE_KEY = 'processx_physics_audio_v1';
@@ -218,14 +223,19 @@ class PhysicsAudioEngine {
   private buildGraph(ctx: AudioContext): AudioGraph {
     const { white, brown } = createNoiseBuffers(ctx);
 
-    // Master bus: scene -> duckGain -> masterGain -> compressor -> destination
+    // Master bus: scene -> duckGain -> masterGain -> compressor -> analyser -> destination
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.6;
+    analyser.connect(ctx.destination);
+
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -10;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 6;
-    compressor.attack.value = 0.004;
+    compressor.threshold.value = -12;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.003;
     compressor.release.value = 0.14;
-    compressor.connect(ctx.destination);
+    compressor.connect(analyser);
 
     const masterGain = ctx.createGain();
     masterGain.gain.value = 0;
@@ -244,7 +254,7 @@ class PhysicsAudioEngine {
     brownSrc.buffer = brown;
     brownSrc.loop = true;
 
-    // 1. Pump Motor Hum + 6-vane Blade Pass
+    // 1. Pump Motor Hum + restrained 6-vane Blade Pass + warm hydraulic casing bed
     const motorOsc = ctx.createOscillator();
     motorOsc.type = 'triangle';
     motorOsc.frequency.value = 49;
@@ -254,13 +264,13 @@ class PhysicsAudioEngine {
     bladeOsc.frequency.value = 294;
 
     const bladeTrim = ctx.createGain();
-    bladeTrim.gain.value = 0.35;
+    bladeTrim.gain.value = 0.22;
     bladeOsc.connect(bladeTrim);
 
     const motorFilter = ctx.createBiquadFilter();
     motorFilter.type = 'lowpass';
-    motorFilter.frequency.value = 420;
-    motorFilter.Q.value = 0.8;
+    motorFilter.frequency.value = 380;
+    motorFilter.Q.value = 0.75;
 
     const motorGain = ctx.createGain();
     motorGain.gain.value = 0;
@@ -268,6 +278,28 @@ class PhysicsAudioEngine {
     bladeTrim.connect(motorFilter);
     motorFilter.connect(motorGain);
     motorGain.connect(duckGain);
+
+    // Warm broadband pump-room hydraulic casing hum (makes the motor sound enclosed & physical)
+    const casingBedFilter = ctx.createBiquadFilter();
+    casingBedFilter.type = 'bandpass';
+    casingBedFilter.frequency.value = 260;
+    casingBedFilter.Q.value = 0.95;
+    const casingBedGain = ctx.createGain();
+    casingBedGain.gain.value = 0;
+    brownSrc.connect(casingBedFilter);
+    casingBedFilter.connect(casingBedGain);
+    casingBedGain.connect(duckGain);
+
+    // High-density cavitation vapor-collapse sizzle bed (underneath crisp gravel pops)
+    const cavBedFilter = ctx.createBiquadFilter();
+    cavBedFilter.type = 'bandpass';
+    cavBedFilter.frequency.value = 2400;
+    cavBedFilter.Q.value = 0.85;
+    const cavBedGain = ctx.createGain();
+    cavBedGain.gain.value = 0;
+    whiteSrc.connect(cavBedFilter);
+    cavBedFilter.connect(cavBedGain);
+    cavBedGain.connect(duckGain);
 
     // 2. Pipe turbulent flow / valve rush
     const flowFilter = ctx.createBiquadFilter();
@@ -291,11 +323,11 @@ class PhysicsAudioEngine {
     vaporFilter.connect(vaporGain);
     vaporGain.connect(duckGain);
 
-    // 4. Column rhythmic flooding chug / liquid slugging
+    // 4. Column organic twin-LFO rhythmic flooding chug / liquid slugging
     const floodFilter = ctx.createBiquadFilter();
     floodFilter.type = 'bandpass';
-    floodFilter.frequency.value = 190;
-    floodFilter.Q.value = 2.3;
+    floodFilter.frequency.value = 210;
+    floodFilter.Q.value = 1.55;
 
     const floodGain = ctx.createGain();
     floodGain.gain.value = 0;
@@ -304,15 +336,24 @@ class PhysicsAudioEngine {
     floodLfo.type = 'sine';
     floodLfo.frequency.value = 2.2;
 
+    const floodLfo2 = ctx.createOscillator();
+    floodLfo2.type = 'sine';
+    floodLfo2.frequency.value = 1.38;
+
     const floodLfoGain = ctx.createGain();
     floodLfoGain.gain.value = 0;
     floodLfo.connect(floodLfoGain);
     floodLfoGain.connect(floodGain.gain);
 
     const floodFilterLfoGain = ctx.createGain();
-    floodFilterLfoGain.gain.value = 55;
+    floodFilterLfoGain.gain.value = 52;
     floodLfo.connect(floodFilterLfoGain);
     floodFilterLfoGain.connect(floodFilter.frequency);
+
+    const floodFilterLfo2Gain = ctx.createGain();
+    floodFilterLfo2Gain.gain.value = 34;
+    floodLfo2.connect(floodFilterLfo2Gain);
+    floodFilterLfo2Gain.connect(floodFilter.frequency);
 
     brownSrc.connect(floodFilter);
     floodFilter.connect(floodGain);
@@ -338,11 +379,21 @@ class PhysicsAudioEngine {
     boilFilter.connect(boilGain);
     boilGain.connect(duckGain);
 
-    // 7. PSV-100 choked-flow relief jet + spring-valve whistle
+    // 7. PSV-100 dual-band choked-flow relief roar (88%) + warm spring-valve whistle (12%)
+    const psvLowJetFilter = ctx.createBiquadFilter();
+    psvLowJetFilter.type = 'bandpass';
+    psvLowJetFilter.frequency.value = 1350;
+    psvLowJetFilter.Q.value = 1.05;
+    const psvLowJetGain = ctx.createGain();
+    psvLowJetGain.gain.value = 0;
+    whiteSrc.connect(psvLowJetFilter);
+    psvLowJetFilter.connect(psvLowJetGain);
+    psvLowJetGain.connect(duckGain);
+
     const psvJetFilter = ctx.createBiquadFilter();
     psvJetFilter.type = 'bandpass';
-    psvJetFilter.frequency.value = 3100;
-    psvJetFilter.Q.value = 1.6;
+    psvJetFilter.frequency.value = 3200;
+    psvJetFilter.Q.value = 1.45;
     const psvJetGain = ctx.createGain();
     psvJetGain.gain.value = 0;
     whiteSrc.connect(psvJetFilter);
@@ -351,12 +402,12 @@ class PhysicsAudioEngine {
 
     const psvWhistleOsc = ctx.createOscillator();
     psvWhistleOsc.type = 'sine';
-    psvWhistleOsc.frequency.value = 2500;
+    psvWhistleOsc.frequency.value = 1950;
     const psvShimmerLfo = ctx.createOscillator();
     psvShimmerLfo.type = 'sine';
-    psvShimmerLfo.frequency.value = 19;
+    psvShimmerLfo.frequency.value = 17;
     const psvShimmerGain = ctx.createGain();
-    psvShimmerGain.gain.value = 22;
+    psvShimmerGain.gain.value = 18;
     psvShimmerLfo.connect(psvShimmerGain);
     psvShimmerGain.connect(psvWhistleOsc.frequency);
 
@@ -375,6 +426,7 @@ class PhysicsAudioEngine {
     motorOsc.start();
     bladeOsc.start();
     floodLfo.start();
+    floodLfo2.start();
     agitatorOsc.start();
     psvWhistleOsc.start();
     psvShimmerLfo.start();
@@ -387,21 +439,26 @@ class PhysicsAudioEngine {
       motorOsc,
       bladeOsc,
       motorGain,
+      casingBedGain,
+      cavBedGain,
       flowGain,
       vaporGain,
       floodFilter,
       floodGain,
       floodLfo,
+      floodLfo2,
       floodLfoGain,
       floodFilterLfoGain,
       agitatorOsc,
       agitatorGain,
       boilFilter,
       boilGain,
+      psvLowJetGain,
       psvJetGain,
       psvWhistleOsc,
       psvWhistleGain,
       impulseBus,
+      analyser,
     };
   }
 
@@ -419,29 +476,61 @@ class PhysicsAudioEngine {
 
     g.motorOsc.frequency.setTargetAtTime(p.motorHumHz, now, TIME_CONST);
     g.bladeOsc.frequency.setTargetAtTime(p.bladePassHz, now, TIME_CONST);
-    g.motorGain.gain.setTargetAtTime(p.motorHumGain, now, TIME_CONST);
-    g.flowGain.gain.setTargetAtTime(p.flowWhooshGain, now, TIME_CONST);
+    // Keep calm operating hum subtle so cavitation gravel and fault cues jump out unmistakably
+    g.motorGain.gain.setTargetAtTime(p.motorHumGain * 0.36, now, TIME_CONST);
+    g.casingBedGain.gain.setTargetAtTime(p.motorHumGain * 0.35, now, TIME_CONST);
+    g.cavBedGain.gain.setTargetAtTime(
+      p.cavitationIntensity > 0.05 ? Math.pow(p.cavitationIntensity, 1.4) * 0.34 : 0,
+      now,
+      TIME_CONST,
+    );
+    g.flowGain.gain.setTargetAtTime(p.flowWhooshGain * 0.45, now, TIME_CONST);
 
-    g.vaporGain.gain.setTargetAtTime(p.vaporHissGain, now, TIME_CONST);
+    g.vaporGain.gain.setTargetAtTime(p.vaporHissGain * 0.52, now, TIME_CONST);
     g.floodLfo.frequency.setTargetAtTime(p.floodChugRateHz, now, TIME_CONST);
-    // Keep base gain >= modulation depth so the chug breathes cleanly without inverting phase
-    const chugBase = p.floodChugGain * 0.65;
-    const chugMod = p.floodChugGain * 0.45;
+    g.floodLfo2.frequency.setTargetAtTime(p.floodChugRateHz * 0.63, now, TIME_CONST);
+    // Compensate for bandpass energy loss so tray flooding chugs with real weight
+    const chugBase = p.floodChugGain * 1.55;
+    const chugMod = p.floodChugGain * 1.15;
     g.floodGain.gain.setTargetAtTime(chugBase, now, TIME_CONST);
     g.floodLfoGain.gain.setTargetAtTime(chugMod, now, TIME_CONST);
-    g.floodFilter.frequency.setTargetAtTime(165 + p.floodChugGain * 260, now, TIME_CONST);
+    g.floodFilter.frequency.setTargetAtTime(175 + p.floodChugGain * 310, now, TIME_CONST);
 
     g.agitatorOsc.frequency.setTargetAtTime(p.agitatorRumbleHz, now, TIME_CONST);
-    g.agitatorGain.gain.setTargetAtTime(p.agitatorGain, now, TIME_CONST);
-    g.boilGain.gain.setTargetAtTime(p.thermalBoilGain, now, TIME_CONST);
+    g.agitatorGain.gain.setTargetAtTime(p.agitatorGain * 0.32, now, TIME_CONST);
+    g.boilGain.gain.setTargetAtTime(p.thermalBoilGain * 1.35, now, TIME_CONST);
     g.boilFilter.frequency.setTargetAtTime(220 + p.thermalBoilGain * 750, now, TIME_CONST);
 
-    g.psvJetGain.gain.setTargetAtTime(p.psvShriekGain * 0.72, now, TIME_CONST);
+    // Authoritative broadband steam discharge roar + warm restrained relief-valve whistle
+    g.psvLowJetGain.gain.setTargetAtTime(p.psvShriekGain * 1.35, now, TIME_CONST);
+    g.psvJetGain.gain.setTargetAtTime(p.psvShriekGain * 1.1, now, TIME_CONST);
     g.psvWhistleOsc.frequency.setTargetAtTime(p.psvPitchHz, now, TIME_CONST);
-    // Keep pure tone restrained so it sounds like an industrial relief whistle, never harsh
-    g.psvWhistleGain.gain.setTargetAtTime(p.psvShriekGain * 0.14, now, TIME_CONST);
+    g.psvWhistleGain.gain.setTargetAtTime(p.psvShriekGain * 0.16, now, TIME_CONST);
 
     this.applyMasterState();
+  }
+
+  /** Lightweight read-only audio meter for diagnostics / automated browser QA (zero cost when unused). */
+  sampleMeter(): { state: string; rms: number; peak: number; enabled: boolean; signature: string } {
+    if (!this.graph) {
+      return { state: 'uninitialized', rms: 0, peak: 0, enabled: this.enabled, signature: this.currentParams.activeSignature };
+    }
+    const buf = new Float32Array(this.graph.analyser.fftSize);
+    this.graph.analyser.getFloatTimeDomainData(buf);
+    let sumSq = 0;
+    let peak = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const a = Math.abs(buf[i]);
+      if (a > peak) peak = a;
+      sumSq += buf[i] * buf[i];
+    }
+    return {
+      state: this.graph.ctx.state,
+      rms: Math.sqrt(sumSq / buf.length),
+      peak,
+      enabled: this.enabled,
+      signature: this.currentParams.activeSignature,
+    };
   }
 
   private needsImpulses(): boolean {
@@ -479,26 +568,28 @@ class PhysicsAudioEngine {
     const p = this.currentParams;
     const now = g.ctx.currentTime;
 
-    // 1. P-100 cavitation gravel / marble implosion bursts
+    // 1. P-100 cavitation gravel / marble implosion bursts + cast-iron micro-pings
     if (p.cavitationIntensity > 0.04) {
       const intensity = p.cavitationIntensity;
-      // Between 0..5 sharp micro-pops per 55 ms window
-      const expected = 0.35 + intensity * intensity * 4.2;
+      // Between 1..6 sharp micro-pops per 55 ms window
+      const expected = 0.6 + intensity * intensity * 5.0;
       const count = Math.floor(expected) + (Math.random() < expected % 1 ? 1 : 0);
       for (let i = 0; i < count; i++) {
         const t = now + Math.random() * 0.052;
-        const dur = 0.004 + Math.random() * 0.011;
-        const freq = 1350 + Math.random() * 3900;
-        const amp = (0.08 + intensity * 0.34) * (0.45 + Math.random() * 0.55);
-        this.triggerNoisePop(g, t, dur, freq, 4.2 + Math.random() * 3.5, amp);
+        const metallic = Math.random() < 0.32;
+        const dur = metallic ? 0.004 + Math.random() * 0.005 : 0.006 + Math.random() * 0.014;
+        const freq = metallic ? 2600 + Math.random() * 2800 : 1200 + Math.random() * 3200;
+        const q = metallic ? 4.5 + Math.random() * 2.5 : 2.2 + Math.random() * 1.8;
+        const amp = (0.38 + intensity * 1.15) * (0.5 + Math.random() * 0.5);
+        this.triggerNoisePop(g, t, dur, freq, q, amp);
       }
     }
 
     // 2. T-101 heavy tray flooding wet bubble pops
-    if (p.floodChugGain > 0.08 && Math.random() < p.floodChugGain * 2.1) {
+    if (p.floodChugGain > 0.08 && Math.random() < p.floodChugGain * 2.6) {
       const t = now + Math.random() * 0.05;
-      const freq = 260 + Math.random() * 360;
-      this.triggerBubbleBlip(g, t, freq, freq * 1.45, 0.032, p.floodChugGain * 0.28);
+      const freq = 240 + Math.random() * 340;
+      this.triggerBubbleBlip(g, t, freq, freq * 1.45, 0.036, p.floodChugGain * 0.65);
     }
 
     // 3. T-101 tray weeping sparse liquid drips

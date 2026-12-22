@@ -340,7 +340,7 @@ export function ArenaHeader({
             ) : (
               <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span className="hidden 2xl:inline">{physicsAudio.enabled ? 'Audio on' : 'Audio'}</span>
+            <span className="hidden lg:inline">{physicsAudio.enabled ? 'Sound on' : 'Sound'}</span>
             {physicsAudio.alertLevel === 'alarm' && (
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${physicsAudio.enabled ? 'animate-pulse' : ''}`}

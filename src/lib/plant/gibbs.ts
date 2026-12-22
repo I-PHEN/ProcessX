@@ -10,6 +10,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt } from '@/lib/gibbs/learner';
 import { retrievePlantContext, retrievePlantTopics } from './rag';
 import {
@@ -109,6 +110,8 @@ export const PlantGibbsUiContextSchema = z.object({
       narration: z.string().max(400),
     })
     .optional(),
+  cinemaMode: z.boolean().optional(),
+  physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
 
 export const PlantGibbsRequestSchema = z.object({
@@ -134,6 +137,13 @@ export type PlantGibbsClientAction =
       cameraPreset?: string;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
       colorMode?: ColorMode3D;
+      flowPath?: boolean;
+      heatPath?: boolean;
+      pidTags?: boolean;
+      explode?: number;
+      cinemaMode?: boolean;
+      physicsAudioEnabled?: boolean;
+      mode?: 'guide' | 'lab' | 'autopsy' | 'quiz';
       stage?: PlantStageActionPatch;
     }
   | {
@@ -478,7 +488,20 @@ export function buildPlantGibbsSystemPrompt(
 - **Try (ask first unless the student explicitly asked you to change a control or said yes to your offer):** \`update_plant_controls\` (reversible with \`restorePrevious: true\`) and \`compare_plant_baseline\`. For "what if I..." questions, explain what would happen and offer to try it before calling \`update_plant_controls\`.
 - **Teach:** \`ask_check_question\` or \`play_walkthrough_stop\`.`,
 
-    `## LIVE PLANT BRIEF\n${buildPlantBrief(ctx, solved)}`,
+    `## LIVE PLANT BRIEF\n${buildPlantBrief(ctx, solved)}\n\n${formatGibbsEnvironmentPrompt({
+      mode: ctx.mode,
+      workbenchTab: ctx.workbenchTab,
+      drawerOpen: ctx.drawerOpen,
+      cinemaMode: ctx.cinemaMode,
+      viewingBaseline: ctx.viewingBaseline,
+      hasBaseline: Boolean(ctx.baselineInput),
+      shellMode: ctx.shellMode,
+      colorMode: ctx.colorMode,
+      activePresetId: ctx.activePresetId,
+      selectedPartId: ctx.focusedUnit,
+      overlays: ctx.overlays,
+      physicsAudio: ctx.physicsAudio,
+    })}`,
   ];
 
   if (ctx.walkthroughStep) {
@@ -552,6 +575,13 @@ export const PLANT_FUNCTION_DECLARATIONS = [
           description: 'Optional chemical particle tracks: s1, s2, s3, s6, s7, r100, v102_vapour, v102_liquid, t101_top, t101_bottom',
           items: { type: 'STRING' },
         },
+        flowPath: { type: 'BOOLEAN', description: 'Toggle flow path overlay' },
+        heatPath: { type: 'BOOLEAN', description: 'Toggle heat path overlay' },
+        pidTags: { type: 'BOOLEAN', description: 'Toggle P&ID unit badges' },
+        explode: { type: 'NUMBER', description: 'Equipment teardown 0 to 1' },
+        cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
+        physicsAudioEnabled: { type: 'BOOLEAN', description: 'Turn live synthesized plant audio (R-100 PSV shriek, T-101 flooding chug) on or off' },
+        mode: { type: 'STRING', description: 'Optional mode switch: lab, autopsy, guide, or quiz' },
       },
       required: ['narration', 'focusedUnit'],
     },
@@ -748,6 +778,9 @@ export function executePlantToolCall(
     const pointAt: PlantPartId | null = isPlantPartId(rawPointAt) ? rawPointAt : null;
     const hasStage = validLabels.length > 0 || validStreams.length > 0 || pointAt !== null;
 
+    const rawMode = args.mode === 'guide' || args.mode === 'lab' || args.mode === 'autopsy' || args.mode === 'quiz' ? args.mode : undefined;
+    const explode = typeof args.explode === 'number' && Number.isFinite(args.explode) ? clamp(args.explode, 0, 1) : undefined;
+
     emit({
       type: 'action',
       action: {
@@ -757,6 +790,15 @@ export function executePlantToolCall(
         cameraPreset,
         shellMode: shell,
         ...(colorMode ? { colorMode } : {}),
+        ...(typeof args.flowPath === 'boolean' ? { flowPath: args.flowPath } : {}),
+        ...(typeof args.heatPath === 'boolean' ? { heatPath: args.heatPath } : {}),
+        ...(typeof args.pidTags === 'boolean' ? { pidTags: args.pidTags } : {}),
+        ...(explode !== undefined ? { explode } : {}),
+        ...(typeof args.cinemaMode === 'boolean' ? { cinemaMode: args.cinemaMode } : {}),
+        ...(typeof args.physicsAudioEnabled === 'boolean'
+          ? { physicsAudioEnabled: args.physicsAudioEnabled }
+          : {}),
+        ...(rawMode ? { mode: rawMode } : {}),
         ...(hasStage
           ? {
               stage: {

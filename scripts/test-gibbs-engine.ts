@@ -3,6 +3,7 @@
  * tool-calling turn against a fake Gemini. Run with `bun scripts/test-gibbs-engine.ts`.
  */
 import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels } from '../src/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt } from '../src/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema, LearnerProfileSchema } from '../src/lib/gibbs/learner';
 import { canRunTryTool, executePlantToolCall, PlantGibbsUiContextSchema } from '../src/lib/plant/gibbs';
 import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
@@ -124,6 +125,34 @@ const refusedOut = executePlantToolCall(
   () => {},
 );
 expect('code-enforced Try gate refuses unrequested control changes', refusedOut.refused === true, refusedOut);
+
+console.log('Gibbs environment & physics audio integration');
+const envPrompt = formatGibbsEnvironmentPrompt({
+  mode: 'autopsy',
+  workbenchTab: 'operate',
+  drawerOpen: true,
+  inspectorOpen: false,
+  cinemaMode: false,
+  viewingBaseline: false,
+  hasBaseline: true,
+  shellMode: 'cutaway',
+  colorMode: 'npsh',
+  activePresetId: 'overview',
+  selectedPartId: 'impeller',
+  overlays: { flowPath: true, heatPath: false, isolate: false, ghost: true, pidTags: false, explode: 0.4 },
+  physicsAudio: { enabled: true, signature: 'P-100 cavitation gravel & impeller crackle', alertLevel: 'alarm' },
+});
+expect('environment prompt includes live audio signature & overlays', envPrompt.includes('cavitation gravel') && envPrompt.includes('ghost') && envPrompt.includes('teardown 40%'), envPrompt);
+
+const plantEvents: Array<Record<string, unknown>> = [];
+executePlantToolCall(
+  'focus_plant_unit',
+  { narration: 'Turning on plant sound on R-100.', focusedUnit: 'r100', physicsAudioEnabled: true, cinemaMode: true },
+  { ctx: plantCtx, workingInput: structuredClone(BASELINE_PLANT_INPUT), touchedUnits: [], touchedTopics: [] },
+  (ev) => plantEvents.push(ev as unknown as Record<string, unknown>),
+);
+const focusAction = (plantEvents.find((e) => e.type === 'action')?.action ?? {}) as Record<string, unknown>;
+expect('plant focus tool passes physicsAudioEnabled & cinemaMode without workbenchTab', focusAction.physicsAudioEnabled === true && focusAction.cinemaMode === true && !('workbenchTab' in focusAction), focusAction);
 
 if (failures > 0) {
   console.log(`\n${failures} check(s) failed`);

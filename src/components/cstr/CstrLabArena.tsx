@@ -689,6 +689,23 @@ export function CstrLabArena() {
         if (act.colorMode) setColorMode(act.colorMode);
         if (act.workbenchTab) setWorkbenchTab(act.workbenchTab);
         if (act.focusedProvenanceId) setFocusedProvenanceId(act.focusedProvenanceId);
+        if (act.drawerOpen !== undefined) {
+          setDrawerOverride(act.drawerOpen);
+          if (act.drawerOpen) setCinemaMode(false);
+        }
+        if (act.cinemaMode !== undefined) {
+          setCinemaMode(act.cinemaMode);
+          if (act.cinemaMode) {
+            setDrawerOverride(false);
+            setInspectorOpen(false);
+          }
+        }
+        if (act.viewingBaseline !== undefined && baselineInput) {
+          setViewingBaseline(act.viewingBaseline);
+        }
+        if (act.physicsAudioEnabled !== undefined) {
+          physicsAudio.setEnabled(act.physicsAudioEnabled);
+        }
         setOverlays((prev) => ({
           ...prev,
           flowPath: act.flowPath ?? prev.flowPath,
@@ -700,9 +717,11 @@ export function CstrLabArena() {
         }));
         if (act.selectPartId !== undefined) {
           setSelectedPartId(act.selectPartId);
-          setInspectorOpen(Boolean(act.selectPartId) && !isMobileRef.current);
+          setInspectorOpen(act.inspectorOpen ?? (Boolean(act.selectPartId) && !isMobileRef.current));
           setUseTargetCamera(!act.cameraPreset && Boolean(act.selectPartId));
           setFocusNonce((n) => n + 1);
+        } else if (act.inspectorOpen !== undefined) {
+          setInspectorOpen(act.inspectorOpen);
         }
         if (act.cameraPreset) {
           setUseTargetCamera(false);
@@ -741,6 +760,7 @@ export function CstrLabArena() {
       handleLoadAutopsyCase,
       handleToggleDynamicMode,
       handleTriggerUpset,
+      physicsAudio,
     ],
   );
 
@@ -809,6 +829,12 @@ export function CstrLabArena() {
               beatTitle: director.activeBeat.title,
             }
           : null,
+      cinemaMode,
+      physicsAudio: {
+        enabled: physicsAudio.enabled,
+        signature: physicsAudio.activeSignature,
+        alertLevel: physicsAudio.alertLevel,
+      },
     }),
     [
       probe.gibbsProbes,
@@ -818,6 +844,7 @@ export function CstrLabArena() {
       autopsySolvedIds,
       baselineInput,
       chapterIndex,
+      cinemaMode,
       colorMode,
       director.activeBeat,
       director.beatIndex,
@@ -831,6 +858,9 @@ export function CstrLabArena() {
       inspectorOpen,
       mode,
       overlays,
+      physicsAudio.activeSignature,
+      physicsAudio.alertLevel,
+      physicsAudio.enabled,
       revealedCluesByCase,
       selectedPartId,
       shellMode,

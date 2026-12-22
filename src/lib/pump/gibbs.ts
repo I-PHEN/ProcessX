@@ -10,6 +10,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import { retrievePumpContext, retrievePumpTopics } from './rag';
@@ -96,6 +97,8 @@ export const PumpGibbsUiContextSchema = z.object({
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsyDiagnosed: z.boolean().default(false),
   autopsySolved: z.boolean().default(false),
+  cinemaMode: z.boolean().optional(),
+  physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
 
 export const PumpGibbsRequestSchema = z.object({
@@ -122,6 +125,7 @@ export type PumpGibbsClientAction =
   | {
       kind: 'pump_view';
       narration: string;
+      mode?: 'guide' | 'lab' | 'autopsy' | 'quiz';
       cameraPreset?: (typeof PUMP_CAMERA_PRESETS)[number];
       selectPartId?: string | null;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
@@ -129,6 +133,15 @@ export type PumpGibbsClientAction =
       workbenchTab?: (typeof PUMP_WORKBENCH_TABS)[number];
       explode?: number;
       flowPath?: boolean;
+      heatPath?: boolean;
+      isolate?: boolean;
+      ghost?: boolean;
+      pidTags?: boolean;
+      drawerOpen?: boolean;
+      inspectorOpen?: boolean;
+      cinemaMode?: boolean;
+      viewingBaseline?: boolean;
+      physicsAudioEnabled?: boolean;
     }
   | {
       kind: 'compare_pump_baseline';
@@ -228,7 +241,21 @@ export function buildPumpGibbsSystemPrompt(ctx: PumpGibbsUiContext, solved: Pump
 2. When the student asks to see a part, change a control or compare against baseline, call the tool straight away with a one-sentence \`narration\`.
 3. Reply in 2 to 4 short spoken sentences (about 35 to 70 words), in plain Unicode (NPSHa, Q, H, η, m³/h). Never use LaTeX \`$\` delimiters.`,
     `## LIVE P-100 SNAPSHOT
-- Mode: ${ctx.mode}, tab: ${ctx.workbenchTab}, view: ${ctx.shellMode} / ${ctx.colorMode}, camera: ${ctx.activePresetId}, selected part: ${ctx.selectedPartId ?? 'none'}
+${formatGibbsEnvironmentPrompt({
+  mode: ctx.mode,
+  workbenchTab: ctx.workbenchTab,
+  drawerOpen: ctx.drawerOpen,
+  inspectorOpen: ctx.inspectorOpen,
+  cinemaMode: ctx.cinemaMode,
+  viewingBaseline: ctx.viewingBaseline,
+  hasBaseline: Boolean(ctx.baselineInput),
+  shellMode: ctx.shellMode,
+  colorMode: ctx.colorMode,
+  activePresetId: ctx.activePresetId,
+  selectedPartId: ctx.selectedPartId,
+  overlays: ctx.overlays,
+  physicsAudio: ctx.physicsAudio,
+})}
 - Controls: ${JSON.stringify(ctx.input)}
 - Solved: ${JSON.stringify(summarizeSolvedPump(solved))}`,
   ];
@@ -285,18 +312,28 @@ const PUMP_FUNCTION_DECLARATIONS = [
   {
     name: 'set_pump_view',
     description:
-      'Move the 3D camera, select a part, change the shell or colour view, take the pump apart, or switch the workbench tab.',
+      'Operate the P-100 interface: move the 3D camera, select/isolate/ghost a part, change shell or colour view, toggle flow/heat/P&ID tags, take the pump apart, open/close workbench or inspector, toggle Full View or baseline comparison, switch mode (guide/lab/autopsy/quiz), or turn live physics audio (motor hum & cavitation gravel) on or off.',
     parameters: {
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
+        mode: { type: 'STRING', description: 'guide, lab, autopsy or quiz' },
         cameraPreset: { type: 'STRING', description: PUMP_CAMERA_PRESETS.join(', ') },
-        selectPartId: { type: 'STRING', description: PUMP_PART_IDS.join(', ') },
+        selectPartId: { type: 'STRING', description: `${PUMP_PART_IDS.join(', ')}, or none to clear` },
         shellMode: { type: 'STRING', description: 'assembled, cutaway or glass' },
         colorMode: { type: 'STRING', description: 'realistic, pressure or npsh' },
         workbenchTab: { type: 'STRING', description: PUMP_WORKBENCH_TABS.join(', ') },
         explode: { type: 'NUMBER', description: 'Teardown 0 (assembled) to 1 (fully apart)' },
         flowPath: { type: 'BOOLEAN', description: 'Show the flow particles' },
+        heatPath: { type: 'BOOLEAN', description: 'Show heat/energy markers' },
+        isolate: { type: 'BOOLEAN', description: 'Isolate the selected part' },
+        ghost: { type: 'BOOLEAN', description: 'Ghost surrounding steel around the selected part' },
+        pidTags: { type: 'BOOLEAN', description: 'Show P&ID unit tags' },
+        drawerOpen: { type: 'BOOLEAN', description: 'Open or close the Workbench drawer' },
+        inspectorOpen: { type: 'BOOLEAN', description: 'Open or close the part Inspector' },
+        cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
+        viewingBaseline: { type: 'BOOLEAN', description: 'Toggle viewing the pinned baseline' },
+        physicsAudioEnabled: { type: 'BOOLEAN', description: 'Turn live synthesized pump & cavitation audio on (true) or off (false)' },
       },
       required: ['narration'],
     },
@@ -398,11 +435,19 @@ export function executePumpToolCall(
   const narration = typeof args.narration === 'string' && args.narration.trim() ? args.narration.trim() : 'Updating P-100.';
 
   if (name === 'set_pump_view') {
+    const mode =
+      args.mode === 'guide' || args.mode === 'lab' || args.mode === 'autopsy' || args.mode === 'quiz'
+        ? args.mode
+        : undefined;
     const preset = (PUMP_CAMERA_PRESETS as readonly string[]).includes(String(args.cameraPreset))
       ? (args.cameraPreset as (typeof PUMP_CAMERA_PRESETS)[number])
       : undefined;
-    const part = isPartId(args.selectPartId) ? args.selectPartId : undefined;
-    if (part) state.touchedParts.push(part);
+    let part: string | null | undefined;
+    if (typeof args.selectPartId === 'string') {
+      const tr = args.selectPartId.trim();
+      part = !tr || tr.toLowerCase() === 'none' ? null : isPartId(tr) ? tr : undefined;
+      if (part) state.touchedParts.push(part);
+    }
     const shell = args.shellMode === 'assembled' || args.shellMode === 'cutaway' || args.shellMode === 'glass' ? args.shellMode : undefined;
     const color = (COLOR_MODES_3D as readonly string[]).includes(String(args.colorMode))
       ? (args.colorMode as (typeof COLOR_MODES_3D)[number])
@@ -416,16 +461,30 @@ export function executePumpToolCall(
       action: {
         kind: 'pump_view',
         narration,
+        ...(mode ? { mode } : {}),
         cameraPreset: preset,
-        selectPartId: part,
+        ...(part !== undefined ? { selectPartId: part } : {}),
         shellMode: shell,
         colorMode: color,
         workbenchTab: tab,
         explode,
         flowPath: typeof args.flowPath === 'boolean' ? args.flowPath : undefined,
+        heatPath: typeof args.heatPath === 'boolean' ? args.heatPath : undefined,
+        isolate: typeof args.isolate === 'boolean' ? args.isolate : undefined,
+        ghost: typeof args.ghost === 'boolean' ? args.ghost : undefined,
+        pidTags: typeof args.pidTags === 'boolean' ? args.pidTags : undefined,
+        drawerOpen: typeof args.drawerOpen === 'boolean' ? args.drawerOpen : undefined,
+        inspectorOpen: typeof args.inspectorOpen === 'boolean' ? args.inspectorOpen : undefined,
+        cinemaMode: typeof args.cinemaMode === 'boolean' ? args.cinemaMode : undefined,
+        viewingBaseline: typeof args.viewingBaseline === 'boolean' ? args.viewingBaseline : undefined,
+        physicsAudioEnabled: typeof args.physicsAudioEnabled === 'boolean' ? args.physicsAudioEnabled : undefined,
       },
     });
-    return { ok: true, selectedPartId: part ?? null };
+    return {
+      ok: true,
+      selectedPartId: part ?? null,
+      ...(typeof args.physicsAudioEnabled === 'boolean' ? { physicsAudioEnabled: args.physicsAudioEnabled } : {}),
+    };
   }
 
   if (name === 'update_pump_controls') {

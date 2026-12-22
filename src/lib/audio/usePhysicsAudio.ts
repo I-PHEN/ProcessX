@@ -7,6 +7,7 @@ import type { PhysicsAudioAlertLevel, PhysicsSoundParams } from './physicsAudioP
 export interface PhysicsAudioControl {
   enabled: boolean;
   onToggle: () => void;
+  setEnabled: (next: boolean) => void;
   activeSignature: string;
   alertLevel: PhysicsAudioAlertLevel;
 }
@@ -24,6 +25,10 @@ export function usePhysicsAudio(params: PhysicsSoundParams): PhysicsAudioControl
 
   useEffect(() => {
     const unmount = physicsAudio.mountScene();
+    const w = window as unknown as {
+      __pxAudioMeter?: () => ReturnType<typeof physicsAudio.sampleMeter>;
+    };
+    w.__pxAudioMeter = () => physicsAudio.sampleMeter();
     const unlockPointer = (ev: PointerEvent) => {
       const target = ev.target instanceof Element ? ev.target : null;
       if (target?.closest('[data-physics-audio-toggle]')) return;
@@ -35,6 +40,7 @@ export function usePhysicsAudio(params: PhysicsSoundParams): PhysicsAudioControl
     return () => {
       window.removeEventListener('pointerdown', unlockPointer);
       window.removeEventListener('keydown', unlockKey);
+      delete w.__pxAudioMeter;
       unmount();
     };
   }, []);
@@ -47,9 +53,14 @@ export function usePhysicsAudio(params: PhysicsSoundParams): PhysicsAudioControl
     physicsAudio.toggle();
   }, []);
 
+  const setEnabled = useCallback((next: boolean) => {
+    physicsAudio.setEnabled(next);
+  }, []);
+
   return {
     enabled,
     onToggle,
+    setEnabled,
     activeSignature: params.activeSignature,
     alertLevel: params.alertLevel,
   };

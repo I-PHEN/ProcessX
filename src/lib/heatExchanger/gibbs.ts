@@ -12,6 +12,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
 import { compareHeatExchangerRuns, HX_SPEC_MAX_SHELL_DP, HX_SPEC_MAX_TH_OUT, HX_SPEC_MAX_TUBE_DP, HX_SPEC_MIN_FT } from './compare';
@@ -79,6 +80,7 @@ export const HxGibbsUiContextSchema = z.object({
   autopsySolved: z.boolean().default(false),
   activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: HxGibbsDirectorBeatContextSchema.nullable().optional(),
+  cinemaMode: z.boolean().optional(),
 });
 
 export const HxGibbsRequestSchema = z.object({
@@ -136,6 +138,10 @@ export type HxGibbsClientAction =
       explode?: number;
       workbenchTab?: 'operate' | 'profile' | 'hydraulics' | 'provenance';
       focusedProvenanceId?: string;
+      drawerOpen?: boolean;
+      inspectorOpen?: boolean;
+      cinemaMode?: boolean;
+      viewingBaseline?: boolean;
     }
   | {
       kind: 'navigate_mode';
@@ -277,7 +283,20 @@ export function buildHxGibbsSystemPrompt(
 - Modes: guide (4 chapters), lab, autopsy (4 cases), quiz (5 checks) | Tabs: operate, profile, hydraulics, provenance | Bounds: mHot 2–20, tHotIn 80–160°C, mCold 3–25, tColdIn 10–40°C, Rf 0–0.0020, baffles 3–14, cut 15–45%, plugged 0–60%, arrangement counter-current|co-current, passes 1|2.`,
 
     `## LIVE EXCHANGER SNAPSHOT
-- UI: mode=${ctx.mode}, tab=${ctx.workbenchTab}, shell=${ctx.shellMode}, color=${ctx.colorMode}, flow=${ctx.overlays.flowPath}, heat=${ctx.overlays.heatPath}, isolate=${ctx.overlays.isolate}, ghost=${Boolean(ctx.overlays.ghost)}, explode=${ctx.overlays.explode.toFixed(2)}, preset=${ctx.activePresetId}
+${formatGibbsEnvironmentPrompt({
+  mode: ctx.mode,
+  workbenchTab: ctx.workbenchTab,
+  drawerOpen: ctx.drawerOpen,
+  inspectorOpen: ctx.inspectorOpen,
+  cinemaMode: ctx.cinemaMode,
+  viewingBaseline: ctx.viewingBaseline,
+  hasBaseline: Boolean(ctx.baselineInput),
+  shellMode: ctx.shellMode,
+  colorMode: ctx.colorMode,
+  activePresetId: ctx.activePresetId,
+  selectedPartId: ctx.selectedPartId,
+  overlays: ctx.overlays,
+})}
 - Selected: ${ctx.selectedPartId ?? 'none'}${activePart ? ` (${activePart.tag}: ${JSON.stringify(activePart.liveValues)})` : ''}
 - Solver: ${JSON.stringify(summarizeSolvedHx(solved))}`,
   ];
@@ -431,6 +450,10 @@ const HX_FUNCTION_DECLARATIONS = [
         explode: { type: 'NUMBER' },
         workbenchTab: { type: 'STRING' },
         focusedProvenanceId: { type: 'STRING' },
+        drawerOpen: { type: 'BOOLEAN', description: 'Open or close the Workbench drawer' },
+        inspectorOpen: { type: 'BOOLEAN', description: 'Open or close the part Inspector' },
+        cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
+        viewingBaseline: { type: 'BOOLEAN', description: 'Toggle viewing pinned baseline' },
       },
       required: ['narration'],
     },
@@ -758,6 +781,10 @@ export function executeHxToolCall(
         ...(typeof rawArgs.focusedProvenanceId === 'string'
           ? { focusedProvenanceId: rawArgs.focusedProvenanceId }
           : {}),
+        ...(typeof rawArgs.drawerOpen === 'boolean' ? { drawerOpen: rawArgs.drawerOpen } : {}),
+        ...(typeof rawArgs.inspectorOpen === 'boolean' ? { inspectorOpen: rawArgs.inspectorOpen } : {}),
+        ...(typeof rawArgs.cinemaMode === 'boolean' ? { cinemaMode: rawArgs.cinemaMode } : {}),
+        ...(typeof rawArgs.viewingBaseline === 'boolean' ? { viewingBaseline: rawArgs.viewingBaseline } : {}),
       },
     });
     return { applied: true };

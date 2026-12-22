@@ -64,7 +64,7 @@ export const SILENT_PHYSICS_AUDIO: PhysicsSoundParams = {
   agitatorGain: 0,
   thermalBoilGain: 0,
   psvShriekGain: 0,
-  psvPitchHz: 2400,
+  psvPitchHz: 1950,
   alertLevel: 'calm',
   activeSignature: 'Quiet',
 };
@@ -226,7 +226,8 @@ export function cstrResultToAudioParams(result: CstrResult): PhysicsSoundParams 
   const psvLift = clamp(result.safety.psvLiftFrac, 0, 1);
   const psvShriekGain = psvLift > 0.01 ? clamp(0.11 + psvLift * 0.28, 0, 0.4) : 0;
   const overPressure = clamp(result.safety.vesselPressureBar - 3.6, 0, 1.6);
-  const psvPitchHz = clamp(2300 + overPressure * 680 + psvLift * 280, 2200, 3550);
+  // Keep whistle below harsh 3-4 kHz ear-canal resonance while sounding unmistakably pressurized
+  const psvPitchHz = clamp(1850 + overPressure * 420 + psvLift * 180, 1800, 2650);
 
   let alertLevel: PhysicsAudioAlertLevel = 'calm';
   let activeSignature =

@@ -374,24 +374,66 @@ export function PumpLabArena() {
         return;
       }
       if (act.kind === 'pump_view') {
+        if (act.mode) handleModeChange(act.mode);
         if (act.shellMode) setShellMode(act.shellMode);
         if (act.colorMode) setColorMode(act.colorMode);
         if (act.workbenchTab) {
           setWorkbenchTab(act.workbenchTab);
           setDrawerOverride(true);
         }
-        if (act.explode !== undefined || act.flowPath !== undefined) {
-          setOverlays((prev) => ({
-            ...prev,
-            explode: act.explode ?? prev.explode,
-            flowPath: act.flowPath ?? prev.flowPath,
-          }));
+        if (act.drawerOpen !== undefined) {
+          setDrawerOverride(act.drawerOpen);
+          if (act.drawerOpen) setCinemaMode(false);
         }
-        if (act.selectPartId) {
+        if (act.cinemaMode !== undefined) {
+          setCinemaMode(act.cinemaMode);
+          if (act.cinemaMode) {
+            setDrawerOverride(false);
+            setInspectorOpen(false);
+          }
+        }
+        if (act.viewingBaseline !== undefined && baselineInput) {
+          setViewingBaseline(act.viewingBaseline);
+        }
+        if (act.physicsAudioEnabled !== undefined) {
+          physicsAudio.setEnabled(act.physicsAudioEnabled);
+        }
+        if (
+          act.explode !== undefined ||
+          act.flowPath !== undefined ||
+          act.heatPath !== undefined ||
+          act.isolate !== undefined ||
+          act.ghost !== undefined ||
+          act.pidTags !== undefined
+        ) {
+          setOverlays((prev) => {
+            const nextIsolate = act.isolate ?? (act.ghost ? false : prev.isolate);
+            const nextGhost = act.ghost ?? (act.isolate ? false : prev.ghost);
+            return {
+              ...prev,
+              explode: act.explode ?? prev.explode,
+              flowPath: act.flowPath ?? prev.flowPath,
+              heatPath: act.heatPath ?? prev.heatPath,
+              isolate: nextIsolate,
+              ghost: nextGhost,
+              pidTags: act.pidTags ?? prev.pidTags,
+            };
+          });
+        }
+        if (act.selectPartId !== undefined) {
           setSelectedPartId(act.selectPartId);
-          setInspectorOpen(!isMobileRef.current);
-          setUseTargetCamera(!act.cameraPreset);
-          setFocusNonce((n) => n + 1);
+          if (act.selectPartId) {
+            setInspectorOpen(act.inspectorOpen ?? !isMobileRef.current);
+            setUseTargetCamera(!act.cameraPreset);
+            setFocusNonce((n) => n + 1);
+          } else {
+            setInspectorOpen(false);
+            setOverlays((prev) =>
+              prev.isolate || prev.ghost ? { ...prev, isolate: false, ghost: false } : prev,
+            );
+          }
+        } else if (act.inspectorOpen !== undefined) {
+          setInspectorOpen(act.inspectorOpen);
         }
         if (act.cameraPreset) {
           setUseTargetCamera(false);
@@ -400,7 +442,7 @@ export function PumpLabArena() {
         }
       }
     },
-    [animateInputsTo, baselineInput],
+    [animateInputsTo, baselineInput, handleModeChange, physicsAudio],
   );
 
   const activeAutopsy = activeAutopsyId ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null : null;
@@ -434,6 +476,12 @@ export function PumpLabArena() {
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsyDiagnosed,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      cinemaMode,
+      physicsAudio: {
+        enabled: physicsAudio.enabled,
+        signature: physicsAudio.activeSignature,
+        alertLevel: physicsAudio.alertLevel,
+      },
     }),
     [
       activeAutopsyId,
@@ -441,12 +489,16 @@ export function PumpLabArena() {
       autopsyDiagnosed,
       autopsySolvedIds,
       baselineInput,
+      cinemaMode,
       colorMode,
       drawerOpen,
       input,
       inspectorOpen,
       mode,
       overlays,
+      physicsAudio.activeSignature,
+      physicsAudio.alertLevel,
+      physicsAudio.enabled,
       probe.gibbsProbes,
       revealedCluesByCase,
       selectedPartId,

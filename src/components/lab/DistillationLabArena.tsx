@@ -652,6 +652,26 @@ export function DistillationLabArena() {
           if (isMobileRef.current) setInspectorOpen(false);
           setWorkbenchTab('provenance');
         }
+        if (action.drawerOpen !== undefined) {
+          setDrawerOverride(action.drawerOpen);
+          if (action.drawerOpen) setCinemaMode(false);
+        }
+        if (action.inspectorOpen !== undefined) {
+          setInspectorOpen(action.inspectorOpen);
+        }
+        if (action.cinemaMode !== undefined) {
+          setCinemaMode(action.cinemaMode);
+          if (action.cinemaMode) {
+            setDrawerOverride(false);
+            setInspectorOpen(false);
+          }
+        }
+        if (action.viewingBaseline !== undefined && baselineInput) {
+          setViewingBaseline(action.viewingBaseline);
+        }
+        if (action.physicsAudioEnabled !== undefined) {
+          physicsAudio.setEnabled(action.physicsAudioEnabled);
+        }
         let implicitPreset: string | undefined;
         if (action.selectPartId !== undefined) {
           setSelectedPartId(action.selectPartId);
@@ -719,11 +739,13 @@ export function DistillationLabArena() {
     [
       animateInputTransition,
       applyGuideChapter,
+      baselineInput,
       chapterIndex,
       director,
       handleLoadAutopsyCase,
       handleLoadQuizItem,
       handleModeChange,
+      physicsAudio,
     ],
   );
 
@@ -758,6 +780,12 @@ export function DistillationLabArena() {
               beatTitle: director.activeBeat.title,
             }
           : null,
+      cinemaMode,
+      physicsAudio: {
+        enabled: physicsAudio.enabled,
+        signature: physicsAudio.activeSignature,
+        alertLevel: physicsAudio.alertLevel,
+      },
     }),
     [
       probe.gibbsProbes,
@@ -765,6 +793,7 @@ export function DistillationLabArena() {
       workbenchTab,
       drawerOpen,
       inspectorOpen,
+      cinemaMode,
       input,
       baselineInput,
       viewingBaseline,
@@ -784,6 +813,9 @@ export function DistillationLabArena() {
       director.activeBeat,
       director.beatIndex,
       director.totalBeats,
+      physicsAudio.activeSignature,
+      physicsAudio.alertLevel,
+      physicsAudio.enabled,
     ],
   );
 

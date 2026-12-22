@@ -10,6 +10,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import { retrieveFlashContext, retrieveFlashTopics } from './rag';
@@ -95,6 +96,7 @@ export const FlashGibbsUiContextSchema = z.object({
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsyDiagnosed: z.boolean().default(false),
   autopsySolved: z.boolean().default(false),
+  cinemaMode: z.boolean().optional(),
 });
 
 export const FlashGibbsRequestSchema = z.object({
@@ -121,6 +123,7 @@ export type FlashGibbsClientAction =
   | {
       kind: 'flash_view';
       narration: string;
+      mode?: 'guide' | 'lab' | 'autopsy' | 'quiz';
       cameraPreset?: (typeof FLASH_CAMERA_PRESETS)[number];
       selectPartId?: string | null;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
@@ -128,6 +131,14 @@ export type FlashGibbsClientAction =
       workbenchTab?: (typeof FLASH_WORKBENCH_TABS)[number];
       explode?: number;
       flowPath?: boolean;
+      heatPath?: boolean;
+      isolate?: boolean;
+      ghost?: boolean;
+      pidTags?: boolean;
+      drawerOpen?: boolean;
+      inspectorOpen?: boolean;
+      cinemaMode?: boolean;
+      viewingBaseline?: boolean;
     }
   | {
       kind: 'compare_flash_baseline';
@@ -216,7 +227,20 @@ export function buildFlashGibbsSystemPrompt(ctx: FlashGibbsUiContext, solved: Fl
 2. When the student asks to see a part, change a control or compare against baseline, call the tool straight away with a one-sentence \`narration\`.
 3. Reply in 2 to 4 short spoken sentences (about 35 to 70 words), in plain Unicode (K, β, ρv², m/s, kg/h). Never use LaTeX \`$\` delimiters.`,
     `## LIVE V-102 SNAPSHOT
-- Mode: ${ctx.mode}, tab: ${ctx.workbenchTab}, view: ${ctx.shellMode} / ${ctx.colorMode}, camera: ${ctx.activePresetId}, selected part: ${ctx.selectedPartId ?? 'none'}
+${formatGibbsEnvironmentPrompt({
+  mode: ctx.mode,
+  workbenchTab: ctx.workbenchTab,
+  drawerOpen: ctx.drawerOpen,
+  inspectorOpen: ctx.inspectorOpen,
+  cinemaMode: ctx.cinemaMode,
+  viewingBaseline: ctx.viewingBaseline,
+  hasBaseline: Boolean(ctx.baselineInput),
+  shellMode: ctx.shellMode,
+  colorMode: ctx.colorMode,
+  activePresetId: ctx.activePresetId,
+  selectedPartId: ctx.selectedPartId,
+  overlays: ctx.overlays,
+})}
 - Controls: ${JSON.stringify(ctx.input)}
 - Solved: ${JSON.stringify(summarizeSolvedFlash(solved))}`,
   ];
@@ -268,18 +292,28 @@ const FLASH_FUNCTION_DECLARATIONS = [
   },
   {
     name: 'set_flash_view',
-    description: 'Move the 3D camera, select a part, change the shell or colour view, take the drum apart, or switch the workbench tab.',
+    description:
+      'Operate the V-102 interface: move the 3D camera, select/isolate/ghost a part, change shell or colour view, toggle flow/heat/P&ID tags, take the drum apart, open/close workbench or inspector, toggle Full View or baseline comparison, or switch mode (guide/lab/autopsy/quiz).',
     parameters: {
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
+        mode: { type: 'STRING', description: 'guide, lab, autopsy or quiz' },
         cameraPreset: { type: 'STRING', description: FLASH_CAMERA_PRESETS.join(', ') },
-        selectPartId: { type: 'STRING', description: FLASH_PART_IDS.join(', ') },
+        selectPartId: { type: 'STRING', description: `${FLASH_PART_IDS.join(', ')}, or none to clear` },
         shellMode: { type: 'STRING', description: 'assembled, cutaway or glass' },
         colorMode: { type: 'STRING', description: 'realistic, temperature or load' },
         workbenchTab: { type: 'STRING', description: FLASH_WORKBENCH_TABS.join(', ') },
         explode: { type: 'NUMBER', description: 'Teardown 0 (assembled) to 1 (head off, mesh pad and vane inlet out)' },
         flowPath: { type: 'BOOLEAN', description: 'Show the vapour and droplet particles' },
+        heatPath: { type: 'BOOLEAN', description: 'Show heat/energy markers' },
+        isolate: { type: 'BOOLEAN', description: 'Isolate the selected part' },
+        ghost: { type: 'BOOLEAN', description: 'Ghost surrounding steel around the selected part' },
+        pidTags: { type: 'BOOLEAN', description: 'Show P&ID unit tags' },
+        drawerOpen: { type: 'BOOLEAN', description: 'Open or close the Workbench drawer' },
+        inspectorOpen: { type: 'BOOLEAN', description: 'Open or close the part Inspector' },
+        cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
+        viewingBaseline: { type: 'BOOLEAN', description: 'Toggle viewing the pinned baseline' },
       },
       required: ['narration'],
     },
@@ -375,11 +409,19 @@ export function executeFlashToolCall(
   const narration = typeof args.narration === 'string' && args.narration.trim() ? args.narration.trim() : 'Updating V-102.';
 
   if (name === 'set_flash_view') {
+    const mode =
+      args.mode === 'guide' || args.mode === 'lab' || args.mode === 'autopsy' || args.mode === 'quiz'
+        ? args.mode
+        : undefined;
     const preset = (FLASH_CAMERA_PRESETS as readonly string[]).includes(String(args.cameraPreset))
       ? (args.cameraPreset as (typeof FLASH_CAMERA_PRESETS)[number])
       : undefined;
-    const part = isPartId(args.selectPartId) ? args.selectPartId : undefined;
-    if (part) state.touchedParts.push(part);
+    let part: string | null | undefined;
+    if (typeof args.selectPartId === 'string') {
+      const tr = args.selectPartId.trim();
+      part = !tr || tr.toLowerCase() === 'none' ? null : isPartId(tr) ? tr : undefined;
+      if (part) state.touchedParts.push(part);
+    }
     const shell = args.shellMode === 'assembled' || args.shellMode === 'cutaway' || args.shellMode === 'glass' ? args.shellMode : undefined;
     const color = (COLOR_MODES_3D as readonly string[]).includes(String(args.colorMode))
       ? (args.colorMode as (typeof COLOR_MODES_3D)[number])
@@ -393,13 +435,22 @@ export function executeFlashToolCall(
       action: {
         kind: 'flash_view',
         narration,
+        ...(mode ? { mode } : {}),
         cameraPreset: preset,
-        selectPartId: part,
+        ...(part !== undefined ? { selectPartId: part } : {}),
         shellMode: shell,
         colorMode: color,
         workbenchTab: tab,
         explode,
         flowPath: typeof args.flowPath === 'boolean' ? args.flowPath : undefined,
+        heatPath: typeof args.heatPath === 'boolean' ? args.heatPath : undefined,
+        isolate: typeof args.isolate === 'boolean' ? args.isolate : undefined,
+        ghost: typeof args.ghost === 'boolean' ? args.ghost : undefined,
+        pidTags: typeof args.pidTags === 'boolean' ? args.pidTags : undefined,
+        drawerOpen: typeof args.drawerOpen === 'boolean' ? args.drawerOpen : undefined,
+        inspectorOpen: typeof args.inspectorOpen === 'boolean' ? args.inspectorOpen : undefined,
+        cinemaMode: typeof args.cinemaMode === 'boolean' ? args.cinemaMode : undefined,
+        viewingBaseline: typeof args.viewingBaseline === 'boolean' ? args.viewingBaseline : undefined,
       },
     });
     return { ok: true, selectedPartId: part ?? null };
