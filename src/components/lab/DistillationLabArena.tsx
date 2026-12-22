@@ -6,10 +6,7 @@ import { useMissions } from '@/lib/missions/useMissions';
 import { DISTILLATION_PROBE_VOLUME, sampleDistillationProbe } from '@/lib/distillation/probe';
 import { useSpatialProbe } from '@/lib/three/useSpatialProbe';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Smartphone } from 'lucide-react';
-import { T101ArDomOverlay, T101ArFallbackModal } from '@/components/ar/T101ArOverlay';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
@@ -27,14 +24,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import type { ArSurfaceStatus } from '@/components/ar/T101ArCanvas';
-import type { T101ArSessionMode } from '@/lib/ar/t101ArConfig';
-import {
-  requestTabletopArSession,
-  useCanLaunchMobileAr,
-  useWebXrArSupport,
-} from '@/lib/ar/useWebXrArSupport';
-import { buildProbePins, type StageProbeHit } from '@/lib/three/probe';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import {
@@ -85,11 +74,6 @@ import {
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as QuizItemsCatalog;
-
-const T101ArCanvas = dynamic(() => import('@/components/ar/T101ArCanvas'), {
-  ssr: false,
-  loading: () => null,
-});
 
 function parseInitialMode(raw: string | null): LabMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -200,137 +184,6 @@ export function DistillationLabArena() {
     [displayedResult],
   );
   const physicsAudio = usePhysicsAudio(physicsAudioParams);
-
-  // Dual-tier Tabletop AR state (WebXR ARCore hit-test + rear-camera passthrough fallback)
-  const arStatus = useWebXrArSupport();
-  const canLaunchMobileAr = useCanLaunchMobileAr();
-  const arCanLaunch = arStatus === 'supported' || canLaunchMobileAr;
-  const arOverlayHostRef = useRef<HTMLDivElement | null>(null);
-  const [xrSession, setXrSession] = useState<XRSession | null>(null);
-  const xrSessionRef = useRef<XRSession | null>(null);
-  const [arCameraStream, setArCameraStream] = useState<MediaStream | null>(null);
-  const arCameraStreamRef = useRef<MediaStream | null>(null);
-  const [arMode, setArMode] = useState<T101ArSessionMode>('webxr');
-  const [arSurfaceFound, setArSurfaceFound] = useState(false);
-  const [arSurfaceStatus, setArSurfaceStatus] = useState<ArSurfaceStatus>({
-    found: false,
-    confidence: 0,
-    hint: 'move_steady',
-  });
-  const [arPlaced, setArPlaced] = useState(false);
-  const [arScale, setArScale] = useState(1.0);
-  const [arExtraYaw, setArExtraYaw] = useState(0);
-  const [arPlaceNonce, setArPlaceNonce] = useState(0);
-  const [arRepositionNonce, setArRepositionNonce] = useState(0);
-  const [arAutoXray, setArAutoXray] = useState(true);
-  const [arProxXrayActive, setArProxXrayActive] = useState(false);
-  const [arAimHit, setArAimHit] = useState<StageProbeHit | null>(null);
-  const [arProbeHits, setArProbeHits] = useState<Array<StageProbeHit & { id: string }>>([]);
-  const [arError, setArError] = useState<string | null>(null);
-  const [arFallbackOpen, setArFallbackOpen] = useState(false);
-  const arActive = Boolean(xrSession || arCameraStream);
-  const arProbePins = useMemo(
-    () => buildProbePins(arProbeHits, displayedResult, sampleDistillationProbe),
-    [arProbeHits, displayedResult],
-  );
-  const arEffectiveShellMode: ShellMode =
-    arAutoXray && arProxXrayActive && shellMode === 'assembled' ? 'cutaway' : shellMode;
-
-  useEffect(() => {
-    xrSessionRef.current = xrSession;
-  }, [xrSession]);
-
-  useEffect(() => {
-    arCameraStreamRef.current = arCameraStream;
-  }, [arCameraStream]);
-
-  useEffect(() => {
-    return () => {
-      const s = xrSessionRef.current;
-      if (s) {
-        void s.end().catch(() => undefined);
-      }
-      const stream = arCameraStreamRef.current;
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
-
-  const handleExitAr = useCallback(() => {
-    const s = xrSessionRef.current;
-    if (s) {
-      void s.end().catch(() => undefined);
-    }
-    const stream = arCameraStreamRef.current;
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
-    }
-    setXrSession(null);
-    setArCameraStream(null);
-    setArSurfaceFound(false);
-    setArPlaced(false);
-    setArAimHit(null);
-    setArProxXrayActive(false);
-  }, []);
-
-  const handlePinArAim = useCallback(() => {
-    if (!arAimHit) return;
-    const id = `ar-pin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setArProbeHits((prev) => [...prev.slice(-1), { ...arAimHit, id }]);
-  }, [arAimHit]);
-
-  const handleOpenAr = useCallback(() => {
-    setArError(null);
-    if (!arCanLaunch) {
-      setArFallbackOpen(true);
-      return;
-    }
-    // Request WebXR (or fallback rear camera) directly inside the click gesture so activation stays valid.
-    void requestTabletopArSession(arOverlayHostRef.current).then((res) => {
-      if (!res.ok) {
-        setArError(res.error);
-        setArFallbackOpen(true);
-        return;
-      }
-      setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
-      setArExtraYaw(0);
-      setArMode(res.mode);
-      if (res.mode === 'camera-passthrough') {
-        setArCameraStream(res.stream);
-        setXrSession(null);
-        // Start in honest surface-scan mode so T-101 drops onto the desk instead of floating immediately
-        setArSurfaceFound(false);
-        setArPlaced(false);
-        setArAimHit(null);
-        return;
-      }
-      setArCameraStream(null);
-      setArSurfaceFound(false);
-      setArPlaced(false);
-      setXrSession(res.session);
-      res.session.addEventListener(
-        'end',
-        () => {
-          setXrSession(null);
-          setArSurfaceFound(false);
-          setArPlaced(false);
-        },
-        { once: true },
-      );
-    });
-  }, [arCanLaunch]);
-
-  const handleOpenInteractiveCutaway = useCallback(() => {
-    setShellMode('cutaway');
-    setColorMode('composition');
-    setDrawerOverride(false);
-    setInspectorOpen(false);
-    setCinemaMode(true);
-    setUseTargetCamera(false);
-    setActivePresetId('overview');
-    setFocusNonce((n) => n + 1);
-  }, []);
   const probe = useSpatialProbe(displayedResult, sampleDistillationProbe);
   const displayedResultRef = useRef(displayedResult);
   useEffect(() => {
@@ -819,9 +672,6 @@ export function DistillationLabArena() {
         if (action.physicsAudioEnabled !== undefined) {
           physicsAudio.setEnabled(action.physicsAudioEnabled);
         }
-        if (action.openAr) {
-          handleOpenAr();
-        }
         let implicitPreset: string | undefined;
         if (action.selectPartId !== undefined) {
           setSelectedPartId(action.selectPartId);
@@ -895,7 +745,6 @@ export function DistillationLabArena() {
       handleLoadAutopsyCase,
       handleLoadQuizItem,
       handleModeChange,
-      handleOpenAr,
       physicsAudio,
     ],
   );
@@ -937,12 +786,8 @@ export function DistillationLabArena() {
         signature: physicsAudio.activeSignature,
         alertLevel: physicsAudio.alertLevel,
       },
-      arSupported: arCanLaunch,
-      arActive,
     }),
     [
-      arActive,
-      arCanLaunch,
       probe.gibbsProbes,
       mode,
       workbenchTab,
@@ -971,8 +816,6 @@ export function DistillationLabArena() {
       physicsAudio.activeSignature,
       physicsAudio.alertLevel,
       physicsAudio.enabled,
-      xrSession,
-      arCameraStream,
     ],
   );
 
@@ -1028,7 +871,6 @@ export function DistillationLabArena() {
       stageSlot={
         <div className="relative h-full w-full">
           <PersistentStageViewport
-              paused={arActive}
               probeMode={probe.active}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
@@ -1101,26 +943,6 @@ export function DistillationLabArena() {
         spatialTargets,
         selectedPartId,
         onSelectPart: (pid) => handleSelectPart(pid),
-        extraActionSlot: (
-          <button
-            type="button"
-            data-testid="t101-ar-trigger"
-            onClick={handleOpenAr}
-            title={
-              arCanLaunch
-                ? 'Place live T-101 cutaway on your desk (AR)'
-                : 'Live Tabletop AR on mobile (or open interactive 3D cutaway)'
-            }
-            className="glass focus-ring hover-band pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold"
-            style={{
-              color: arCanLaunch ? C.accentPrimary : C.textPrimary,
-              borderColor: arCanLaunch ? C.accentPrimary : undefined,
-            }}
-          >
-            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{arCanLaunch ? 'Place in AR' : 'Tabletop AR'}</span>
-          </button>
-        ),
       }}
       workbenchSlot={
         <WorkbenchDrawer
@@ -1342,76 +1164,6 @@ export function DistillationLabArena() {
       isOpen={feedbackOpen}
       onClose={() => setFeedbackOpen(false)}
       equipmentTag="T-101"
-    />
-    <T101ArDomOverlay
-      hostRef={arOverlayHostRef}
-      active={arActive}
-      mode={arMode}
-      surfaceFound={arSurfaceFound}
-      surfaceConfidence={arSurfaceStatus.confidence}
-      surfaceHint={arSurfaceStatus.hint}
-      placed={arPlaced}
-      scaleMultiplier={arScale}
-      onScaleChange={setArScale}
-      onRotateStep={() => setArExtraYaw((y) => y + Math.PI / 4)}
-      onPlaceNow={() => setArPlaceNonce((n) => n + 1)}
-      onReposition={() => {
-        setArAimHit(null);
-        setArRepositionNonce((n) => n + 1);
-      }}
-      onExit={handleExitAr}
-      input={input}
-      result={displayedResult}
-      onInputChange={(next) => {
-        setViewingBaseline(false);
-        setInput(next);
-      }}
-      shellMode={arEffectiveShellMode}
-      onShellModeChange={setShellMode}
-      overlays={overlays}
-      onToggleTeardown={() =>
-        setOverlays((prev) => ({ ...prev, explode: prev.explode > 0.1 ? 0 : 0.65 }))
-      }
-      autoXray={arAutoXray}
-      onToggleAutoXray={() => setArAutoXray((v) => !v)}
-      aimHit={arAimHit}
-      probePins={arProbePins}
-      onPinAim={handlePinArAim}
-      onClearPins={() => setArProbeHits([])}
-      physicsAudio={physicsAudio}
-      errorMessage={arError}
-    />
-    {arActive && (
-      <T101ArCanvas
-        session={xrSession}
-        cameraStream={arCameraStream}
-        shellMode={arEffectiveShellMode}
-        colorMode={colorMode}
-        distillState={distillState}
-        overlays={overlays}
-        scaleMultiplier={arScale}
-        extraYawRad={arExtraYaw}
-        placeNonce={arPlaceNonce}
-        repositionNonce={arRepositionNonce}
-        autoXray={arAutoXray}
-        probePins={arProbePins}
-        onScaleChange={setArScale}
-        onExtraYawChange={setArExtraYaw}
-        onSurfaceFoundChange={setArSurfaceFound}
-        onSurfaceStatusChange={setArSurfaceStatus}
-        onPlacedChange={setArPlaced}
-        onImpact={(intensity) => physicsAudio.playImpactThud?.(intensity)}
-        onAimHitChange={setArAimHit}
-        onProximityXrayChange={setArProxXrayActive}
-        onSessionError={(msg) => setArError(msg)}
-      />
-    )}
-    <T101ArFallbackModal
-      open={arFallbackOpen}
-      status={arStatus}
-      errorMessage={arError}
-      onClose={() => setArFallbackOpen(false)}
-      onOpenInteractiveCutaway={handleOpenInteractiveCutaway}
     />
   </>
   );

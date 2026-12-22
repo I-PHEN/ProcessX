@@ -73,7 +73,6 @@ export interface ArenaPrincipleAidsBarProps {
   spatialTargets?: SpatialTarget[];
   selectedPartId?: string | null;
   onSelectPart?: (partId: string) => void;
-  extraActionSlot?: ReactNode;
   belowBarSlot?: ReactNode;
 }
 
@@ -98,7 +97,6 @@ export function ArenaPrincipleAidsBar({
   spatialTargets,
   selectedPartId = null,
   onSelectPart,
-  extraActionSlot,
   belowBarSlot,
 }: ArenaPrincipleAidsBarProps) {
   const [teardownOpen, setTeardownOpen] = useState(false);
@@ -199,8 +197,6 @@ export function ArenaPrincipleAidsBar({
             {viewingBaseline ? 'Showing baseline' : 'Compare'}
           </button>
         )}
-
-        {extraActionSlot}
       </div>
 
       {/* Mobile Expandable 3D View & Controls Popover */}

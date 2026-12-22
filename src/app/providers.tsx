@@ -3,6 +3,7 @@
 import { ThemeProvider } from 'next-themes';
 import { AccountHost } from '@/components/account/AccountHost';
 import { InstallHost } from '@/components/app/InstallHost';
+import { OfflineStatusPill } from '@/components/app/OfflineStatusPill';
 import { ServiceWorkerRegister } from '@/components/app/ServiceWorkerRegister';
 import { VisitTracker } from '@/components/app/VisitTracker';
 import { PersistentStageProvider } from '@/components/three/PersistentStageProvider';
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
       <PersistentStageProvider>{children}</PersistentStageProvider>
       <ServiceWorkerRegister />
+      <OfflineStatusPill />
       <VisitTracker />
       <AccountHost />
       <InstallHost />

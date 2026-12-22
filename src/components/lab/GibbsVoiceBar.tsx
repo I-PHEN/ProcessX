@@ -725,7 +725,12 @@ export function GibbsVoiceBar<
         }
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {
-          const msg = err instanceof Error ? err.message : 'Network error reaching Gibbs';
+          const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+          const msg = isOffline
+            ? "You're offline — 3D labs, physics solvers & sound keep working locally. Reconnect to chat with Gibbs."
+            : err instanceof Error
+              ? err.message
+              : 'Network error reaching Gibbs';
           setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)));
         }
       } finally {
@@ -738,6 +743,12 @@ export function GibbsVoiceBar<
   );
 
   const startListening = useCallback(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      stopLiveLoop(
+        "You're offline — 3D labs, physics solvers & sound keep working locally. Reconnect to talk to Gibbs.",
+      );
+      return;
+    }
     const snap = getQuotaSnapshot();
     if (snap.tutorRemaining <= 0) {
       stopLiveLoop(

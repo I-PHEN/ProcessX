@@ -9,19 +9,32 @@
   html,body{height:100%;margin:0}
   body{display:flex;align-items:center;justify-content:center;background:#0B111C;color:#E8EDF3;
     font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px;box-sizing:border-box;text-align:center}
-  main{max-width:360px}
-  img{width:72px;height:72px;border-radius:16px}
-  h1{font-size:24px;font-weight:600;margin:20px 0 8px}
-  p{color:#9AA6B5;margin:0 0 24px}
-  button{background:#F59E0B;color:#111;border:0;border-radius:999px;padding:12px 22px;font:600 15px system-ui,sans-serif;cursor:pointer}
-  button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  main{max-width:440px;width:100%}
+  img{width:68px;height:68px;border-radius:16px}
+  h1{font-size:23px;font-weight:600;margin:18px 0 8px}
+  p{color:#9AA6B5;font-size:14.5px;margin:0 0 20px}
+  .labs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 22px}
+  .labs a{display:inline-block;padding:8px 14px;border-radius:999px;background:#162032;color:#E8EDF3;
+    border:1px solid rgba(255,255,255,0.12);text-decoration:none;font-size:13px;font-weight:600}
+  .labs a:hover{border-color:#F59E0B}
+  button{background:#F59E0B;color:#111;border:0;border-radius:999px;padding:11px 22px;font:600 14.5px system-ui,sans-serif;cursor:pointer}
+  button:focus-visible,.labs a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
 <main>
-  <img src="/icons/icon-192.png" alt="">
-  <h1>You are offline</h1>
-  <p>ProcessX runs the plant's physics live, so it needs a connection. Your progress is safe on this device.</p>
+  <img src="/icons/icon-192.png" alt="ProcessX">
+  <h1>This page isn&rsquo;t cached offline yet</h1>
+  <p>ProcessX&rsquo;s 3D labs, TypeScript physics solvers, and procedural plant audio run locally on your device once opened online. Jump straight into a cached lab below, or reconnect for this route and Gibbs AI.</p>
+  <nav class="labs" aria-label="Cached ProcessX labs">
+    <a href="/plant">PG Plant</a>
+    <a href="/lab/distillation">T-101 Column</a>
+    <a href="/lab/heat-exchanger">E-100 Exchanger</a>
+    <a href="/lab/cstr">R-100 Reactor</a>
+    <a href="/lab/pump">P-100 Pump</a>
+    <a href="/lab/flash-drum">V-102 Flash</a>
+    <a href="/predict">Daily Predict</a>
+  </nav>
   <button type="button" onclick="location.reload()">Try again</button>
 </main>
 </body>

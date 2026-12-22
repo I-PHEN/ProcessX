@@ -30,10 +30,6 @@ export interface GibbsEnvironmentSnapshot {
     explode: number;
   };
   physicsAudio?: GibbsPhysicsAudioState;
-  ar?: {
-    supported: boolean;
-    active: boolean;
-  };
 }
 
 /**
@@ -64,16 +60,6 @@ export function formatGibbsEnvironmentPrompt(env: GibbsEnvironmentSnapshot): str
         `LIVE PHYSICS AUDIO: OFF — live synthesized sound available: "${env.physicsAudio.signature}" (${env.physicsAudio.alertLevel}). You can turn it on with physicsAudioEnabled=true whenever the user asks to hear the equipment or when hearing a fault (cavitation gravel, tray flooding chug, PSV shriek) helps explain what is happening.`,
       );
     }
-  }
-
-  if (env.ar) {
-    lines.push(
-      env.ar.active
-        ? 'TABLETOP AR: ACTIVE — the user is viewing the live T-101 cutaway on their desk in Android WebXR.'
-        : env.ar.supported
-          ? 'TABLETOP AR: AVAILABLE (Android Chrome WebXR supported) — you can launch tabletop AR with openAr=true if the user asks to place this unit on their desk.'
-          : 'TABLETOP AR: Android Chrome only on this device — calling openAr=true opens the AR info & interactive 3D cutaway sheet.',
-    );
   }
 
   return lines.join('\n');

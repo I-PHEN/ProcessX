@@ -8,7 +8,6 @@ export interface PhysicsAudioControl {
   enabled: boolean;
   onToggle: () => void;
   setEnabled: (next: boolean) => void;
-  playImpactThud?: (intensity?: number) => void;
   activeSignature: string;
   alertLevel: PhysicsAudioAlertLevel;
 }
@@ -58,15 +57,10 @@ export function usePhysicsAudio(params: PhysicsSoundParams): PhysicsAudioControl
     physicsAudio.setEnabled(next);
   }, []);
 
-  const playImpactThud = useCallback((intensity = 1) => {
-    physicsAudio.playSkidLandingThud(intensity);
-  }, []);
-
   return {
     enabled,
     onToggle,
     setEnabled,
-    playImpactThud,
     activeSignature: params.activeSignature,
     alertLevel: params.alertLevel,
   };

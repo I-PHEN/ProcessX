@@ -89,8 +89,6 @@ export const GibbsUiContextSchema = z.object({
   activeDirectorBeat: GibbsDirectorBeatContextSchema.nullable().optional(),
   cinemaMode: z.boolean().optional(),
   physicsAudio: GibbsPhysicsAudioSchema.optional(),
-  arSupported: z.boolean().optional(),
-  arActive: z.boolean().optional(),
 });
 
 export const GibbsRequestSchema = z.object({
@@ -154,7 +152,6 @@ export type GibbsClientAction =
       cinemaMode?: boolean;
       viewingBaseline?: boolean;
       physicsAudioEnabled?: boolean;
-      openAr?: boolean;
     }
   | {
       kind: 'navigate_mode';
@@ -400,7 +397,6 @@ ${formatGibbsEnvironmentPrompt({
   selectedPartId: ctx.selectedPartId,
   overlays: ctx.overlays,
   physicsAudio: ctx.physicsAudio,
-  ar: ctx.arSupported !== undefined ? { supported: ctx.arSupported, active: Boolean(ctx.arActive) } : undefined,
 })}
 - Selected: ${ctx.selectedPartId ?? 'none'}${activePart ? ` (${activePart.tag} — ${activePart.title}: ${JSON.stringify(activePart.liveValues)})` : ''}
 - Solver: ${JSON.stringify(summarizeSolvedState(solved, userQuery, ctx.selectedPartId))}`,
@@ -569,7 +565,6 @@ const GIBBS_FUNCTION_DECLARATIONS = [
         cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
         viewingBaseline: { type: 'BOOLEAN', description: 'Toggle viewing pinned baseline' },
         physicsAudioEnabled: { type: 'BOOLEAN', description: 'Turn live column physics audio (vapor hiss, tray flooding chug, weeping) on or off' },
-        openAr: { type: 'BOOLEAN', description: 'Launch Android WebXR Tabletop AR for T-101 (or open the interactive 3D cutaway & AR sheet on iOS/desktop)' },
       },
       required: ['narration'],
     },
@@ -1037,7 +1032,6 @@ export function executeGibbsToolCall(
         ...(typeof rawArgs.physicsAudioEnabled === 'boolean'
           ? { physicsAudioEnabled: rawArgs.physicsAudioEnabled }
           : {}),
-        ...(typeof rawArgs.openAr === 'boolean' ? { openAr: rawArgs.openAr } : {}),
       },
     });
 
