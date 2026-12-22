@@ -65,6 +65,20 @@ class GibbsVoiceController {
   private queue: QueueItem[] = [];
   private blobCache = new Map<string, CachedBlobEntry>();
   private hdCapListeners = new Set<() => void>();
+  private speakingListeners = new Set<(speaking: boolean) => void>();
+
+  subscribeSpeaking(cb: (speaking: boolean) => void): () => void {
+    this.speakingListeners.add(cb);
+    return () => {
+      this.speakingListeners.delete(cb);
+    };
+  }
+
+  private setSpeakingState(next: boolean): void {
+    if (this.speaking === next) return;
+    this.speaking = next;
+    this.speakingListeners.forEach((cb) => cb(next));
+  }
 
   subscribeHdCapReached(cb: () => void): () => void {
     this.hdCapListeners.add(cb);
@@ -193,7 +207,7 @@ class GibbsVoiceController {
   /** Instant barge-in stop: cancels in-flight fetch, queued clips, and active playback. */
   stop(): void {
     this.token++;
-    this.speaking = false;
+    this.setSpeakingState(false);
     this.paused = false;
     this.activeSegmentId = null;
     this.queue = [];
@@ -319,14 +333,14 @@ class GibbsVoiceController {
     }
     const next = this.queue.shift();
     if (!next) {
-      this.speaking = false;
+      this.setSpeakingState(false);
       this.paused = false;
       this.activeSegmentId = null;
       return;
     }
 
     const myToken = ++this.token;
-    this.speaking = true;
+    this.setSpeakingState(true);
     this.paused = false;
     this.activeSegmentId = next.segmentId;
 
@@ -409,7 +423,7 @@ class GibbsVoiceController {
       if (this.queue.length > 0) {
         void this.pumpQueue();
       } else {
-        this.speaking = false;
+        this.setSpeakingState(false);
         this.paused = false;
         this.activeSegmentId = null;
       }
@@ -420,7 +434,7 @@ class GibbsVoiceController {
       if (this.queue.length > 0) {
         void this.pumpQueue();
       } else {
-        this.speaking = false;
+        this.setSpeakingState(false);
         this.paused = false;
         this.activeSegmentId = null;
       }

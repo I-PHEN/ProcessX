@@ -57,6 +57,8 @@ import {
   stepCstrDynamic,
 } from '@/lib/cstr/solver';
 import { C } from '@/lib/design/tokens';
+import { cstrResultToAudioParams } from '@/lib/audio/physicsAudioParams';
+import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import { buildCstrSpatialTargets } from '@/lib/three/spatialRegistry';
 import {
@@ -273,6 +275,8 @@ export function CstrLabArena() {
     }
     return steadyResult;
   }, [dynamicMode, dynSnapshot, viewingBaseline, activeInput, steadyResult]);
+  const physicsAudioParams = useMemo(() => cstrResultToAudioParams(liveResult), [liveResult]);
+  const physicsAudio = usePhysicsAudio(physicsAudioParams);
 
   const chartResult = useMemo(() => {
     if (dynamicMode && dynSnapshot && !viewingBaseline) {
@@ -990,6 +994,7 @@ export function CstrLabArena() {
           drawerBadgeText: liveResult.warnings.length > 0 ? String(liveResult.warnings.length) : null,
           drawerBadgeTone: liveResult.warnings.length > 0 ? 'warning' : 'chip',
           onOpenFeedback: () => setFeedbackOpen(true),
+          physicsAudio,
         }}
         principleAidsProps={{
           shellMode,

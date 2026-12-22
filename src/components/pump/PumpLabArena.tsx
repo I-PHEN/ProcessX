@@ -16,6 +16,8 @@ import provenanceCatalogJson from '@/data/pump/provenance.json';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
 import { C } from '@/lib/design/tokens';
+import { pumpResultToAudioParams } from '@/lib/audio/physicsAudioParams';
+import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { PUMP_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
 import { pumpInSpec, PUMP_SPEC_MIN_FLOW, PUMP_SPEC_MIN_NPSH_RATIO } from '@/lib/pump/compare';
@@ -211,6 +213,8 @@ export function PumpLabArena() {
   const activeInput = viewingBaseline && baselineInput ? baselineInput : input;
   // The 3D view follows every slider tick; the curves can lag a frame behind.
   const liveResult = useMemo(() => solvePump(activeInput), [activeInput]);
+  const physicsAudioParams = useMemo(() => pumpResultToAudioParams(liveResult), [liveResult]);
+  const physicsAudio = usePhysicsAudio(physicsAudioParams);
   const deferredInput = useDeferredValue(activeInput);
   const chartResult = useMemo(
     () => (deferredInput === activeInput ? liveResult : solvePump(deferredInput)),
@@ -554,6 +558,7 @@ export function PumpLabArena() {
           drawerBadgeText: liveResult.warnings.length > 0 ? String(liveResult.warnings.length) : null,
           drawerBadgeTone: liveResult.warnings.length > 0 ? 'warning' : 'chip',
           onOpenFeedback: () => setFeedbackOpen(true),
+          physicsAudio,
         }}
         principleAidsProps={{
           shellMode,

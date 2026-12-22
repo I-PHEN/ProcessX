@@ -2,12 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronDown, HelpCircle, Layers, Maximize2, MessageSquare, Minimize2, PanelRight, PanelRightClose } from 'lucide-react';
+import { ArrowLeft, ChevronDown, HelpCircle, Layers, Maximize2, MessageSquare, Minimize2, PanelRight, PanelRightClose, Volume2, VolumeX } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AccountButton } from '@/components/account/AccountButton';
 import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
 import type { ArenaMode } from '@/lib/arena/types';
+import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
 
 const MODES: Array<{ id: ArenaMode; label: string }> = [
@@ -34,6 +35,8 @@ export interface ArenaHeaderProps {
   onOpenFeedback?: () => void;
   /** Replays the guided tour; omit to hide the button. */
   onOpenTour?: () => void;
+  /** Procedural physics audio toggle driven by live solver state. */
+  physicsAudio?: PhysicsAudioControl;
 }
 
 export function ArenaHeader({
@@ -52,6 +55,7 @@ export function ArenaHeader({
   drawerBadgeTone = 'chip',
   onOpenFeedback,
   onOpenTour,
+  physicsAudio,
 }: ArenaHeaderProps) {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const liveUnits = EQUIPMENT_REGISTRY.filter((u) => u.availableInLab);
@@ -294,6 +298,56 @@ export function ArenaHeader({
             style={{ color: C.textSecondary }}
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+
+        {physicsAudio && (
+          <button
+            type="button"
+            data-physics-audio-toggle="true"
+            onClick={physicsAudio.onToggle}
+            aria-pressed={physicsAudio.enabled}
+            aria-label={
+              physicsAudio.enabled
+                ? `Mute plant physics audio (${physicsAudio.activeSignature})`
+                : `Turn on live plant physics audio (${physicsAudio.activeSignature})`
+            }
+            title={
+              physicsAudio.enabled
+                ? `Live audio: ${physicsAudio.activeSignature} (click to mute)`
+                : `Hear live physics audio: ${physicsAudio.activeSignature}`
+            }
+            className="glass focus-ring hover-band relative inline-flex h-[38px] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold sm:h-[40px] sm:px-3"
+            style={{
+              color: physicsAudio.enabled
+                ? physicsAudio.alertLevel === 'alarm'
+                  ? C.statusError
+                  : physicsAudio.alertLevel === 'caution'
+                    ? C.statusWarning
+                    : C.accentPrimary
+                : C.textSecondary,
+              borderColor: physicsAudio.enabled
+                ? physicsAudio.alertLevel === 'alarm'
+                  ? C.statusError
+                  : physicsAudio.alertLevel === 'caution'
+                    ? C.statusWarning
+                    : C.accentPrimary
+                : undefined,
+            }}
+          >
+            {physicsAudio.enabled ? (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="hidden 2xl:inline">{physicsAudio.enabled ? 'Audio on' : 'Audio'}</span>
+            {physicsAudio.alertLevel === 'alarm' && (
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${physicsAudio.enabled ? 'animate-pulse' : ''}`}
+                style={{ backgroundColor: C.statusError }}
+                aria-hidden="true"
+              />
+            )}
           </button>
         )}
 

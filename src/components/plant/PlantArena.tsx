@@ -31,6 +31,8 @@ import { FOCUS_TANK_EVENT, OPEN_LAB_EVENT, type FocusTankDetail, type OpenLabDet
 import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
+import { plantResultToAudioParams } from '@/lib/audio/physicsAudioParams';
+import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
 import { plantTanksForGibbs } from '@/lib/plant/tanksForGibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
@@ -220,6 +222,11 @@ export function PlantArena() {
 
   const plantPresets = useMemo(() => getPlantPresets(), []);
   const result = useMemo(() => solvePlant(input), [input]);
+  const physicsAudioParams = useMemo(
+    () => plantResultToAudioParams(result, focusedUnit),
+    [result, focusedUnit],
+  );
+  const physicsAudio = usePhysicsAudio(physicsAudioParams);
 
   // Opened from "Saved plants" in the account panel: /plant?saved=<id> loads that setup.
   useEffect(() => {
@@ -821,6 +828,7 @@ export function PlantArena() {
           drawerBadgeTone={result.warnings.length > 0 ? 'warning' : 'chip'}
           onOpenFeedback={() => setFeedbackOpen(true)}
           onOpenTour={() => setTourOpen(true)}
+          physicsAudio={physicsAudio}
         />
 
         <PlantPfdBar

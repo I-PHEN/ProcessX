@@ -44,6 +44,8 @@ import {
 } from '@/lib/distillation/knowledge';
 import { getDistillationPresets } from '@/lib/distillation/presets';
 import { C } from '@/lib/design/tokens';
+import { distillationResultToAudioParams } from '@/lib/audio/physicsAudioParams';
+import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { computeFeedSplitVisuals } from '@/lib/three/flowShaders';
 import { buildDistillationSpatialTargets } from '@/lib/three/spatialRegistry';
 import {
@@ -177,6 +179,11 @@ export function DistillationLabArena() {
   );
 
   const displayedResult = viewingBaseline && baselineResult ? baselineResult : currentResult;
+  const physicsAudioParams = useMemo(
+    () => distillationResultToAudioParams(displayedResult),
+    [displayedResult],
+  );
+  const physicsAudio = usePhysicsAudio(physicsAudioParams);
   const probe = useSpatialProbe(displayedResult, sampleDistillationProbe);
   const displayedResultRef = useRef(displayedResult);
   useEffect(() => {
@@ -886,6 +893,7 @@ export function DistillationLabArena() {
         drawerBadgeText,
         drawerBadgeTone,
         onOpenFeedback: () => setFeedbackOpen(true),
+        physicsAudio,
       }}
       principleAidsProps={{
         shellMode,
