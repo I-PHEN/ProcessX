@@ -41,7 +41,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 Run the relevant checks before every commit:
 - Typecheck & lint: `npm run typecheck`, `npx eslint <changed-files>`
 - Core validators (21 suites in `scripts/validate-*.ts`):
-  - `npm run validate:stage`, `npm run validate:audio`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
+  - `npm run validate:stage`, `npm run validate:audio`, `npm run validate:ar`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
   - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`
@@ -49,10 +49,10 @@ Run the relevant checks before every commit:
 ## 5. Active Unified Roadmap Status
 - **Stage 0 (Done — pushed):** Rebased `main` cleanly onto `origin/main` (PRs #29 & #30), committed feedback reader + vision/research docs.
 - **Stage 1A (Done — `3f77758`):** Unlocked `P-100` & `V-102`, removed dead `vr-bay` stub, fixed `P-100` eccentric reducer (`AXIS_Y`), `riserB`, discharge throat, flange faces, `P100_PLANT_SCALE = 1.25` & tighter `/lab/pump` presets, ported remaining `claude/plant-phone-smooth` optimizations, fixed `validate:stage` under Bun via `flangeGeos.ts`.
-- **Stage 1B (In progress — SlayHacks Dec 22–25):**
+- **Stage 1B (Done — SlayHacks Dec 22–25):**
   1. *(Done)* Visible Gibbs Math Receipt + Guided Stage PR 3 (clickable solver-truth receipt + catch-and-rewrite pill across all 6 Gibbs endpoints; Flash-first + `GIBBS_MODEL_TIER` switchability; plant Gibbs persona, word brief, code-enforced Show/Try/Teach tools, natural status line).
   2. *(Done)* Procedural Physics Audio + Deep Gibbs UI Integration (calibrated zero-asset Web Audio synth verified in headless Chromium via `AnalyserNode` for `P-100` cavitation gravel, `T-101` flooding chug/weeping, `R-100` boiling rumble + PSV shriek, `/plant` focus-weighted mix; auto-ducked under Gibbs; shared `src/lib/gibbs/environment.ts` gives Gibbs full screen + acoustic awareness and direct control over audio, Full View, workbench/inspector, baseline compare, mode switching, and `P-100`/`V-102` `isolate`/`ghost`/`flow`/`heat`/`pidTags` parity across all 6 arenas).
-  3. *(Next)* Timeboxed Android WebXR Tabletop AR (`T-101` cutaway first, 6–8 hr cap, clean iOS/desktop 3D fallback).
+  3. *(Done)* Android WebXR Tabletop AR for `T-101` cutaway (`src/lib/ar/t101ArConfig.ts`, `useWebXrArSupport.ts`, lazy code-split `T101ArCanvas.tsx`, zero-blur `dom-overlay` HUD `T101ArOverlay.tsx` with `beforexrselect` slider guards, live Reflux/Feed sliders, 1-tap Flood/Reset/Teardown, live physics audio, camera-facing yaw, studio PMREM lighting, paused background canvas while active, honest iOS/desktop interactive 3D cutaway fallback modal, Gibbs `openAr` integration, `validate:ar` suite).
 - **Stage 1C (Next):** True Offline Airplane Mode (`public/sw.js` precache), share-card verification, CI/benchmark proof assets & submission.
 - **Stage 2 (Post-Dec 25):** Prune legacy FlowSheet dirs, set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call.
 - **Stage 3 (Jan–Feb 28, CYAC 2027):** Guided Stage PRs 4–5, Biodiesel Line #1 reusable JSON pack + 3 real Autopsies, Ollama on-prem LLM adapter, iPhone AR (App Clip + USDZ fallback) & lightweight Plant AR, Control Room view, 30–100 student pilot.

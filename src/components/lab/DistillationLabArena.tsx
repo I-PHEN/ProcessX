@@ -6,7 +6,10 @@ import { useMissions } from '@/lib/missions/useMissions';
 import { DISTILLATION_PROBE_VOLUME, sampleDistillationProbe } from '@/lib/distillation/probe';
 import { useSpatialProbe } from '@/lib/three/useSpatialProbe';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
+import { Smartphone } from 'lucide-react';
+import { T101ArDomOverlay, T101ArFallbackModal } from '@/components/ar/T101ArOverlay';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
@@ -24,6 +27,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import { requestTabletopArSession, useWebXrArSupport } from '@/lib/ar/useWebXrArSupport';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import {
@@ -74,6 +78,11 @@ import {
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as QuizItemsCatalog;
+
+const T101ArCanvas = dynamic(() => import('@/components/ar/T101ArCanvas'), {
+  ssr: false,
+  loading: () => null,
+});
 
 function parseInitialMode(raw: string | null): LabMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -184,6 +193,84 @@ export function DistillationLabArena() {
     [displayedResult],
   );
   const physicsAudio = usePhysicsAudio(physicsAudioParams);
+
+  // Android WebXR Tabletop AR state (0 GPU/bundle overhead while closed)
+  const arStatus = useWebXrArSupport();
+  const arOverlayHostRef = useRef<HTMLDivElement | null>(null);
+  const [xrSession, setXrSession] = useState<XRSession | null>(null);
+  const xrSessionRef = useRef<XRSession | null>(null);
+  const [arSurfaceFound, setArSurfaceFound] = useState(false);
+  const [arPlaced, setArPlaced] = useState(false);
+  const [arScale, setArScale] = useState(1.0);
+  const [arExtraYaw, setArExtraYaw] = useState(0);
+  const [arPlaceNonce, setArPlaceNonce] = useState(0);
+  const [arRepositionNonce, setArRepositionNonce] = useState(0);
+  const [arError, setArError] = useState<string | null>(null);
+  const [arFallbackOpen, setArFallbackOpen] = useState(false);
+
+  useEffect(() => {
+    xrSessionRef.current = xrSession;
+  }, [xrSession]);
+
+  useEffect(() => {
+    return () => {
+      const s = xrSessionRef.current;
+      if (s) {
+        void s.end().catch(() => undefined);
+      }
+    };
+  }, []);
+
+  const handleExitAr = useCallback(() => {
+    const s = xrSessionRef.current;
+    if (s) {
+      void s.end().catch(() => undefined);
+    }
+    setXrSession(null);
+    setArSurfaceFound(false);
+    setArPlaced(false);
+  }, []);
+
+  const handleOpenAr = useCallback(() => {
+    setArError(null);
+    if (arStatus !== 'supported') {
+      setArFallbackOpen(true);
+      return;
+    }
+    // Request XRSession directly inside click gesture so Android Chrome user activation stays valid.
+    void requestTabletopArSession(arOverlayHostRef.current).then((res) => {
+      if (!res.ok) {
+        setArError(res.error);
+        setArFallbackOpen(true);
+        return;
+      }
+      setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
+      setArSurfaceFound(false);
+      setArPlaced(false);
+      setArExtraYaw(0);
+      setXrSession(res.session);
+      res.session.addEventListener(
+        'end',
+        () => {
+          setXrSession(null);
+          setArSurfaceFound(false);
+          setArPlaced(false);
+        },
+        { once: true },
+      );
+    });
+  }, [arStatus]);
+
+  const handleOpenInteractiveCutaway = useCallback(() => {
+    setShellMode('cutaway');
+    setColorMode('composition');
+    setDrawerOverride(false);
+    setInspectorOpen(false);
+    setCinemaMode(true);
+    setUseTargetCamera(false);
+    setActivePresetId('overview');
+    setFocusNonce((n) => n + 1);
+  }, []);
   const probe = useSpatialProbe(displayedResult, sampleDistillationProbe);
   const displayedResultRef = useRef(displayedResult);
   useEffect(() => {
@@ -672,6 +759,9 @@ export function DistillationLabArena() {
         if (action.physicsAudioEnabled !== undefined) {
           physicsAudio.setEnabled(action.physicsAudioEnabled);
         }
+        if (action.openAr) {
+          handleOpenAr();
+        }
         let implicitPreset: string | undefined;
         if (action.selectPartId !== undefined) {
           setSelectedPartId(action.selectPartId);
@@ -745,6 +835,7 @@ export function DistillationLabArena() {
       handleLoadAutopsyCase,
       handleLoadQuizItem,
       handleModeChange,
+      handleOpenAr,
       physicsAudio,
     ],
   );
@@ -786,8 +877,11 @@ export function DistillationLabArena() {
         signature: physicsAudio.activeSignature,
         alertLevel: physicsAudio.alertLevel,
       },
+      arSupported: arStatus === 'supported',
+      arActive: Boolean(xrSession),
     }),
     [
+      arStatus,
       probe.gibbsProbes,
       mode,
       workbenchTab,
@@ -816,6 +910,7 @@ export function DistillationLabArena() {
       physicsAudio.activeSignature,
       physicsAudio.alertLevel,
       physicsAudio.enabled,
+      xrSession,
     ],
   );
 
@@ -871,6 +966,7 @@ export function DistillationLabArena() {
       stageSlot={
         <div className="relative h-full w-full">
           <PersistentStageViewport
+              paused={Boolean(xrSession)}
               probeMode={probe.active}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
@@ -943,6 +1039,26 @@ export function DistillationLabArena() {
         spatialTargets,
         selectedPartId,
         onSelectPart: (pid) => handleSelectPart(pid),
+        extraActionSlot: (
+          <button
+            type="button"
+            data-testid="t101-ar-trigger"
+            onClick={handleOpenAr}
+            title={
+              arStatus === 'supported'
+                ? 'Place live T-101 cutaway on your desk (WebXR AR)'
+                : 'Live Tabletop AR on Android Chrome (or open interactive 3D cutaway)'
+            }
+            className="glass focus-ring hover-band pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold"
+            style={{
+              color: arStatus === 'supported' ? C.accentPrimary : C.textPrimary,
+              borderColor: arStatus === 'supported' ? C.accentPrimary : undefined,
+            }}
+          >
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{arStatus === 'supported' ? 'Place in AR' : 'Tabletop AR'}</span>
+          </button>
+        ),
       }}
       workbenchSlot={
         <WorkbenchDrawer
@@ -1164,6 +1280,55 @@ export function DistillationLabArena() {
       isOpen={feedbackOpen}
       onClose={() => setFeedbackOpen(false)}
       equipmentTag="T-101"
+    />
+    <T101ArDomOverlay
+      hostRef={arOverlayHostRef}
+      active={Boolean(xrSession)}
+      surfaceFound={arSurfaceFound}
+      placed={arPlaced}
+      scaleMultiplier={arScale}
+      onScaleChange={setArScale}
+      onRotateStep={() => setArExtraYaw((y) => y + Math.PI / 4)}
+      onPlaceNow={() => setArPlaceNonce((n) => n + 1)}
+      onReposition={() => setArRepositionNonce((n) => n + 1)}
+      onExit={handleExitAr}
+      input={input}
+      result={displayedResult}
+      onInputChange={(next) => {
+        setViewingBaseline(false);
+        setInput(next);
+      }}
+      shellMode={shellMode}
+      onShellModeChange={setShellMode}
+      overlays={overlays}
+      onToggleTeardown={() =>
+        setOverlays((prev) => ({ ...prev, explode: prev.explode > 0.1 ? 0 : 0.65 }))
+      }
+      physicsAudio={physicsAudio}
+      errorMessage={arError}
+    />
+    {xrSession && (
+      <T101ArCanvas
+        session={xrSession}
+        shellMode={shellMode}
+        colorMode={colorMode}
+        distillState={distillState}
+        overlays={overlays}
+        scaleMultiplier={arScale}
+        extraYawRad={arExtraYaw}
+        placeNonce={arPlaceNonce}
+        repositionNonce={arRepositionNonce}
+        onSurfaceFoundChange={setArSurfaceFound}
+        onPlacedChange={setArPlaced}
+        onSessionError={(msg) => setArError(msg)}
+      />
+    )}
+    <T101ArFallbackModal
+      open={arFallbackOpen}
+      status={arStatus}
+      errorMessage={arError}
+      onClose={() => setArFallbackOpen(false)}
+      onOpenInteractiveCutaway={handleOpenInteractiveCutaway}
     />
   </>
   );
