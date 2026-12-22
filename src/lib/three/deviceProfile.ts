@@ -5,11 +5,13 @@ import { useSyncExternalStore } from 'react';
 export interface DeviceGraphicsProfile {
   isMobile: boolean;
   isConstrained: boolean;
+  isLowEndMobile: boolean;
 }
 
 const SSR_PROFILE: DeviceGraphicsProfile = {
   isMobile: false,
   isConstrained: false,
+  isLowEndMobile: false,
 };
 
 let cachedProfile: DeviceGraphicsProfile = SSR_PROFILE;
@@ -26,16 +28,18 @@ function computeProfile(): DeviceGraphicsProfile {
   const lowCores =
     typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4;
   const isConstrained = isMobile || lowMem || lowCores;
+  const isLowEndMobile = isMobile && (lowMem || lowCores);
 
   if (
     cachedProfile !== SSR_PROFILE &&
     cachedProfile.isMobile === isMobile &&
-    cachedProfile.isConstrained === isConstrained
+    cachedProfile.isConstrained === isConstrained &&
+    cachedProfile.isLowEndMobile === isLowEndMobile
   ) {
     return cachedProfile;
   }
 
-  cachedProfile = { isMobile, isConstrained };
+  cachedProfile = { isMobile, isConstrained, isLowEndMobile };
   return cachedProfile;
 }
 

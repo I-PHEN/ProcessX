@@ -156,7 +156,7 @@ export function ArenaPrincipleAidsBar({
 
   return (
     <div
-      className={`pointer-events-none absolute left-3 top-[56px] flex max-w-[calc(100vw-24px)] flex-col items-start gap-2 md:top-[58px] ${
+      className={`pointer-events-none absolute left-3 top-[94px] flex max-w-[calc(100vw-24px)] flex-col items-start gap-2 sm:top-[56px] md:top-[58px] ${
         partsOpen || teardownOpen || mobileMenuOpen ? 'z-[25]' : 'z-20'
       } ${
         drawerOpen ? 'md:max-w-[calc(100vw-384px)] xl:max-w-[calc(100vw-404px)]' : ''

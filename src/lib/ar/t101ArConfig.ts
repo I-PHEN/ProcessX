@@ -82,11 +82,39 @@ export const T101_AR_SCENARIOS: Readonly<{
 };
 
 export type WebXrArStatus = 'checking' | 'supported' | 'ios' | 'desktop' | 'unsupported';
+export type T101ArSessionMode = 'webxr' | 'camera-passthrough';
 
 export interface DeviceSignals {
   userAgent: string;
   maxTouchPoints: number;
   xrImmersiveArSupported: boolean;
+  cameraPassthroughAvailable?: boolean;
+}
+
+/** Pure helper: decides if a mobile phone without ARCore can use live rear-camera passthrough AR. */
+export function canUseCameraPassthrough(opts: {
+  isMobileDevice: boolean;
+  hasGetUserMedia: boolean;
+}): boolean {
+  return Boolean(opts.isMobileDevice && opts.hasGetUserMedia);
+}
+
+/** Translates low-level WebXR / camera DOMExceptions into clear, human guidance. */
+export function friendlyArErrorMessage(rawError: string): string {
+  const msg = (rawError || '').trim();
+  if (/session configuration is not supported|NotSupportedError|ARCore/i.test(msg)) {
+    return 'This phone does not support ARCore surface tracking (WebXR hit-test), so we switched to live camera passthrough AR — pinch and drag to place T-101 on your desk.';
+  }
+  if (/NotAllowedError|Permission denied|permission/i.test(msg)) {
+    return 'Camera access was blocked. Allow camera permission for this site in your browser settings and tap Place in AR again.';
+  }
+  if (/NotFoundError|Requested device not found|no camera/i.test(msg)) {
+    return 'No rear camera was detected on this device. Open the lab in full-screen interactive 3D cutaway instead.';
+  }
+  if (/NotReadableError|in use|TrackStartError/i.test(msg)) {
+    return 'Your camera is currently busy in another app. Close it and tap Place in AR again.';
+  }
+  return msg || 'Could not start AR camera session. Check camera permissions in your browser.';
 }
 
 /** Pure, deterministic environment classifier for honest cross-device AR UX. */

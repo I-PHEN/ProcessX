@@ -29,6 +29,7 @@ import {
   T101_AR_SCALE_PRESETS,
   T101_AR_SCENARIOS,
   t101TabletopDimensionsM,
+  type T101ArSessionMode,
   type WebXrArStatus,
 } from '@/lib/ar/t101ArConfig';
 import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
@@ -39,6 +40,7 @@ import type { ShellMode, StageOverlays3D } from '@/lib/three/types';
 export interface T101ArDomOverlayProps {
   hostRef: RefObject<HTMLDivElement | null>;
   active: boolean;
+  mode?: T101ArSessionMode;
   surfaceFound: boolean;
   placed: boolean;
   scaleMultiplier: number;
@@ -66,6 +68,7 @@ const SOLID_HUD_STYLE = {
 export function T101ArDomOverlay({
   hostRef,
   active,
+  mode = 'webxr',
   surfaceFound,
   placed,
   scaleMultiplier,
@@ -258,7 +261,7 @@ export function T101ArDomOverlay({
                     <RotateCw className="h-3 w-3" aria-hidden="true" />
                     Turn
                   </button>
-                  {placed && (
+                  {placed && mode === 'webxr' && (
                     <button
                       type="button"
                       onClick={onReposition}
@@ -391,7 +394,9 @@ export function T101ArDomOverlay({
 
                   <div className="flex items-center justify-between text-[10.5px] text-slate-400">
                     <span>
-                      Tabletop height: {Math.round(dims.heightM * 100)} cm · Peng–Robinson + Fair
+                      {mode === 'camera-passthrough'
+                        ? 'Pinch & drag to position on desk · Peng–Robinson + Fair'
+                        : `Tabletop height: ${Math.round(dims.heightM * 100)} cm · Peng–Robinson + Fair`}
                     </span>
                     <span className="truncate text-slate-300">{result.hydraulics.regimeLabel}</span>
                   </div>

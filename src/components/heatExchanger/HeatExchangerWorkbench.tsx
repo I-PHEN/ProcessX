@@ -243,7 +243,7 @@ export function HeatExchangerWorkbench({
 
   return (
     <aside
-      className="glass-strong absolute inset-x-2 bottom-2 top-[56px] z-30 flex flex-col overflow-hidden rounded-[22px] md:inset-x-auto md:bottom-3 md:right-3 md:top-[58px] md:w-[366px] xl:w-[386px]"
+      className="glass-strong absolute inset-x-2 bottom-2 top-[94px] z-30 flex flex-col overflow-hidden rounded-[22px] sm:top-[56px] md:inset-x-auto md:bottom-3 md:right-3 md:top-[58px] md:w-[366px] xl:w-[386px]"
       aria-label="E-100 Engineering Workbench"
     >
       {/* Top 4 Workbench Tabs */}

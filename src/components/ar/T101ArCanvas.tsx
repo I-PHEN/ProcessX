@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import { DistillationColumnModel } from '@/components/three/models/DistillationColumn';
 import {
   computeFacingYaw,
@@ -25,7 +26,8 @@ import { studioEnvironmentFor } from '@/lib/three/studioEnvironment';
 import type { ColorMode3D, Distill3dState, ShellMode, StageOverlays3D } from '@/lib/three/types';
 
 export interface T101ArCanvasProps {
-  session: XRSession;
+  session?: XRSession | null;
+  cameraStream?: MediaStream | null;
   shellMode: ShellMode;
   colorMode: ColorMode3D;
   distillState: Distill3dState;
@@ -77,7 +79,7 @@ function ArHitTestStage({
   onSurfaceFoundChange,
   onPlacedChange,
   onSessionError,
-}: T101ArCanvasProps) {
+}: Omit<T101ArCanvasProps, 'session' | 'cameraStream'> & { session: XRSession }) {
   const { gl, camera } = useThree();
   const reticleRef = useRef<THREE.Group | null>(null);
   const reticleMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
@@ -294,7 +296,145 @@ function ArHitTestStage({
   );
 }
 
+const AR_HALF_RATE_MIN_MS = 1000 / 30 - 4;
+
+/** Caps passthrough AR rendering to a steady 30 fps so budget Android phones stay cool and responsive. */
+function ArHalfRateRenderer() {
+  const last = useRef(-Infinity);
+  useFrame((state) => {
+    const now = performance.now();
+    if (now - last.current < AR_HALF_RATE_MIN_MS) return;
+    last.current = now;
+    state.gl.render(state.scene, state.camera);
+  }, 1);
+  return null;
+}
+
+function CameraPassthroughStage({
+  shellMode,
+  colorMode,
+  distillState,
+  overlays,
+  scaleMultiplier,
+  extraYawRad,
+  onSurfaceFoundChange,
+  onPlacedChange,
+}: Pick<
+  T101ArCanvasProps,
+  | 'shellMode'
+  | 'colorMode'
+  | 'distillState'
+  | 'overlays'
+  | 'scaleMultiplier'
+  | 'extraYawRad'
+  | 'onSurfaceFoundChange'
+  | 'onPlacedChange'
+>) {
+  const shadowTex = useMemo(() => createSoftShadowTexture(), []);
+  useEffect(() => () => shadowTex.dispose(), [shadowTex]);
+
+  useEffect(() => {
+    onSurfaceFoundChange(true);
+    onPlacedChange(true);
+  }, [onSurfaceFoundChange, onPlacedChange]);
+
+  const targetScale = t101TabletopScale(scaleMultiplier);
+
+  return (
+    <>
+      <ArStudioLighting />
+      <ArHalfRateRenderer />
+      <OrbitControls
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        minDistance={0.35}
+        maxDistance={3.2}
+        maxPolarAngle={Math.PI / 2 + 0.08}
+        target={[0, 0.28, 0]}
+      />
+      <group scale={targetScale} rotation={[0, extraYawRad, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+          <circleGeometry args={[3.4, 32]} />
+          <meshBasicMaterial map={shadowTex} transparent opacity={0.42} depthWrite={false} />
+        </mesh>
+        <group position={[T101_AR_CENTER_OFFSET_X, 0, 0]}>
+          <DistillationColumnModel
+            shellMode={shellMode}
+            colorMode={colorMode}
+            distillState={distillState}
+            overlays={overlays}
+            trayExtractEnabled={false}
+            lowPower
+            dark={false}
+          />
+        </group>
+      </group>
+    </>
+  );
+}
+
+function CameraPassthroughView(
+  props: Omit<T101ArCanvasProps, 'session' | 'cameraStream'> & { cameraStream: MediaStream },
+) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.srcObject = props.cameraStream;
+    void el.play().catch(() => undefined);
+    return () => {
+      el.srcObject = null;
+    };
+  }, [props.cameraStream]);
+
+  return (
+    <div className="fixed inset-0 z-40 h-dvh w-screen overflow-hidden bg-slate-950">
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <Canvas
+        dpr={0.82}
+        gl={{
+          alpha: true,
+          antialias: false,
+          powerPreference: 'default',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 0.94,
+        }}
+        camera={{ fov: 46, position: [0, 0.42, 1.18], near: 0.02, far: 30 }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(0x000000, 0);
+          gl.setClearAlpha(0);
+        }}
+        style={{ position: 'relative', width: '100%', height: '100%', background: 'transparent' }}
+      >
+        <CameraPassthroughStage
+          shellMode={props.shellMode}
+          colorMode={props.colorMode}
+          distillState={props.distillState}
+          overlays={props.overlays}
+          scaleMultiplier={props.scaleMultiplier}
+          extraYawRad={props.extraYawRad}
+          onSurfaceFoundChange={props.onSurfaceFoundChange}
+          onPlacedChange={props.onPlacedChange}
+        />
+      </Canvas>
+    </div>
+  );
+}
+
 export default function T101ArCanvas(props: T101ArCanvasProps) {
+  if (!props.session && props.cameraStream) {
+    return <CameraPassthroughView {...props} cameraStream={props.cameraStream} />;
+  }
+  if (!props.session) return null;
+
   return (
     <div className="fixed inset-0 z-40 h-dvh w-screen bg-transparent">
       <Canvas
@@ -315,7 +455,7 @@ export default function T101ArCanvas(props: T101ArCanvasProps) {
         }}
         style={{ width: '100%', height: '100%', background: 'transparent' }}
       >
-        <ArHitTestStage {...props} />
+        <ArHitTestStage {...props} session={props.session} />
       </Canvas>
     </div>
   );

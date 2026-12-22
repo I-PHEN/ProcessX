@@ -9,9 +9,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   arFallbackCopy,
+  canUseCameraPassthrough,
   clampArScaleMultiplier,
   classifyArEnvironment,
   computeFacingYaw,
+  friendlyArErrorMessage,
   T101_AR_SCENARIOS,
   t101TabletopDimensionsM,
 } from '../src/lib/ar/t101ArConfig';
@@ -102,6 +104,22 @@ check('design preset solves healthy, flood preset floods, weep preset weeps/dump
     weep.hydraulics.regime === 'weeping' || weep.hydraulics.regime === 'dumping',
     `expected weeping/dumping regime, got ${weep.hydraulics.regime}`,
   );
+});
+
+check('canUseCameraPassthrough enables fallback only on mobile with camera API', () => {
+  assert.equal(canUseCameraPassthrough({ isMobileDevice: true, hasGetUserMedia: true }), true);
+  assert.equal(canUseCameraPassthrough({ isMobileDevice: true, hasGetUserMedia: false }), false);
+  assert.equal(canUseCameraPassthrough({ isMobileDevice: false, hasGetUserMedia: true }), false);
+});
+
+check('friendlyArErrorMessage translates WebXR ARCore and camera permission errors', () => {
+  const notSupported = friendlyArErrorMessage('The specified session configuration is not supported.');
+  assert.match(notSupported, /ARCore/i);
+  assert.match(notSupported, /camera passthrough/i);
+  const denied = friendlyArErrorMessage('NotAllowedError: Permission denied');
+  assert.match(denied, /permission/i);
+  const missing = friendlyArErrorMessage('NotFoundError: Requested device not found');
+  assert.match(missing, /rear camera/i);
 });
 
 console.log('Zero-overhead isolation check');

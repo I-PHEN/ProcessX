@@ -1006,7 +1006,9 @@ html:has(#journey) {
 @media (max-width: 1023px), (pointer: coarse) {
   .px-plant-arena .glass,
   .px-plant-arena .glass-strong,
-  .px-plant-arena .backdrop-blur-xl {
+  .px-plant-arena .backdrop-blur-xl,
+  .px-plant-arena .backdrop-blur-md,
+  .px-plant-arena .backdrop-blur-sm {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

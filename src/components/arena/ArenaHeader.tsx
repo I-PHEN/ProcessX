@@ -62,9 +62,9 @@ export function ArenaHeader({
   const isPlantPage = equipmentTag.startsWith('PLANT');
 
   return (
-    <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex flex-nowrap items-center justify-between gap-1.5 sm:inset-x-3 sm:top-3 sm:gap-2">
+    <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:inset-x-3 sm:top-3 sm:flex-nowrap sm:gap-2">
       {/* Left: Brand Pill + Clickable Equipment Switcher + Live Telemetry Slot */}
-      <div className="relative flex min-w-0 items-center gap-1.5 lg:shrink-0 sm:gap-2">
+      <div className={`relative order-1 flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2 lg:shrink-0 ${switcherOpen ? 'z-50' : ''}`}>
         <div className="glass pointer-events-auto inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-full pl-1 pr-2 sm:h-[40px] sm:gap-2 sm:pl-1.5 sm:pr-3">
           <Link
             href="/"
@@ -92,12 +92,12 @@ export function ArenaHeader({
           >
             <ProcessXMark size={20} className="shrink-0" />
             <span
-              className="font-display hidden text-[17px] font-medium tracking-tight min-[480px]:inline"
+              className="font-display hidden text-[17px] font-medium tracking-tight md:inline"
               style={{ color: C.textPrimary }}
             >
               <ProcessXName />
             </span>
-            <span className="hidden sm:inline">{equipmentTag.split('·')[0]?.trim() || equipmentTag}</span>
+            <span className="inline">{equipmentTag.split('·')[0]?.trim() || equipmentTag}</span>
             <ChevronDown className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
           </button>
         </div>
@@ -192,9 +192,12 @@ export function ArenaHeader({
         {telemetrySlot}
       </div>
 
+      {/* Mobile row break so mode tabs sit cleanly beneath Back/Switcher + actions */}
+      <div className="order-3 h-0 basis-full sm:hidden" aria-hidden="true" />
+
       {/* Center: Intent-Driven Mode Switcher */}
       <nav
-        className="glass pointer-events-auto flex h-[38px] shrink-0 items-center overflow-hidden rounded-full p-0.5 text-[12px] font-semibold sm:h-[40px] sm:p-1 sm:text-[13px]"
+        className="glass pointer-events-auto order-4 mx-auto flex h-[34px] shrink-0 items-center overflow-hidden rounded-full px-1 text-[12px] font-semibold sm:order-2 sm:mx-0 sm:h-[40px] sm:p-1 sm:text-[13px]"
         aria-label="ProcessX lab modes"
       >
         {modes.map((m) => {
@@ -205,7 +208,7 @@ export function ArenaHeader({
               type="button"
               onClick={() => onModeChange(m.id)}
               aria-current={active ? 'page' : undefined}
-              className="focus-ring rounded-full px-2 py-1 transition-colors sm:px-3.5 sm:py-1.5"
+              className="focus-ring rounded-full px-2.5 py-1 transition-colors sm:px-3.5 sm:py-1.5"
               style={{
                 backgroundColor: active ? C.accentPrimary : 'transparent',
                 color: active ? C.onAccentPrimary : C.textSecondary,
@@ -218,7 +221,7 @@ export function ArenaHeader({
       </nav>
 
       {/* Right: Full Stage, Workbench Drawer, Feedback, Eco 60 FPS, Theme */}
-      <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="pointer-events-auto order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
         {onToggleCinemaMode && (
           <button
             type="button"

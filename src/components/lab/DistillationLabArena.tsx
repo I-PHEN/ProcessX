@@ -27,7 +27,12 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { requestTabletopArSession, useWebXrArSupport } from '@/lib/ar/useWebXrArSupport';
+import type { T101ArSessionMode } from '@/lib/ar/t101ArConfig';
+import {
+  requestTabletopArSession,
+  useCanLaunchMobileAr,
+  useWebXrArSupport,
+} from '@/lib/ar/useWebXrArSupport';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import {
@@ -194,11 +199,16 @@ export function DistillationLabArena() {
   );
   const physicsAudio = usePhysicsAudio(physicsAudioParams);
 
-  // Android WebXR Tabletop AR state (0 GPU/bundle overhead while closed)
+  // Dual-tier Tabletop AR state (WebXR ARCore hit-test + rear-camera passthrough fallback)
   const arStatus = useWebXrArSupport();
+  const canLaunchMobileAr = useCanLaunchMobileAr();
+  const arCanLaunch = arStatus === 'supported' || canLaunchMobileAr;
   const arOverlayHostRef = useRef<HTMLDivElement | null>(null);
   const [xrSession, setXrSession] = useState<XRSession | null>(null);
   const xrSessionRef = useRef<XRSession | null>(null);
+  const [arCameraStream, setArCameraStream] = useState<MediaStream | null>(null);
+  const arCameraStreamRef = useRef<MediaStream | null>(null);
+  const [arMode, setArMode] = useState<T101ArSessionMode>('webxr');
   const [arSurfaceFound, setArSurfaceFound] = useState(false);
   const [arPlaced, setArPlaced] = useState(false);
   const [arScale, setArScale] = useState(1.0);
@@ -207,16 +217,25 @@ export function DistillationLabArena() {
   const [arRepositionNonce, setArRepositionNonce] = useState(0);
   const [arError, setArError] = useState<string | null>(null);
   const [arFallbackOpen, setArFallbackOpen] = useState(false);
+  const arActive = Boolean(xrSession || arCameraStream);
 
   useEffect(() => {
     xrSessionRef.current = xrSession;
   }, [xrSession]);
 
   useEffect(() => {
+    arCameraStreamRef.current = arCameraStream;
+  }, [arCameraStream]);
+
+  useEffect(() => {
     return () => {
       const s = xrSessionRef.current;
       if (s) {
         void s.end().catch(() => undefined);
+      }
+      const stream = arCameraStreamRef.current;
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
@@ -226,18 +245,23 @@ export function DistillationLabArena() {
     if (s) {
       void s.end().catch(() => undefined);
     }
+    const stream = arCameraStreamRef.current;
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+    }
     setXrSession(null);
+    setArCameraStream(null);
     setArSurfaceFound(false);
     setArPlaced(false);
   }, []);
 
   const handleOpenAr = useCallback(() => {
     setArError(null);
-    if (arStatus !== 'supported') {
+    if (!arCanLaunch) {
       setArFallbackOpen(true);
       return;
     }
-    // Request XRSession directly inside click gesture so Android Chrome user activation stays valid.
+    // Request WebXR (or fallback rear camera) directly inside the click gesture so activation stays valid.
     void requestTabletopArSession(arOverlayHostRef.current).then((res) => {
       if (!res.ok) {
         setArError(res.error);
@@ -245,9 +269,18 @@ export function DistillationLabArena() {
         return;
       }
       setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
+      setArExtraYaw(0);
+      setArMode(res.mode);
+      if (res.mode === 'camera-passthrough') {
+        setArCameraStream(res.stream);
+        setXrSession(null);
+        setArSurfaceFound(true);
+        setArPlaced(true);
+        return;
+      }
+      setArCameraStream(null);
       setArSurfaceFound(false);
       setArPlaced(false);
-      setArExtraYaw(0);
       setXrSession(res.session);
       res.session.addEventListener(
         'end',
@@ -259,7 +292,7 @@ export function DistillationLabArena() {
         { once: true },
       );
     });
-  }, [arStatus]);
+  }, [arCanLaunch]);
 
   const handleOpenInteractiveCutaway = useCallback(() => {
     setShellMode('cutaway');
@@ -877,11 +910,12 @@ export function DistillationLabArena() {
         signature: physicsAudio.activeSignature,
         alertLevel: physicsAudio.alertLevel,
       },
-      arSupported: arStatus === 'supported',
-      arActive: Boolean(xrSession),
+      arSupported: arCanLaunch,
+      arActive,
     }),
     [
-      arStatus,
+      arActive,
+      arCanLaunch,
       probe.gibbsProbes,
       mode,
       workbenchTab,
@@ -911,6 +945,7 @@ export function DistillationLabArena() {
       physicsAudio.alertLevel,
       physicsAudio.enabled,
       xrSession,
+      arCameraStream,
     ],
   );
 
@@ -966,7 +1001,7 @@ export function DistillationLabArena() {
       stageSlot={
         <div className="relative h-full w-full">
           <PersistentStageViewport
-              paused={Boolean(xrSession)}
+              paused={arActive}
               probeMode={probe.active}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
@@ -1045,18 +1080,18 @@ export function DistillationLabArena() {
             data-testid="t101-ar-trigger"
             onClick={handleOpenAr}
             title={
-              arStatus === 'supported'
-                ? 'Place live T-101 cutaway on your desk (WebXR AR)'
-                : 'Live Tabletop AR on Android Chrome (or open interactive 3D cutaway)'
+              arCanLaunch
+                ? 'Place live T-101 cutaway on your desk (AR)'
+                : 'Live Tabletop AR on mobile (or open interactive 3D cutaway)'
             }
             className="glass focus-ring hover-band pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold"
             style={{
-              color: arStatus === 'supported' ? C.accentPrimary : C.textPrimary,
-              borderColor: arStatus === 'supported' ? C.accentPrimary : undefined,
+              color: arCanLaunch ? C.accentPrimary : C.textPrimary,
+              borderColor: arCanLaunch ? C.accentPrimary : undefined,
             }}
           >
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{arStatus === 'supported' ? 'Place in AR' : 'Tabletop AR'}</span>
+            <span>{arCanLaunch ? 'Place in AR' : 'Tabletop AR'}</span>
           </button>
         ),
       }}
@@ -1283,7 +1318,8 @@ export function DistillationLabArena() {
     />
     <T101ArDomOverlay
       hostRef={arOverlayHostRef}
-      active={Boolean(xrSession)}
+      active={arActive}
+      mode={arMode}
       surfaceFound={arSurfaceFound}
       placed={arPlaced}
       scaleMultiplier={arScale}
@@ -1307,9 +1343,10 @@ export function DistillationLabArena() {
       physicsAudio={physicsAudio}
       errorMessage={arError}
     />
-    {xrSession && (
+    {arActive && (
       <T101ArCanvas
         session={xrSession}
+        cameraStream={arCameraStream}
         shellMode={shellMode}
         colorMode={colorMode}
         distillState={distillState}

@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { classifyArEnvironment, type WebXrArStatus } from './t101ArConfig';
+import {
+  canUseCameraPassthrough,
+  classifyArEnvironment,
+  friendlyArErrorMessage,
+  type WebXrArStatus,
+} from './t101ArConfig';
 
 export interface MinimalXrSystem {
   isSessionSupported: (mode: 'immersive-ar' | 'immersive-vr' | 'inline') => Promise<boolean>;
@@ -22,6 +27,36 @@ export function getWebXrSystem(): MinimalXrSystem | null {
     return null;
   }
   return xr;
+}
+
+export function isMobileUserAgent(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIosDesktopUa = /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+  return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) || isIosDesktopUa;
+}
+
+export function hasRearCameraSupport(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
+}
+
+/**
+ * True on mobile devices that can launch either WebXR ARCore hit-test OR
+ * lightweight rear-camera passthrough AR (e.g. budget non-ARCore Android phones).
+ */
+export function useCanLaunchMobileAr(): boolean {
+  const [canLaunch, setCanLaunch] = useState(false);
+
+  useEffect(() => {
+    const next = canUseCameraPassthrough({
+      isMobileDevice: isMobileUserAgent(),
+      hasGetUserMedia: hasRearCameraSupport(),
+    });
+    queueMicrotask(() => setCanLaunch(next));
+  }, []);
+
+  return canLaunch;
 }
 
 /**
@@ -81,43 +116,78 @@ export function useWebXrArSupport(): WebXrArStatus {
   return status;
 }
 
+export type TabletopArSessionResult =
+  | { ok: true; mode: 'webxr'; session: XRSession; hasDomOverlay: boolean }
+  | { ok: true; mode: 'camera-passthrough'; stream: MediaStream }
+  | { ok: false; error: string };
+
 /**
  * Requests an Android Chrome WebXR `immersive-ar` session synchronously inside a user
- * click gesture so browser user-activation never expires before hit-test startup.
+ * click gesture. On mobile devices where ARCore hit-test isn't actually certified
+ * (e.g. Samsung Galaxy A03s throwing "The specified session configuration is not supported"),
+ * automatically falls back to lightweight rear-camera passthrough AR.
  */
 export async function requestTabletopArSession(
   domOverlayRoot: HTMLElement | null,
-): Promise<{ ok: true; session: XRSession; hasDomOverlay: boolean } | { ok: false; error: string }> {
+): Promise<TabletopArSessionResult> {
   const xr = getWebXrSystem();
-  if (!xr) {
-    return { ok: false, error: 'WebXR is not available in this browser.' };
-  }
+  let webXrError: string | null = null;
 
-  try {
-    if (domOverlayRoot) {
-      try {
-        const session = await xr.requestSession('immersive-ar', {
-          requiredFeatures: ['hit-test'],
-          optionalFeatures: ['dom-overlay'],
-          domOverlay: { root: domOverlayRoot },
-        });
-        const hasDomOverlay = Boolean((session as unknown as { domOverlayState?: unknown }).domOverlayState);
-        return { ok: true, session, hasDomOverlay };
-      } catch {
-        // Fallback without dom-overlay if an older ARCore/Chromium build rejects it
+  if (xr) {
+    try {
+      if (domOverlayRoot) {
+        try {
+          const session = await xr.requestSession('immersive-ar', {
+            requiredFeatures: ['hit-test'],
+            optionalFeatures: ['dom-overlay'],
+            domOverlay: { root: domOverlayRoot },
+          });
+          const hasDomOverlay = Boolean((session as unknown as { domOverlayState?: unknown }).domOverlayState);
+          return { ok: true, mode: 'webxr', session, hasDomOverlay };
+        } catch (err) {
+          webXrError = err instanceof Error ? err.message : String(err);
+          // Fallback without dom-overlay if an older ARCore/Chromium build rejects it
+        }
       }
-    }
 
-    const session = await xr.requestSession('immersive-ar', {
-      requiredFeatures: ['hit-test'],
-      optionalFeatures: ['local'],
-    });
-    return { ok: true, session, hasDomOverlay: false };
-  } catch (err) {
-    const msg =
-      err instanceof Error
-        ? err.message
-        : 'Could not start AR camera session. Check camera permissions in Chrome.';
-    return { ok: false, error: msg };
+      const session = await xr.requestSession('immersive-ar', {
+        requiredFeatures: ['hit-test'],
+        optionalFeatures: ['local'],
+      });
+      return { ok: true, mode: 'webxr', session, hasDomOverlay: false };
+    } catch (err) {
+      webXrError = err instanceof Error ? err.message : String(err);
+    }
   }
+
+  // Automatic fallback for non-ARCore mobile phones (and browsers without WebXR hit-test)
+  const canPassthrough = canUseCameraPassthrough({
+    isMobileDevice: isMobileUserAgent(),
+    hasGetUserMedia: hasRearCameraSupport(),
+  });
+
+  if (canPassthrough) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 960 },
+          height: { ideal: 540 },
+        },
+        audio: false,
+      });
+      return { ok: true, mode: 'camera-passthrough', stream };
+    } catch (camErr) {
+      const raw =
+        camErr instanceof Error
+          ? `${camErr.name}: ${camErr.message}`
+          : String(camErr);
+      return { ok: false, error: friendlyArErrorMessage(raw) };
+    }
+  }
+
+  return {
+    ok: false,
+    error: friendlyArErrorMessage(webXrError ?? 'WebXR is not available in this browser.'),
+  };
 }

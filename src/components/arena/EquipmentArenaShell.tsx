@@ -156,7 +156,7 @@ export function EquipmentArenaShell({
   const openTour = useCallback(() => setTourOpen(true), []);
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden" style={{ backgroundColor: C.bgBase }}>
+    <div className="px-plant-arena relative flex h-dvh flex-col overflow-hidden" style={{ backgroundColor: C.bgBase }}>
       <main className="relative min-h-0 flex-1">
         {stageSlot}
 
@@ -245,7 +245,7 @@ export function EquipmentArenaShell({
         />
 
         {probe?.active && !headerProps.cinemaMode && (
-          <div className="pointer-events-none absolute inset-x-0 top-[152px] z-30 flex justify-center px-3 md:top-[76px]">
+          <div className="pointer-events-none absolute inset-x-0 top-[188px] z-30 flex justify-center px-3 sm:top-[152px] md:top-[76px]">
             <div
               className={`glass rounded-full px-3.5 py-1.5 text-center text-[12.5px] font-medium ${
                 probe.count > 0 ? 'hidden md:block' : ''

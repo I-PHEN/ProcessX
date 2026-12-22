@@ -1848,8 +1848,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   const MAX_FEED_BUBBLES = 14;
   const MAX_BUBBLES_PER_TRAY = 20;
   const maxBubbleCount = MAX_FEED_BUBBLES + MAX_TRAYS * MAX_BUBBLES_PER_TRAY;
-  const feedBubbles = lightParticles ? 6 : MAX_FEED_BUBBLES;
-  const bubblesPerTray = lightParticles ? 7 : MAX_BUBBLES_PER_TRAY;
+  const feedBubbles = lightParticles ? 3 : MAX_FEED_BUBBLES;
+  const bubblesPerTray = lightParticles ? 2 : MAX_BUBBLES_PER_TRAY;
   const activeBubbleCount = feedBubbles + trayCount * bubblesPerTray;
   const bubbleRef = useRef<THREE.InstancedMesh>(null);
   const bubbleSeeds = useMemo(() => {
@@ -1909,8 +1909,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   const MAX_REFLUX_DROPS = 8;
   const MAX_FEED_DROPS = 10;
   const maxCascadeCount = MAX_REFLUX_DROPS + MAX_FEED_DROPS;
-  const refluxDrops = lightParticles ? 4 : MAX_REFLUX_DROPS;
-  const feedDrops = lightParticles ? 4 : MAX_FEED_DROPS;
+  const refluxDrops = lightParticles ? 3 : MAX_REFLUX_DROPS;
+  const feedDrops = lightParticles ? 3 : MAX_FEED_DROPS;
   const activeCascadeCount = refluxDrops + feedDrops;
   const cascadeRef = useRef<THREE.InstancedMesh>(null);
   const cascadeSeeds = useMemo(() => {

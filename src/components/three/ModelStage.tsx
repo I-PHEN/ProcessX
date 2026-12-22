@@ -73,7 +73,6 @@ import { StageLoader } from './StageLoader';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   buildIndustrialHall,
-  createCladdingTexture,
   HALL_PALETTE_DARK,
   HALL_PALETTE_LIGHT,
   SITE_PALETTE_DARK,
@@ -202,14 +201,14 @@ function StagePerfSampler({ hudRef }: { hudRef: RefObject<HTMLDivElement | null>
   return null;
 }
 
-function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMode?: boolean }) {
+function StudioEnvironment({ dark }: { dark: boolean }) {
   const get = useThree((s) => s.get);
 
   useLayoutEffect(() => {
     const { gl, scene } = get();
-    // The open-air plant at night takes less of the studio reflections, so steel reads as lit by
-    // the floods rather than by a bright room.
-    scene.environmentIntensity = dark ? (plantMode ? 0.72 : 0.95) : 0.62;
+    // Every stage stands in the open-air plant yard, so reflections stay subdued at night
+    // and steel reads as lit by the floodlight masts rather than by an indoor room.
+    scene.environmentIntensity = dark ? 0.72 : 0.62;
     let cancelled = false;
     // Baked once (see studioEnvironment.ts); the shader warm-up waits for it, so nothing is drawn
     // or compiled without it.
@@ -219,37 +218,26 @@ function StudioEnvironment({ dark, plantMode = false }: { dark: boolean; plantMo
     return () => {
       cancelled = true;
     };
-  }, [get, dark, plantMode]);
+  }, [get, dark]);
 
   // Outdoors the fog is the sky's horizon colour, so the concrete fades into the distance.
-  const bgHex = plantMode ? (dark ? NIGHT_SKY : DAY_SKY).horizon : dark ? '#131A24' : '#B7C4D4';
+  const bgHex = (dark ? NIGHT_SKY : DAY_SKY).horizon;
   return (
     <>
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[bgHex, plantMode ? 26 : 16, plantMode ? 88 : 38]} />
+      <fog attach="fog" args={[bgHex, 26, 88]} />
     </>
   );
 }
 
 const HALL_FLOOR_SIZE = 160;
-const LAB_BACK_WALL_Z = -8.5;
 const PLANT_BACK_WALL_Z = -12.0;
-const LAB_HALL_HALF_WIDTH = 14;
 const PLANT_HALL_HALF_WIDTH = 22;
-/** The camera stays inside the column lines and in front of the back wall; the front is open. */
-const LAB_HALL: HallBounds = {
-  minEyeY: 0.15,
-  backWallZ: LAB_BACK_WALL_Z + 0.5,
-  halfWidthX: LAB_HALL_HALF_WIDTH - 0.6,
-  frontZ: 60,
-  // A rear orbit rises along the back wall up to just under the eaves, instead of zooming in.
-  maxEyeY: 8.5,
-};
 /**
- * The plant stands in an open-air yard: no back wall and no side walls, only the light masts and
- * the pipe rack (which the lens collides with). The limits sit just in front of the far skyline
- * (its nearest tank is at z ≈ -32), so orbiting behind the plant keeps its distance; past them the
- * eye rises into the open sky rather than being pulled in.
+ * Both the connected plant and every unit lab stand in the same open-air yard: no back wall and
+ * no side walls, only the light masts and the pipe rack (which the lens collides with). The limits
+ * sit just in front of the far skyline (its nearest tank is at z ≈ -32), so orbiting behind any
+ * unit keeps its distance; past them the eye rises into the open sky rather than being pulled in.
  */
 const PLANT_HALL: HallBounds = {
   minEyeY: 0.15,
@@ -276,8 +264,6 @@ function PilotBayEnvironment({
   const floorTex = useMemo(() => createStudioFloorMaps(dark), [dark]);
   const softShadowTex = useMemo(() => createSoftShadowTexture(), []);
   const padColor = dark ? '#202834' : '#A9B8CB';
-  const wallColor = dark ? '#18202A' : '#C8D4E2';
-  const dadoColor = dark ? '#242F3D' : '#93A3B8';
   const safetyYellow = '#eab308';
 
   const padCenterX = plantMode ? 0 : 0.35;
@@ -286,7 +272,6 @@ function PilotBayEnvironment({
   const halfW = padW / 2;
   const halfD = padD / 2;
 
-  const claddingTex = useMemo(() => createCladdingTexture(dark, HALL_FLOOR_SIZE), [dark]);
   const hall = useMemo(
     () =>
       buildIndustrialHall(
@@ -302,12 +287,14 @@ function PilotBayEnvironment({
               openAir: true,
             }
           : {
-              wallZ: LAB_BACK_WALL_Z,
-              halfWidth: LAB_HALL_HALF_WIDTH,
-              eaveY: 9,
-              frontZ: 14,
+              wallZ: PLANT_BACK_WALL_Z,
+              halfWidth: PLANT_HALL_HALF_WIDTH,
+              eaveY: 11,
+              frontZ: 18,
               pad: { cx: padCenterX, halfW, halfD },
-              rackZ: LAB_BACK_WALL_Z + 2.6,
+              bollards: true,
+              rackZ: PLANT_BACK_WALL_Z + 2.8,
+              openAir: true,
             },
         dark ? HALL_PALETTE_DARK : HALL_PALETTE_LIGHT,
         dark ? SITE_PALETTE_DARK : SITE_PALETTE_LIGHT,
@@ -381,9 +368,9 @@ function PilotBayEnvironment({
         <meshStandardMaterial color={safetyYellow} roughness={0.55} metalness={0.05} />
       </mesh>
 
-      {/* The plant stands in the open under a night (or overcast) sky; the labs keep their hall. */}
-      {plantMode && <SiteSky colors={dark ? NIGHT_SKY : DAY_SKY} />}
-      {plantMode && dark && hall.pools && (
+      {/* Both the connected plant and unit labs stand in the same open-air yard under the sky. */}
+      <SiteSky colors={dark ? NIGHT_SKY : DAY_SKY} />
+      {dark && hall.pools && (
         <mesh geometry={hall.pools} position={[0, 0.006, 0]} renderOrder={1} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
           <meshBasicMaterial
             vertexColors
@@ -397,27 +384,7 @@ function PilotBayEnvironment({
         </mesh>
       )}
 
-      {/* Back wall in profiled cladding with a dado band (front-facing so a rear orbit stays clear). */}
-      {!plantMode && (
-      <group position={[padCenterX, 0, LAB_BACK_WALL_Z]}>
-        <mesh position={[0, 4.4, 0]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[HALL_FLOOR_SIZE, 9.2]} />
-          <meshStandardMaterial
-            color={wallColor}
-            map={claddingTex}
-            roughness={0.9}
-            metalness={0.08}
-            side={THREE.FrontSide}
-          />
-        </mesh>
-        <mesh position={[0, 1.25, 0.02]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[HALL_FLOOR_SIZE, 0.14]} />
-          <meshStandardMaterial color={dadoColor} roughness={0.85} metalness={0.05} side={THREE.FrontSide} />
-        </mesh>
-      </group>
-      )}
-
-      {/* Portal-frame steel, pipe rack, cable tray, lamps, bollards and walkway paint: 3 draw calls. */}
+      {/* Open-air pipe rack, light masts, bollards, far skyline and walkway paint: 3 draw calls. */}
       <group ref={hallRef}>
         <mesh geometry={hall.solids} raycast={NO_RAYCAST}>
           {/* Lambert, not PBR: the hall fills most of the screen, so its per-pixel cost matters most. */}
@@ -425,12 +392,12 @@ function PilotBayEnvironment({
         </mesh>
         <mesh geometry={hall.glow} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
           {/* Outdoors the lamps and beacons shine through the haze rather than fading into it, and
-              carry their own colours (red beacons, far silhouettes); the labs keep their one-colour lens. */}
+              carry their own colours (red beacons, far silhouettes). */}
           <meshBasicMaterial
-            vertexColors={plantMode}
-            color={plantMode ? '#FFFFFF' : dark ? '#FFE9C4' : '#FFF6E5'}
+            vertexColors
+            color="#FFFFFF"
             toneMapped={false}
-            fog={!plantMode}
+            fog={false}
           />
         </mesh>
         <mesh geometry={paintGeo} raycast={NO_RAYCAST} userData={NO_COLLIDE}>
@@ -457,7 +424,7 @@ function StudioLights({
   castShadows?: boolean;
   plantMode?: boolean;
 }) {
-  const night = plantMode && dark;
+  const night = dark;
   return (
     <>
       {/* At night outdoors: a cool sky fill and a warm key from the floodlight masts. */}
@@ -515,7 +482,12 @@ function arenaFrameInsets(width: number, height: number, drawerOffsetPx: number)
   if (width < 768) {
     // Phones: header + toolbar on top, part chips + Gibbs bar (or the workbench sheet) at the bottom.
     const sheetOpen = drawerOffsetPx > 0;
-    return { top: 112, right: 0, bottom: sheetOpen ? Math.round(height * 0.55) : 104, left: 0 };
+    return {
+      top: width < 640 ? 144 : 112,
+      right: 0,
+      bottom: sheetOpen ? Math.round(height * 0.55) : 104,
+      left: 0,
+    };
   }
   return { top: 104, right: drawerOffsetPx > 0 ? drawerOffsetPx + 12 : 0, bottom: 88, left: 0 };
 }
@@ -1310,12 +1282,40 @@ const CADENCE_MISS_SHARE = 0.25;
  * instead. The frame callbacks (camera, animation) still run on every refresh; only the draw, which
  * is nearly all of a frame's cost, waits for its turn.
  */
-function FrameCadenceGovernor({ halfRate, onHalfRate }: { halfRate: boolean; onHalfRate: () => void }) {
-  const meter = useRef({ elapsed: 0, windowT: 0, frames: 0, missed: 0, badWindows: 0 });
+const SLOW_HALF_RATE_S = 0.04;
+const LOW_RES_MISS_SHARE = 0.3;
+
+function FrameCadenceGovernor({
+  halfRate,
+  onHalfRate,
+  onLowRes,
+}: {
+  halfRate: boolean;
+  onHalfRate: () => void;
+  onLowRes?: () => void;
+}) {
+  const meter = useRef({ elapsed: 0, windowT: 0, frames: 0, missed: 0, badWindows: 0, lowResFired: false });
 
   useFrame((_, delta) => {
-    if (halfRate) return;
     const m = meter.current;
+    if (halfRate) {
+      if (m.lowResFired || !onLowRes) return;
+      if (delta > 1) return;
+      m.windowT += delta;
+      m.frames += 1;
+      if (delta > SLOW_HALF_RATE_S) m.missed += 1;
+      if (m.windowT < CADENCE_WINDOW_S) return;
+      const bad = m.frames >= 15 && m.missed / m.frames > LOW_RES_MISS_SHARE;
+      m.badWindows = bad ? m.badWindows + 1 : 0;
+      m.windowT = 0;
+      m.frames = 0;
+      m.missed = 0;
+      if (m.badWindows >= 2) {
+        m.lowResFired = true;
+        onLowRes();
+      }
+      return;
+    }
     m.elapsed += delta;
     if (m.elapsed < CADENCE_SETTLE_S) return;
     m.windowT += delta;
@@ -1327,7 +1327,10 @@ function FrameCadenceGovernor({ halfRate, onHalfRate }: { halfRate: boolean; onH
     m.windowT = 0;
     m.frames = 0;
     m.missed = 0;
-    if (m.badWindows >= 2) onHalfRate();
+    if (m.badWindows >= 2) {
+      m.badWindows = 0;
+      onHalfRate();
+    }
   });
 
   return halfRate ? <HalfRateRenderer /> : null;
@@ -1571,11 +1574,14 @@ export default function ModelStage({
   frameAxisMaxDeg,
 }: ModelStageProps) {
   const theme = useStageTheme();
-  const { isConstrained } = useDeviceGraphicsProfile();
+  const { isConstrained, isMobile, isLowEndMobile } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
-  // Phones on the home page that cannot hold every display refresh switch to every other one.
+  // Constrained devices that cannot hold every display refresh drop to a steady 30 fps,
+  // and budget phones still missing 40 ms frames step down resolution once to stay smooth.
   const [halfRate, setHalfRate] = useState(false);
+  const [lowRes, setLowRes] = useState(false);
   const onHalfRate = useCallback(() => setHalfRate(true), []);
+  const onLowRes = useCallback(() => setLowRes(true), []);
   const effectiveShell: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
   const [stoppedInPreview, setStoppedInPreview] = useState(false);
   const effectiveSpin = spin && !(preview && stoppedInPreview);
@@ -1885,7 +1891,19 @@ export default function ModelStage({
             key={contextKey}
             shadows={!effectiveLowPower && !preview ? 'percentage' : false}
             frameloop={!shadersWarm || (paused && isReady) ? 'never' : 'always'}
-            dpr={effectiveLowPower ? 1 : preview ? [1, 1.2] : adaptiveDpr}
+            dpr={
+              effectiveLowPower
+                ? lowRes
+                  ? 0.72
+                  : isLowEndMobile
+                    ? 0.82
+                    : isMobile && halfRate
+                      ? 0.85
+                      : 1
+                : preview
+                  ? [1, 1.2]
+                  : adaptiveDpr
+            }
             camera={{ fov: initialFov, position: initialCamPos, near: 0.05, far: 120 }}
             gl={{
               antialias: !effectiveLowPower,
@@ -1939,7 +1957,7 @@ export default function ModelStage({
             {!preview && <PausePickingWhileDragging />}
             <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
-            <StudioEnvironment dark={theme.dark} plantMode={isPlantBay} />
+            <StudioEnvironment dark={theme.dark} />
             <StudioLights
               dark={theme.dark}
               castShadows={!effectiveLowPower && !preview}
@@ -2028,14 +2046,14 @@ export default function ModelStage({
               equipmentRef={equipmentRef}
               hallRef={hallRef}
               signalRef={guardSignalRef}
-              hall={isPlantBay ? PLANT_HALL : LAB_HALL}
+              hall={PLANT_HALL}
               contentKey={guardContentKey}
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
-            {shadersWarm && (preview || isPlantBay) && <IdleShaderPrecompile key={warmKey} />}
-            {shadersWarm && (preview || isPlantBay) && isConstrained && (
-              <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} />
+            {shadersWarm && <IdleShaderPrecompile key={warmKey} />}
+            {shadersWarm && isConstrained && (
+              <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} onLowRes={onLowRes} />
             )}
             {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once
                 before that, and the poster must stay up until there is a picture to show. */}
@@ -2055,7 +2073,7 @@ export default function ModelStage({
         <div
           ref={perfHudRef}
           data-testid="perf-hud"
-          className="pointer-events-none absolute right-3 top-[56px] z-40 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium md:bottom-auto md:left-3 md:right-auto md:top-[146px]"
+          className="pointer-events-none absolute right-3 top-[94px] z-40 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium sm:top-[56px] md:bottom-auto md:left-3 md:right-auto md:top-[146px]"
           style={{
             background: theme.dark ? '#18202A' : '#FFFFFF',
             borderColor: theme.bandLine,

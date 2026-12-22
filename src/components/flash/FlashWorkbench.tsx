@@ -307,7 +307,7 @@ export function FlashWorkbench({
 
   return (
     <aside
-      className="glass-strong absolute inset-x-2 bottom-2 top-[56px] z-30 flex flex-col overflow-hidden rounded-[22px] md:inset-x-auto md:bottom-3 md:right-3 md:top-[58px] md:w-[372px] xl:w-[392px]"
+      className="glass-strong absolute inset-x-2 bottom-2 top-[94px] z-30 flex flex-col overflow-hidden rounded-[22px] sm:top-[56px] md:inset-x-auto md:bottom-3 md:right-3 md:top-[58px] md:w-[372px] xl:w-[392px]"
       aria-label="V-102 workbench"
     >
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2" style={{ borderColor: C.glassBorder }}>
