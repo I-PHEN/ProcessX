@@ -22,7 +22,6 @@ type Emit = (ev: StreamEvent) => void;
 
 interface UnitHandler {
   label: string;
-  opening: string;
   schema: z.ZodTypeAny;
   run: (data: never, emit: never, signal: AbortSignal, extras: GibbsExtras) => Promise<void>;
 }
@@ -30,37 +29,31 @@ interface UnitHandler {
 const HANDLERS: Record<string, UnitHandler> = {
   plant: {
     label: 'connected plant',
-    opening: 'Reading the plant…',
     schema: PlantGibbsRequestSchema,
     run: streamPlantGibbsTurn as UnitHandler['run'],
   },
   pump: {
     label: 'P-100',
-    opening: 'Reading P-100…',
     schema: PumpGibbsRequestSchema,
     run: streamPumpGibbsTurn as UnitHandler['run'],
   },
   'flash-drum': {
     label: 'V-102',
-    opening: 'Reading V-102…',
     schema: FlashGibbsRequestSchema,
     run: streamFlashGibbsTurn as UnitHandler['run'],
   },
   cstr: {
     label: 'R-100',
-    opening: 'Reading R-100…',
     schema: CstrGibbsRequestSchema,
     run: streamCstrGibbsTurn as UnitHandler['run'],
   },
   'heat-exchanger': {
     label: 'E-100',
-    opening: 'Reading E-100…',
     schema: HxGibbsRequestSchema,
     run: streamHxGibbsTurn as UnitHandler['run'],
   },
   distillation: {
     label: 'T-101',
-    opening: 'Reading T-101…',
     schema: GibbsRequestSchema,
     run: streamGibbsTurn as UnitHandler['run'],
   },
@@ -137,7 +130,6 @@ async function answer(req: Request, quotaKey: string): Promise<Response> {
         }
       };
 
-      emit({ type: 'status', text: handler.opening });
       try {
         await handler.run(parsed.data as never, emit as never, req.signal, extras);
       } catch (err) {

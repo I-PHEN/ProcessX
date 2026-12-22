@@ -2,8 +2,10 @@
  * Offline checks for the shared Gibbs engine: the number check, the learner prompt and a full
  * tool-calling turn against a fake Gemini. Run with `bun scripts/test-gibbs-engine.ts`.
  */
-import { checkReplyNumbers, runGibbsTurn } from '../src/lib/gibbs/engine';
+import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels } from '../src/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema, LearnerProfileSchema } from '../src/lib/gibbs/learner';
+import { canRunTryTool, executePlantToolCall, PlantGibbsUiContextSchema } from '../src/lib/plant/gibbs';
+import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
 import { probeVolumeHit } from '../src/lib/three/probe';
 
 let failures = 0;
@@ -85,8 +87,43 @@ if ('error' in turn) {
   expect('tool executed', toolCalls.join() === 'setCoolant');
   expect('rewrite removed the invented pressure', !turn.text.includes('5.5'), turn.text);
   expect('final reply verified', turn.verified, turn.unmatched);
+  expect('caught-and-rewritten receipt recorded', Boolean(turn.caughtAndRewritten?.resolved) && turn.caughtAndRewritten!.caughtNumbers.includes('5.5'), turn.caughtAndRewritten);
+  expect('math receipt populated for verified temperature', turn.receipt.some((r) => r.quoted.includes('61.2')), turn.receipt);
   expect('three model calls (tools, answer, rewrite)', call === 3, call);
 }
+
+console.log('math receipt & model tier');
+const receipt = buildMathReceipt('R-100 runs at 74.6 °C with 88% conversion.', telemetry, [
+  { label: 'R-100 temperature', value: 74.62, display: '74.6 °C' },
+  { label: 'R-100 conversion', value: 0.8761, display: '88 %' },
+]);
+expect('labeled receipt matches temp & conversion', receipt.length === 2 && receipt[0].source === 'R-100 temperature' && receipt[1].source === 'R-100 conversion', receipt);
+expect('free tier tries Flash before Flash-Lite', selectGibbsModels({ GIBBS_MODEL_TIER: 'free' })[0].includes('flash') && !selectGibbsModels({ GIBBS_MODEL_TIER: 'free' })[0].includes('lite'));
+expect('strong tier tries Pro first', selectGibbsModels({ GIBBS_MODEL_TIER: 'strong' })[0].includes('pro'));
+
+console.log('plant Gibbs tool tiers (PR 3)');
+expect('tell me about the plant blocks Try tools', !canRunTryTool([{ role: 'user', content: 'tell me about the plant' }]));
+expect('what if I cut cooling water blocks Try tools until accepted', !canRunTryTool([{ role: 'user', content: 'what if I cut the cooling water?' }]));
+expect('explicit control request enables Try tools', canRunTryTool([{ role: 'user', content: 'cut the cooling water to 2 kg/s' }]));
+expect('accepting a prior Gibbs offer enables Try tools', canRunTryTool([
+  { role: 'assistant', content: 'Cutting coolant heats R-100. Want me to try cutting it to 3 kg/s?' },
+  { role: 'user', content: 'yes please' },
+]));
+expect('paused walkthrough always disables Try tools', !canRunTryTool([{ role: 'user', content: 'cut the cooling water to 2 kg/s' }], true));
+
+const plantCtx = PlantGibbsUiContextSchema.parse({
+  mode: 'lab', workbenchTab: 'operate', focusedUnit: 'overview', drawerOpen: false,
+  input: BASELINE_PLANT_INPUT, baselineInput: null, viewingBaseline: false, shellMode: 'cutaway',
+  colorMode: 'temperature', overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+  activePresetId: 'overview',
+});
+const refusedOut = executePlantToolCall(
+  'update_plant_controls',
+  { narration: 'Cutting coolant.', r100CoolantFlowKgS: 2 },
+  { ctx: plantCtx, workingInput: structuredClone(BASELINE_PLANT_INPUT), touchedUnits: [], touchedTopics: [], allowTryTools: false },
+  () => {},
+);
+expect('code-enforced Try gate refuses unrequested control changes', refusedOut.refused === true, refusedOut);
 
 if (failures > 0) {
   console.log(`\n${failures} check(s) failed`);

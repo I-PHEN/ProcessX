@@ -8,7 +8,9 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
@@ -45,12 +47,7 @@ const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as CstrQuizItemsCatalog;
 
-export const CSTR_GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
-] as const;
+export const CSTR_GIBBS_MODELS = selectGibbsModels();
 
 export const CstrGibbsChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -1014,13 +1011,23 @@ export async function streamCstrGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: CSTR_GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: CSTR_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executeCstrToolCall(name, args, state, emit),
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: (): ReceiptSource[] => {
+      const s = solveCstrSteadyState(state.workingInput);
+      return [
+        { label: 'R-100 reactor temperature', value: s.tempC, display: `${s.tempC.toFixed(1)} °C` },
+        { label: 'R-100 PO conversion', value: s.conversion * 100, display: `${(s.conversion * 100).toFixed(1)}%` },
+        { label: 'R-100 vessel pressure', value: s.safety.vesselPressureBar, display: `${s.safety.vesselPressureBar.toFixed(2)} bar` },
+        { label: 'R-100 jacket duty', value: s.qJacketKW, display: `${s.qJacketKW.toFixed(0)} kW` },
+        { label: 'R-100 heat generation', value: s.qGenKW, display: `${s.qGenKW.toFixed(0)} kW` },
+      ];
+    },
     fallbackText: () => {
       const s = solveCstrSteadyState(state.workingInput);
       return `R-100 now: T = ${s.tempC.toFixed(1)} °C, X_A = ${(s.conversion * 100).toFixed(1)}%, P = ${s.safety.vesselPressureBar.toFixed(2)} bar, Q_j = ${s.qJacketKW.toFixed(0)} kW.`;

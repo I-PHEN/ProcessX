@@ -6,7 +6,9 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { COLOR_MODES_3D } from '@/lib/three/types';
@@ -16,12 +18,7 @@ import { PUMP_D_MAX_MM, PUMP_D_MIN_MM, PUMP_SPEED_MAX_RPM, PUMP_SPEED_MIN_RPM, s
 
 const autopsyCatalog = autopsyCatalogJson as PumpAutopsyCatalog;
 
-export const PUMP_GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
-] as const;
+export const PUMP_GIBBS_MODELS = selectGibbsModels();
 
 export const PUMP_PART_IDS = [
   'casing',
@@ -500,13 +497,22 @@ export async function streamPumpGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: PUMP_GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: PUMP_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executePumpToolCall(name, args, state, emit),
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: (): ReceiptSource[] => {
+      const s = solvePump(state.workingInput);
+      return [
+        { label: 'P-100 volumetric flow', value: s.flowM3h, display: `${s.flowM3h.toFixed(1)} m³/h` },
+        { label: 'P-100 developed head', value: s.headM, display: `${s.headM.toFixed(1)} m` },
+        { label: 'P-100 NPSH margin ratio', value: s.npshMarginRatio, display: `${s.npshMarginRatio.toFixed(2)}×` },
+        { label: 'P-100 electrical power', value: s.electricalPowerKW, display: `${s.electricalPowerKW.toFixed(2)} kW` },
+      ];
+    },
     fallbackText: () => {
       const s = solvePump(state.workingInput);
       return `P-100 now delivers ${s.flowM3h.toFixed(1)} m³/h at ${s.headM.toFixed(1)} m head, with an NPSH margin of ${s.npshMarginRatio.toFixed(2)} times and ${s.electricalPowerKW.toFixed(2)} kW drawn.`;

@@ -9,10 +9,12 @@
  */
 
 import { MathText } from '@/components/ui/MathText';
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Compass,
   FileText,
   Pause,
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react';
 import type { SubtitleCue } from '@/lib/audio/subtitleCues';
 import type { DirectorPlaybackStatus } from '@/lib/arena/directorTypes';
+import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
 
 export interface CaptionActionSummary {
   kind: string;
@@ -79,7 +82,13 @@ export interface LiveStreamCaptionProps {
   quizCard?: CaptionSocraticCard;
   selectedOptionId?: 'a' | 'b' | 'c';
   citations?: { provenanceIds: string[]; partIds: string[] };
-  grounding?: { verified: boolean; checkedNumbers: number; unmatched: string[] };
+  grounding?: {
+    verified: boolean;
+    checkedNumbers: number;
+    unmatched: string[];
+    receipt?: GroundedMatch[];
+    caughtAndRewritten?: CaughtAndRewritten;
+  };
   provenanceById: Map<string, string>;
   error?: string;
   onSelectQuizOption: (optId: 'a' | 'b' | 'c') => void;
@@ -326,6 +335,8 @@ function LiveStreamCaptionView({
   const hasReply = assistantText.trim().length > 0;
   const replyDone = !thinking && !speaking && hasReply;
   const showFullText = expandedFullText || replyDone;
+  const [receiptOpenForTurn, setReceiptOpenForTurn] = useState<string | null>(null);
+  const receiptOpen = receiptOpenForTurn === userText;
   return (
     <div
       data-testid="cinematic-caption"
@@ -511,26 +522,92 @@ function LiveStreamCaptionView({
         </div>
       )}
 
-      {grounding && grounding.checkedNumbers > 0 && !thinking && (
-        <div
-          className="flex items-center gap-1.5 text-[11px] font-medium"
-          style={{ color: grounding.verified ? '#86efac' : '#fcd34d' }}
-          title={
-            grounding.verified
-              ? 'Every number in this answer appears in the live simulation or the sources Gibbs was given.'
-              : `Not found in the simulation: ${grounding.unmatched.join(', ')}`
-          }
-        >
-          {grounding.verified ? (
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {grounding && (grounding.checkedNumbers > 0 || grounding.caughtAndRewritten) && !thinking && (
+        <div className="space-y-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {grounding.caughtAndRewritten && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-200"
+                title={`Draft 1 quoted unverified figure(s): ${grounding.caughtAndRewritten.caughtNumbers.join(', ')}. The deterministic solver verifier caught and rewrote the reply.`}
+              >
+                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Caught ({grounding.caughtAndRewritten.caughtNumbers.join(', ')}) → rewritten to solver truth
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setReceiptOpenForTurn((prev) => (prev === userText ? null : userText))}
+              aria-expanded={receiptOpen}
+              className="focus-ring inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors"
+              style={{
+                borderColor: grounding.verified ? 'rgba(134, 239, 172, 0.38)' : 'rgba(252, 211, 77, 0.45)',
+                backgroundColor: grounding.verified ? 'rgba(34, 197, 94, 0.14)' : 'rgba(245, 158, 11, 0.14)',
+                color: grounding.verified ? '#86efac' : '#fcd34d',
+              }}
+              title="Click to inspect the live solver receipt behind Gibbs's numbers"
+            >
+              {grounding.verified ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {grounding.verified
+                  ? `Verified · ${grounding.checkedNumbers} solver ${grounding.checkedNumbers === 1 ? 'check' : 'checks'}`
+                  : `${grounding.unmatched.length} unverified (${grounding.unmatched.join(', ')})`}
+              </span>
+              <ChevronDown
+                className={`h-3 w-3 shrink-0 transition-transform ${receiptOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+
+          {receiptOpen && (
+            <div
+              data-testid="gibbs-math-receipt"
+              className="rounded-xl border border-white/12 bg-slate-950/85 px-2.5 py-2 text-[11px] text-slate-200"
+            >
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                <span>Live Solver Math Receipt</span>
+                <span className={grounding.verified ? 'text-emerald-300' : 'text-amber-300'}>
+                  {grounding.verified ? '0 unverified figures' : `${grounding.unmatched.length} flagged`}
+                </span>
+              </div>
+              {grounding.caughtAndRewritten && (
+                <div className="mb-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-[10.5px] text-amber-100">
+                  Draft 1 guessed{' '}
+                  <strong className="font-mono">{grounding.caughtAndRewritten.caughtNumbers.join(', ')}</strong> — not
+                  in the live solver. Rejected and rewritten against deterministic simulation outputs.
+                </div>
+              )}
+              {grounding.receipt && grounding.receipt.length > 0 ? (
+                <ul className="space-y-1">
+                  {grounding.receipt.map((row, idx) => (
+                    <li
+                      key={`${row.quoted}-${idx}`}
+                      className="flex items-center justify-between gap-2 border-t border-white/8 pt-1 first:border-t-0 first:pt-0"
+                    >
+                      <span className="truncate text-slate-300">{row.source}</span>
+                      <span className="shrink-0 font-mono text-[10.5px] text-emerald-300">
+                        {row.quoted} <span className="text-slate-400">≈ {row.solverValue}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[10.5px] text-slate-300">
+                  Every quoted number matched live solver telemetry or cited unit sources.
+                </p>
+              )}
+              {grounding.unmatched.length > 0 && (
+                <p className="mt-1.5 text-[10.5px] text-amber-200">
+                  Could not confirm against live solver:{' '}
+                  <span className="font-mono">{grounding.unmatched.join(', ')}</span> — treat as approximate.
+                </p>
+              )}
+            </div>
           )}
-          <span>
-            {grounding.verified
-              ? 'Numbers checked against the live simulation'
-              : `${grounding.unmatched.length === 1 ? 'One number' : `${grounding.unmatched.length} numbers`} not found in the simulation (${grounding.unmatched.join(', ')}). Treat as approximate.`}
-          </span>
         </div>
       )}
 

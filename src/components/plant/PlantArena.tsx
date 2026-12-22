@@ -633,19 +633,47 @@ export function PlantArena() {
     [gibbsPromptNonce],
   );
 
+  const preGibbsInputRef = useRef<PlantInput | null>(null);
+
   const handleExecuteGibbsAction = useCallback(
     (action: PlantGibbsClientAction) => {
       if (action.kind === 'focus_plant_unit') {
-        handleFocusUnit(action.focusedUnit);
+        if (action.cameraPreset && action.cameraPreset !== action.focusedUnit) {
+          handleSelectPreset(action.cameraPreset);
+        } else {
+          handleFocusUnit(action.focusedUnit);
+        }
         if (action.shellMode) setShellMode(action.shellMode);
+        if (action.colorMode) setColorMode(action.colorMode);
+        if (action.stage) {
+          setBeatStage({
+            labels: action.stage.labels ?? [],
+            chemicals: action.stage.chemicals ?? null,
+            highlightedPartId: action.stage.highlightedPartId ?? null,
+          });
+        }
       } else if (action.kind === 'update_plant_controls') {
+        if (action.restorePrevious && preGibbsInputRef.current) {
+          setInput(preGibbsInputRef.current);
+          preGibbsInputRef.current = null;
+          return;
+        }
+        preGibbsInputRef.current = structuredClone(input);
         if (action.pinBaselineFirst) {
           setBaselineInput(input);
         }
         setInput(action.nextInput);
+      } else if (action.kind === 'play_walkthrough_stop') {
+        const idx = PLANT_WALKTHROUGH.beats.findIndex((b) => b.id === action.stopId);
+        if (idx >= 0) {
+          inputBeforeWalkthroughRef.current ??= structuredClone(inputRef.current);
+          walkthroughActiveRef.current = true;
+          setWalkthroughActive(true);
+          director.playScript(PLANT_WALKTHROUGH, idx);
+        }
       }
     },
-    [handleFocusUnit, input],
+    [director, handleFocusUnit, handleSelectPreset, input],
   );
 
   const gibbsContext: PlantGibbsUiContext = useMemo(

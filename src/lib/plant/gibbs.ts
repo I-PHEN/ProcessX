@@ -6,11 +6,14 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt } from '@/lib/gibbs/learner';
 import { retrievePlantContext, retrievePlantTopics } from './rag';
 import {
+  BASELINE_PLANT_INPUT,
   BASELINE_V102_INPUT,
   type PlantAutopsyCasesCatalog,
   type PlantFocusId,
@@ -19,16 +22,25 @@ import {
   type PlantResult,
 } from './schema';
 import { solvePlant } from './solver';
-import { COLOR_MODES_3D } from '@/lib/three/types';
+import { isPlantPartId, type PlantPartId } from './stageAnchors';
+import { isPlantChemicalTrack, type PlantChemicalTrackId } from './stageChemicals';
+import { formatPlantReadout, isPlantReadoutKey, type PlantReadoutKey } from './stageReadouts';
+import { COLOR_MODES_3D, type ColorMode3D } from '@/lib/three/types';
 
 const autopsyCatalog = autopsyCatalogJson as PlantAutopsyCasesCatalog;
 
-export const PLANT_GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
+export const PLANT_GIBBS_MODELS = selectGibbsModels();
+
+const PLANT_WALKTHROUGH_STOPS = [
+  'stop_01_job',
+  'stop_02_r100',
+  'stop_03_heat',
+  'stop_04_e100',
+  'stop_05_v102',
+  'stop_06_t101',
+  'stop_07_your_turn',
 ] as const;
+export type PlantWalkthroughStopId = (typeof PLANT_WALKTHROUGH_STOPS)[number];
 
 export const PlantGibbsChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -108,6 +120,12 @@ export const PlantGibbsRequestSchema = z.object({
 export type PlantGibbsUiContext = z.infer<typeof PlantGibbsUiContextSchema>;
 export type PlantGibbsRequest = z.infer<typeof PlantGibbsRequestSchema>;
 
+export interface PlantStageActionPatch {
+  labels?: Array<{ at: PlantPartId; readout: PlantReadoutKey }>;
+  chemicals?: { streams: PlantChemicalTrackId[]; basis?: 'mass' | 'mole' } | null;
+  highlightedPartId?: PlantPartId | null;
+}
+
 export type PlantGibbsClientAction =
   | {
       kind: 'focus_plant_unit';
@@ -115,18 +133,26 @@ export type PlantGibbsClientAction =
       focusedUnit: PlantFocusId;
       cameraPreset?: string;
       shellMode?: 'assembled' | 'cutaway' | 'glass';
+      colorMode?: ColorMode3D;
+      stage?: PlantStageActionPatch;
     }
   | {
       kind: 'update_plant_controls';
       narration: string;
       nextInput: PlantInput;
       pinBaselineFirst?: boolean;
+      restorePrevious?: boolean;
       summaryText: string;
     }
   | {
       kind: 'compare_plant_baseline';
       narration: string;
       deltaSummary: string;
+    }
+  | {
+      kind: 'play_walkthrough_stop';
+      narration: string;
+      stopId: PlantWalkthroughStopId;
     };
 
 export interface PlantGibbsCheckCard {
@@ -234,6 +260,195 @@ function summarizeSolvedPlant(solved: PlantResult) {
   };
 }
 
+/** Structured live solver readings for Gibbs's clickable Math Receipt. */
+export function buildPlantReceiptSources(solved: PlantResult, ctx?: PlantGibbsUiContext): ReceiptSource[] {
+  const r = (key: PlantReadoutKey) => formatPlantReadout(key, solved);
+  const sources: ReceiptSource[] = [
+    { label: 'R-100 reactor temperature', value: solved.r100.tempC, display: `${solved.r100.tempC.toFixed(1)} °C (${r('r100.tempC').text})` },
+    { label: 'R-100 conversion', value: solved.r100.conversion, display: `${(solved.r100.conversion * 100).toFixed(1)} % (${r('r100.conversion').text})` },
+    { label: 'R-100 residence time', value: solved.r100.residenceTimeSec, display: r('r100.residenceTimeS').text },
+    { label: 'R-100 heat released', value: solved.r100.qGenKW, display: r('r100.heatReleasedKW').text },
+    { label: 'R-100 feed warming', value: solved.r100.qSensibleFeedKW, display: r('r100.feedHeatKW').text },
+    { label: 'R-100 jacket cooling', value: solved.r100.qJacketKW, display: r('r100.jacketHeatKW').text },
+    { label: 'R-100 adiabatic rise', value: solved.r100.adiabaticTempRiseK, display: r('r100.adiabaticRiseK').text },
+    { label: 'R-100 pressure', value: solved.r100.safety.vesselPressureBar, display: `${solved.r100.safety.vesselPressureBar.toFixed(2)} bar` },
+    { label: 'R-100 coolant flow', value: solved.r100.inputs.coolantFlowKgS, display: `${solved.r100.inputs.coolantFlowKgS.toFixed(1)} kg/s` },
+    { label: 'E-100 hot inlet (S-2)', value: solved.e100.tHotInC, display: `${solved.e100.tHotInC.toFixed(1)} °C` },
+    { label: 'E-100 hot outlet (S-3)', value: solved.e100.tHotOutC, display: `${solved.e100.tHotOutC.toFixed(1)} °C (${r('e100.hotOutC').text})` },
+    { label: 'E-100 cooling duty', value: solved.e100.dutyKW, display: `${solved.e100.dutyKW.toFixed(0)} kW` },
+    { label: 'E-100 overall U', value: solved.e100.uOverallWm2K, display: `${solved.e100.uOverallWm2K.toFixed(0)} W/m²·K` },
+    { label: 'E-100 fouling share', value: solved.e100.resistances.foulingPct, display: `${solved.e100.resistances.foulingPct.toFixed(1)} %` },
+    { label: 'T-101 flooding', value: solved.t101.maxFloodFrac, display: `${(solved.t101.maxFloodFrac * 100).toFixed(1)} %` },
+    { label: 'T-101 top purity', value: solved.t101.xD, display: `${(solved.t101.xD * 100).toFixed(1)} %` },
+    { label: 'T-101 feed bubble point', value: solved.t101.bubblePointFeedC, display: `${solved.t101.bubblePointFeedC.toFixed(1)} °C` },
+    { label: 'T-101 reboiler duty', value: solved.t101.qrKW, display: `${solved.t101.qrKW.toFixed(0)} kW` },
+    { label: 'T-101 condenser duty', value: solved.t101.qcKW, display: `${solved.t101.qcKW.toFixed(0)} kW` },
+    { label: 'PG product flow (S-5)', value: solved.pgProdKgH, display: `${solved.pgProdKgH.toFixed(0)} kg/h (${r('t101.pgKgH').text})` },
+    { label: 'PG product purity', value: solved.pgPurityMassFrac, display: `${(solved.pgPurityMassFrac * 100).toFixed(1)} %` },
+    { label: 'S-3 vapour fraction', value: solved.streams.s3.vaporFrac, display: `${(solved.streams.s3.vaporFrac * 100).toFixed(1)} %` },
+  ];
+  if (solved.v102) {
+    sources.push(
+      { label: 'V-102 pressure', value: solved.v102.actualPressureBar, display: `${solved.v102.actualPressureBar.toFixed(2)} bar` },
+      { label: 'V-102 temperature', value: solved.v102.core.tempC, display: `${solved.v102.core.tempC.toFixed(1)} °C` },
+      { label: 'V-102 vapour fraction', value: solved.v102.vapourMolPct, display: `${solved.v102.vapourMolPct.toFixed(1)} %` },
+      { label: 'V-102 PO recovery', value: solved.v102.poRecoveryPct, display: `${solved.v102.poRecoveryPct.toFixed(1)} %` },
+      { label: 'V-102 vapour load', value: solved.v102.loadFrac, display: `${Math.round(solved.v102.loadFrac * 100)} %` },
+    );
+  }
+  if (ctx?.tanks) {
+    sources.push(
+      { label: 'T-100 level', value: ctx.tanks.t100.levelPct, display: `${ctx.tanks.t100.levelPct.toFixed(1)} %` },
+      { label: 'T-102 level', value: ctx.tanks.t102.levelPct, display: `${ctx.tanks.t102.levelPct.toFixed(1)} %` },
+    );
+    if (ctx.tanks.e104) {
+      sources.push(
+        { label: 'E-104 product outlet', value: ctx.tanks.e104.productOutC, display: `${ctx.tanks.e104.productOutC.toFixed(1)} °C` },
+        { label: 'E-104 duty', value: ctx.tanks.e104.dutyKW, display: `${ctx.tanks.e104.dutyKW.toFixed(0)} kW` },
+      );
+    }
+  }
+  return sources;
+}
+
+/** Describes what the student changed away from the baseline plant design, in plain words. */
+function describeChangesFromBaseline(input: PlantInput): string[] {
+  const b = BASELINE_PLANT_INPUT;
+  const changes: string[] = [];
+  if (Math.abs(input.r100.coolantFlowKgS - b.r100.coolantFlowKgS) > 0.05) {
+    changes.push(`R-100 coolant flow changed from ${b.r100.coolantFlowKgS.toFixed(1)} to ${input.r100.coolantFlowKgS.toFixed(1)} kg/s`);
+  }
+  if (Math.abs(input.r100.feedTempC - b.r100.feedTempC) > 0.5) {
+    changes.push(`R-100 feed temperature changed from ${b.r100.feedTempC.toFixed(0)} to ${input.r100.feedTempC.toFixed(0)} °C`);
+  }
+  if (Math.abs(input.r100.feedConcMolM3 - b.r100.feedConcMolM3) > 25) {
+    changes.push(`R-100 feed PO concentration changed from ${b.r100.feedConcMolM3} to ${input.r100.feedConcMolM3} mol/m³`);
+  }
+  if (Math.abs(input.r100.agitatorRpm - b.r100.agitatorRpm) > 5) {
+    changes.push(`R-100 agitator speed changed from ${b.r100.agitatorRpm} to ${input.r100.agitatorRpm} RPM`);
+  }
+  if (Math.abs(input.e100.mColdKgS - b.e100.mColdKgS) > 0.1) {
+    changes.push(`E-100 cooling water changed from ${b.e100.mColdKgS.toFixed(1)} to ${input.e100.mColdKgS.toFixed(1)} kg/s`);
+  }
+  if (input.e100.foulingFactor > 1e-6) {
+    changes.push(`E-100 fouling added (${input.e100.foulingFactor.toFixed(4)} m²·K/W)`);
+  }
+  if (input.e100.pluggedTubePct > 0.5) {
+    changes.push(`E-100 has ${input.e100.pluggedTubePct.toFixed(0)} % plugged tubes`);
+  }
+  if (input.e100.flowArrangement !== b.e100.flowArrangement) {
+    changes.push(`E-100 switched to ${input.e100.flowArrangement} flow`);
+  }
+  const v = input.v102 ?? BASELINE_V102_INPUT;
+  if (!v.inService) changes.push('V-102 flash drum is bypassed');
+  else if (!v.vacuumOn) changes.push('V-102 vacuum system is tripped off');
+  else if (Math.abs(v.drumPressureBar - BASELINE_V102_INPUT.drumPressureBar) > 0.02) {
+    changes.push(`V-102 pressure set to ${v.drumPressureBar.toFixed(2)} bar`);
+  }
+  if (Math.abs(input.t101.boilupKmolH - b.t101.boilupKmolH) > 2) {
+    changes.push(`T-101 boilup changed from ${b.t101.boilupKmolH} to ${input.t101.boilupKmolH} kmol/h`);
+  }
+  if (Math.abs(input.t101.topPressureBar - b.t101.topPressureBar) > 0.02) {
+    changes.push(`T-101 top pressure changed from ${b.t101.topPressureBar.toFixed(2)} to ${input.t101.topPressureBar.toFixed(2)} bar`);
+  }
+  return changes;
+}
+
+/** Word-based plant brief (Spec 5.2) sharing the exact formatted readouts of the walkthrough. */
+export function buildPlantBrief(ctx: PlantGibbsUiContext, solved: PlantResult): string {
+  const f = (key: PlantReadoutKey) => formatPlantReadout(key, solved).text;
+  const lines: string[] = [
+    `Overall plant status: ${solved.overallStatus}. Focused view: ${ctx.focusedUnit} (${ctx.shellMode}, ${ctx.colorMode}).`,
+    `- R-100 reactor (${solved.unitStatus.r100}): runs at ${solved.r100.tempC.toFixed(1)} °C (${f('r100.tempC')}) and ${solved.r100.safety.vesselPressureBar.toFixed(2)} bar, converting ${f('r100.conversion')} (${(solved.r100.conversion * 100).toFixed(1)} %) of incoming propylene oxide over ${f('r100.residenceTimeS')} average residence time. The reaction releases ${f('r100.heatReleasedKW')}; warming the cold feed absorbs ${f('r100.feedHeatKW')} and the jacket removes ${f('r100.jacketHeatKW')} (with coolant at ${solved.r100.inputs.coolantFlowKgS.toFixed(1)} kg/s). Left uncooled, it would rise by ${f('r100.adiabaticRiseK')} above the cold feed.`,
+    `- E-100 cooler (${solved.unitStatus.e100}, ${solved.e100.flowArrangement}): cools reactor effluent from ${solved.e100.tHotInC.toFixed(1)} °C (${f('e100.hotInC')}) down to ${solved.e100.tHotOutC.toFixed(1)} °C (${f('e100.hotOutC')}) at ${solved.e100.dutyKW.toFixed(0)} kW duty, overall heat-transfer coefficient ${solved.e100.uOverallWm2K.toFixed(0)} W/m²·K, fouling carrying ${solved.e100.resistances.foulingPct.toFixed(1)} % of resistance (S-3 vapour fraction ${(solved.streams.s3.vaporFrac * 100).toFixed(1)} %).`,
+    solved.v102
+      ? `- V-102 vacuum flash drum (${solved.unitStatus.v102}): in service at ${solved.v102.actualPressureBar.toFixed(2)} bar and ${solved.v102.core.tempC.toFixed(1)} °C (${solved.v102.inputs.vacuumOn ? 'vacuum on' : 'vacuum off'}). Flashes ${f('v102.vapourPct')} (${solved.v102.vapourMolPct.toFixed(1)} %) to vapour, pulling ${solved.v102.poRecoveryPct.toFixed(1)} % of leftover propylene oxide overhead into S-6, at ${Math.round(solved.v102.loadFrac * 100)} % vapour load and ${solved.v102.carryOverKgH.toFixed(1)} kg/h carry-over.`
+      : `- V-102 vacuum flash drum: bypassed, so S-3 runs straight into T-101.`,
+    `- T-101 recovery column (${solved.unitStatus.t101}): feed enters at ${solved.streams.s7.tempC.toFixed(1)} °C (bubble point ${solved.t101.bubblePointFeedC.toFixed(1)} °C). Top purity is ${(solved.t101.xD * 100).toFixed(1)} % (${f('t101.topPurity')}), flooding is ${(solved.t101.maxFloodFrac * 100).toFixed(1)} % (${f('t101.flooding')}, regime: ${solved.t101.hydraulicRegime}), reboiler ${solved.t101.qrKW.toFixed(0)} kW, condenser ${solved.t101.qcKW.toFixed(0)} kW. Bottoms product stream S-5 makes ${solved.pgProdKgH.toFixed(0)} kg/h (${f('t101.pgKgH')}) of propylene glycol at ${(solved.pgPurityMassFrac * 100).toFixed(1)} % purity.`,
+  ];
+
+  const changes = describeChangesFromBaseline(ctx.input);
+  lines.push(
+    changes.length > 0
+      ? `- Changes from baseline design: ${changes.join('; ')}.`
+      : `- Changes from baseline design: none (plant is at design conditions).`,
+  );
+
+  if (solved.warnings.length > 0) {
+    lines.push(`- Active warnings: ${solved.warnings.join(', ')}.`);
+  }
+  if (solved.cascadeChain.length > 0) {
+    lines.push(`- Cascade effects: ${solved.cascadeChain.join(' -> ')}.`);
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Code-enforced permission gate for Try tools (Spec 5.3):
+ * Changing a control is allowed only when the student explicitly asked to change/restore a control
+ * in their latest turn, OR accepted a direct offer from Gibbs's immediately preceding reply.
+ * Disabled whenever a walkthrough is paused.
+ */
+const EXPLICIT_CHANGE_RE =
+  /\b(set|change|drop|cut|lower|reduce|raise|increase|turn|switch|bypass|trip|open|close|shut|plug|foul|restore|reset|put it back|undo|revert|simulate|run|make)\b/i;
+const HYPOTHETICAL_RE = /^(?:what\s+(?:if|would|happens)|suppose|if\s+i|why\s+(?:does|would|did|is)|how\s+(?:does|would))/i;
+const ACCEPTANCE_RE =
+  /^(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|try it|show me|let'?s do it|let'?s try|sounds good|go for it)\b/i;
+const PRIOR_OFFER_RE = /\b(want me to|shall i|would you like me to|should i)\b/i;
+
+export function canRunTryTool(
+  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
+  walkthroughPaused = false,
+): boolean {
+  if (walkthroughPaused) return false;
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== 'user') return false;
+  const userText = last.content.trim();
+  if (!userText) return false;
+
+  // Accepting an explicit offer Gibbs just made in the previous turn.
+  const prev = messages[messages.length - 2];
+  if (prev?.role === 'assistant' && PRIOR_OFFER_RE.test(prev.content) && ACCEPTANCE_RE.test(userText)) {
+    return true;
+  }
+
+  // Hypothetical "what if I cut cooling water?" must offer first, not change controls immediately.
+  if (HYPOTHETICAL_RE.test(userText)) return false;
+
+  return EXPLICIT_CHANGE_RE.test(userText);
+}
+
+export function plantToolStatusLabel(name: string, args: Record<string, unknown>): string | null {
+  if (name === 'focus_plant_unit') {
+    const unit = String(args.focusedUnit ?? 'overview').toLowerCase();
+    const labelMap: Record<string, string> = {
+      r100: 'Looking at R-100…',
+      e100: 'Looking at E-100…',
+      v102: 'Looking at V-102…',
+      t101: 'Looking at T-101…',
+      t100: 'Looking at T-100…',
+      t102: 'Looking at T-102…',
+      overview: 'Framing the whole plant…',
+    };
+    if (Array.isArray(args.chemicalStreams) && args.chemicalStreams.length > 0) {
+      return 'Showing chemical flow…';
+    }
+    if (Array.isArray(args.labels) && args.labels.length > 0) {
+      return 'Pinning live readouts…';
+    }
+    return labelMap[unit] ?? 'Moving the camera…';
+  }
+  if (name === 'update_plant_controls') {
+    return args.restorePrevious ? 'Putting the plant back…' : 'Adjusting plant controls…';
+  }
+  if (name === 'compare_plant_baseline') return 'Comparing with baseline…';
+  if (name === 'lookup_plant_knowledge') return 'Checking plant notes…';
+  if (name === 'play_walkthrough_stop') return 'Opening the walkthrough stop…';
+  if (name === 'ask_check_question') return 'Preparing a quick check…';
+  return null;
+}
+
 export function buildPlantGibbsSystemPrompt(
   ctx: PlantGibbsUiContext,
   solved: PlantResult,
@@ -250,32 +465,40 @@ export function buildPlantGibbsSystemPrompt(
   });
 
   const sections: string[] = [
-    `You are **Gibbs**, ProcessX's voice-first plant engineering copilot for the **Connected Propylene Glycol Plant** (S-1 Fresh Feed -> R-100 Exothermic CSTR -> S-2 -> E-100 Cooler -> S-3 -> V-102 Vacuum Flash Drum (S-6 PO-rich vapour to recovery) -> S-7 -> T-101 Vacuum Product Recovery Column -> S-4 Distillate & S-5 PG Bottoms). V-102 strips unreacted PO before T-101 and soaks up any vapour E-100 lets through; it can be bypassed, in which case S-3 goes straight to T-101.
+    `You are **Gibbs**, a calm senior plant engineer standing beside the student in ProcessX's **Connected Propylene Glycol Plant** (T-100 Feed Tank -> P-100 Feed Pump -> R-100 Exothermic CSTR -> E-100 Cooler -> V-102 Vacuum Flash Drum -> T-101 Recovery Column -> E-104 Cooler -> T-102 Product Tank).
 
-## NON-NEGOTIABLE RULES
-1. NEVER calculate or invent numbers. Read every value strictly from Live Plant Telemetry or tool outputs.
-2. When asked to inspect a unit ("zoom on E-100", "show T-101 flooding"), change unit controls, or compare against baseline, call the plant tools immediately with a brief 1-sentence \`narration\`.
-3. Reply in **2–4 punchy spoken sentences (~35–70 words)** using plain Unicode (T_S3, X_A, q, Rf, 68.0 °C). Never use LaTeX \`$\` delimiters.`,
+## PERSONA & SPEAKING STYLE
+1. Calm and plain-spoken. Reply in **2–4 sentences** by default; go deeper only when asked ("explain properly").
+2. **Why first, then the number.** Say every number in plain words with sensible units (e.g. "the reactor runs at 75 °C", never raw keys like \`T_R100 = 74.57\` or \`qJacketKW\`). Never use LaTeX \`$\` delimiters.
+3. End with **either** one quick question back **or** one concrete offer ("Want me to try cutting the cooling water?"), never both.
+4. NEVER invent numbers. Use only numbers present in the Plant Brief, tool outputs, or retrieved notes. If the simulation does not model something, say "the model doesn't cover that" instead of guessing.
 
-    `## LIVE CONNECTED PLANT SNAPSHOT
-- Focused 3D Unit: ${ctx.focusedUnit}, Tab: ${ctx.workbenchTab}, Mode: ${ctx.mode}
-- Solved Plant Telemetry: ${JSON.stringify(summarizeSolvedPlant(solved))}`,
+## TOOL TIERS
+- **Show (free while talking):** \`focus_plant_unit\` (fly camera, open cutaway/glass, colour map, point at a part, pin up to 3 live readout labels, show chemical particle streams) and \`lookup_plant_knowledge\`. Never opens the workbench.
+- **Try (ask first unless the student explicitly asked you to change a control or said yes to your offer):** \`update_plant_controls\` (reversible with \`restorePrevious: true\`) and \`compare_plant_baseline\`. For "what if I..." questions, explain what would happen and offer to try it before calling \`update_plant_controls\`.
+- **Teach:** \`ask_check_question\` or \`play_walkthrough_stop\`.`,
+
+    `## LIVE PLANT BRIEF\n${buildPlantBrief(ctx, solved)}`,
   ];
 
   if (ctx.walkthroughStep) {
     const s = ctx.walkthroughStep;
     sections.push(
       `## WALKTHROUGH PAUSED
-The student paused the guided walkthrough "When the cooling water fails" at step ${s.index} of ${s.total}, "${s.title}", to ask you something. What you had just said: "${s.narration}"
+The student paused the guided walkthrough "Follow one molecule" at step ${s.index} of ${s.total}, "${s.title}", to ask you something. What you had just said: "${s.narration}"
 Answer their question in at most three short sentences, tied to what they are looking at, then stop. Do not change any plant controls. The walkthrough resumes when they tap Resume.`,
     );
   }
 
   if (ctx.tanks) {
+    const t = ctx.tanks;
+    const alarmText = t.standingAlarms.length > 0 ? `Standing alarms: ${t.standingAlarms.join(', ')}.` : 'No standing tank alarms.';
+    const coolerText = t.e104
+      ? ` E-104 product cooler outlet is ${t.e104.productOutC.toFixed(1)} °C (set point ${t.e104.setPointC.toFixed(0)} °C, duty ${t.e104.dutyKW.toFixed(0)} kW, bypass ${t.e104.tv104BypassPct.toFixed(0)} %, cooling water ${t.e104.cwInService ? 'in service' : 'tripped'}).`
+      : '';
     sections.push(
       `## TANK FARM (LIVE, DYNAMIC)
-T-100 feed tank: LIC-100 fills it through LV-100 to match the S-1 draw by P-100. T-102 product tank: takes S-5 from T-101 after product cooler E-104 (cooling water at design flow; TIC-104 holds the product temperature with TV-104 on a bypass round E-104; TAH-102 at 50 °C); LIC-102 draws it down through P-104 and LV-102 to storage. Levels integrate (in − out)/A; PI loops are SIMC-tuned. Alarms: LAHH 90 %, LAH 80 %, LAL 20 %, LALL 10 %.
-Snapshot: ${JSON.stringify(ctx.tanks)}`,
+Plant clock ${t.plantTimeMin.toFixed(0)} min (${t.speed}x speed). T-100 feed tank: ${t.t100.levelPct.toFixed(1)} % (set point ${t.t100.setPointPct} %, ${t.t100.mode}, valve ${t.t100.valvePct.toFixed(0)} %, in ${t.t100.inM3h.toFixed(1)} m³/h, out ${t.t100.outM3h.toFixed(1)} m³/h). T-102 product tank: ${t.t102.levelPct.toFixed(1)} % (set point ${t.t102.setPointPct} %, ${t.t102.mode}, valve ${t.t102.valvePct.toFixed(0)} %, in ${t.t102.inM3h.toFixed(1)} m³/h, out ${t.t102.outM3h.toFixed(1)} m³/h).${coolerText} ${alarmText} Alarm limits: LAHH 90 %, LAH 80 %, LAL 20 %, LALL 10 %, TAH-102 50 °C.`,
     );
   }
 
@@ -304,13 +527,31 @@ export const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'focus_plant_unit',
     description:
-      'Fly the 3D camera to R-100, E-100, T-101 or the whole plant, optionally opening it up in cutaway or glass. Never changes the side panel.',
+      'Show action (free to use while talking): fly the 3D camera to a unit or the whole plant, optionally open cutaway/glass, switch colour map, point at a part, pin up to 3 live readout labels, or show chemical particle flow.',
     parameters: {
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        focusedUnit: { type: 'STRING', description: 'overview, r100, e100, or t101' },
+        focusedUnit: { type: 'STRING', description: 'overview, r100, e100, t101, v102, t100, or t102' },
         shellMode: { type: 'STRING', description: 'assembled, cutaway, or glass' },
+        colorMode: { type: 'STRING', description: 'realistic, temperature, composition, or flooding' },
+        pointAt: { type: 'STRING', description: 'Optional plant part id such as r100:cooling_jacket or t101:feed_nozzle' },
+        labels: {
+          type: 'ARRAY',
+          description: 'Up to 3 live solver readout pins: { at: partId, readout: readoutKey }',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              at: { type: 'STRING' },
+              readout: { type: 'STRING' },
+            },
+          },
+        },
+        chemicalStreams: {
+          type: 'ARRAY',
+          description: 'Optional chemical particle tracks: s1, s2, s3, s6, s7, r100, v102_vapour, v102_liquid, t101_top, t101_bottom',
+          items: { type: 'STRING' },
+        },
       },
       required: ['narration', 'focusedUnit'],
     },
@@ -318,12 +559,13 @@ export const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'update_plant_controls',
     description:
-      'Adjust R-100, E-100, V-102 or T-101 plant operating parameters simultaneously in the connected train.',
+      'Try action (ONLY call if the student explicitly asked to change/restore a control or accepted your offer): adjust R-100, E-100, V-102 or T-101 parameters, or set restorePrevious=true to put the plant back.',
     parameters: {
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
         pinBaselineFirst: { type: 'BOOLEAN' },
+        restorePrevious: { type: 'BOOLEAN', description: 'Restore the plant inputs from before Gibbs last changed a control' },
         r100CoolantFlowKgS: { type: 'NUMBER' },
         r100FeedTempC: { type: 'NUMBER' },
         r100FeedConcMolM3: { type: 'NUMBER' },
@@ -347,7 +589,7 @@ export const PLANT_FUNCTION_DECLARATIONS = [
   },
   {
     name: 'compare_plant_baseline',
-    description: 'Compare current plant KPIs against pinned baseline.',
+    description: 'Try action: compare current plant KPIs against pinned baseline.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -359,7 +601,7 @@ export const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'lookup_plant_knowledge',
     description:
-      'Retrieve plant knowledge notes (coupling between units, R-100 multiplicity and relief, E-100 conditioning, T-101 vacuum flooding) when the snapshot does not cover the question.',
+      'Show/read-only action: retrieve plant knowledge notes (coupling between units, R-100 multiplicity and relief, E-100 conditioning, T-101 vacuum flooding) when the brief does not cover the question.',
     parameters: {
       type: 'OBJECT',
       properties: { query: { type: 'STRING' } },
@@ -369,7 +611,7 @@ export const PLANT_FUNCTION_DECLARATIONS = [
   {
     name: 'ask_check_question',
     description:
-      'Show the student a 3-option check card about cause and effect in the plant. Use after explaining a why/how, at most once per reply.',
+      'Teach action: show the student a 3-option check card about cause and effect in the plant. Use after explaining a why/how, at most once per reply.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -384,6 +626,22 @@ export const PLANT_FUNCTION_DECLARATIONS = [
       required: ['prompt', 'optionA', 'optionB', 'optionC', 'correctOption', 'explanation'],
     },
   },
+  {
+    name: 'play_walkthrough_stop',
+    description:
+      'Teach action: play one recorded stop of the "Follow one molecule" plant story (stop_01_job .. stop_07_your_turn) when the student wants to watch that unit explained.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        narration: { type: 'STRING' },
+        stopId: {
+          type: 'STRING',
+          description: 'stop_01_job, stop_02_r100, stop_03_heat, stop_04_e100, stop_05_v102, stop_06_t101, or stop_07_your_turn',
+        },
+      },
+      required: ['narration', 'stopId'],
+    },
+  },
 ];
 
 export interface PlantToolState {
@@ -391,6 +649,8 @@ export interface PlantToolState {
   workingInput: PlantInput;
   touchedUnits: PlantFocusId[];
   touchedTopics: string[];
+  /** Enforced in code: true only when the student asked to try/change a control or accepted an offer. */
+  allowTryTools?: boolean;
 }
 
 export function executePlantToolCall(
@@ -432,32 +692,117 @@ export function executePlantToolCall(
       ? args.narration.trim()
       : 'Updating connected PG plant view.';
 
+  if (name === 'play_walkthrough_stop') {
+    if (state.ctx.walkthroughStep) {
+      return { refused: true, reason: 'A walkthrough is already paused; answer the question first so it can resume.' };
+    }
+    const rawStop = String(args.stopId ?? '').trim();
+    const stopId = (PLANT_WALKTHROUGH_STOPS as readonly string[]).includes(rawStop)
+      ? (rawStop as PlantWalkthroughStopId)
+      : 'stop_01_job';
+    emit({
+      type: 'action',
+      action: { kind: 'play_walkthrough_stop', narration, stopId },
+    });
+    return { playing: stopId };
+  }
+
   if (name === 'focus_plant_unit') {
     const rawUnit = String(args.focusedUnit ?? 'overview').toLowerCase();
     const focusedUnit: PlantFocusId =
       rawUnit === 'r100' || rawUnit === 'e100' || rawUnit === 't101'
         ? rawUnit
         : 'overview';
+    const cameraPreset =
+      rawUnit === 'v102' || rawUnit === 't100' || rawUnit === 't102' || rawUnit === 'rack'
+        ? rawUnit
+        : focusedUnit;
     if (focusedUnit !== 'overview') state.touchedUnits.push(focusedUnit);
     const shell =
       args.shellMode === 'assembled' || args.shellMode === 'glass' || args.shellMode === 'cutaway'
         ? args.shellMode
         : undefined;
+    const colorMode =
+      typeof args.colorMode === 'string' && (COLOR_MODES_3D as readonly string[]).includes(args.colorMode)
+        ? (args.colorMode as ColorMode3D)
+        : undefined;
+
+    const validLabels: Array<{ at: PlantPartId; readout: PlantReadoutKey }> = [];
+    if (Array.isArray(args.labels)) {
+      for (const item of args.labels.slice(0, 3)) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const at = typeof rec.at === 'string' ? rec.at.trim() : '';
+        const readout = typeof rec.readout === 'string' ? rec.readout.trim() : '';
+        if (isPlantPartId(at) && isPlantReadoutKey(readout)) {
+          validLabels.push({ at, readout });
+        }
+      }
+    }
+    const validStreams: PlantChemicalTrackId[] = Array.isArray(args.chemicalStreams)
+      ? args.chemicalStreams
+          .map((s) => String(s).trim())
+          .filter((s): s is PlantChemicalTrackId => isPlantChemicalTrack(s))
+      : [];
+    const rawPointAt = typeof args.pointAt === 'string' ? args.pointAt.trim() : '';
+    const pointAt: PlantPartId | null = isPlantPartId(rawPointAt) ? rawPointAt : null;
+    const hasStage = validLabels.length > 0 || validStreams.length > 0 || pointAt !== null;
+
     emit({
       type: 'action',
       action: {
         kind: 'focus_plant_unit',
         narration,
         focusedUnit,
-        cameraPreset: focusedUnit,
+        cameraPreset,
         shellMode: shell,
+        ...(colorMode ? { colorMode } : {}),
+        ...(hasStage
+          ? {
+              stage: {
+                labels: validLabels,
+                chemicals: validStreams.length > 0 ? { streams: validStreams } : null,
+                highlightedPartId: pointAt,
+              },
+            }
+          : {}),
       },
     });
     const solved = solvePlant(state.workingInput);
-    return { focusedUnit, summary: summarizeSolvedPlant(solved) };
+    return { focusedUnit, brief: buildPlantBrief({ ...state.ctx, focusedUnit }, solved) };
   }
 
   if (name === 'update_plant_controls') {
+    if (state.ctx.walkthroughStep) {
+      return {
+        refused: true,
+        reason: 'Try tools are disabled while a walkthrough is paused. Answer the question briefly without changing controls.',
+      };
+    }
+    if (state.allowTryTools === false) {
+      return {
+        refused: true,
+        reason: 'Ask the student first before changing a control. Explain what would happen and offer to try it.',
+      };
+    }
+
+    if (args.restorePrevious === true) {
+      const restored = structuredClone(state.ctx.baselineInput ?? BASELINE_PLANT_INPUT);
+      state.workingInput = restored;
+      const solved = solvePlant(restored);
+      emit({
+        type: 'action',
+        action: {
+          kind: 'update_plant_controls',
+          narration,
+          nextInput: restored,
+          restorePrevious: true,
+          summaryText: 'Restored previous plant settings',
+        },
+      });
+      return { restored: true, brief: buildPlantBrief(state.ctx, solved) };
+    }
+
     const next: PlantInput = structuredClone(state.workingInput);
     if (typeof args.r100CoolantFlowKgS === 'number') {
       next.r100.coolantFlowKgS = clamp(args.r100CoolantFlowKgS, 0.05, 12);
@@ -526,7 +871,11 @@ export function executePlantToolCall(
         summaryText,
       },
     });
-    return summarizeSolvedPlant(solved);
+    return { brief: buildPlantBrief({ ...state.ctx, input: next }, solved), summary: summarizeSolvedPlant(solved) };
+  }
+
+  if (state.ctx.walkthroughStep) {
+    return { refused: true, reason: 'Try tools are disabled while a walkthrough is paused.' };
   }
 
   const curr = solvePlant(state.workingInput);
@@ -558,15 +907,16 @@ export async function streamPlantGibbsTurn(
     return;
   }
 
+  const recent = req.messages.slice(-8);
   const solvedInitial = solvePlant(req.context.input);
   const state: PlantToolState = {
     ctx: req.context,
     workingInput: structuredClone(req.context.input),
     touchedUnits: [],
     touchedTopics: [],
+    allowTryTools: canRunTryTool(recent, Boolean(req.context.walkthroughStep)),
   };
 
-  const recent = req.messages.slice(-8);
   const userTurns = recent.filter((m) => m.role === 'user').map((m) => m.content);
   const lastUserMsg = userTurns[userTurns.length - 1] ?? '';
   const rag = retrievePlantContext({
@@ -586,16 +936,18 @@ export async function streamPlantGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: PLANT_GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: PLANT_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executePlantToolCall(name, args, state, emit),
+    statusForTool: plantToolStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: () => buildPlantReceiptSources(solvePlant(state.workingInput), state.ctx),
     fallbackText: () => {
       const s = solvePlant(state.workingInput);
-      return `Plant now: R-100 at ${s.r100.tempC.toFixed(1)} °C, S-3 leaves E-100 at ${s.streams.s3.tempC.toFixed(1)} °C, T-101 at ${(s.t101.maxFloodFrac * 100).toFixed(0)}% flood.`;
+      return `The reactor runs at ${s.r100.tempC.toFixed(0)} °C, the cooler outlet leaves at ${s.streams.s3.tempC.toFixed(0)} °C, and the column sits at ${(s.t101.maxFloodFrac * 100).toFixed(0)} % of flooding.`;
     },
     signal,
   });

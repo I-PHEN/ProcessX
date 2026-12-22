@@ -8,7 +8,9 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
@@ -35,12 +37,7 @@ const autopsyCatalog = autopsyCatalogJson as HxAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as HxGuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as HxQuizItemsCatalog;
 
-export const HX_GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
-] as const;
+export const HX_GIBBS_MODELS = selectGibbsModels();
 
 export const HxGibbsChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -888,13 +885,22 @@ export async function streamHxGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: HX_GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: HX_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executeHxToolCall(name, args, state, emit),
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: (): ReceiptSource[] => {
+      const s = solveHeatExchanger(state.workingInput);
+      return [
+        { label: 'E-100 hot outlet temp', value: s.tHotOutC, display: `${s.tHotOutC.toFixed(1)} °C` },
+        { label: 'E-100 cold outlet temp', value: s.tColdOutC, display: `${s.tColdOutC.toFixed(1)} °C` },
+        { label: 'E-100 heat duty (Q)', value: s.dutyMW, display: `${s.dutyMW.toFixed(2)} MW` },
+        { label: 'E-100 overall U', value: s.uOverallWm2K, display: `${s.uOverallWm2K.toFixed(0)} W/(m²·K)` },
+      ];
+    },
     fallbackText: () => {
       const s = solveHeatExchanger(state.workingInput);
       return `E-100 now: T_h,out = ${s.tHotOutC.toFixed(1)} °C, Q = ${s.dutyMW.toFixed(2)} MW, U_o = ${s.uOverallWm2K.toFixed(0)} W/(m²·K).`;

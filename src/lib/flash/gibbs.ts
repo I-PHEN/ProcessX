@@ -6,7 +6,9 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { COLOR_MODES_3D } from '@/lib/three/types';
@@ -22,12 +24,7 @@ import { solveFlash } from './solver';
 
 const autopsyCatalog = autopsyCatalogJson as FlashAutopsyCatalog;
 
-export const FLASH_GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
-] as const;
+export const FLASH_GIBBS_MODELS = selectGibbsModels();
 
 export const FLASH_PART_IDS = [
   'shell',
@@ -477,13 +474,22 @@ export async function streamFlashGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: FLASH_GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: FLASH_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executeFlashToolCall(name, args, state, emit),
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: (): ReceiptSource[] => {
+      const s = solveFlash(state.workingInput);
+      return [
+        { label: 'V-102 drum pressure', value: s.actualPressureBar, display: `${s.actualPressureBar.toFixed(2)} bar` },
+        { label: 'V-102 flash temperature', value: s.core.tempC, display: `${s.core.tempC.toFixed(1)} °C` },
+        { label: 'V-102 PO overhead recovery', value: s.poRecoveryPct, display: `${s.poRecoveryPct.toFixed(0)}%` },
+        { label: 'V-102 PO sent to T-101', value: s.poToColumnKgH, display: `${Math.round(s.poToColumnKgH)} kg/h` },
+      ];
+    },
     fallbackText: () => {
       const s = solveFlash(state.workingInput);
       return `V-102 is at ${s.actualPressureBar.toFixed(2)} bar and ${s.core.tempC.toFixed(1)} °C, flashing ${s.poRecoveryPct.toFixed(0)} % of the PO overhead and sending ${Math.round(s.poToColumnKgH)} kg/h of PO on to T-101.`;

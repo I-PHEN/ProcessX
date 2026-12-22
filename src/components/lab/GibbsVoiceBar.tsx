@@ -54,6 +54,7 @@ import {
   subscribeQuota,
 } from '@/lib/audio/voiceQuota';
 import { C } from '@/lib/design/tokens';
+import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
 import type {
   GibbsClientAction,
   GibbsUiContext,
@@ -76,7 +77,14 @@ type GenericStreamEvent<TAction extends CaptionActionSummary> =
   | { type: 'quiz_card'; card: CaptionSocraticCard }
   | { type: 'delta'; text: string }
   | { type: 'citations'; provenanceIds: string[]; partIds: string[] }
-  | { type: 'grounding'; verified: boolean; checkedNumbers: number; unmatched: string[] }
+  | {
+      type: 'grounding';
+      verified: boolean;
+      checkedNumbers: number;
+      unmatched: string[];
+      receipt?: GroundedMatch[];
+      caughtAndRewritten?: CaughtAndRewritten;
+    }
   | { type: 'done'; modelUsed: string }
   | { type: 'error'; message: string };
 
@@ -88,7 +96,13 @@ interface VoiceTurn<TAction extends CaptionActionSummary> {
   quizCard?: CaptionSocraticCard;
   selectedOptionId?: 'a' | 'b' | 'c';
   citations?: { provenanceIds: string[]; partIds: string[] };
-  grounding?: { verified: boolean; checkedNumbers: number; unmatched: string[] };
+  grounding?: {
+    verified: boolean;
+    checkedNumbers: number;
+    unmatched: string[];
+    receipt?: GroundedMatch[];
+    caughtAndRewritten?: CaughtAndRewritten;
+  };
   error?: string;
 }
 
@@ -501,20 +515,8 @@ export function GibbsVoiceBar<
 
       setTurns((prev) => [...prev, { id: turnId, userText, assistantText: '', actions: [] }]);
       setThinking(true);
-      setStatusLabel(
-        statusText ??
-          (equipment === 'heat-exchanger'
-            ? 'Reading E-100…'
-            : equipment === 'pump'
-              ? 'Reading P-100…'
-              : equipment === 'flash-drum'
-              ? 'Reading V-102…'
-              : equipment === 'cstr'
-              ? 'Reading R-100…'
-              : equipment === 'plant'
-                ? 'Reading the plant…'
-                : 'Reading T-101…'),
-      );
+      // Spec 5.4: no hardcoded "Reading T-101…" line; natural action status arrives only when tools run.
+      setStatusLabel(statusText ?? null);
 
       let replyBuffer = '';
       let spokenOffset = 0;
@@ -692,6 +694,8 @@ export function GibbsVoiceBar<
                           verified: ev.verified,
                           checkedNumbers: ev.checkedNumbers,
                           unmatched: ev.unmatched,
+                          receipt: ev.receipt,
+                          caughtAndRewritten: ev.caughtAndRewritten,
                         },
                       }
                     : t,
@@ -995,6 +999,32 @@ export function GibbsVoiceBar<
                 You: {t.userText}
               </div>
               {t.assistantText && <HistoryProse text={t.assistantText} />}
+              {t.grounding && t.grounding.checkedNumbers > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium"
+                    style={{
+                      borderColor: t.grounding.verified ? 'rgba(34,197,94,0.35)' : 'rgba(245,158,11,0.4)',
+                      color: t.grounding.verified ? C.statusSuccess : C.statusWarning,
+                    }}
+                  >
+                    {t.grounding.verified
+                      ? `✓ Verified (${t.grounding.checkedNumbers} checked)`
+                      : `${t.grounding.unmatched.length} unverified`}
+                  </span>
+                  {t.grounding.caughtAndRewritten && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium"
+                      style={{
+                        borderColor: 'rgba(245,158,11,0.45)',
+                        color: C.statusWarning,
+                      }}
+                    >
+                      Caught &amp; corrected ({t.grounding.caughtAndRewritten.caughtNumbers.join(', ')})
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -9,7 +9,9 @@ import {
   type GibbsExtras,
   type GibbsGroundingEvent,
   groundingEvent,
+  type ReceiptSource,
   runGibbsTurn,
+  selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
@@ -41,12 +43,7 @@ const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as QuizItemsCatalog;
 
-export const GIBBS_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash-preview',
-  'gemini-2.5-flash',
-] as const;
+export const GIBBS_MODELS = selectGibbsModels();
 
 export const GibbsChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -1321,13 +1318,23 @@ export async function streamGibbsTurn(
 
   const turn = await runGibbsTurn({
     apiKey,
-    models: GIBBS_MODELS,
+    models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: GIBBS_FUNCTION_DECLARATIONS,
     executeTool: (name, args) => executeGibbsToolCall(name, args, state, emit),
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
+    getReceiptSources: (): ReceiptSource[] => {
+      const s = solveDistillation(state.workingInput);
+      return [
+        { label: 'T-101 distillate purity (xD)', value: s.xD * 100, display: `${(s.xD * 100).toFixed(2)}%` },
+        { label: 'T-101 bottoms light-key (xB)', value: s.xB * 100, display: `${(s.xB * 100).toFixed(2)}%` },
+        { label: 'T-101 condenser duty (Qc)', value: s.QcMW, display: `${s.QcMW.toFixed(2)} MW` },
+        { label: 'T-101 reboiler duty (Qr)', value: s.QrMW, display: `${s.QrMW.toFixed(2)} MW` },
+        { label: 'T-101 peak tray flooding', value: s.hydraulics.maxJetFloodFrac * 100, display: `${(s.hydraulics.maxJetFloodFrac * 100).toFixed(1)}%` },
+      ];
+    },
     fallbackText: () => {
       const s = solveDistillation(state.workingInput);
       return `T-101 now: xD = ${(s.xD * 100).toFixed(2)}%, xB = ${(s.xB * 100).toFixed(2)}%, Qc = ${s.QcMW.toFixed(2)} MW, Qr = ${s.QrMW.toFixed(2)} MW.`;
