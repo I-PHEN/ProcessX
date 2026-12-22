@@ -8,6 +8,8 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 - **Live production URL:** `https://processx-six.vercel.app` (Vercel; Neon Postgres, Better Auth passkey/Google/Gmail email-link, Gemini API + TTS).
 - **Strategy & roadmaps:**
   - Master vision & SlayHacks/AccessED/CYAC strategy: `docs/processx-master-vision.pdf`
+  - Industrial expansion & batch roadmap (Batch 1 done; Batch 2–3 next; Batch 4 deferred): `docs/industrial-expansion-roadmap.md`
+  - Adding new machine blocks: `docs/adding-a-machine-block.md`
   - Guided stage & smarter Gibbs design spec: `docs/superpowers/specs/2026-12-17-guided-stage-and-gibbs-design.md`
   - Phase 3 comeback loop spec: `docs/superpowers/specs/2026-12-16-phase-3-comeback-loop-design.md`
 
@@ -35,7 +37,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
   - `three/` — `cameraGuard.ts` (with `cacheColliderBoxes` + `maxEyeY` + no-snap clamp), `pipingKit.ts`, `flangeGeos.ts`, `colormaps.ts`, `chemicalParticles.ts`, `staticBatcher.ts`, `studioEnvironment.ts`
 - **3D stage & models (`src/components/three/`):** `ModelStage.tsx`, `PersistentStageProvider.tsx`, `StageCameraGuard.tsx`, `models/{PlantBay,CentrifugalPump,CstrReactor,DistillationColumn,ShellAndTube,FlashDrum,TankFarm,Piping}.tsx`
 - **Gibbs UI:** `src/components/lab/GibbsVoiceBar.tsx`, `src/components/arena/CinematicCaptionOverlay.tsx`
-- **Offline PWA:** `public/sw.js` (currently shell-only; Stage 1C upgrades to full precache Airplane Mode)
+- **Offline PWA:** `public/sw.js` v2 (True Offline Airplane Mode — Cache-First static/PMREM/chunks, Network-First pages, `PX_WARM_OFFLINE` idle warmer, `public/offline.html`)
 
 ## 4. Verification Commands
 Run the relevant checks before every commit:
