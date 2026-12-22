@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  fetchFeedbackRows,
+  formatFeedbackMarkdown,
+  parseFeedbackLimit,
+  parseFeedbackSince,
+  verifyFeedbackSecret,
+} from '@/lib/server/feedbackSheet';
 import { checkRateLimitDurable, requestClientKey } from '@/lib/server/rateLimit';
 import { readJsonWithLimit } from '@/lib/server/validation';
 
@@ -87,4 +94,65 @@ export async function POST(req: Request) {
   }
 
   return Response.json({ ok: true });
+}
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+
+function extractFeedbackSecret(req: Request): string | null {
+  const auth = req.headers.get('authorization');
+  if (auth) {
+    const match = /^bearer\s+(.+)$/i.exec(auth.trim());
+    if (match?.[1]) return match[1].trim();
+  }
+  const headerSecret = req.headers.get('x-feedback-secret')?.trim();
+  return headerSecret || null;
+}
+
+export async function GET(req: Request) {
+  const sheetUrl = process.env.FEEDBACK_SHEET_URL?.trim();
+  const expectedSecret = process.env.FEEDBACK_SHEET_SECRET?.trim();
+  if (!sheetUrl || !expectedSecret) {
+    return Response.json(
+      { error: 'Feedback reader is not set up yet.' },
+      { status: 503, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const quota = await checkRateLimitDurable(
+    `feedback:read:${requestClientKey(req)}`,
+    60,
+    3_600_000,
+  );
+  if (!quota.allowed) {
+    return Response.json(
+      { error: 'Rate limit exceeded. Try again later.' },
+      { status: 429, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  if (!verifyFeedbackSecret(extractFeedbackSecret(req), expectedSecret)) {
+    return Response.json({ error: 'Unauthorized.' }, { status: 401, headers: NO_STORE_HEADERS });
+  }
+
+  const url = new URL(req.url);
+  const limit = parseFeedbackLimit(url.searchParams.get('limit'), 50);
+  const since = parseFeedbackSince(url.searchParams.get('since'));
+  const format = url.searchParams.get('format')?.trim().toLowerCase();
+
+  const res = await fetchFeedbackRows({ sheetUrl, secret: expectedSecret, limit, since });
+  if (!res.ok) {
+    return Response.json({ error: res.error }, { status: res.status, headers: NO_STORE_HEADERS });
+  }
+
+  if (format === 'markdown') {
+    return new Response(formatFeedbackMarkdown(res.data), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  return Response.json(res.data, { status: 200, headers: NO_STORE_HEADERS });
 }

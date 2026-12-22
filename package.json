@@ -34,6 +34,7 @@
     "validate:env": "bun scripts/validate-studio-env.ts",
     "test:poison": "bun scripts/poison-test.ts",
     "test:gibbs": "bun scripts/test-gibbs-engine.ts",
+    "feedback:read": "node scripts/read-feedback.mjs",
     "posters:hero": "node scripts/capture-hero-posters.mjs",
     "video:hero": "node scripts/capture-hero-video.mjs",
     "cards:labs": "node scripts/capture-lab-cards.mjs",
