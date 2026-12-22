@@ -24,11 +24,13 @@ import autopsyCatalogJson from '@/data/cstr/autopsy-cases.json';
 import guideCatalogJson from '@/data/cstr/guide-chapters.json';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
 import quizCatalogJson from '@/data/cstr/quiz-items.json';
+import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import type { DirectorPlaybackStatus } from '@/lib/arena/directorTypes';
 import type { ArenaMode } from '@/lib/arena/types';
+import { CSTR_MACHINE_BLOCK } from '@/lib/machine/blocks/cstrBlock';
 import {
   compareCstrRuns,
   CSTR_SPEC_MAX_PRESSURE,
@@ -253,6 +255,10 @@ export function CstrWorkbench({
   const comparison = useMemo(
     () => (baselineResult ? compareCstrRuns(baselineResult, result) : null),
     [baselineResult, result],
+  );
+  const failureReport = useMemo(
+    () => CSTR_MACHINE_BLOCK.evaluateFailures(result),
+    [result],
   );
 
   if (!open) return null;
@@ -864,6 +870,18 @@ export function CstrWorkbench({
                   {comparison.conversionDeltaPct.toFixed(1)}%
                 </span>
               </div>
+            )}
+
+            {mode === 'lab' && (
+              <FailureConsequencePanel
+                unitTag="R-100"
+                baselineInput={CSTR_MACHINE_BLOCK.baselineInput}
+                stressPresets={CSTR_MACHINE_BLOCK.stressPresets}
+                report={failureReport}
+                onApplyInput={(next) => onInputChange(next)}
+                onResetToBaseline={onResetToBaseline}
+                onAskGibbs={onAskGibbs}
+              />
             )}
 
             {/* Toggle Row: Branch Preference, Control Mode, Wall Baffles */}

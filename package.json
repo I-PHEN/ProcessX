@@ -28,6 +28,7 @@
     "validate:predict": "bun scripts/validate-predict.ts",
     "validate:stage": "bun scripts/validate-stage.ts",
     "validate:audio": "bun scripts/validate-audio.ts",
+    "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",
     "stats:day7": "node scripts/stats-day7.mjs",

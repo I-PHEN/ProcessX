@@ -23,6 +23,7 @@ import autopsyCatalogJson from '@/data/heat-exchanger/autopsy-cases.json';
 import guideCatalogJson from '@/data/heat-exchanger/guide-chapters.json';
 import provenanceCatalogJson from '@/data/heat-exchanger/provenance.json';
 import quizCatalogJson from '@/data/heat-exchanger/quiz-items.json';
+import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
@@ -30,6 +31,7 @@ import { Tex } from '@/components/ui/Tex';
 import type { DirectorPlaybackStatus } from '@/lib/arena/directorTypes';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
+import { HEAT_EXCHANGER_MACHINE_BLOCK } from '@/lib/machine/blocks/heatExchangerBlock';
 import {
   compareHeatExchangerRuns,
   HX_SPEC_MAX_SHELL_DP,
@@ -218,6 +220,10 @@ export function HeatExchangerWorkbench({
   const comparison = useMemo(
     () => (baselineResult ? compareHeatExchangerRuns(baselineResult, result) : null),
     [baselineResult, result],
+  );
+  const failureReport = useMemo(
+    () => HEAT_EXCHANGER_MACHINE_BLOCK.evaluateFailures(result),
+    [result],
   );
 
   if (!open) return null;
@@ -709,6 +715,18 @@ export function HeatExchangerWorkbench({
                   {comparison.tHotOutDeltaC.toFixed(1)}°C
                 </span>
               </div>
+            )}
+
+            {mode === 'lab' && (
+              <FailureConsequencePanel
+                unitTag="E-100"
+                baselineInput={HEAT_EXCHANGER_MACHINE_BLOCK.baselineInput}
+                stressPresets={HEAT_EXCHANGER_MACHINE_BLOCK.stressPresets}
+                report={failureReport}
+                onApplyInput={(next) => onInputChange(next)}
+                onResetToBaseline={onResetToBaseline}
+                onAskGibbs={onAskGibbs}
+              />
             )}
 
             {/* Arrangement & Tube Passes Toggles */}

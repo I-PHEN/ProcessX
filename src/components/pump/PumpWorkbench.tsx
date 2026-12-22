@@ -20,11 +20,13 @@ import {
 } from 'lucide-react';
 import autopsyCatalogJson from '@/data/pump/autopsy-cases.json';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
+import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
+import { PUMP_MACHINE_BLOCK } from '@/lib/machine/blocks/pumpBlock';
 import {
   checkPumpRecovery,
   comparePumpRuns,
@@ -171,6 +173,10 @@ export function PumpWorkbench({
   const comparison = useMemo(
     () => (baselineResult ? comparePumpRuns(baselineResult, result) : null),
     [baselineResult, result],
+  );
+  const failureReport = useMemo(
+    () => PUMP_MACHINE_BLOCK.evaluateFailures(result),
+    [result],
   );
 
   if (!open) return null;
@@ -484,6 +490,18 @@ export function PumpWorkbench({
                   {comparison.electricalDeltaKW.toFixed(2)} kW
                 </span>
               </div>
+            )}
+
+            {mode === 'lab' && (
+              <FailureConsequencePanel
+                unitTag="P-100"
+                baselineInput={PUMP_MACHINE_BLOCK.baselineInput}
+                stressPresets={PUMP_MACHINE_BLOCK.stressPresets}
+                report={failureReport}
+                onApplyInput={(next) => onInputChange(next)}
+                onResetToBaseline={onResetToBaseline}
+                onAskGibbs={onAskGibbs}
+              />
             )}
 
             <div

@@ -1,0 +1,50 @@
+/**
+ * Central registry of all reusable MachineBlockSpec units.
+ *
+ * Adding a new industrial machine (e.g. D-101 Decanter, B-101 Boiler, K-101 Compressor)
+ * only requires creating `src/lib/machine/blocks/<unit>Block.ts` and registering it here.
+ * `/api/tutor` automatically discovers registered blocks via `getUniversalGibbsHandler`.
+ */
+
+import type { AnyMachineBlockSpec } from './blockSpec';
+import { CSTR_MACHINE_BLOCK } from './blocks/cstrBlock';
+import { DISTILLATION_MACHINE_BLOCK } from './blocks/distillationBlock';
+import { FLASH_MACHINE_BLOCK } from './blocks/flashBlock';
+import { HEAT_EXCHANGER_MACHINE_BLOCK } from './blocks/heatExchangerBlock';
+import { PUMP_MACHINE_BLOCK } from './blocks/pumpBlock';
+import { createUniversalGibbsHandler } from './gibbsAdapter';
+
+export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
+  PUMP_MACHINE_BLOCK,
+  CSTR_MACHINE_BLOCK,
+  DISTILLATION_MACHINE_BLOCK,
+  HEAT_EXCHANGER_MACHINE_BLOCK,
+  FLASH_MACHINE_BLOCK,
+];
+
+const BY_KEY = new Map<string, AnyMachineBlockSpec>();
+for (const block of MACHINE_BLOCK_REGISTRY) {
+  BY_KEY.set(block.slug.toLowerCase(), block);
+  BY_KEY.set(block.id.toLowerCase(), block);
+}
+
+const GIBBS_HANDLER_CACHE = new Map<string, ReturnType<typeof createUniversalGibbsHandler>>();
+
+export function listMachineBlocks(): readonly AnyMachineBlockSpec[] {
+  return MACHINE_BLOCK_REGISTRY;
+}
+
+export function getMachineBlock(slugOrId: string): AnyMachineBlockSpec | null {
+  return BY_KEY.get(slugOrId.trim().toLowerCase()) ?? null;
+}
+
+export function getUniversalGibbsHandler(slugOrId: string) {
+  const block = getMachineBlock(slugOrId);
+  if (!block) return null;
+  let cached = GIBBS_HANDLER_CACHE.get(block.slug);
+  if (!cached) {
+    cached = createUniversalGibbsHandler(block);
+    GIBBS_HANDLER_CACHE.set(block.slug, cached);
+  }
+  return cached;
+}

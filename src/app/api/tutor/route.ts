@@ -1,8 +1,9 @@
 import type { z } from 'zod';
 import { CstrGibbsRequestSchema, streamCstrGibbsTurn } from '@/lib/cstr/gibbs';
 import { GibbsRequestSchema, streamGibbsTurn } from '@/lib/distillation/gibbs';
-import type { GibbsExtras } from '@/lib/gibbs/engine';
+import { type GibbsExtras, isGibbsConfigured } from '@/lib/gibbs/engine';
 import { LearnerProfileSchema } from '@/lib/gibbs/learner';
+import { getUniversalGibbsHandler } from '@/lib/machine/registry';
 import { FlashGibbsRequestSchema, streamFlashGibbsTurn } from '@/lib/flash/gibbs';
 import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gibbs';
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
@@ -96,7 +97,16 @@ async function answer(req: Request, quotaKey: string): Promise<Response> {
 
   const rawBody = bodyRes.data as { equipment?: unknown; learner?: unknown };
   const equipment = typeof rawBody?.equipment === 'string' ? rawBody.equipment : 'distillation';
-  const handler = HANDLERS[equipment] ?? HANDLERS.distillation;
+  const universalFallback = getUniversalGibbsHandler(equipment);
+  const handler: UnitHandler =
+    HANDLERS[equipment] ??
+    (universalFallback
+      ? {
+          label: universalFallback.label,
+          schema: universalFallback.schema,
+          run: universalFallback.run as UnitHandler['run'],
+        }
+      : HANDLERS.distillation);
 
   const parsed = handler.schema.safeParse(bodyRes.data);
   if (!parsed.success) {
@@ -113,8 +123,9 @@ async function answer(req: Request, quotaKey: string): Promise<Response> {
   const learnerParsed = LearnerProfileSchema.safeParse(rawBody?.learner);
   const extras: GibbsExtras = { learner: learnerParsed.success ? learnerParsed.data : null };
 
-  if (!(process.env.GOOGLE_API_KEY ?? '').trim()) {
-    return Response.json({ error: 'GOOGLE_API_KEY is not configured' }, { status: 503 });
+  const cfg = isGibbsConfigured();
+  if (!cfg.ok) {
+    return Response.json({ error: cfg.error ?? 'GOOGLE_API_KEY is not configured' }, { status: 503 });
   }
 
   const encoder = new TextEncoder();

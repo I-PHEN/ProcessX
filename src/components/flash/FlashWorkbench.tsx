@@ -20,11 +20,13 @@ import {
 } from 'lucide-react';
 import autopsyCatalogJson from '@/data/flash/autopsy-cases.json';
 import provenanceCatalogJson from '@/data/flash/provenance.json';
+import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
+import { FLASH_MACHINE_BLOCK } from '@/lib/machine/blocks/flashBlock';
 import { checkFlashRecovery, compareFlashRuns, FLASH_SPEC } from '@/lib/flash/compare';
 import {
   FLASH_INPUT_LIMITS,
@@ -288,6 +290,7 @@ export function FlashWorkbench({
 }: FlashWorkbenchProps) {
   const [faultsOpen, setFaultsOpen] = useState(false);
   const comparison = useMemo(() => (baselineResult ? compareFlashRuns(baselineResult, result) : null), [baselineResult, result]);
+  const failureReport = useMemo(() => FLASH_MACHINE_BLOCK.evaluateFailures(result), [result]);
 
   if (!open) return null;
 
@@ -600,6 +603,18 @@ export function FlashWorkbench({
                   {comparison.meohToVapourDeltaPts.toFixed(1)} pts
                 </span>
               </div>
+            )}
+
+            {mode === 'lab' && (
+              <FailureConsequencePanel
+                unitTag="V-102"
+                baselineInput={FLASH_MACHINE_BLOCK.baselineInput}
+                stressPresets={FLASH_MACHINE_BLOCK.stressPresets}
+                report={failureReport}
+                onApplyInput={(next) => onInputChange(next)}
+                onResetToBaseline={onResetToBaseline}
+                onAskGibbs={onAskGibbs}
+              />
             )}
 
             <div

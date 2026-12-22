@@ -48,6 +48,41 @@ export interface GibbsGroundingEvent {
 
 export type GibbsModelTier = 'free' | 'strong';
 
+export type GibbsProviderConfig =
+  | { kind: 'gemini' }
+  | { kind: 'ollama'; baseUrl: string; model: string; apiKey?: string };
+
+/**
+ * Resolves the active LLM backend. Defaults to Gemini cloud; switches to an
+ * OpenAI-compatible local endpoint (e.g. Ollama) only when explicitly configured.
+ */
+export function resolveGibbsProvider(
+  env: Record<string, string | undefined> = process.env,
+): GibbsProviderConfig {
+  const rawProvider = (env.GIBBS_LLM_PROVIDER ?? '').trim().toLowerCase();
+  const baseUrl = (env.GIBBS_OLLAMA_URL ?? '').trim();
+  if ((rawProvider === 'ollama' || rawProvider === 'openai-compatible') && baseUrl) {
+    const model = (env.GIBBS_OLLAMA_MODEL ?? 'qwen2.5:14b').trim() || 'qwen2.5:14b';
+    const apiKey = (env.GIBBS_OLLAMA_API_KEY ?? '').trim() || undefined;
+    return { kind: 'ollama', baseUrl, model, ...(apiKey ? { apiKey } : {}) };
+  }
+  return { kind: 'gemini' };
+}
+
+/** Checks whether the active Gibbs provider has its required configuration. */
+export function isGibbsConfigured(
+  env: Record<string, string | undefined> = process.env,
+): { ok: boolean; provider: 'gemini' | 'ollama'; error?: string } {
+  const provider = resolveGibbsProvider(env);
+  if (provider.kind === 'ollama') {
+    return { ok: true, provider: 'ollama' };
+  }
+  if (!(env.GOOGLE_API_KEY ?? '').trim()) {
+    return { ok: false, provider: 'gemini', error: 'GOOGLE_API_KEY is not configured' };
+  }
+  return { ok: true, provider: 'gemini' };
+}
+
 export const GIBBS_MODELS_FREE = [
   'gemini-3.5-flash',
   'gemini-3-flash-preview',
@@ -108,6 +143,8 @@ export interface GibbsTurnOptions {
   getReceiptSources?: () => ReceiptSource[];
   /** Used when the model returns no text after tools ran. */
   fallbackText?: () => string;
+  /** Optional explicit LLM provider override (defaults to env-resolved Gemini/Ollama). */
+  provider?: GibbsProviderConfig;
   signal?: AbortSignal;
   maxRounds?: number;
   temperature?: number;
@@ -146,6 +183,168 @@ async function callGemini(
   const payload = (await res.json()) as { candidates?: Array<{ content?: GeminiContent }> };
   const c = payload.candidates?.[0]?.content;
   return { ok: true, content: c && Array.isArray(c.parts) ? c : null };
+}
+
+function normalizeJsonSchemaTypes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeJsonSchemaTypes);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'type' && typeof v === 'string') {
+        out[k] = v.toLowerCase();
+      } else {
+        out[k] = normalizeJsonSchemaTypes(v);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+interface OpenAiToolCall {
+  id?: string;
+  type?: string;
+  function?: { name?: string; arguments?: string | Record<string, unknown> };
+}
+
+/** Converts Gemini-shaped turn inputs into an OpenAI-compatible `/chat/completions` payload. */
+export function buildOpenAiCompatRequest(
+  model: string,
+  systemPrompt: string,
+  contents: GeminiContent[],
+  functionDeclarations: unknown[],
+  withTools: boolean,
+  temperature: number,
+): Record<string, unknown> {
+  const messages: Array<Record<string, unknown>> = [{ role: 'system', content: systemPrompt }];
+  let callCounter = 0;
+  const pendingCallIds: string[] = [];
+
+  for (const turn of contents) {
+    const textParts = turn.parts.map((p) => p.text ?? '').filter(Boolean);
+    const calls = turn.parts.filter((p) => p.functionCall);
+    const responses = turn.parts.filter((p) => p.functionResponse);
+
+    if (turn.role === 'model') {
+      const msg: Record<string, unknown> = {
+        role: 'assistant',
+        content: textParts.length > 0 ? textParts.join('\n') : null,
+      };
+      if (calls.length > 0) {
+        msg.tool_calls = calls.map((p) => {
+          const fc = p.functionCall!;
+          const id = `call_${++callCounter}`;
+          pendingCallIds.push(id);
+          return {
+            id,
+            type: 'function',
+            function: {
+              name: fc.name,
+              arguments: JSON.stringify(fc.args ?? {}),
+            },
+          };
+        });
+      }
+      messages.push(msg);
+      continue;
+    }
+
+    if (responses.length > 0) {
+      for (const p of responses) {
+        const fr = p.functionResponse!;
+        const id = pendingCallIds.shift() ?? `call_${++callCounter}`;
+        messages.push({
+          role: 'tool',
+          tool_call_id: id,
+          name: fr.name,
+          content: JSON.stringify(fr.response ?? {}),
+        });
+      }
+    }
+    if (textParts.length > 0) {
+      messages.push({ role: 'user', content: textParts.join('\n') });
+    }
+  }
+
+  const tools =
+    withTools && functionDeclarations.length > 0
+      ? functionDeclarations.map((decl) => {
+          const d = decl as { name?: string; description?: string; parameters?: unknown };
+          return {
+            type: 'function',
+            function: {
+              name: d.name ?? 'tool',
+              description: d.description ?? '',
+              parameters: d.parameters
+                ? normalizeJsonSchemaTypes(d.parameters)
+                : { type: 'object', properties: {} },
+            },
+          };
+        })
+      : undefined;
+
+  return {
+    model,
+    messages,
+    temperature,
+    ...(tools ? { tools, tool_choice: 'auto' } : {}),
+  };
+}
+
+/** Converts an OpenAI-compatible `/chat/completions` JSON response back into GeminiContent. */
+export function parseOpenAiCompatResponse(payload: unknown): GeminiContent | null {
+  const choices = (payload as { choices?: Array<{ message?: { content?: string | null; tool_calls?: OpenAiToolCall[] } }> })?.choices;
+  const msg = choices?.[0]?.message;
+  if (!msg) return null;
+  const parts: GeminiPart[] = [];
+  if (typeof msg.content === 'string' && msg.content.length > 0) {
+    parts.push({ text: msg.content });
+  }
+  if (Array.isArray(msg.tool_calls)) {
+    for (const tc of msg.tool_calls) {
+      const name = tc.function?.name;
+      if (!name) continue;
+      let args: Record<string, unknown> = {};
+      const rawArgs = tc.function?.arguments;
+      if (typeof rawArgs === 'string') {
+        try {
+          const parsed = JSON.parse(rawArgs);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            args = parsed as Record<string, unknown>;
+          }
+        } catch {
+          args = {};
+        }
+      } else if (rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)) {
+        args = rawArgs;
+      }
+      parts.push({ functionCall: { name, args } });
+    }
+  }
+  return parts.length > 0 ? { role: 'model', parts } : null;
+}
+
+async function callOpenAiCompat(
+  provider: Extract<GibbsProviderConfig, { kind: 'ollama' }>,
+  body: Record<string, unknown>,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<{ ok: true; content: GeminiContent | null } | { ok: false; status: number; detail: string }> {
+  const endpoint = `${provider.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (provider.apiKey) headers.Authorization = `Bearer ${provider.apiKey}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
+  }
+  const payload = await res.json();
+  return { ok: true, content: parseOpenAiCompatResponse(payload) };
 }
 
 /* ---------------------------------------------------------------- number check */
@@ -319,6 +518,9 @@ export async function runGibbsTurn(
     temperature = 0.25,
   } = opts;
 
+  const provider = opts.provider ?? resolveGibbsProvider();
+  const activeModels: readonly string[] = provider.kind === 'ollama' ? [provider.model] : models;
+
   const baseBody = (contents: GeminiContent[], withTools = true) => ({
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents,
@@ -326,27 +528,43 @@ export async function runGibbsTurn(
     generationConfig: { temperature, thinkingConfig: { thinkingLevel: 'MINIMAL' } },
   });
 
+  const invokeModel = (
+    modelName: string,
+    contents: GeminiContent[],
+    withTools: boolean,
+    timeoutMs: number,
+  ) =>
+    provider.kind === 'ollama'
+      ? callOpenAiCompat(
+          provider,
+          buildOpenAiCompatRequest(modelName, systemPrompt, contents, functionDeclarations, withTools, temperature),
+          signal,
+          timeoutMs,
+        )
+      : callGemini(apiKey, modelName, baseBody(contents, withTools), signal, timeoutMs);
+
   // Round 1 with model fallback.
-  let model = models[0];
+  let model = activeModels[0];
   let content: GeminiContent | null = null;
-  let lastError = 'No response from Gemini';
-  for (let i = 0; i < models.length; i++) {
+  let lastError = provider.kind === 'ollama' ? 'No response from Ollama' : 'No response from Gemini';
+  for (let i = 0; i < activeModels.length; i++) {
     if (signal?.aborted) return { error: 'aborted' };
     try {
-      const r = await callGemini(apiKey, models[i], baseBody(opts.contents), signal, 20_000);
+      const r = await invokeModel(activeModels[i], opts.contents, true, 20_000);
       if (!r.ok) {
-        lastError = `Gemini (${models[i]}) HTTP ${r.status}: ${r.detail}`;
-        if ((r.status === 404 || r.status === 429 || r.status >= 500) && i < models.length - 1) continue;
+        const providerLabel = provider.kind === 'ollama' ? 'Ollama' : 'Gemini';
+        lastError = `${providerLabel} (${activeModels[i]}) HTTP ${r.status}: ${r.detail}`;
+        if ((r.status === 404 || r.status === 429 || r.status >= 500) && i < activeModels.length - 1) continue;
         return { error: lastError };
       }
       if (r.content && r.content.parts.length > 0) {
-        model = models[i];
+        model = activeModels[i];
         content = r.content;
         break;
       }
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
-      if (i === models.length - 1 || signal?.aborted) return { error: lastError };
+      if (i === activeModels.length - 1 || signal?.aborted) return { error: lastError };
     }
   }
   if (!content) return { error: lastError };
@@ -376,7 +594,7 @@ export async function runGibbsTurn(
     conversation.push(content, { role: 'user', parts: responses });
     const lastRound = round === maxRounds - 1;
     try {
-      const r = await callGemini(apiKey, model, baseBody(conversation, !lastRound), signal, 25_000);
+      const r = await invokeModel(model, conversation, !lastRound, 25_000);
       if (!r.ok || !r.content) {
         content = null;
         break;
@@ -404,25 +622,21 @@ export async function runGibbsTurn(
   if (unmatched.length > 0 && !signal?.aborted) {
     onStatus?.(`Caught unverified number (${unmatched.slice(0, 2).join(', ')}) — checking live solver…`);
     try {
-      const rewrite = await callGemini(
-        apiKey,
+      const rewrite = await invokeModel(
         model,
-        baseBody(
-          [
-            ...conversation,
-            ...(content ? [content] : [{ role: 'model' as const, parts: [{ text }] }]),
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `System check: your reply used these numbers that are not in the live telemetry, tool results or knowledge you were given: ${unmatched.join(', ')}. Rewrite the same answer in the same length using only values that appear there, or describe the trend in words. Reply with the rewritten answer only.`,
-                },
-              ],
-            },
-          ],
-          false,
-        ),
-        signal,
+        [
+          ...conversation,
+          ...(content ? [content] : [{ role: 'model' as const, parts: [{ text }] }]),
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `System check: your reply used these numbers that are not in the live telemetry, tool results or knowledge you were given: ${unmatched.join(', ')}. Rewrite the same answer in the same length using only values that appear there, or describe the trend in words. Reply with the rewritten answer only.`,
+              },
+            ],
+          },
+        ],
+        false,
         15_000,
       );
       const rewritten = rewrite.ok

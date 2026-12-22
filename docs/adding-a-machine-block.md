@@ -1,0 +1,39 @@
+# Adding a New Industrial Machine Block
+
+ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec.ts`) so new industrial equipment (`D-101` Decanter, `B-101` Steam Boiler, `K-101` Gas Compressor, `CT-101` / `RO-101` Utilities) plugs into grounded Gibbs tutoring, Visible Math Receipts, Break-It failure economics, procedural audio, and declarative `PlantPackSpec` graphs without duplicating monolithic workbenches or API routes.
+
+## 4-Step Workflow
+
+1. **Create the pure solver & schema** in `src/lib/<unit>/{schema,solver}.ts` (zero React, R3F, or DOM imports).
+2. **Create the block adapter** in `src/lib/machine/blocks/<unit>Block.ts`:
+   - Typed ports (`material`, `thermal`, `shaft`, `electrical`)
+   - `controls[]` and `readouts[]`
+   - At least 3 realistic `stressPresets[]` (Break-It scenarios that deterministically trigger real solver warnings)
+   - `evaluateFailures(result)` returning `summarizeFailureConsequences(unitTag, consequences)` with repair USD, downtime hours, interlock state, and operator fix
+   - `toAcousticChannels(result)` mapping physical state into `UniversalAcousticChannels` (fed automatically into `PhysicsAudioEngine`)
+3. **Register it** in `src/lib/machine/registry.ts` inside `MACHINE_BLOCK_REGISTRY`.
+   - `/api/tutor` automatically discovers the registered block via `getUniversalGibbsHandler(slug)` — **no route edits needed**.
+4. **Mount the live UI**:
+   - Render `<FailureConsequencePanel />` (`src/components/arena/FailureConsequencePanel.tsx`) in the unit's Operate tab inside `mode === 'lab'`, importing only that unit's own `<unit>Block.ts` to keep per-route bundles lean.
+   - Add the 3D cutaway model under `src/components/three/models/`.
+
+## Verify
+
+```powershell
+npm run validate:blocks
+npm run typecheck
+```
+
+`validate:blocks` proves every registered block has a healthy `'normal'` baseline (`$0` repair, `0 h` downtime), every `stressPreset` triggers a real `'trip'` or `'damage'` state with positive repair/downtime cost, acoustic channels remain strictly clamped, `PlantPackSpec` port typing passes, and `UniversalGibbsAdapter` enforces Try gates and labeled Math Receipts.
+
+## Air-Gapped Local LLM Mode (Ollama)
+
+For on-premise factory training without cloud keys, set:
+
+```text
+GIBBS_LLM_PROVIDER=ollama
+GIBBS_OLLAMA_URL=http://localhost:11434/v1
+GIBBS_OLLAMA_MODEL=qwen2.5:14b
+```
+
+Optional: `GIBBS_OLLAMA_API_KEY` for authenticated OpenAI-compatible gateways. When unset, Gibbs defaults to Gemini cloud (`GOOGLE_API_KEY`). Every numeric claim is still deterministically verified against the live TypeScript solver in both modes.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,7 +10,9 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { C } from '@/lib/design/tokens';
+import { DISTILLATION_MACHINE_BLOCK } from '@/lib/machine/blocks/distillationBlock';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import { compareDistillationRuns } from '@/lib/distillation/compare';
@@ -149,6 +151,10 @@ export function WorkbenchDrawer({
     () => () => {},
     () => true,
     () => false,
+  );
+  const failureReport = useMemo(
+    () => DISTILLATION_MACHINE_BLOCK.evaluateFailures(result),
+    [result],
   );
   if (!open) return null;
 
@@ -381,6 +387,16 @@ export function WorkbenchDrawer({
                 </div>
               </div>
             )}
+
+            <FailureConsequencePanel
+              unitTag="T-101"
+              baselineInput={DISTILLATION_MACHINE_BLOCK.baselineInput}
+              stressPresets={DISTILLATION_MACHINE_BLOCK.stressPresets}
+              report={failureReport}
+              onApplyInput={(next) => onAnimateInput(next)}
+              onResetToBaseline={onResetToBaseline}
+              onAskGibbs={onAskGibbs}
+            />
 
             {/* 7 Rating-Mode Operating Sliders */}
             <div className="space-y-3">

@@ -29,7 +29,8 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
   - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/stt`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
 - **Physics solvers & plant modules (`src/lib/`):**
   - `distillation/` (incl. `thermo/{species,pr,thermo}.ts`), `heatExchanger/`, `cstr/`, `pump/`, `flash/`, `plant/` (connected train + tank farm + living plant + Shift of the Day + guided stage `stageAnchors.ts`, `stageReadouts.ts`, `stageChemicals.ts`, `storyClaims.ts`)
-  - `gibbs/engine.ts` — shared Gemini tool loop, deterministic number checker & catch-and-rewrite verifier
+  - `machine/` (`blockSpec.ts`, `acousticChannels.ts`, `gibbsAdapter.ts`, `registry.ts`, `blocks/{pump,cstr,distillation,heatExchanger,flash}Block.ts`) — shared industrial block contract, Break-It failure economics, `PlantPackSpec` graph validator, universal audio channels, and auto-discovered Gibbs adapter (see `docs/adding-a-machine-block.md`)
+  - `gibbs/engine.ts` — shared Gemini / optional Ollama OpenAI-compatible tool loop, deterministic number checker & catch-and-rewrite verifier
   - `arena/equipmentRegistry.ts` — live lab catalog (`T-101`, `E-100`, `P-100`, `R-100`, `V-102`)
   - `three/` — `cameraGuard.ts` (with `cacheColliderBoxes` + `maxEyeY` + no-snap clamp), `pipingKit.ts`, `flangeGeos.ts`, `colormaps.ts`, `chemicalParticles.ts`, `staticBatcher.ts`, `studioEnvironment.ts`
 - **3D stage & models (`src/components/three/`):** `ModelStage.tsx`, `PersistentStageProvider.tsx`, `StageCameraGuard.tsx`, `models/{PlantBay,CentrifugalPump,CstrReactor,DistillationColumn,ShellAndTube,FlashDrum,TankFarm,Piping}.tsx`
@@ -39,8 +40,8 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 ## 4. Verification Commands
 Run the relevant checks before every commit:
 - Typecheck & lint: `npm run typecheck`, `npx eslint <changed-files>`
-- Core validators (21 suites in `scripts/validate-*.ts`):
-  - `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
+- Core validators (22 suites in `scripts/validate-*.ts`):
+  - `npm run validate:blocks`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
   - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`
@@ -57,6 +58,7 @@ Run the relevant checks before every commit:
 - **Stage 2 (In progress — Post-Dec 25):**
   1. *(Done)* Mobile Pointed-Part Overlap Fix across all 5 unit labs (`SpatialCallout.tsx` anchor-dot-only on `< 768px`, `arenaFrameInsets` `inspectorOpen` bottom inset shifting framing above compact `30dvh` collapsible `*Inspector` sheets with inline `Ghost`/`Isolate` toggles, hiding `ArenaBottomDock` behind mobile inspector).
   2. *(Done)* Legacy directory cleanup: relocated active thermo & colormap modules into `src/lib/distillation/thermo/` and `src/lib/three/colormaps.ts`; deleted dead `src/lib/agent/gemini.ts` and `src/lib/engine/flash.ts` and removed `src/lib/agent`, `src/lib/engine`, `src/lib/flowsheet`.
-  3. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, and extract `MachineBlockSpec` for new industrial labs (`D-101` Decanter, `B-101` Boiler, `K-101` Compressor).
+  3. *(Done)* Shared Industrial Block Contract (`MachineBlockSpec` in `src/lib/machine/`): typed `material`/`thermal`/`shaft`/`electrical` ports, `PlantPackSpec` graph validator, `UniversalAcousticChannels` → `PhysicsAudioEngine` mapper, `UniversalGibbsAdapter` with auto-discovery in `/api/tutor` + optional Ollama/OpenAI-compatible backend (`GIBBS_LLM_PROVIDER=ollama`), all 5 live units wrapped in `src/lib/machine/blocks/`, zero-blur `<FailureConsequencePanel />` with 1-tap Break-It presets & live repair $/downtime readout across all 5 workbenches, `validate:blocks` suite, and `docs/adding-a-machine-block.md`.
+  4. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, Guided Stage PRs 4–5 (`explode` → `ghost` → `pointAt`), and build new industrial labs (`D-101` Decanter, `B-101` Boiler, `K-101` Compressor) on `MachineBlockSpec`.
 - **Stage 3 (Jan–Feb 28, CYAC 2027):** Guided Stage PRs 4–5, Biodiesel Line #1 reusable JSON pack + 3 real Autopsies, Ollama on-prem LLM adapter, iPhone AR (App Clip + USDZ fallback) & lightweight Plant AR, Control Room view, 30–100 student pilot.
 - **Stage 4 (March 2027+):** Compressor/Absorber/PFR + Gas Plant, Classes w/ join codes (V4), AI P&ID/SOP intake, ESP32/SCADA live deltas.
