@@ -399,7 +399,9 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
 
   const pause = useCallback(
     (byBargeIn = false) => {
-      if (statusRef.current !== 'playing') return;
+      const playing = statusRef.current === 'playing';
+      // Asking Gibbs from a story already paused by hand still has to hand the voice over to him.
+      if (!playing && !(byBargeIn && statusRef.current === 'paused' && !pausedByBargeInRef.current)) return;
       clearTimers();
 
       const clock = gibbsVoice.getPlaybackClock();
@@ -409,7 +411,7 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
         clock.currentTime > 0
       ) {
         accumulatedElapsedSecRef.current = clock.currentTime;
-      } else {
+      } else if (playing) {
         accumulatedElapsedSecRef.current +=
           (performance.now() - silentStartMsRef.current) * 0.001;
       }

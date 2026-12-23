@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { ArenaColorOption, ArenaTeardownConfig } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
+import { useTalking } from '@/lib/gibbs/talkSession';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
 import type { ColorMode3D, ShellMode, StageOverlays3D } from '@/lib/three/types';
 import { PartsQuickJump } from './PartsQuickJump';
@@ -99,6 +100,7 @@ export function ArenaPrincipleAidsBar({
   onSelectPart,
   belowBarSlot,
 }: ArenaPrincipleAidsBarProps) {
+  const talking = useTalking();
   const [teardownOpen, setTeardownOpen] = useState(false);
   const [partsOpen, setPartsOpen] = useState(false);
   const [partsHint, setPartsHint] = useState<string | null>(null);
@@ -154,7 +156,7 @@ export function ArenaPrincipleAidsBar({
 
   return (
     <div
-      className={`pointer-events-none absolute left-3 top-[94px] flex max-w-[calc(100vw-24px)] flex-col items-start gap-2 sm:top-[56px] md:top-[58px] ${
+      className={`${talking ? 'hidden' : 'flex'} pointer-events-none absolute left-3 top-[94px] max-w-[calc(100vw-24px)] flex-col items-start gap-2 sm:top-[56px] md:top-[58px] ${
         partsOpen || teardownOpen || mobileMenuOpen ? 'z-[25]' : 'z-20'
       } ${
         drawerOpen ? 'md:max-w-[calc(100vw-384px)] xl:max-w-[calc(100vw-404px)]' : ''

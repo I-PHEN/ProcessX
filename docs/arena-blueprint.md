@@ -25,7 +25,7 @@ Every equipment lab renders inside `EquipmentArenaShell` (`src/components/arena/
    - Mode-driven drawer (`GUIDE` chapters, `LAB` operate sliders + 2D engineering chart + 3-tier provenance drawer, `AUTOPSY` fault diagnosis & rescue, `QUIZ` mastery challenges).
 6. **Bottom Center Dock (`ArenaBottomDock` — `src/components/arena/ArenaBottomDock.tsx`)**
    - **Always preserved across every equipment lab**, centered across the free canvas (`left-3`, `lg:right-[396px]` when drawer is open, `right-3` when closed):
-     - `copilotSlot` (Voice-first **Gibbs** bar: tap-to-talk, `LIVE` hands-free mode, 60 FPS voice orb, floating caption + action chips, collapsible keyboard & turn log).
+     - `copilotSlot` (**Gibbs**: one button to talk, a pencil to write. A talk runs until the student ends it; `useTalking()` tells every other bar to step aside).
      - **Camera Preset Rail** (`cameraPresets`, `activePresetId`, `onSelectPreset`) stacked directly below the copilot bar.
 
 ---

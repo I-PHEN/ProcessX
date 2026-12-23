@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Box, Crosshair, Flag, Laptop, X } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
+import { useTalking } from '@/lib/gibbs/talkSession';
 import type { ProbePin } from '@/lib/three/probe';
 import type { CameraPreset } from '@/lib/three/types';
 import { ArenaBottomDock } from './ArenaBottomDock';
@@ -169,6 +170,7 @@ export function EquipmentArenaShell({
     [afterTour],
   );
   const openTour = useCallback(() => setTourOpen(true), []);
+  const talking = useTalking();
 
   return (
     <div className="px-plant-arena relative flex h-dvh flex-col overflow-hidden" style={{ backgroundColor: C.bgBase }}>
@@ -261,7 +263,7 @@ export function EquipmentArenaShell({
         />
         )}
 
-        {probe?.active && !headerProps.cinemaMode && (
+        {probe?.active && !headerProps.cinemaMode && !talking && (
           <div className="pointer-events-none absolute inset-x-0 top-[188px] z-30 flex justify-center px-3 sm:top-[152px] md:top-[76px]">
             <div
               className={`glass rounded-full px-3.5 py-1.5 text-center text-[12.5px] font-medium ${
@@ -279,9 +281,11 @@ export function EquipmentArenaShell({
           </div>
         )}
 
-        {workbenchSlot}
-
-        {inspectorSlot}
+        {/* A phone has no room for a sheet and a talk; a desktop keeps its controls within reach. */}
+        <div className={talking ? 'hidden md:contents' : 'contents'}>
+          {workbenchSlot}
+          {inspectorSlot}
+        </div>
 
         <ArenaBottomDock
           drawerOpen={headerProps.drawerOpen}
@@ -295,7 +299,7 @@ export function EquipmentArenaShell({
           onSelectPreset={onSelectPreset}
         />
 
-        {overviewSlot}
+        <div className={talking ? 'hidden' : 'contents'}>{overviewSlot}</div>
 
         <GuidedTour
           open={tourOpen && !holdTour}

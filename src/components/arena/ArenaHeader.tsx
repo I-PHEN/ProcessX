@@ -10,6 +10,7 @@ import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
 import type { ArenaMode } from '@/lib/arena/types';
 import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
+import { useTalking } from '@/lib/gibbs/talkSession';
 
 const MODES: Array<{ id: ArenaMode; label: string }> = [
   { id: 'guide', label: 'Guide' },
@@ -58,11 +59,12 @@ export function ArenaHeader({
   physicsAudio,
 }: ArenaHeaderProps) {
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const talking = useTalking();
   const liveUnits = EQUIPMENT_REGISTRY.filter((u) => u.availableInLab);
   const isPlantPage = equipmentTag.startsWith('PLANT');
 
   return (
-    <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:inset-x-3 sm:top-3 sm:flex-nowrap sm:gap-2">
+    <header className={`${talking ? 'hidden' : 'flex'} pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:inset-x-3 sm:top-3 sm:flex-nowrap sm:gap-2`}>
       {/* Left: Brand Pill + Clickable Equipment Switcher + Live Telemetry Slot */}
       <div className={`relative order-1 flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2 lg:shrink-0 ${switcherOpen ? 'z-50' : ''}`}>
         <div className="glass pointer-events-auto inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-full pl-1 pr-2 sm:h-[40px] sm:gap-2 sm:pl-1.5 sm:pr-3">

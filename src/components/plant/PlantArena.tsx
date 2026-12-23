@@ -22,6 +22,7 @@ import { buildPlantStageLabels, formatPlantReadout } from '@/lib/plant/stageRead
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
+import { useTalking } from '@/lib/gibbs/talkSession';
 import {
   PersistentStageViewport,
   usePersistentStageReady,
@@ -176,6 +177,7 @@ export function PlantArena() {
   const [walkthroughActive, setWalkthroughActive] = useState(false);
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
   const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
+  const talking = useTalking();
   /** Your turn after the story: predict, watch the cut play out, then the reveal. Null when closed. */
   const [yourTurnPhase, setYourTurnPhase] = useState<YourTurnPhase | null>(null);
   /** The plant before and after the cut, frozen when the follow-up ends. */
@@ -863,6 +865,7 @@ export function PlantArena() {
           physicsAudio={physicsAudio}
         />
 
+        <div className={talking ? 'hidden' : 'contents'}>
         <PlantPfdBar
           result={result}
           focusedUnit={focusedUnit}
@@ -975,6 +978,9 @@ export function PlantArena() {
           }
         />
 
+        </div>
+
+        <div className={talking ? 'hidden md:contents' : 'contents'}>
         <PlantWorkbench
           open={drawerOpen}
           onClose={() => setDrawerOverride(false)}
@@ -1008,6 +1014,7 @@ export function PlantArena() {
           onViewV102={() => handleSelectPreset('v102')}
           tanksTopSlot={shiftRunner ? null : <ShiftOfTheDayCard onStart={startShift} />}
         />
+        </div>
 
         {(awayReport || shiftRunner) && (
           <div className="pointer-events-none absolute left-3 top-[8.5rem] z-30 sm:left-5 md:top-[10.5rem]">
@@ -1035,7 +1042,7 @@ export function PlantArena() {
           </div>
         )}
 
-        {inviteOpen && (
+        {inviteOpen && !talking && (
           <WalkthroughInvite
             kicker="PG plant · live"
             heading="Follow one molecule through the plant."
@@ -1079,7 +1086,7 @@ export function PlantArena() {
           />
         )}
 
-        {!walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
+        {!talking && !walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
           <button
             type="button"
             onClick={startWalkthrough}

@@ -28,6 +28,7 @@
     "validate:predict": "bun scripts/validate-predict.ts",
     "validate:stage": "bun scripts/validate-stage.ts",
     "validate:audio": "bun scripts/validate-audio.ts",
+    "validate:talk": "bun scripts/validate-talk.ts",
     "validate:overviews": "bun scripts/validate-overviews.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",

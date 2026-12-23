@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { C } from '@/lib/design/tokens';
+import { useTalking } from '@/lib/gibbs/talkSession';
 import type { CameraPreset } from '@/lib/three/types';
 
 export interface ArenaBottomDockProps {
@@ -32,19 +33,26 @@ export function ArenaBottomDock({
   activePresetId,
   onSelectPreset,
 }: ArenaBottomDockProps) {
+  const talking = useTalking();
   return (
     <div
       className={`pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex-col items-center gap-1.5 ${
-        hidden ? 'hidden' : inspectorOpen ? 'hidden md:flex' : 'flex'
+        talking ? 'flex' : hidden ? 'hidden' : inspectorOpen ? 'hidden md:flex' : 'flex'
       } ${
         drawerOpen ? 'md:right-[368px] xl:right-[388px]' : ''
       }`}
     >
-      {captionSlot}
-      {phaseLegendSlot}
+      {talking && (
+        <div
+          className="absolute -bottom-3 -left-3 -right-3 -z-10 h-64 bg-gradient-to-t from-black/80 via-black/45 to-transparent"
+          aria-hidden="true"
+        />
+      )}
+      {!talking && captionSlot}
+      {!talking && phaseLegendSlot}
       {copilotSlot}
 
-      {cameraPresets.length > 0 && (
+      {!talking && cameraPresets.length > 0 && (
         <div
           className="glass no-scrollbar pointer-events-auto flex max-w-[calc(100vw-24px)] items-center overflow-x-auto rounded-full text-[12.5px] font-medium max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
           role="group"

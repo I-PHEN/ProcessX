@@ -1,25 +1,23 @@
 'use client';
 
 /**
- * GibbsVoiceBar — Zero-Web-Speech Voice-First copilot dock centered beneath the column.
+ * GibbsVoiceBar — how a student reaches Gibbs: one button to talk, a pencil to write instead.
  *
- * - Uses standard MediaRecorder + AudioContext mic metering -> POST /api/stt (zero browser Speech APIs).
- * - Renders live SSE replies as Netflix-style 1-2 line lower-third subtitles via CinematicCaptionOverlay,
- *   while pipelining voice playback through /api/tts.
- * - Coordinates cleanly with Guided Lab / Live Demo Director (automatic barge-in pause + Resume chip).
+ * - A talk (TalkView) runs until the student ends it: he hears when they stop speaking, answers,
+ *   then listens again. Every other bar steps aside meanwhile (talkSession).
+ * - Speech goes MediaRecorder -> POST /api/stt; answers stream from /api/tutor and are spoken
+ *   through /api/tts. The browser's own speech APIs are never used.
+ * - Written questions are answered in CinematicCaptionOverlay.
+ * - Asking during a story pauses it and leaves a Resume chip.
  */
 
 import { MathText } from '@/components/ui/MathText';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   History,
-  Keyboard,
-  Mic,
-  MicOff,
+  Pencil,
   Play,
-  Radio,
   Send,
-  Square,
   Volume2,
   VolumeX,
   X,
@@ -46,14 +44,16 @@ import {
   exhaustTutorQuota,
   getQuotaSnapshot,
   getServerQuotaSnapshot,
-  MAX_LIVE_CONSECUTIVE_TURNS,
-  MAX_LIVE_DURATION_MS,
   MAX_TUTOR_TURNS_PER_DAY,
   MAX_VOICE_TURNS_PER_DAY,
   recordTutorTurn,
   subscribeQuota,
 } from '@/lib/audio/voiceQuota';
+import { SPEECH_END, SpeechEnd } from '@/lib/audio/speechEnd';
+import { TalkView } from '@/components/lab/TalkView';
+import type { TalkPhase } from '@/components/lab/AmberLine';
 import { C } from '@/lib/design/tokens';
+import { isTalking, registerTalkStarter, setTalking, useTalking } from '@/lib/gibbs/talkSession';
 import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
 import type {
   GibbsClientAction,
@@ -144,6 +144,21 @@ export interface GibbsVoiceBarProps<
   onDismissPausedDirector?: () => void;
   onLiveCaptionVisibilityChange?: (visible: boolean) => void;
 }
+
+const UNIT_NAME = {
+  distillation: 'the column',
+  'heat-exchanger': 'the heat exchanger',
+  cstr: 'the reactor',
+  plant: 'the plant',
+  pump: 'the pump',
+  'flash-drum': 'the flash drum',
+} as const;
+
+const NO_QUESTIONS_LEFT = `You have used today's ${MAX_TUTOR_TURNS_PER_DAY} questions. The lab, missions and stories are still open.`;
+const NO_VOICE_LEFT = `You have used today's ${MAX_VOICE_TURNS_PER_DAY} spoken questions. You can still write to me.`;
+
+/** How long the subtitles for this text run. */
+const cueSeconds = (text: string) => splitIntoNetflixCues(text).at(-1)?.endSec ?? 0;
 
 const subscribeNoop = () => () => {};
 const getMicSupport = () =>
@@ -243,8 +258,11 @@ export function GibbsVoiceBar<
   }, [equipment]);
 
   const [turns, setTurns] = useState<Array<VoiceTurn<TAction>>>([]);
-  const [liveMode, setLiveMode] = useState(false);
+  const talking = useTalking();
+  const [openingMic, setOpeningMic] = useState(false);
   const [listening, setListening] = useState(false);
+  /** The student has begun to speak in this turn. */
+  const [heard, setHeard] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -269,22 +287,25 @@ export function GibbsVoiceBar<
   const mutedRef = useRef(muted);
   const onExecuteActionRef = useRef(onExecuteAction);
   const onBargeInRef = useRef(onBargeIn);
-  const liveModeRef = useRef(liveMode);
-  const liveTurnCountRef = useRef(0);
-  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listenAgainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const micAudioCtxRef = useRef<AudioContext | null>(null);
-  const micRmsRef = useRef(0);
+  /** Opened by the tap that starts a talk and kept until it ends: later turns have no tap. */
+  const talkCtxRef = useRef<AudioContext | null>(null);
+  const micLevelRef = useRef(0);
+  /** Goes up whenever a recording is dropped, so a late microphone or transcript is ignored. */
+  const micTurnRef = useRef(0);
+  /** Voice failed for this answer: subtitles run on their own clock. */
+  const voiceLostRef = useRef(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const handledNonceRef = useRef<number>(0);
-  const barRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null, null, null]);
   const startListeningRef = useRef<() => void>(() => {});
-  const clipAccumSecRef = useRef<Record<string, number>>({});
+  /** Where each spoken clip sits on the subtitles' own clock, so his words and theirs stay together. */
+  const clipSpanRef = useRef<Record<string, { startSec: number; lengthSec: number }>>({});
   const silentStartMsRef = useRef<number>(0);
 
   useEffect(() => {
@@ -294,7 +315,6 @@ export function GibbsVoiceBar<
     mutedRef.current = muted;
     onExecuteActionRef.current = onExecuteAction;
     onBargeInRef.current = onBargeIn;
-    liveModeRef.current = liveMode;
   });
 
   const provenanceById = useMemo(() => {
@@ -305,7 +325,7 @@ export function GibbsVoiceBar<
   }, [provenanceEntries]);
 
   const activeTurn = turns[turns.length - 1] ?? null;
-  const liveCaptionVisible = Boolean(captionOpen && activeTurn);
+  const liveCaptionVisible = talking || Boolean(captionOpen && activeTurn);
 
   useEffect(() => {
     onLiveCaptionVisibilityChange?.(liveCaptionVisible);
@@ -323,7 +343,8 @@ export function GibbsVoiceBar<
       return;
     }
 
-    if (thinking && !speaking) {
+    // In a talk the words appear as he says them, never before.
+    if (thinking && !speaking && !isTalking()) {
       // While tokens stream before audio starts, track the incoming tail cue smoothly
       const id = requestAnimationFrame(() => {
         setLiveCueIdx(Math.max(0, liveCues.length - 1));
@@ -339,10 +360,14 @@ export function GibbsVoiceBar<
     const tick = () => {
       const clock = gibbsVoice.getPlaybackClock();
       let elapsed = 0;
-      if (hasLiveAudio && clock.playing && clock.segmentId?.startsWith(turnPrefix)) {
-        const segOffset = clipAccumSecRef.current[clock.segmentId] ?? 0;
-        const spokenElapsed = segOffset + clock.currentTime;
-        elapsed = spokenElapsed;
+      const voiced = clock.playing && Boolean(clock.segmentId?.startsWith(turnPrefix));
+      if ((isTalking() || speaking) && !voiced && !mutedRef.current && !voiceLostRef.current) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (hasLiveAudio && voiced && clock.segmentId) {
+        const span = clipSpanRef.current[clock.segmentId] ?? { startSec: 0, lengthSec: totalEstDur };
+        elapsed = span.startSec + (clock.duration > 0 ? clock.currentTime / clock.duration : 0) * span.lengthSec;
       } else {
         elapsed = (performance.now() - silentStartMsRef.current) * 0.001;
       }
@@ -362,31 +387,6 @@ export function GibbsVoiceBar<
     return () => cancelAnimationFrame(raf);
   }, [captionOpen, activeTurn, expandedFullText, liveCues, thinking, speaking, hasLiveAudio]);
 
-  // 60 FPS animated waveform bars from audio playback OR live microphone RMS
-  useEffect(() => {
-    if (!speaking && !listening) {
-      barRefs.current.forEach((el) => {
-        if (el) el.style.transform = 'scaleY(0.28)';
-      });
-      return;
-    }
-    let raf = 0;
-    const tick = (now: number) => {
-      const t = now * 0.008;
-      const amp = speaking ? Math.max(0.25, gibbsVoice.amplitude()) : Math.max(0.28, micRmsRef.current);
-      for (let i = 0; i < 5; i++) {
-        const el = barRefs.current[i];
-        if (!el) continue;
-        const wave = 0.35 + 0.65 * Math.abs(Math.sin(t + i * 0.85));
-        const scale = Math.max(0.22, Math.min(1.0, 0.22 + amp * wave * 0.78));
-        el.style.transform = `scaleY(${scale.toFixed(2)})`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [speaking, listening]);
-
   const cleanupRecordingHandles = useCallback(() => {
     if (recordStopTimerRef.current) {
       clearTimeout(recordStopTimerRef.current);
@@ -396,11 +396,7 @@ export function GibbsVoiceBar<
       mediaStreamRef.current.getTracks().forEach((tr) => tr.stop());
       mediaStreamRef.current = null;
     }
-    if (micAudioCtxRef.current) {
-      void micAudioCtxRef.current.close().catch(() => {});
-      micAudioCtxRef.current = null;
-    }
-    micRmsRef.current = 0;
+    micLevelRef.current = 0;
   }, []);
 
   const stopListening = useCallback(
@@ -419,34 +415,27 @@ export function GibbsVoiceBar<
         }
         recorderRef.current = null;
       }
-      if (discard) cleanupRecordingHandles();
+      if (rec && !discard) setTranscribing(true);
+      if (discard) {
+        micTurnRef.current += 1;
+        cleanupRecordingHandles();
+      }
       setListening(false);
+      setOpeningMic(false);
     },
     [cleanupRecordingHandles],
-  );
-
-  const stopLiveLoop = useCallback(
-    (notice?: string) => {
-      if (liveTimerRef.current) {
-        clearTimeout(liveTimerRef.current);
-        liveTimerRef.current = null;
-      }
-      liveTurnCountRef.current = 0;
-      setLiveMode(false);
-      stopListening(true);
-      if (notice) setCapNotice(notice);
-    },
-    [stopListening],
   );
 
   useEffect(() => {
     return gibbsVoice.subscribeHdCapReached(() => {
       setHasLiveAudio(false);
-      setCapNotice('Studio voice demo cap reached. Live captions continue silently.');
+      setCapNotice('That is all of my voice for today. I will carry on in writing.');
     });
   }, []);
 
   const interruptAll = useCallback(() => {
+    if (listenAgainTimerRef.current) clearTimeout(listenAgainTimerRef.current);
+    listenAgainTimerRef.current = null;
     stopListening(true);
     abortRef.current?.abort();
     abortRef.current = null;
@@ -458,6 +447,18 @@ export function GibbsVoiceBar<
     setStatusLabel(null);
   }, [stopListening]);
 
+  const endTalk = useCallback(
+    (notice?: string) => {
+      interruptAll();
+      void talkCtxRef.current?.close().catch(() => {});
+      talkCtxRef.current = null;
+      setTalking(false);
+      setCaptionOpen(false);
+      if (notice) setCapNotice(notice);
+    },
+    [interruptAll],
+  );
+
   const awaitingSignInRef = useRef<string | null>(null);
   const sendTurn = useCallback(
     async (rawText: string, isVoice = false) => {
@@ -467,17 +468,11 @@ export function GibbsVoiceBar<
       const snap = getQuotaSnapshot();
       gibbsVoice.warmUp();
       if (snap.tutorRemaining <= 0) {
-        interruptAll();
-        stopLiveLoop(
-          `Daily Gibbs AI demo cap reached (${MAX_TUTOR_TURNS_PER_DAY}/${MAX_TUTOR_TURNS_PER_DAY} turns today). All 3D physics sliders, Autopsy & Guided Labs remain live.`,
-        );
+        endTalk(NO_QUESTIONS_LEFT);
         return;
       }
       if (isVoice && snap.voiceRemaining <= 0) {
-        interruptAll();
-        stopLiveLoop(
-          `Demo voice cap reached (${MAX_VOICE_TURNS_PER_DAY}/${MAX_VOICE_TURNS_PER_DAY} voice turns today). Type below or explore the 3D workbench.`,
-        );
+        endTalk(NO_VOICE_LEFT);
         setKeyboardOpen(true);
         return;
       }
@@ -485,17 +480,15 @@ export function GibbsVoiceBar<
       onBargeInRef.current?.();
       interruptAll();
       recordTutorTurn(isVoice);
-      if (isVoice && liveModeRef.current) {
-        liveTurnCountRef.current += 1;
-      }
 
       const turnId = `t_${Date.now()}`;
-      clipAccumSecRef.current = {};
+      clipSpanRef.current = {};
       silentStartMsRef.current = performance.now();
 
       setCaptionOpen(true);
       setExpandedFullText(false);
-      setLiveCueIdx(0);
+      setLiveCueIdx(isTalking() ? -1 : 0);
+      voiceLostRef.current = false;
       setHistoryOpen(false);
       setMicNotice(null);
       setCapNotice(null);
@@ -516,71 +509,63 @@ export function GibbsVoiceBar<
 
       setTurns((prev) => [...prev, { id: turnId, userText, assistantText: '', actions: [] }]);
       setThinking(true);
-      // Spec 5.4: no hardcoded "Reading T-101…" line; natural action status arrives only when tools run.
       setStatusLabel(statusText ?? null);
 
       let replyBuffer = '';
       let spokenOffset = 0;
       let clipCounter = 0;
-      let runningClipSec = 0;
       let firstSentenceEnqueued = false;
+      let clipsLeft = 0;
+      let streamDone = false;
 
-      const enqueueClip = (text: string, isFinal: boolean) => {
-        const clean = text.trim();
-        if (!clean || mutedRef.current || ctrl.signal.aborted) {
-          if (isFinal && clipCounter === 0) setSpeaking(false);
+      /** He has said everything: in a talk, listen again. */
+      const finishIfSaid = () => {
+        if (!streamDone || clipsLeft > 0 || ctrl.signal.aborted) return;
+        // Without a voice, give them time to read what is left.
+        const silent = mutedRef.current || voiceLostRef.current;
+        const readSec = silent ? cueSeconds(replyBuffer) : 0;
+        const leftMs = Math.max(0, readSec * 1000 - (performance.now() - silentStartMsRef.current));
+        if (!isTalking()) {
+          setSpeaking(false);
           return;
         }
+        listenAgainTimerRef.current = setTimeout(() => {
+          setSpeaking(false);
+          const left = getQuotaSnapshot();
+          if (left.tutorRemaining <= 0) endTalk(NO_QUESTIONS_LEFT);
+          else if (left.voiceRemaining <= 0) endTalk(NO_VOICE_LEFT);
+          else startListeningRef.current();
+        }, leftMs + 350);
+      };
+
+      const enqueueClip = (text: string, startsAt: number) => {
+        const clean = text.trim();
+        if (!clean || mutedRef.current || ctrl.signal.aborted) return;
         clipCounter += 1;
         const segId = `${turnId}:c${clipCounter}`;
-        clipAccumSecRef.current[segId] = runningClipSec;
+        const startSec = cueSeconds(replyBuffer.slice(0, startsAt));
+        const endSec = cueSeconds(`${replyBuffer.slice(0, startsAt)} ${clean}`);
+        clipSpanRef.current[segId] = { startSec, lengthSec: endSec - startSec };
 
         setHasLiveAudio(true);
         setSpeaking(true);
+        clipsLeft += 1;
+        let said = false;
+        const clipDone = () => {
+          if (said) return;
+          said = true;
+          clipsLeft -= 1;
+          finishIfSaid();
+        };
 
         gibbsVoice.enqueueLiveText(clean, segId, {
-          onDurationKnown: (dur) => {
-            if (dur > 0) runningClipSec += dur;
-          },
-          onStart: (dur) => {
-            setSpeaking(true);
-            setHasLiveAudio(true);
-            if (dur > 0 && runningClipSec === clipAccumSecRef.current[segId]) {
-              runningClipSec += dur;
-            }
-          },
           onAudioUnavailable: () => {
+            voiceLostRef.current = true;
+            silentStartMsRef.current = performance.now() - startSec * 1000;
             setHasLiveAudio(false);
-            if (isFinal) setSpeaking(false);
+            clipDone();
           },
-          onEnd: () => {
-            if (!isFinal) return;
-            setSpeaking(false);
-            if (liveModeRef.current && !ctrl.signal.aborted) {
-              const postSnap = getQuotaSnapshot();
-              if (
-                liveTurnCountRef.current >= MAX_LIVE_CONSECUTIVE_TURNS ||
-                postSnap.voiceRemaining <= 0 ||
-                postSnap.tutorRemaining <= 0
-              ) {
-                stopLiveLoop(
-                  `Hands-free Live paused after ${MAX_LIVE_CONSECUTIVE_TURNS} turns to conserve quota.`,
-                );
-                return;
-              }
-              setTimeout(() => {
-                const latest = getQuotaSnapshot();
-                if (
-                  liveModeRef.current &&
-                  latest.voiceRemaining > 0 &&
-                  latest.tutorRemaining > 0 &&
-                  liveTurnCountRef.current < MAX_LIVE_CONSECUTIVE_TURNS
-                ) {
-                  startListeningRef.current();
-                }
-              }, 260);
-            }
-          },
+          onEnd: clipDone,
         });
       };
 
@@ -604,11 +589,11 @@ export function GibbsVoiceBar<
           const msg = errJson?.error ?? `Tutor error (HTTP ${res.status})`;
           if (res.status === 429 && errJson?.code === 'TUTOR_CAP') {
             exhaustTutorQuota();
-            stopLiveLoop(msg);
+            endTalk(msg);
           }
           if (res.status === 401 && errJson?.code === 'SIGN_IN_REQUIRED') {
             // Free questions used up: ask them to sign in, then ask this same question for them.
-            stopLiveLoop(msg);
+            endTalk(msg);
             awaitingSignInRef.current = userText;
             openAccountPanel('gibbs');
           }
@@ -665,7 +650,7 @@ export function GibbsVoiceBar<
                 ),
               );
 
-              // Pipeline Sentence 1 straight into Gemini TTS while remaining tokens stream (max 2 clips/turn)
+              // Pipeline Sentence 1 straight into the voice while remaining tokens stream (max 2 clips/turn)
               if (!firstSentenceEnqueued && !mutedRef.current) {
                 const { sentences, nextOffset } = extractCompletedSentences(
                   replyBuffer,
@@ -673,8 +658,8 @@ export function GibbsVoiceBar<
                 );
                 if (sentences.length > 0) {
                   firstSentenceEnqueued = true;
+                  enqueueClip(sentences.join(' '), spokenOffset);
                   spokenOffset = nextOffset;
-                  enqueueClip(sentences.join(' '), false);
                 }
               }
             } else if (ev.type === 'citations') {
@@ -715,14 +700,10 @@ export function GibbsVoiceBar<
 
         if (!ctrl.signal.aborted) {
           const remainder = replyBuffer.slice(spokenOffset).trim();
-          if (remainder) {
-            enqueueClip(remainder, true);
-          } else if (firstSentenceEnqueued) {
-            // Only Sentence 1 was queued; wait gently for its playback completion if speaking
-            if (!gibbsVoice.isSpeaking()) setSpeaking(false);
-          } else {
-            setSpeaking(false);
-          }
+          if (remainder) enqueueClip(remainder, spokenOffset);
+          streamDone = true;
+          if (!turnFailed) finishIfSaid();
+          else if (clipsLeft === 0) setSpeaking(false);
         }
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {
@@ -740,146 +721,173 @@ export function GibbsVoiceBar<
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [equipment, interruptAll, statusText, stopLiveLoop],
+    [endTalk, equipment, interruptAll, statusText],
   );
 
+  /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
   const startListening = useCallback(() => {
     gibbsVoice.warmUp();
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      stopLiveLoop(
-        "You're offline — 3D labs, physics solvers & sound keep working locally. Reconnect to talk to Gibbs.",
-      );
+      endTalk('You are offline. The lab still works; reconnect to talk to Gibbs.');
       return;
     }
     const snap = getQuotaSnapshot();
     if (snap.tutorRemaining <= 0) {
-      stopLiveLoop(
-        `Daily Gibbs AI demo cap reached (${MAX_TUTOR_TURNS_PER_DAY}/${MAX_TUTOR_TURNS_PER_DAY} turns today). All 3D controls & Guided Labs remain live.`,
-      );
+      endTalk(NO_QUESTIONS_LEFT);
       return;
     }
-    if (snap.voiceRemaining <= 0) {
-      stopLiveLoop(
-        `Demo voice cap reached (${MAX_VOICE_TURNS_PER_DAY}/${MAX_VOICE_TURNS_PER_DAY} voice turns today). Use keyboard input below.`,
-      );
-      setKeyboardOpen(true);
-      return;
-    }
-
-    if (!micSupported) {
-      setMicNotice('Microphone unavailable here — type to Gibbs below instead.');
+    const writeInstead = (notice: string) => {
+      endTalk();
+      setMicNotice(notice);
       setKeyboardOpen(true);
       setTimeout(() => inputRef.current?.focus(), 40);
+    };
+    if (snap.voiceRemaining <= 0) {
+      writeInstead(NO_VOICE_LEFT);
+      return;
+    }
+    if (!micSupported) {
+      writeInstead('This browser has no microphone I can use. Write to me instead.');
       return;
     }
 
     onBargeInRef.current?.();
     interruptAll();
+    setMicNotice(null);
+    setHeard(false);
+    setOpeningMic(true);
+    const turn = micTurnRef.current;
+    const mine = () => micTurnRef.current === turn;
+
+    const transcribe = async (blob: Blob) => {
+      setTranscribing(true);
+      let notice: string;
+      try {
+        const fd = new FormData();
+        fd.append('audio', blob, 'gibbs-query.webm');
+        const res = await fetch('/api/stt', { method: 'POST', body: fd });
+        const data = (await res.json().catch(() => null)) as { transcript?: string; error?: string } | null;
+        if (!mine()) return;
+        const transcript = (data?.transcript ?? '').trim();
+        if (res.ok && transcript) {
+          void sendTurn(transcript, true);
+          return;
+        }
+        notice = res.ok ? 'I did not catch that. Try once more.' : (data?.error ?? 'I could not hear that. Try once more.');
+      } catch {
+        if (!mine()) return;
+        notice = 'The connection dropped. Try once more.';
+      }
+      setTranscribing(false);
+      setMicNotice(notice);
+    };
 
     void (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaStreamRef.current = stream;
-
-        // Live RMS meter for 60 FPS mic waveform animation
-        try {
-          const ctx = new AudioContext();
-          micAudioCtxRef.current = ctx;
-          const src = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          src.connect(analyser);
-          const bins = new Uint8Array(analyser.frequencyBinCount);
-          const sampleRms = () => {
-            if (!micAudioCtxRef.current) return;
-            analyser.getByteTimeDomainData(bins);
-            let sum = 0;
-            for (let i = 0; i < bins.length; i++) {
-              const v = (bins[i] - 128) / 128;
-              sum += v * v;
-            }
-            micRmsRef.current = Math.min(1, Math.sqrt(sum / bins.length) * 3.5);
-            requestAnimationFrame(sampleRms);
-          };
-          requestAnimationFrame(sampleRms);
-        } catch {
-          micRmsRef.current = 0.45;
+        // They left, or tapped again, while the browser was asking for permission.
+        if (!mine()) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
         }
+        mediaStreamRef.current = stream;
 
         const mimeType = pickSupportedRecorderMime();
         const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
         const chunks: Blob[] = [];
-
         rec.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
         };
-        rec.onerror = () => {
-          cleanupRecordingHandles();
-          setListening(false);
-          stopLiveLoop();
-          setMicNotice('Microphone error — switch to keyboard input below.');
-          setKeyboardOpen(true);
-        };
+        rec.onerror = () => writeInstead('The microphone stopped working. Write to me instead.');
         rec.onstop = () => {
-          const finalMime = rec.mimeType || mimeType || 'audio/webm';
+          if (!mine()) return;
           cleanupRecordingHandles();
-          setListening(false);
           recorderRef.current = null;
+          setListening(false);
+          void transcribe(new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' }));
+        };
+        recorderRef.current = rec;
+        rec.start(250);
+        setOpeningMic(false);
+        setListening(true);
+        // Also ends a turn whose loudness could not be read (or a tab put in the background).
+        recordStopTimerRef.current = setTimeout(() => stopListening(false), SPEECH_END.maxMs + 500);
 
-          const blob = new Blob(chunks, { type: finalMime });
-          if (blob.size < 400) {
-            setMicNotice('Recording too short — tap TALK TO GIBBS and speak or type below.');
+        const ctx = talkCtxRef.current;
+        if (!ctx) return;
+        await ctx.resume().catch(() => {});
+        if (!mine() || ctx.state !== 'running') return;
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        const source = ctx.createMediaStreamSource(stream);
+        source.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const ear = new SpeechEnd();
+        let begun = false;
+        const listen = (now: number) => {
+          if (!mine() || recorderRef.current !== rec) {
+            source.disconnect();
             return;
           }
-
-          setTranscribing(true);
-          void (async () => {
-            try {
-              const fd = new FormData();
-              fd.append('audio', blob, 'gibbs-query.webm');
-              const res = await fetch('/api/stt', { method: 'POST', body: fd });
-              const data = (await res.json().catch(() => null)) as
-                | { transcript?: string; error?: string }
-                | null;
-              if (!res.ok) {
-                setMicNotice(data?.error ?? 'Voice transcription failed — type below instead.');
-                setKeyboardOpen(true);
-                return;
-              }
-              const transcript = (data?.transcript ?? '').trim();
-              if (!transcript) {
-                setMicNotice('Didn’t catch speech clearly — try again or type below.');
-                return;
-              }
-              void sendTurn(transcript, true);
-            } catch {
-              setMicNotice('Network error transcribing audio — type below instead.');
-              setKeyboardOpen(true);
-            } finally {
-              setTranscribing(false);
-            }
-          })();
-        };
-
-        recorderRef.current = rec;
-        setListening(true);
-        setMicNotice(null);
-        rec.start(250);
-
-        recordStopTimerRef.current = setTimeout(() => {
-          if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-            recorderRef.current.stop();
+          analyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+          const rms = Math.sqrt(sum / samples.length);
+          micLevelRef.current = Math.max(0, Math.min(1, (Math.sqrt(rms) - 0.06) * 3));
+          const state = ear.push(rms, now);
+          if (state === 'speaking' && !begun) {
+            begun = true;
+            setHeard(true);
+          } else if (state === 'finished') {
+            stopListening(false);
+          } else if (state === 'nothing') {
+            stopListening(true);
+            setMicNotice('I did not hear anything, so I closed the microphone.');
           }
-        }, 12_000);
+          requestAnimationFrame(listen);
+        };
+        requestAnimationFrame(listen);
       } catch {
-        cleanupRecordingHandles();
-        setListening(false);
-        stopLiveLoop();
-        setMicNotice('Microphone permission blocked or missing — type to Gibbs below instead.');
-        setKeyboardOpen(true);
+        if (mine()) writeInstead('I cannot use the microphone. Allow it in the browser, or write to me instead.');
       }
     })();
-  }, [cleanupRecordingHandles, interruptAll, micSupported, sendTurn, stopLiveLoop]);
+  }, [cleanupRecordingHandles, endTalk, interruptAll, micSupported, sendTurn, stopListening]);
+
+  /** Runs inside the tap, which is what lets the browser open sound and the microphone. */
+  const beginTalk = useCallback(() => {
+    if (isTalking()) return;
+    if (typeof AudioContext !== 'undefined') {
+      talkCtxRef.current = new AudioContext();
+      void talkCtxRef.current.resume().catch(() => {});
+    }
+    setKeyboardOpen(false);
+    setHistoryOpen(false);
+    setCaptionOpen(false);
+    setCapNotice(null);
+    setTalking(true);
+    startListening();
+  }, [startListening]);
+
+  useEffect(() => registerTalkStarter(beginTalk), [beginTalk]);
+
+  const getLevel = useCallback(() => (recorderRef.current ? micLevelRef.current : gibbsVoice.amplitude()), []);
+
+  const toggleMuted = () => {
+    const next = !muted;
+    if (onMutedChange) onMutedChange(next);
+    else setLocalMuted(next);
+    gibbsVoice.setMuted(next);
+    if (next) {
+      setSpeaking(false);
+      setHasLiveAudio(false);
+    }
+  };
+
+  const chooseQuizOption = (turnId: string, optId: 'a' | 'b' | 'c') => {
+    const card = turnsRef.current.find((t) => t.id === turnId && !t.selectedOptionId)?.quizCard;
+    if (card && optId !== card.correctOptionId) recordMissedCheck(card.prompt);
+    setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, selectedOptionId: optId } : t)));
+  };
 
   useEffect(() => {
     startListeningRef.current = startListening;
@@ -903,11 +911,9 @@ export function GibbsVoiceBar<
 
   useEffect(() => {
     return () => {
-      if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
-      cleanupRecordingHandles();
-      interruptAll();
+      endTalk();
     };
-  }, [cleanupRecordingHandles, interruptAll]);
+  }, [endTalk]);
 
   const quickChips = useMemo(() => {
     if (quickChipsByMode) return quickChipsByMode[context.mode] ?? quickChipsByMode.lab;
@@ -924,7 +930,39 @@ export function GibbsVoiceBar<
   }, [context.mode, quickChipsByMode]);
 
   const voiceCapped = quota.voiceRemaining <= 0 || quota.tutorRemaining <= 0;
-  const activeLiveCue = liveCues[liveCueIdx] ?? liveCues[0] ?? null;
+  const activeLiveCue = liveCueIdx < 0 ? null : (liveCues[liveCueIdx] ?? liveCues[0] ?? null);
+
+  if (talking) {
+    const turn = captionOpen ? activeTurn : null;
+    const phase: TalkPhase = openingMic
+      ? 'opening'
+      : listening
+        ? 'listening'
+        : transcribing
+          ? 'sending'
+          : (thinking || speaking) && !activeLiveCue
+            ? 'thinking'
+            : thinking || speaking
+              ? 'speaking'
+              : 'idle';
+    return (
+      <TalkView
+        phase={phase}
+        heard={heard}
+        userText={turn?.userText}
+        cue={turn ? activeLiveCue : null}
+        statusLabel={statusLabel}
+        note={micNotice ?? (phase === 'idle' ? turn?.error : null) ?? capNotice}
+        actions={turn?.actions}
+        quizCard={turn?.quizCard}
+        selectedOptionId={turn?.selectedOptionId}
+        onSelectQuizOption={(id) => turn && chooseQuizOption(turn.id, id)}
+        getLevel={getLevel}
+        onTap={() => (listening ? stopListening(false) : startListening())}
+        onLeave={() => endTalk()}
+      />
+    );
+  }
 
   return (
     <div
@@ -1063,25 +1101,15 @@ export function GibbsVoiceBar<
           grounding={activeTurn.grounding}
           provenanceById={provenanceById}
           error={activeTurn.error}
-          onSelectQuizOption={(optId) => {
-            if (
-              activeTurn.quizCard &&
-              !activeTurn.selectedOptionId &&
-              optId !== activeTurn.quizCard.correctOptionId
-            ) {
-              recordMissedCheck(activeTurn.quizCard.prompt);
-            }
-            setTurns((prev) =>
-              prev.map((it) =>
-                it.id === activeTurn.id ? { ...it, selectedOptionId: optId } : it,
-              ),
-            );
-          }}
+          onSelectQuizOption={(optId) => chooseQuizOption(activeTurn.id, optId)}
           onFocusPart={onFocusPart}
           onOpenProvenance={onOpenProvenance}
           onToggleCaptions={() => setCaptionsEnabled((v) => !v)}
           onToggleExpanded={() => setExpandedFullText((v) => !v)}
-          onClose={() => setCaptionOpen(false)}
+          onClose={() => {
+            interruptAll();
+            setCaptionOpen(false);
+          }}
         />
       )}
 
@@ -1130,18 +1158,7 @@ export function GibbsVoiceBar<
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={
-                placeholder ??
-                (equipment === 'heat-exchanger'
-                  ? 'Ask about E-100, e.g. "What does fouling do to the outlet?"'
-                  : equipment === 'pump'
-                    ? 'Ask about P-100, e.g. "Why is it cavitating?"'
-                    : equipment === 'flash-drum'
-                    ? 'Ask about V-102, e.g. "Why is the drum colder than its feed?"'
-                    : equipment === 'cstr'
-                    ? 'Ask about R-100, e.g. "Why does it run away without baffles?"'
-                    : equipment === 'plant'
-                      ? 'Ask about the plant, e.g. "Why is T-101 flooding?"'
-                      : 'Ask about T-101, e.g. "What happens if I raise reflux?"')
+                placeholder ?? `Ask about ${UNIT_NAME[equipment]}`
               }
               className="focus-ring h-8 min-w-0 flex-1 rounded-full border px-3 text-[12px]"
               style={{
@@ -1150,6 +1167,17 @@ export function GibbsVoiceBar<
                 color: C.textPrimary,
               }}
             />
+            <button
+              type="button"
+              onClick={toggleMuted}
+              aria-pressed={muted}
+              aria-label={muted ? 'Turn his voice on' : 'Turn his voice off'}
+              title={muted ? 'His voice is off' : 'His voice is on'}
+              className="focus-ring hover-band flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+              style={{ color: C.textSecondary }}
+            >
+              {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
+            </button>
             <button
               type="submit"
               disabled={!draft.trim() || thinking}
@@ -1182,184 +1210,28 @@ export function GibbsVoiceBar<
         </div>
       )}
 
-      {/* Primary Voice-First Control Pill */}
       <div
-        className="glass-strong pointer-events-auto flex items-center gap-1 rounded-full px-1.5 py-1.5 shadow-sm sm:gap-1.5 sm:px-2"
+        className="glass-strong pointer-events-auto flex items-center gap-0.5 rounded-full p-1 shadow-sm"
         role="region"
-        aria-label="Gibbs voice control bar"
+        aria-label="Gibbs"
         data-tour="gibbs"
       >
         <button
           type="button"
-          disabled={!listening && !speaking && !transcribing && voiceCapped}
-          onClick={() => {
-            if (listening) {
-              stopListening(false);
-            } else if (speaking) {
-              interruptAll();
-              if (!voiceCapped) startListening();
-            } else {
-              startListening();
-            }
-          }}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors disabled:opacity-50 sm:gap-2 sm:px-4"
-          style={{
-            borderColor: listening || speaking ? C.accentPrimary : C.ctaBorder,
-            backgroundColor: listening
-              ? '#0284c7'
-              : speaking
-                ? C.accentPrimary
-                : C.ctaBg,
-            color: listening || speaking ? '#ffffff' : C.ctaText,
-          }}
+          disabled={voiceCapped}
+          onClick={beginTalk}
+          className="focus-ring inline-flex h-10 items-center gap-2.5 rounded-full px-4 text-[14px] font-semibold transition-colors disabled:opacity-50"
+          style={{ backgroundColor: C.ctaBg, color: C.ctaText }}
         >
-          {listening ? (
-            <MicOff className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-          ) : (
-            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-
-          {/* 5-bar 60 FPS animated waveform */}
-          <span className="hidden h-3.5 items-center gap-[2px] sm:flex" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span
-                key={i}
-                ref={(el) => {
-                  barRefs.current[i] = el;
-                }}
-                className="block h-3 w-[2px] origin-center rounded-full bg-current transition-transform duration-75"
-                style={{ transform: 'scaleY(0.28)' }}
-              />
-            ))}
-          </span>
-
-          <span className="max-w-[145px] truncate sm:max-w-[190px]">
-            {listening
-              ? 'Stop and send'
-              : transcribing
-                ? 'Listening…'
-                : thinking
-                  ? 'Thinking…'
-                  : speaking
-                    ? 'Speaking · tap to stop'
-                    : quota.voiceRemaining <= 0
-                      ? 'Voice limit reached'
-                      : 'Talk to Gibbs'}
-          </span>
-
-          {quota.voiceRemaining <= 3 && (
-          <span
-            className="rounded-full border px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
-            style={{
-              borderColor: quota.voiceRemaining <= 0 ? C.statusWarning : C.glassBorder,
-              backgroundColor: listening || speaking ? 'rgba(255,255,255,0.16)' : C.chipBg,
-              color:
-                listening || speaking
-                  ? '#ffffff'
-                  : quota.voiceRemaining <= 0
-                    ? C.statusWarning
-                    : C.chipText,
-            }}
-            title="Voice replies left today"
-          >
-            {Math.max(0, quota.voiceRemaining)} left
-          </span>
+          <svg width="22" height="10" viewBox="0 0 22 10" fill="none" aria-hidden="true">
+            <path d="M1 5c2.5 0 2.5-3 5-3s2.5 6 5 6 2.5-6 5-6 2.5 3 5 3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          {quota.voiceRemaining <= 0 ? 'Voice is used up for today' : 'Talk to Gibbs'}
+          {quota.voiceRemaining > 0 && quota.voiceRemaining <= 3 && (
+            <span className="text-[12px] font-medium tabular-nums opacity-75">{quota.voiceRemaining} left</span>
           )}
         </button>
 
-        {/* Stop button while recording, thinking, or speaking */}
-        {(listening || transcribing || thinking || speaking) && (
-          <button
-            type="button"
-            onClick={interruptAll}
-            title="Stop Gibbs"
-            aria-label="Stop Gibbs"
-            className="focus-ring hover-band flex h-9 w-9 items-center justify-center rounded-full border"
-            style={{ borderColor: C.glassBorder, color: C.statusError, backgroundColor: C.bgBase }}
-          >
-            <Square className="h-3 w-3" aria-hidden="true" />
-          </button>
-        )}
-
-        {/* Hands-Free Live Mode Toggle */}
-        <button
-          type="button"
-          disabled={!liveMode && voiceCapped}
-          onClick={() => {
-            const next = !liveMode;
-            if (next) {
-              if (voiceCapped) {
-                stopLiveLoop(
-                  `Demo voice cap reached (${MAX_VOICE_TURNS_PER_DAY}/${MAX_VOICE_TURNS_PER_DAY} voice turns today). Use keyboard input below.`,
-                );
-                return;
-              }
-              liveTurnCountRef.current = 0;
-              if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
-              liveTimerRef.current = setTimeout(() => {
-                stopLiveLoop('Hands-free Live paused after 90s to conserve quota.');
-              }, MAX_LIVE_DURATION_MS);
-              setLiveMode(true);
-              setCapNotice(null);
-              if (!listening && !speaking && !thinking && !transcribing) {
-                startListening();
-              }
-            } else {
-              stopLiveLoop();
-            }
-          }}
-          aria-pressed={liveMode}
-          title={
-            liveMode
-              ? 'Disable hands-free continuous Live Voice'
-              : `Enable hands-free Live Voice loop (capped at ${MAX_LIVE_CONSECUTIVE_TURNS} turns)`
-          }
-          className="focus-ring hover-band inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-[12.5px] font-medium disabled:opacity-45 sm:px-3"
-          style={{
-            borderColor: liveMode ? C.statusSuccess : C.glassBorder,
-            backgroundColor: liveMode ? 'rgba(22, 101, 52, 0.14)' : C.bgBase,
-            color: liveMode ? C.statusSuccess : C.textSecondary,
-          }}
-        >
-          <Radio className="h-3 w-3" aria-hidden="true" />
-          <span className="hidden sm:inline">Live</span>
-        </button>
-
-        {/* Mute / Unmute Studio Voice */}
-        <button
-          type="button"
-          onClick={() => {
-            const next = !muted;
-            if (onMutedChange) onMutedChange(next);
-            else setLocalMuted(next);
-            gibbsVoice.setMuted(next);
-            if (next) {
-              setSpeaking(false);
-              setHasLiveAudio(false);
-            }
-          }}
-          aria-pressed={muted}
-          aria-label={muted ? 'Unmute studio voice' : 'Mute studio voice'}
-          title={
-            muted
-              ? 'Studio voice muted (synced captions active) — click to unmute'
-              : 'Studio neural voice active — click to mute'
-          }
-          className="focus-ring hover-band flex h-9 w-9 items-center justify-center rounded-full border"
-          style={{
-            borderColor: C.glassBorder,
-            color: muted ? C.statusError : C.textPrimary,
-            backgroundColor: C.bgBase,
-          }}
-        >
-          {muted ? (
-            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-
-        {/* Secondary Keyboard Fallback Toggle */}
         <button
           type="button"
           onClick={() => {
@@ -1373,19 +1245,14 @@ export function GibbsVoiceBar<
             if (next) setTimeout(() => inputRef.current?.focus(), 40);
           }}
           aria-pressed={keyboardOpen}
-          aria-label="Type prompt instead of speaking"
-          title="Type to Gibbs"
-          className="focus-ring hover-band flex h-9 w-9 items-center justify-center rounded-full border"
-          style={{
-            borderColor: keyboardOpen ? C.accentPrimary : C.glassBorder,
-            color: keyboardOpen ? C.accentPrimary : C.textSecondary,
-            backgroundColor: C.bgBase,
-          }}
+          aria-label="Write to Gibbs"
+          title="Write instead"
+          className="focus-ring hover-band flex h-10 w-10 items-center justify-center rounded-full"
+          style={{ color: keyboardOpen ? C.accentPrimary : C.textSecondary }}
         >
-          <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+          <Pencil className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        {/* Compact Voice Transcript History Toggle (only once turns exist) */}
         {(turns.length > 0 || remembered) && (
           <button
             type="button"
@@ -1394,17 +1261,12 @@ export function GibbsVoiceBar<
               setKeyboardOpen(false);
             }}
             aria-pressed={historyOpen}
-            aria-label="Toggle voice transcript log"
-            title="Conversation and memory"
-            className="focus-ring hover-band flex h-9 items-center gap-1 rounded-full border px-2.5 text-[12.5px] font-medium tabular-nums"
-            style={{
-              borderColor: historyOpen ? C.accentPrimary : C.glassBorder,
-              color: historyOpen ? C.accentPrimary : C.textSecondary,
-              backgroundColor: C.bgBase,
-            }}
+            aria-label="Our conversation"
+            title="Our conversation"
+            className="focus-ring hover-band flex h-10 w-10 items-center justify-center rounded-full"
+            style={{ color: historyOpen ? C.accentPrimary : C.textSecondary }}
           >
-            <History className="h-3 w-3" aria-hidden="true" />
-            {turns.length > 0 && <span>{turns.length}</span>}
+            <History className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>

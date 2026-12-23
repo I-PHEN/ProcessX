@@ -31,6 +31,28 @@ export interface PlaybackClockSnapshot {
 interface CachedBlobEntry {
   url: string;
   durationSec: number;
+  /** How loud the clip is, LOUDNESS_HZ times a second, 0..1. Filled in just after it arrives. */
+  loudness?: Float32Array;
+}
+
+const LOUDNESS_HZ = 30;
+
+async function readLoudness(blob: Blob): Promise<Float32Array> {
+  const rate = 22_050;
+  const audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer());
+  const samples = audio.getChannelData(0);
+  const step = Math.floor(rate / LOUDNESS_HZ);
+  const out = new Float32Array(Math.ceil(samples.length / step));
+  let peak = 0.01;
+  for (let i = 0; i < out.length; i++) {
+    const end = Math.min(samples.length, (i + 1) * step);
+    let sum = 0;
+    for (let k = i * step; k < end; k++) sum += samples[k] * samples[k];
+    out[i] = Math.sqrt(sum / Math.max(1, end - i * step));
+    peak = Math.max(peak, out[i]);
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= peak;
+  return out;
 }
 
 type QueueItem =
@@ -60,6 +82,7 @@ class GibbsVoiceController {
   private activeSegmentId: string | null = null;
   private activeDurationHint = 0;
   private activeAudio: HTMLAudioElement | null = null;
+  private activeEntry: CachedBlobEntry | null = null;
   private activeEphemeralUrl: string | null = null;
   private pendingAborts = new Set<AbortController>();
   private queue: QueueItem[] = [];
@@ -132,9 +155,11 @@ class GibbsVoiceController {
     };
   }
 
-  /** Smooth 60 FPS voice cadence amplitude [0..1] for waveform bars. */
+  /** How loud he is right now, 0..1: read from the clip itself, or a speech-like stand-in without one. */
   amplitude(): number {
     if (!this.speaking || this.paused || this.muted || !this.activeAudio) return 0;
+    const loudness = this.activeEntry?.loudness;
+    if (loudness) return loudness[Math.floor(this.activeAudio.currentTime * LOUDNESS_HZ)] ?? 0;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const t = (now - this.startedAt) * 0.001;
     const cadence =
@@ -332,7 +357,8 @@ class GibbsVoiceController {
 
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      const entry = { url, durationSec };
+      const entry: CachedBlobEntry = { url, durationSec };
+      void readLoudness(blob).then((l) => (entry.loudness = l), () => {});
       this.cacheSet(spoken, entry);
       return entry;
     } catch {
@@ -361,6 +387,7 @@ class GibbsVoiceController {
     this.activeSegmentId = next.segmentId;
 
     let audioUrl: string | null = null;
+    this.activeEntry = null;
     let initialDuration = 0;
 
     if (next.kind === 'static') {
@@ -375,6 +402,7 @@ class GibbsVoiceController {
         return;
       }
       audioUrl = entry.url;
+      this.activeEntry = entry;
       initialDuration = entry.durationSec;
     }
 

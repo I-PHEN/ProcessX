@@ -1,8 +1,6 @@
 export const MAX_VOICE_TURNS_PER_DAY = 12;
 export const MAX_TUTOR_TURNS_PER_DAY = 15;
 export const MAX_HD_TTS_PER_DAY = 24;
-export const MAX_LIVE_CONSECUTIVE_TURNS = 3;
-export const MAX_LIVE_DURATION_MS = 90_000;
 
 const STORAGE_KEY = 'processx_gibbs_quota_v1';
 const WINDOW_MS = 86_400_000;
