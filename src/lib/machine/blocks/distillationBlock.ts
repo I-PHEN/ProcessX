@@ -199,8 +199,13 @@ export const DISTILLATION_MACHINE_BLOCK: MachineBlockSpec<
       patch: { feedFlow: 90, refluxRatio: 0.35 },
     },
   ],
-  partIds: ['tower_shell', 'condenser', 'reflux_drum', 'reboiler', 'feed_line', 'distillate_line', 'bottoms_line', 'tray_07'],
-  cameraPresets: ['overview', 'hero', 'condenser', 'reboiler', 'trays'],
+  partIds: [
+    'tower_shell', 'feed_pump', 'pi_102', 'feed_preheater', 'ti_101', 'feed_valve', 'feed_nozzle',
+    'pi_101', 'condenser', 'cw_valve_in', 'cw_valve_out', 'reflux_drum', 'lg_101', 'reflux_pump',
+    'reflux_valve', 'distillate_valve', 'fi_101', 'reboiler', 'steam_valve', 'lg_102', 'bottoms_valve',
+    'fi_102', 'tray_07',
+  ],
+  cameraPresets: ['overview', 'trays', 'feed', 'condenser', 'reboiler'],
   solve: (input) => solveDistillation(input),
   evaluatePorts: (r) => [
     { portId: 'feed_in', kind: 'material', label: 'Feed Flow', value: r.inputs.feedFlow, unit: 'kmol/h', display: `${r.inputs.feedFlow.toFixed(0)} kmol/h @ ${r.inputs.feedTempC.toFixed(0)} °C` },

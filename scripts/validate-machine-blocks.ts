@@ -21,6 +21,7 @@ import {
   canRunUniversalTryTool,
   createUniversalGibbsHandler,
 } from '../src/lib/machine/gibbsAdapter';
+import { LAB_OVERVIEWS } from '../src/data/labOverviews';
 import { getMachineBlock, listMachineBlocks } from '../src/lib/machine/registry';
 
 let failures = 0;
@@ -64,6 +65,30 @@ for (const block of blocks) {
     `${block.id} readout values all finite`,
     block.readouts.every((r) => Number.isFinite(r.getValue(result))),
   );
+}
+
+console.log('\n1b. views and parts exist in the lab (the universal Gibbs adapter offers these by name)');
+/** Names the block offers that its lab's camera views or 3D parts do not have. */
+function unknownNames(block: { slug: string; cameraPresets: readonly string[]; partIds: readonly string[] }): string[] {
+  const lab = LAB_OVERVIEWS.find((e) => e.overview.slug === block.slug);
+  if (!lab) return [`no lab vocabulary for "${block.slug}" in src/data/labOverviews.ts`];
+  const parts = lab.vocab.partsAt(0);
+  return [
+    ...block.cameraPresets.filter((v) => !lab.vocab.views.has(v)).map((v) => `view "${v}"`),
+    ...block.partIds.filter((p) => !parts.has(p)).map((p) => `part "${p}"`),
+  ];
+}
+for (const block of blocks) {
+  const unknown = unknownNames(block);
+  expect(
+    `${block.id} offers only real views and parts`,
+    unknown.length === 0 && block.partIds.length > 0 && block.cameraPresets.length > 0,
+    unknown,
+  );
+}
+{
+  const bad = { ...blocks[0], cameraPresets: ['no_such_view'], partIds: ['no_such_part'] };
+  expect('an unknown view and an unknown part are both caught', unknownNames(bad).length === 2, unknownNames(bad));
 }
 
 console.log('\n2. Break-It stress presets & acoustic bounds');

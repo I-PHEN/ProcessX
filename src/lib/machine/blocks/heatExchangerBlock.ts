@@ -204,8 +204,12 @@ export const HEAT_EXCHANGER_MACHINE_BLOCK: MachineBlockSpec<
       patch: { baffleCount: 14, baffleCutPct: 16, mHotKgS: 16 },
     },
   ],
-  partIds: ['shell', 'tube_bundle', 'baffles', 'front_head', 'rear_head', 'hot_inlet', 'hot_outlet', 'cold_inlet', 'cold_outlet'],
-  cameraPresets: ['overview', 'bundle', 'baffles', 'front_head', 'nozzles'],
+  partIds: [
+    'shell', 'bundle', 'baffles', 'bonnet', 'rear_head', 'tubesheet_front', 'tubesheet_rear',
+    'bolts', 'saddles', 'shell_inlet', 'shell_outlet', 'tube_inlet', 'tube_outlet', 'ti_201',
+    'pi_201',
+  ],
+  cameraPresets: ['overview', 'teardown', 'bundle', 'baffles', 'bonnet', 'nozzles'],
   solve: (input) => solveHeatExchanger(input),
   evaluatePorts: (r) => [
     { portId: 'hot_in', kind: 'material', label: 'Hot Inlet', value: r.inputs.mHotKgS, unit: 'kg/s', display: `${r.inputs.mHotKgS.toFixed(1)} kg/s @ ${r.inputs.tHotInC.toFixed(0)} °C` },
