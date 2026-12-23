@@ -109,6 +109,7 @@ const WARM_ROUTES = [
   '/lab/cstr',
   '/lab/pump',
   '/lab/flash-drum',
+  '/lab/boiler',
 ];
 
 const mockFetch = async (input: RequestInfo | URL): Promise<Response> => {

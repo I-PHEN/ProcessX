@@ -16,7 +16,7 @@ export const WALL_TUBES = 34;
 export const BANK = { rowsZ: 5, colsX: 26, pitchZ: 0.13, r: 0.0255 } as const;
 export const CASING = { x: 2.02, y0: 0.32, y1: 3.0, z0: -1.4, z1: 1.52 } as const;
 export const BURNER: V3 = [-CASING.x, 1.65, 0.62];
-export const FAN: V3 = [-3.55, 0.75, 0.62];
+export const FAN: V3 = [-3.45, 0.62, 0.62];
 export const STACK: { x: number; z: number; r: number; top: number } = { x: -1.45, z: -1.85, r: 0.3, top: 5.6 };
 /** Half the gauge glass, the same as the solver's `glassHalfM`. */
 export const GLASS_HALF = 0.25;
@@ -32,8 +32,8 @@ export const FEED_VALVE: V3 = [3.3, 0.8, 0.55];
 export const BLOWDOWN_LINE: ReadonlyArray<V3> = [[FX, MUD_DRUM.y, -0.75], [2.75, MUD_DRUM.y, -0.75], [2.75, 0.04, -0.75]];
 export const BLOWDOWN_VALVE: V3 = [2.75, 0.4, -0.75];
 
-/** Travel at full teardown: casing first, then the furnace tubes, then the drum and burner. */
-export const TEARDOWN = { casingZ: 2.5, tubesZ: 1.15, drumY: 0.95, burnerX: -1.0 } as const;
+/** Travel at full teardown: casing and stack back, then the furnace tubes forward, then drum up and burner out. */
+export const TEARDOWN = { casingZ: -2.2, tubesZ: 1.15, drumY: 0.95, burnerX: -0.55 } as const;
 
 /** Centre-line of one furnace tube in the Y-Z plane: [y, z]. */
 export const WALL_TUBE_PATH: ReadonlyArray<readonly [number, number]> = [

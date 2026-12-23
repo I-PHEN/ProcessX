@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
+import { BoilerLabArena } from '@/components/boiler/BoilerLabArena';
 import { CstrLabArena } from '@/components/cstr/CstrLabArena';
 import { HeatExchangerLabArena } from '@/components/heatExchanger/HeatExchangerLabArena';
 import { FlashLabArena } from '@/components/flash/FlashLabArena';
@@ -74,6 +75,14 @@ function arenaFor(entry: EquipmentCatalogEntry) {
     return (
       <Suspense fallback={<StageLoader visible label="Loading R-100 Jacketed CSTR Lab..." />}>
         <CstrLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'boiler') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading B-101 Steam Boiler Lab..." />}>
+        <BoilerLabArena />
       </Suspense>
     );
   }

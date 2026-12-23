@@ -121,7 +121,7 @@ export interface GibbsVoiceBarProps<
   TContext extends { mode: ArenaMode } = GibbsUiContext,
   TAction extends CaptionActionSummary = GibbsClientAction,
 > {
-  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump' | 'flash-drum';
+  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump' | 'flash-drum' | 'boiler';
   context: TContext;
   /**
    * Fills in live readings at the moment a question is sent, so the page does not have to
