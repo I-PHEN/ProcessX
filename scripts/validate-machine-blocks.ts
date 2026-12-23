@@ -37,7 +37,7 @@ function expect(label: string, ok: boolean, detail?: unknown) {
 const blocks = listMachineBlocks();
 
 console.log('1. registry completeness & baseline health');
-expect('5 live blocks registered', blocks.length === 5, blocks.map((b) => b.id));
+expect('at least the 5 first blocks, each registered once', blocks.length >= 5 && new Set(blocks.map((b) => b.slug)).size === blocks.length, blocks.map((b) => b.id));
 for (const block of blocks) {
   const parsed = block.inputSchema.safeParse(block.baselineInput);
   expect(`${block.id} (${block.slug}) baseline parses`, parsed.success, parsed.success ? undefined : parsed.error.issues);
@@ -136,7 +136,7 @@ for (const block of blocks) {
     );
   }
 }
-expect('15 total stress presets tested', totalPresets === 15, totalPresets);
+expect('every block had its stress presets tested', totalPresets >= 3 * blocks.length, totalPresets);
 
 console.log('\n3. PlantPackSpec graph validation');
 const validBiodieselPack: PlantPackSpec = {

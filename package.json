@@ -18,6 +18,7 @@
     "validate:piping": "bun scripts/validate-piping.ts",
     "validate:tanks": "bun scripts/validate-tanks.ts",
     "validate:flash": "bun scripts/validate-flash.ts",
+    "validate:decanter": "bun scripts/validate-decanter.ts",
     "validate:missions": "bun scripts/validate-missions.ts",
     "validate:guides": "bun scripts/validate-guides.ts",
     "validate:living": "bun scripts/validate-living.ts",

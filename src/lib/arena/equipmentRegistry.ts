@@ -81,14 +81,30 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'decanter',
+    slug: 'decanter',
+    tag: 'D-101',
+    name: 'Gravity Decanter',
+    shortTitle: 'Gravity Decanter',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: 'Horizontal 1.2 m vessel · diverter, plate pack, overflow weir',
+    physicsSummary: 'Stokes settling, drop cut size, emulsion band & interface level control',
+    autopsySummary: 'Soap emulsion, glycerol valve stuck shut or open, cold rushed feed',
+    href: '/lab/decanter',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
   return EQUIPMENT_REGISTRY.find((entry) => entry.slug === slug);
 }
 
-/** The order feed travels through the plant: pump, reactor, cooler, flash drum, column. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101'];
+/** The order feed travels through the plant (pump to column), then the machines outside it. */
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {
