@@ -4,7 +4,7 @@ import type { CameraPreset } from '@/lib/three/types';
 export function getDecanterPresets(): CameraPreset[] {
   return [
     { id: 'overview', label: 'Overview', position: [2.0, 3.1, 6.6], target: [0.05, 1.45, 0], fov: 40 },
-    { id: 'teardown', label: 'Taken apart', position: [1.9, 4.1, 8.0], target: [0, 2.15, 0], fov: 40 },
+    { id: 'teardown', label: 'Taken apart', position: [1.5, 3.6, 6.3], target: [-0.05, 2.1, 0], fov: 40 },
     { id: 'inlet', label: 'Feed & Diverter', position: [-2.7, 2.7, 2.9], target: [-1.4, 1.85, 0], fov: 38 },
     { id: 'plates', label: 'Plate Pack', position: [0.75, 2.35, 3.0], target: [0.05, 1.72, 0], fov: 36 },
     { id: 'interface', label: 'The Two Layers', position: [0.35, 1.95, 3.9], target: [-0.05, 1.62, 0], fov: 38 },

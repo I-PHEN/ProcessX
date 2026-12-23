@@ -558,7 +558,7 @@ export function DecanterLabArena() {
         }}
         captionSlot={overview.playing ? undefined : guide.captionSlot}
         phaseLegendSlot={
-          <div className="glass pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-full px-3 py-1 text-[11px] font-medium" style={{ color: C.textPrimary }}>
+          <div className="glass pointer-events-auto hidden flex-wrap items-center justify-center gap-3 rounded-full px-3 py-1 text-[11px] font-medium sm:flex" style={{ color: C.textPrimary }}>
             <LegendDot color={bold ? '#fbbf24' : '#e3ab35'}>Biodiesel</LegendDot>
             <LegendDot color="#f5efe0">Emulsion</LegendDot>
             <LegendDot color={bold ? '#2563eb' : '#7a3414'}>Glycerol</LegendDot>

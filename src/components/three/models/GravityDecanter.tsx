@@ -71,7 +71,7 @@ const ALONG_X: [number, number, number] = [0, 0, -Math.PI / 2];
 /** The cutaway opens the front from just above the floor to just past the top. */
 const CUT_FROM = -1.3;
 const CUT_TO = 1.05;
-const LIQUID_R = SHELL_R - 0.012;
+const LIQUID_R = SHELL_R - 0.008;
 const DROPS = 110;
 const DROPS_LOW = 40;
 
@@ -109,7 +109,7 @@ function buildGeos() {
   const saddle = (x: number): MergePart[] => {
     const shape = new THREE.Shape();
     shape.moveTo(-0.5, 0.12).lineTo(0.5, 0.12).lineTo(0.56, AXIS_Y - 0.3);
-    shape.absarc(0, AXIS_Y, SHELL_RO, -0.5, -Math.PI + 0.5, true);
+    shape.absarc(0, AXIS_Y, SHELL_RO + 0.008, -0.5, -Math.PI + 0.5, true);
     shape.lineTo(-0.56, AXIS_Y - 0.3).lineTo(-0.5, 0.12);
     const web = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false, curveSegments: 20 });
     return [
@@ -199,7 +199,7 @@ function buildGeos() {
     bridle: mergeStaticParts(bridle),
     tiStem: mergeStaticParts([rod(0.014, 0.24, [TI_X, TOP_Y + 0.08, 0])]),
     unitBar,
-    drop: new THREE.SphereGeometry(0.016, 7, 5),
+    drop: new THREE.SphereGeometry(0.019, 7, 5),
   };
 }
 let geosCache: ReturnType<typeof buildGeos> | null = null;
@@ -207,8 +207,16 @@ const getGeos = () => (geosCache ??= buildGeos());
 
 // ---------------------------------------------------------------------------------- liquids
 
-function layerMaterial(color: string, opacity: number): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.18, metalness: 0.02, transparent: true, opacity, depthWrite: false });
+/** `dense`: seen from above, the lower wall curves away from the eye, so its inside must draw too. */
+function layerMaterial(color: string, opacity: number, dense = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0, transparent: true, opacity, depthWrite: false });
+  if (dense) {
+    m.side = THREE.DoubleSide;
+    m.forceSinglePass = true;
+    m.emissive.set(color);
+    m.emissiveIntensity = 0.14;
+  }
+  return m;
 }
 const BIODIESEL_GOLD = new THREE.Color('#e3ab35');
 const CLOUD = new THREE.Color('#efe6d2');
@@ -221,13 +229,13 @@ function buildMats() {
   return {
     paint,
     paintCut,
-    biodiesel: layerMaterial('#e3ab35', 0.36),
-    emulsion: layerMaterial('#efe6d2', 0.9),
-    glycerol: layerMaterial('#7a3414', 0.74),
+    biodiesel: layerMaterial('#e8a820', 0.42),
+    emulsion: layerMaterial('#efe6d2', 0.9, true),
+    glycerol: layerMaterial('#6a3213', 0.93, true),
     // Colour view: flat, strong tones so the split reads at a glance.
     biodieselBold: layerMaterial('#fbbf24', 0.78),
-    emulsionBold: layerMaterial('#f8fafc', 0.96),
-    glycerolBold: layerMaterial('#2563eb', 0.86),
+    emulsionBold: layerMaterial('#f8fafc', 0.96, true),
+    glycerolBold: layerMaterial('#2563eb', 0.9, true),
     boxLiquid: layerMaterial('#e3ab35', 0.5),
     drop: new THREE.MeshStandardMaterial({ color: '#7a3414', roughness: 0.25, metalness: 0 }),
     gaugeGold: solid('#e3ab35'),
@@ -261,25 +269,31 @@ function shapeLayer(g: THREE.BufferGeometry, h0: number, h1: number, x0: number,
   };
   const top = Math.max(h0 + 1e-4, h1);
   const width = (h: number) => (halfChord(h) * LIQUID_R) / SHELL_R;
-  for (let k = 0; k < LAYER_K; k += 1) {
-    const a = h0 + ((top - h0) * k) / LAYER_K;
-    const b = h0 + ((top - h0) * (k + 1)) / LAYER_K;
-    const za = width(a);
-    const zb = width(b);
-    const na = (a - SHELL_R) / SHELL_R;
-    const nb = (b - SHELL_R) / SHELL_R;
-    const wa = za / SHELL_R;
-    const wb = zb / SHELL_R;
-    // Front wall, then the back wall wound the other way.
-    put(x0, a, za, 0, na, wa); put(x1, a, za, 0, na, wa); put(x1, b, zb, 0, nb, wb);
-    put(x0, a, za, 0, na, wa); put(x1, b, zb, 0, nb, wb); put(x0, b, zb, 0, nb, wb);
-    put(x1, a, -za, 0, na, -wa); put(x0, a, -za, 0, na, -wa); put(x0, b, -zb, 0, nb, -wb);
-    put(x1, a, -za, 0, na, -wa); put(x0, b, -zb, 0, nb, -wb); put(x1, b, -zb, 0, nb, -wb);
-    // Right end, left end.
-    put(x1, a, za, 1, 0, 0); put(x1, a, -za, 1, 0, 0); put(x1, b, -zb, 1, 0, 0);
-    put(x1, a, za, 1, 0, 0); put(x1, b, -zb, 1, 0, 0); put(x1, b, zb, 1, 0, 0);
-    put(x0, a, -za, -1, 0, 0); put(x0, a, za, -1, 0, 0); put(x0, b, zb, -1, 0, 0);
-    put(x0, a, -za, -1, 0, 0); put(x0, b, zb, -1, 0, 0); put(x0, b, -zb, -1, 0, 0);
+  // The back wall and the ends go in first and the front wall last, so a dense layer never shows its
+  // own far side drawn over its near one.
+  for (const face of ['back', 'ends', 'front'] as const) {
+    for (let k = 0; k < LAYER_K; k += 1) {
+      const a = h0 + ((top - h0) * k) / LAYER_K;
+      const b = h0 + ((top - h0) * (k + 1)) / LAYER_K;
+      const za = width(a);
+      const zb = width(b);
+      const na = (a - SHELL_R) / SHELL_R;
+      const nb = (b - SHELL_R) / SHELL_R;
+      const wa = za / SHELL_R;
+      const wb = zb / SHELL_R;
+      if (face === 'back') {
+        put(x1, a, -za, 0, na, -wa); put(x0, a, -za, 0, na, -wa); put(x0, b, -zb, 0, nb, -wb);
+        put(x1, a, -za, 0, na, -wa); put(x0, b, -zb, 0, nb, -wb); put(x1, b, -zb, 0, nb, -wb);
+      } else if (face === 'ends') {
+        put(x1, a, za, 1, 0, 0); put(x1, a, -za, 1, 0, 0); put(x1, b, -zb, 1, 0, 0);
+        put(x1, a, za, 1, 0, 0); put(x1, b, -zb, 1, 0, 0); put(x1, b, zb, 1, 0, 0);
+        put(x0, a, -za, -1, 0, 0); put(x0, a, za, -1, 0, 0); put(x0, b, zb, -1, 0, 0);
+        put(x0, a, -za, -1, 0, 0); put(x0, b, zb, -1, 0, 0); put(x0, b, -zb, -1, 0, 0);
+      } else {
+        put(x0, a, za, 0, na, wa); put(x1, a, za, 0, na, wa); put(x1, b, zb, 0, nb, wb);
+        put(x0, a, za, 0, na, wa); put(x1, b, zb, 0, nb, wb); put(x0, b, zb, 0, nb, wb);
+      }
+    }
   }
   const zt = width(top);
   put(x0, top, zt, 0, 1, 0); put(x1, top, zt, 0, 1, 0); put(x1, top, -zt, 0, 1, 0);
@@ -378,7 +392,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
   const goldRef = useRef<THREE.Mesh>(null);
   const cloudRef = useRef<THREE.Mesh>(null);
   const brownRef = useRef<THREE.Mesh>(null);
-  const live = useRef({ inter: s.interfaceM, top: s.bandTopM, bottom: s.bandBottomM, cloud: 0, explode: overlays.explode, t: 0, drawnTop: -1, drawnBottom: -1 });
+  const live = useRef({ inter: s.interfaceM, top: s.bandTopM, bottom: s.bandBottomM, cloud: 0, explode: overlays.explode, t: 0 });
   const scratch = useMemo(() => new THREE.Object3D(), []);
   const dropCount = lowPower ? DROPS_LOW : DROPS;
 
@@ -400,15 +414,18 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
     if (weirRef.current) weirRef.current.position.y = T.weirLift * u3;
 
     // Reshape the layers only while a level is really moving.
-    if (Math.abs(L.top - L.drawnTop) > 4e-4 || Math.abs(L.bottom - L.drawnBottom) > 4e-4) {
+    // What was drawn is kept on the geometry, so fresh geometry is always filled.
+    const drawn = layers.emulsion.userData as { top?: number; bottom?: number };
+    const fresh = drawn.top === undefined || drawn.bottom === undefined;
+    if (fresh || Math.abs(L.top - drawn.top!) > 4e-4 || Math.abs(L.bottom - drawn.bottom!) > 4e-4) {
       const x0 = X_LEFT + 0.005;
       const x1 = WEIR_X - 0.01;
       shapeLayer(layers.glycerol, 0.012, Math.max(0.013, L.bottom), x0, x1);
       shapeLayer(layers.emulsion, Math.max(0.013, L.bottom), L.top, x0, x1);
       shapeLayer(layers.biodiesel, L.top, D101.weirM + 0.008, x0, x1);
-      if (L.drawnTop < 0) shapeLayer(layers.box, 0.012, BOX_LEVEL_M, WEIR_X + 0.012, X_RIGHT - 0.005);
-      L.drawnTop = L.top;
-      L.drawnBottom = L.bottom;
+      if (fresh) shapeLayer(layers.box, 0.012, BOX_LEVEL_M, WEIR_X + 0.012, X_RIGHT - 0.005);
+      drawn.top = L.top;
+      drawn.bottom = L.bottom;
       const bar = (m: THREE.Mesh | null, a: number, b: number) => {
         if (!m) return;
         m.position.y = FLOOR_Y + a;
@@ -426,7 +443,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
     const drops = dropsRef.current;
     if (drops && drops.visible) {
       const drift = 0.05 + 0.035 * s.lightFeedM3h;
-      const fall = 0.05 + 0.075 * Math.min(2.4, s.medianSettleMmS);
+      const fall = 0.02 + 0.035 * Math.min(2.4, s.medianSettleMmS);
       const missed = Math.min(0.9, Math.sqrt(s.missedShare));
       const start = INLET_X + 0.2;
       const run = WEIR_X - start + 0.05;
@@ -489,7 +506,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
             fraction={s.tempC / 100}
             radius={0.075}
             ghosted={ghosted('ti101')}
-            mats={kitMats('ti101')}
+            mats={ghosted('ti101') ? ghostMats : kitMats('ti101')}
           />
         </group>
       </group>
@@ -501,6 +518,10 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
         <group ref={packRef} visible={visibleFor('plate_pack')} {...bind('plate_pack', 'Coalescing Plate Pack')}>
           <mesh geometry={geos.plates} material={pick('plate_pack', blocked ? mats.gasketDark : mats.stainlessMachinedRim)} />
           <mesh geometry={geos.plateFrame} material={pick('plate_pack', mats.carbonSteelDark)} />
+          {/* A tap between two plates still means the pack, not the shell behind it. */}
+          <mesh position={[(PACK_X[0] + PACK_X[1]) / 2, (PACK_Y[0] + PACK_Y[1]) / 2 + 0.05, 0]} visible={false}>
+            <boxGeometry args={[D101.packLengthM, PACK_Y[1] - PACK_Y[0] - 0.1, 0.95]} />
+          </mesh>
         </group>
         <group ref={weirRef} visible={visibleFor('weir')} {...bind('weir', 'Overflow Weir')}>
           <mesh geometry={geos.weir} material={pick('weir', mats.stainlessShell)} />

@@ -201,7 +201,7 @@ export function DecanterWorkbench({
       </div>
 
       <div className="grid grid-cols-4 gap-1 border-b px-3 py-2 font-mono text-[10px]" style={cardStyle}>
-        <Kpi label="Glycerol in fuel" value={`${result.glycerolInBiodieselPct.toFixed(2)} %`} ok={result.glycerolInBiodieselPct <= spec.maxGlycerolInBiodieselPct} />
+        <Kpi label="In the fuel" value={`${result.glycerolInBiodieselPct.toFixed(2)} %`} ok={result.glycerolInBiodieselPct <= spec.maxGlycerolInBiodieselPct} />
         <Kpi label="Fuel lost" value={`${result.biodieselLossKgH.toFixed(1)} kg/h`} ok={result.biodieselInGlycerolPct <= spec.maxBiodieselInGlycerolPct} />
         <Kpi label="Interface" value={`${result.interfacePct.toFixed(0)} %`} ok={result.regime !== 'interface_lost' && result.regime !== 'glycerol_over_weir'} />
         <Kpi label="Emulsion" value={`${(result.bandM * 100).toFixed(1)} cm`} ok={result.bandM <= 0.2} />

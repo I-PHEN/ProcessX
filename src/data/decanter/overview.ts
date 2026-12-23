@@ -40,7 +40,7 @@ const story: Script = {
       overlays: { flowPath: true, explode: 0 },
       labels: [
         { at: 'inlet_diverter', readout: 'feed' },
-        { at: 'weir', readout: 'glycerolInFuel' },
+        { at: 'biodiesel_outlet', readout: 'glycerolInFuel' },
       ],
       inputPatch: { ...B },
       buildNarration: ({ result }) =>
@@ -88,8 +88,8 @@ const story: Script = {
       colorMode: 'realistic',
       overlays: { flowPath: true, explode: 0 },
       labels: [
-        { at: 'emulsion_band', readout: 'gauge' },
         { at: 'emulsion_band', readout: 'cloud' },
+        { at: 'emulsion_band', readout: 'gauge' },
       ],
       buildNarration: ({ result }) =>
         `Fuel on top. Glycerol below. A gauge watches the line between them, and one valve holds it at ${say('gauge', result)} of the height. Now look closer. See that cloudy strip? Those drops have landed, but they haven't merged. It is ${say('cloud', result)} thick. Remember it.`,
@@ -162,7 +162,7 @@ const followUp: Script = {
       overlays: { flowPath: true, explode: 0 },
       labels: [
         { at: 'lt101', readout: 'gauge' },
-        { at: 'weir', readout: 'glycerolInFuel' },
+        { at: 'biodiesel_outlet', readout: 'glycerolInFuel' },
       ],
       buildNarration: () =>
         "Here is the twist. The feed is steady. The temperature is steady. The gauge is steady, and it isn't even wrong. It shows where the liquids meet, not how badly they are parting. The dials said fine while the fuel was ruined. So take a sample, and look at it. Now put it back.",
