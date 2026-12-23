@@ -16,7 +16,7 @@ import { B101, reliefCapacityKgH, solveBoiler } from '../src/lib/boiler/solver';
 import { resultToBoiler3dState } from '../src/lib/boiler/state3d';
 import { satProps, tSatC } from '../src/lib/boiler/steam';
 import { BOILER_MACHINE_BLOCK } from '../src/lib/machine/blocks/boilerBlock';
-import { getMachineBlock } from '../src/lib/machine/registry';
+import { getMachineBlock, getUniversalGibbsHandler } from '../src/lib/machine/registry';
 import { buildBoilerSpatialTargets } from '../src/lib/three/boilerSpatial';
 
 let passed = 0;
@@ -215,6 +215,19 @@ check('every part has a record with a real view, real sources and live values', 
     assert.ok(c.provenanceIds.length > 0 && c.provenanceIds.every((p) => sources.has(p)), `${c.id}: sources`);
     assert.ok(getBoilerComponent(c.id, base)!.live.length > 0 && boilerCalloutTelemetry(c.id, base), `${c.id}: live values`);
   }
+});
+check('Gibbs can point at boiler parts, play its stops, and holds still while the story is paused', () => {
+  const gibbs = getUniversalGibbsHandler('boiler')!;
+  const run = (name: string, args: Record<string, unknown>, paused = false) => {
+    const actions: unknown[] = [];
+    const input = { ...BOILER_MACHINE_BLOCK.baselineInput };
+    const out = gibbs.executeTool(name, args, { workingInput: input, baselineInput: input, allowTryTools: true, autopsyLocked: false, paused }, (e) => actions.push(e));
+    return { out, actions };
+  };
+  assert.equal(run('point_and_pin', { partId: 'furnace_tubes', readouts: ['metal'] }).actions.length, 1);
+  assert.equal(run('play_overview_stop', { stopId: 'stop_03_tubes' }).actions.length, 1);
+  assert.equal(run('run_stress_test', { presetId: 'low_water' }, true).out.refused, true);
+  assert.equal(run('point_and_pin', { partId: 'furnace_tubes' }, true).actions.length, 1);
 });
 check('teardown moves the parts it takes off', () => {
   const at = (e: number) => new Map(buildBoilerSpatialTargets({ explode: e }).map((t) => [t.id, t.anchor]));

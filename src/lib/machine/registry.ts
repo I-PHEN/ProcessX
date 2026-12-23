@@ -6,6 +6,7 @@
  * `/api/tutor` automatically discovers registered blocks via `getUniversalGibbsHandler`.
  */
 
+import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import type { LabOverview } from '@/lib/arena/labOverview';
 import type { AnyMachineBlockSpec } from './blockSpec';
 import { BOILER_MACHINE_BLOCK } from './blocks/boilerBlock';
@@ -29,7 +30,9 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
  * Guided stories for machines that talk through the universal Gibbs adapter. Labs with their own
  * Gibbs route (the first five) wire theirs there instead.
  */
-const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {};
+const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {
+  boiler: BOILER_OVERVIEW,
+};
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();
 for (const block of MACHINE_BLOCK_REGISTRY) {

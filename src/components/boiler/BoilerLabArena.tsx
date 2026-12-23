@@ -16,7 +16,7 @@ import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { LabGuideCatalog } from '@/lib/arena/labGuide';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
-import { useLabOverview } from '@/lib/arena/useLabOverview';
+import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { boilerCalloutTelemetry, getBoilerComponent } from '@/lib/boiler/knowledge';
 import { getBoilerPresets } from '@/lib/boiler/presets';
@@ -24,6 +24,7 @@ import { BASELINE_BOILER_INPUT, BOILER_INPUT_LIMITS, type BoilerInput, type Boil
 import { solveBoiler } from '@/lib/boiler/solver';
 import { resultToBoiler3dState } from '@/lib/boiler/state3d';
 import { C } from '@/lib/design/tokens';
+import type { LabStageAction } from '@/lib/gibbs/labStage';
 import { universalChannelsToPhysicsAudio } from '@/lib/machine/acousticChannels';
 import { BOILER_MACHINE_BLOCK } from '@/lib/machine/blocks/boilerBlock';
 import { buildBoilerSpatialTargets } from '@/lib/three/boilerSpatial';
@@ -34,6 +35,7 @@ import { BoilerWorkbench, type BoilerWorkbenchTab } from './BoilerWorkbench';
 
 /** What the universal Gibbs adapter sends back (src/lib/machine/gibbsAdapter.ts). */
 type BoilerGibbsAction =
+  | LabStageAction
   | { kind: 'update_machine_controls'; narration: string; nextInput: BoilerInput; prevInput: BoilerInput }
   | {
       kind: 'machine_view';
@@ -208,7 +210,7 @@ export function BoilerLabArena() {
     showView,
     closeWorkbench: () => setDrawerOverride(false),
   });
-  const { clearShown, labelsFor } = overview;
+  const { clearShown, handleGibbsAction: handleOverviewAction, labelsFor } = overview;
   const stageLabels = useMemo(() => labelsFor(liveResult, spatialTargets), [labelsFor, liveResult, spatialTargets]);
 
   const handleSelectPart = useCallback(
@@ -283,10 +285,14 @@ export function BoilerLabArena() {
   const toggleGhost = useCallback(() => setOverlays((p) => ({ ...p, ghost: !p.ghost, isolate: p.ghost ? p.isolate : false })), []);
   const toggleIsolate = useCallback(() => setOverlays((p) => ({ ...p, isolate: !p.isolate, ghost: p.isolate ? p.ghost : false })), []);
 
-  const storyPaused = guide.director.pausedByBargeIn;
+  const { director } = guide;
+  const storyPaused = director.pausedByBargeIn;
+  const walkthroughStep = walkthroughStepOf(director);
   const setAudioEnabled = physicsAudio.setEnabled;
   const handleGibbsAction = useCallback(
     (act: BoilerGibbsAction) => {
+      // Point at a part, or play one stop of the story: the same in every lab.
+      if (handleOverviewAction(act, director)) return;
       if (act.kind === 'update_machine_controls') {
         setViewingBaseline(false);
         animateInputsTo(act.nextInput);
@@ -319,7 +325,7 @@ export function BoilerLabArena() {
         ghost: act.ghost ?? (act.isolate ? false : p.ghost),
       }));
     },
-    [animateInputsTo, setAudioEnabled, showView, storyPaused],
+    [animateInputsTo, director, handleOverviewAction, setAudioEnabled, showView, storyPaused],
   );
 
   const gibbsContext = useMemo(
@@ -344,12 +350,12 @@ export function BoilerLabArena() {
       activePresetId,
       selectedPartId,
       cinemaMode,
-      walkthroughPaused: storyPaused,
+      walkthroughStep,
       physicsAudio: { enabled: physicsAudio.enabled, signature: physicsAudio.activeSignature, alertLevel: physicsAudio.alertLevel },
     }),
     [
       activePresetId, baselineInput, cinemaMode, colorMode, drawerOpen, input, inspectorOpen, overlays, physicsAudio.activeSignature,
-      physicsAudio.alertLevel, physicsAudio.enabled, selectedPartId, shellMode, storyPaused, viewingBaseline, workbenchTab,
+      physicsAudio.alertLevel, physicsAudio.enabled, selectedPartId, shellMode, viewingBaseline, walkthroughStep, workbenchTab,
     ],
   );
 
