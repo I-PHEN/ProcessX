@@ -112,6 +112,8 @@ export function selectGibbsModels(
 /** Per-request extras every unit's Gibbs accepts. */
 export interface GibbsExtras {
   learner?: LearnerProfile | null;
+  /** Asked aloud in a live talk: keep it short. */
+  talking?: boolean;
 }
 
 export interface GeminiPart {

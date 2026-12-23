@@ -233,7 +233,7 @@ const NUMERIC_BOUNDS: Record<
   feedFlowM3s: {
     min: 0.0015,
     max: 0.0080,
-    label: 'Feed Flow F0',
+    label: 'Feed Flow',
     fmt: (v) => `${(v * 1000).toFixed(2)} L/s`,
   },
   feedConcMolM3: {
@@ -243,17 +243,17 @@ const NUMERIC_BOUNDS: Record<
     label: 'Feed PO Conc',
     fmt: (v) => `${Math.round(v)} mol/m³`,
   },
-  feedTempC: { min: 10, max: 45, label: 'Feed Temp T0', fmt: (v) => `${v.toFixed(1)} °C` },
+  feedTempC: { min: 10, max: 45, label: 'Feed Temp', fmt: (v) => `${v.toFixed(1)} °C` },
   coolantFlowKgS: {
     min: 0.05,
     max: 12.0,
-    label: 'Coolant Flow mj',
+    label: 'Coolant Flow',
     fmt: (v) => `${v.toFixed(2)} kg/s`,
   },
   coolantInletTempC: {
     min: 5,
     max: 38,
-    label: 'Coolant Inlet Tj,in',
+    label: 'Coolant Inlet',
     fmt: (v) => `${v.toFixed(1)} °C`,
   },
   agitatorRpm: {
@@ -266,20 +266,20 @@ const NUMERIC_BOUNDS: Record<
   jacketFouling: {
     min: 0,
     max: 0.0020,
-    label: 'Jacket Fouling Rf',
+    label: 'Jacket Fouling',
     fmt: (v) => `${(v * 1e4).toFixed(1)}e-4`,
   },
   tempSetpointC: {
     min: 45,
     max: 95,
-    label: 'PID Setpoint Tsp',
+    label: 'PID Setpoint',
     fmt: (v) => `${v.toFixed(1)} °C`,
   },
-  pidKc: { min: 0.02, max: 1.8, label: 'PID Gain Kc', fmt: (v) => v.toFixed(2) },
+  pidKc: { min: 0.02, max: 1.8, label: 'PID Gain', fmt: (v) => v.toFixed(2) },
   pidTauISec: {
     min: 8,
     max: 300,
-    label: 'PID Integral τI',
+    label: 'PID Integral',
     fmt: (v) => `${v.toFixed(0)} s`,
   },
 };
@@ -1045,6 +1045,7 @@ export async function streamCstrGibbsTurn(
     `${buildCstrGibbsSystemPrompt(req.context, initialSolved, latestQuery, recentTurns)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
+    extras.talking,
   );
   const contents = toGeminiConversation(trimmed);
 

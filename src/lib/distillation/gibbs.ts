@@ -207,7 +207,7 @@ const SLIDER_BOUNDS: Record<
   keyof Omit<DistillationInput, 'feedPressureBar'>,
   { min: number; max: number; integer?: boolean; label: string; fmt: (v: number) => string }
 > = {
-  refluxRatio: { min: 0.3, max: 7.5, label: 'Reflux Ratio R', fmt: (v) => `${v.toFixed(2)} L/D` },
+  refluxRatio: { min: 0.3, max: 7.5, label: 'Reflux Ratio', fmt: (v) => `${v.toFixed(2)} L/D` },
   distillateFrac: {
     min: 0.15,
     max: 0.85,
@@ -218,10 +218,10 @@ const SLIDER_BOUNDS: Record<
   zFeed: {
     min: 0.15,
     max: 0.75,
-    label: 'Feed Benzene zF',
+    label: 'Feed Benzene',
     fmt: (v) => `${(v * 100).toFixed(0)}%`,
   },
-  stages: { min: 6, max: 20, integer: true, label: 'Stages N', fmt: (v) => `${Math.round(v)}` },
+  stages: { min: 6, max: 20, integer: true, label: 'Stages', fmt: (v) => `${Math.round(v)}` },
   feedStage: {
     min: 2,
     max: 19,
@@ -229,23 +229,23 @@ const SLIDER_BOUNDS: Record<
     label: 'Feed Tray',
     fmt: (v) => `Tray ${Math.round(v)}`,
   },
-  feedFlow: { min: 100, max: 1200, label: 'Feed Flow F', fmt: (v) => `${Math.round(v)} kmol/h` },
+  feedFlow: { min: 100, max: 1200, label: 'Feed Flow', fmt: (v) => `${Math.round(v)} kmol/h` },
   columnDiameterM: {
     min: 1.6,
     max: 4.5,
-    label: 'Column Diameter Dc',
+    label: 'Column Diameter',
     fmt: (v) => `${v.toFixed(2)} m`,
   },
   traySpacingM: {
     min: 0.25,
     max: 0.75,
-    label: 'Tray Spacing Ts',
+    label: 'Tray Spacing',
     fmt: (v) => `${v.toFixed(2)} m`,
   },
   weirHeightM: {
     min: 0.025,
     max: 0.1,
-    label: 'Weir Height hw',
+    label: 'Weir Height',
     fmt: (v) => `${Math.round(v * 1000)} mm`,
   },
   holeAreaFrac: {
@@ -1349,6 +1349,7 @@ export async function streamGibbsTurn(
     `${buildGibbsSystemPrompt(req.context, initialSolved, latestUserQuery, recentUserTurns)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
+    extras.talking,
   );
   const contents = toGeminiConversation(trimmedHistory);
 

@@ -95,7 +95,7 @@ async function answer(req: Request, quotaKey: string): Promise<Response> {
     return Response.json({ error: bodyRes.error }, { status: bodyRes.status });
   }
 
-  const rawBody = bodyRes.data as { equipment?: unknown; learner?: unknown };
+  const rawBody = bodyRes.data as { equipment?: unknown; learner?: unknown; talking?: unknown };
   const equipment = typeof rawBody?.equipment === 'string' ? rawBody.equipment : 'distillation';
   const universalFallback = getUniversalGibbsHandler(equipment);
   const handler: UnitHandler =
@@ -121,7 +121,10 @@ async function answer(req: Request, quotaKey: string): Promise<Response> {
 
   // The learner profile is optional and never blocks a question: a malformed one is dropped.
   const learnerParsed = LearnerProfileSchema.safeParse(rawBody?.learner);
-  const extras: GibbsExtras = { learner: learnerParsed.success ? learnerParsed.data : null };
+  const extras: GibbsExtras = {
+    learner: learnerParsed.success ? learnerParsed.data : null,
+    talking: rawBody?.talking === true,
+  };
 
   const cfg = isGibbsConfigured();
   if (!cfg.ok) {

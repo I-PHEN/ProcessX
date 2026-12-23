@@ -578,6 +578,7 @@ export function GibbsVoiceBar<
             messages: historyMessages,
             context: resolveContextRef.current ? resolveContextRef.current(contextRef.current) : contextRef.current,
             learner: loadLearner() ?? undefined,
+            talking: isTalking(),
           }),
           signal: ctrl.signal,
         });

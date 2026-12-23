@@ -8,7 +8,9 @@ export const dynamic = 'force-dynamic';
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 const STT_PROMPT = [
   'Transcribe this chemical engineering student question verbatim as plain text.',
-  'Watch carefully for ProcessX distillation terms and equipment tags:',
+  'Write every word to the very end, with each number and unit.',
+  'It may be about a reactor (propylene oxide, glycol, jacket, baffles, runaway), a heat exchanger (fouling, toluene), a pump (cavitation, NPSH), a flash drum (vacuum) or a distillation column.',
+  'Watch carefully for distillation terms and equipment tags:',
   'T-101, F-101, FV-101, P-101, P-102, E-101, E-102, E-103, V-101, LV-101, DV-101, SV-101, BV-101, CWV-101, CWV-102, PI-101, PI-102, TI-101, LG-101, LG-102, FI-101, FI-102,',
   'tray 1..20, McCabe-Thiele, Peng-Robinson, Fair flooding, Eduljee weeping, Colburn efficiency, Francis weir,',
   'reflux ratio R, distillate split D/F, q, zF, xD, xB, benzene, toluene, reboiler, condenser, sparger.',
@@ -107,7 +109,9 @@ export async function POST(req: Request) {
           ],
           generationConfig: {
             temperature: 0,
-            maxOutputTokens: 256,
+            // Thinking spends this same budget, and used to cut the end off a question.
+            maxOutputTokens: 1024,
+            thinkingConfig: candidateModel.startsWith('gemini-2') ? { thinkingBudget: 0 } : { thinkingLevel: 'MINIMAL' },
           },
         }),
         signal: AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]),
@@ -122,8 +126,14 @@ export async function POST(req: Request) {
       }
 
       const payload = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
       };
+      if (payload.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+        // Half a question is worse than none: Gibbs would act on a request nobody made.
+        lastError = `STT (${candidateModel}) stopped before the end`;
+        if (i < modelsToTry.length - 1) continue;
+        return Response.json({ error: 'I could not hear all of that. Try once more.' }, { status: 503 });
+      }
       const transcript = (
         payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join(' ') ?? ''
       )

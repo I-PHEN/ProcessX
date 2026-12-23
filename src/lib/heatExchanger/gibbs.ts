@@ -187,7 +187,7 @@ const NUMERIC_BOUNDS: Record<
   tHotInC: { min: 80, max: 160, label: 'Toluene Inlet T', fmt: (v) => `${v.toFixed(0)} °C` },
   mColdKgS: { min: 3, max: 25, label: 'CW Flow', fmt: (v) => `${v.toFixed(1)} kg/s` },
   tColdInC: { min: 10, max: 40, label: 'CW Inlet T', fmt: (v) => `${v.toFixed(0)} °C` },
-  foulingFactor: { min: 0, max: 0.002, label: 'Fouling Rf', fmt: (v) => `${(v * 1e4).toFixed(1)}e-4` },
+  foulingFactor: { min: 0, max: 0.002, label: 'Fouling', fmt: (v) => `${(v * 1e4).toFixed(1)}e-4` },
   baffleCount: { min: 3, max: 14, integer: true, label: 'Baffle Count', fmt: (v) => `${Math.round(v)}` },
   baffleCutPct: { min: 15, max: 45, label: 'Baffle Cut', fmt: (v) => `${v.toFixed(0)}%` },
   pluggedTubePct: { min: 0, max: 60, label: 'Plugged Tubes', fmt: (v) => `${v.toFixed(0)}%` },
@@ -900,6 +900,7 @@ export async function streamHxGibbsTurn(
     buildHxGibbsSystemPrompt(req.context, initialSolved, latestQuery, recentTurns),
     extras.learner,
     req.context.probes,
+    extras.talking,
   );
   const contents = toGeminiConversation(trimmed);
 

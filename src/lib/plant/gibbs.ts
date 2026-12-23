@@ -937,6 +937,8 @@ export async function streamPlantGibbsTurn(
   const systemPrompt = composeGibbsSystemPrompt(
     buildPlantGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg),
     extras.learner,
+    null,
+    extras.talking,
   );
 
   const contents: GeminiContent[] = recent.map((m) => ({

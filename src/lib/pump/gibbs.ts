@@ -547,6 +547,7 @@ export async function streamPumpGibbsTurn(
     buildPumpGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg),
     extras.learner,
     req.context.probes,
+    extras.talking,
   );
 
   const contents: GeminiContent[] = recent.map((m) => ({

@@ -81,12 +81,17 @@ ${lines.join('\n')}
 These are live solver values at the spots they chose. When they ask "why is this different" or "what am I looking at", explain using these pins first.`;
 }
 
+/** Last in the prompt, so it wins over the longer answers a written question may get. */
+const TALK_RULES = `## THEY ARE TALKING WITH YOU ALOUD
+This is a spoken conversation and they hear every word. Answer in one to three short sentences, 45 words at most, with the reason first and at most two numbers. Then stop, so they can speak. Ask something back only when it moves them forward. If what you heard seems cut off or an amount is missing, ask for it; never guess a value.`;
+
 export function composeGibbsSystemPrompt(
   base: string,
   learner?: LearnerProfile | null,
   probes?: GibbsProbes | null,
+  talking?: boolean,
 ): string {
-  return [base, probesPromptBlock(probes), GIBBS_TUTOR_STYLE, learnerPromptBlock(learner)]
+  return [base, probesPromptBlock(probes), GIBBS_TUTOR_STYLE, learnerPromptBlock(learner), talking && TALK_RULES]
     .filter(Boolean)
     .join('\n\n');
 }
