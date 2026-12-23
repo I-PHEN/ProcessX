@@ -12,6 +12,7 @@ import {
   type PlantDirectorScript,
   type YourTurnChallenge,
 } from '@/data/plant/director-scripts';
+import { strayNumbers } from '@/lib/arena/narrationNumbers';
 import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from './schema';
 import { solvePlant } from './solver';
 import { PLANT_READOUTS, formatPlantReadout, type PlantReadoutKey } from './stageReadouts';
@@ -79,9 +80,6 @@ export function checkScriptClaims(
   return problems;
 }
 
-/** Equipment tags carry digits that are names, not numbers. */
-const TAG = /\b[A-Z]{1,3}-\d{3}\b/g;
-
 /**
  * Every digit spoken must belong to a live readout of this step or of the plant as designed, or
  * to a spec limit, each written by the label formatter. Anything else is a typed number.
@@ -95,13 +93,9 @@ export function narrationNumberProblems(script: PlantDirectorScript, start: Plan
       ...keys.map((k) => formatPlantReadout(k, s.result).text),
       ...keys.map((k) => formatPlantReadout(k, base).text),
       ...Object.values(PLANT_LIMIT_TEXT),
-    ]
-      .filter((t) => /\d/.test(t))
-      .sort((a, b) => b.length - a.length);
-    let rest = s.narration.replace(TAG, ' ');
-    for (const t of allowed) rest = rest.split(t).join(' ');
-    const stray = rest.match(/\d[\d,.]*/g);
-    if (stray) problems.push(`${script.id}/${s.beatId}: typed number(s) ${stray.join(', ')}; speak live readouts only`);
+    ];
+    const stray = strayNumbers(s.narration, allowed);
+    if (stray.length > 0) problems.push(`${script.id}/${s.beatId}: typed number(s) ${stray.join(', ')}; speak live readouts only`);
   }
   return problems;
 }

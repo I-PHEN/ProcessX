@@ -1,0 +1,405 @@
+{
+  "generatedAt": "2026-12-23T00:38:50.091Z",
+  "voice": "Kore",
+  "model": "gemini-3.8-flash-tts",
+  "beats": {
+    "cstr_overview/stop_01_job": {
+      "audioUrl": null,
+      "durationSec": 18.369,
+      "textHash": "3a2f5e1529f71a90",
+      "narration": "This tank is trying to boil itself. Inside, propylene oxide meets water and becomes glycol, and every second of it gives off heat. Right now 88 % of the propylene oxide is reacting, and everything looks calm. So what is keeping it calm? Let's open it up.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.598,
+          "lines": [
+            "This tank is trying to boil itself."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.598,
+          "endSec": 6.506,
+          "lines": [
+            "Inside, propylene oxide meets",
+            "water and becomes glycol,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.506,
+          "endSec": 9.298,
+          "lines": [
+            "and every second of it gives off heat."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.298,
+          "endSec": 14.786,
+          "lines": [
+            "Right now 88 % of the propylene oxide",
+            "is reacting, and everything looks calm."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.786,
+          "endSec": 18.369,
+          "lines": [
+            "So what is keeping it",
+            "calm? Let's open it up."
+          ]
+        }
+      ]
+    },
+    "cstr_overview/stop_02_inside": {
+      "audioUrl": null,
+      "durationSec": 16.688,
+      "textHash": "a8828583f6a31d6a",
+      "narration": "Four things stand between you and trouble. The motor. The impellers it spins. The baffles, which stop the liquid swirling like a whirlpool. And wrapped around all of it, a jacket of cooling water. Remember the jacket.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.099,
+          "lines": [
+            "Four things stand between",
+            "you and trouble. The motor."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.099,
+          "endSec": 6.099,
+          "lines": [
+            "The impellers it spins."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.099,
+          "endSec": 10.555,
+          "lines": [
+            "The baffles, which stop the liquid",
+            "swirling like a whirlpool."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.555,
+          "endSec": 14.688,
+          "lines": [
+            "And wrapped around all of it,",
+            "a jacket of cooling water."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.688,
+          "endSec": 16.688,
+          "lines": [
+            "Remember the jacket."
+          ]
+        }
+      ]
+    },
+    "cstr_overview/stop_03_mixing": {
+      "audioUrl": null,
+      "durationSec": 15.737,
+      "textHash": "f964a2f26b5d9a8f",
+      "narration": "Watch the impellers. Fresh feed lands, and in about 15.4 s it is mixed through the whole tank. The liquid stays 625 s. So nothing can hide in a corner. This tank gets hot together, or stays cool together.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "Watch the impellers."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 7.57,
+          "lines": [
+            "Fresh feed lands, and in about 15.4 s",
+            "it is mixed through the whole tank."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.57,
+          "endSec": 11.863,
+          "lines": [
+            "The liquid stays 625 s. So",
+            "nothing can hide in a corner."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.863,
+          "endSec": 15.737,
+          "lines": [
+            "This tank gets hot together,",
+            "or stays cool together."
+          ]
+        }
+      ]
+    },
+    "cstr_overview/stop_04_balance": {
+      "audioUrl": null,
+      "durationSec": 16.142,
+      "textHash": "bc3ccc9bde70cc93",
+      "narration": "Now the secret. This reaction makes 964 kW of heat. That is hundreds of kettles, all boiling at once. Cold feed soaks up most of it. The jacket carries off the last 335 kW. Perfect balance, and the tank sits at 75 °C.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.97,
+          "lines": [
+            "Now the secret. This reaction",
+            "makes 964 kW of heat."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.97,
+          "endSec": 7.652,
+          "lines": [
+            "That is hundreds of kettles,",
+            "all boiling at once."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.652,
+          "endSec": 9.927,
+          "lines": [
+            "Cold feed soaks up most of it."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.927,
+          "endSec": 12.783,
+          "lines": [
+            "The jacket carries off the last 335 kW."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.783,
+          "endSec": 16.142,
+          "lines": [
+            "Perfect balance,",
+            "and the tank sits at 75 °C."
+          ]
+        }
+      ]
+    },
+    "cstr_overview/stop_05_risk": {
+      "audioUrl": null,
+      "durationSec": 19.799,
+      "textHash": "4000e66ed1618f87",
+      "narration": "But here is the trap. Hotter liquid reacts faster. Faster makes more heat. More heat makes it hotter still. At 99 °C, it boils. All that holds it back is cooling water. And the water has just slowed to a trickle. What happens next? You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.906,
+          "lines": [
+            "But here is the trap. Hotter",
+            "liquid reacts faster."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.906,
+          "endSec": 8.199,
+          "lines": [
+            "Faster makes more heat. More",
+            "heat makes it hotter still."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.199,
+          "endSec": 10.199,
+          "lines": [
+            "At 99 °C, it boils."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.199,
+          "endSec": 13.119,
+          "lines": [
+            "All that holds it back is cooling water."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.119,
+          "endSec": 17.799,
+          "lines": [
+            "And the water has just slowed",
+            "to a trickle. What happens next?"
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.799,
+          "endSec": 19.799,
+          "lines": [
+            "You call it."
+          ]
+        }
+      ]
+    },
+    "cstr_your_turn/beat_01_jacket": {
+      "audioUrl": null,
+      "durationSec": 14.384,
+      "textHash": "0533296acfb183ee",
+      "narration": "The water is down to a trickle. The jacket was carrying away 335 kW. Now it manages 109 kW. The heat keeps coming, and it has nowhere to go. 75 °C. Climbing. Still climbing. 104 °C.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.34,
+          "lines": [
+            "The water is down to a trickle."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.34,
+          "endSec": 6.826,
+          "lines": [
+            "The jacket was carrying away",
+            "335 kW. Now it manages 109 kW."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.826,
+          "endSec": 10.443,
+          "lines": [
+            "The heat keeps coming,",
+            "and it has nowhere to go."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.443,
+          "endSec": 14.384,
+          "lines": [
+            "75 °C. Climbing. Still climbing. 104 °C."
+          ]
+        }
+      ]
+    },
+    "cstr_your_turn/beat_02_boiling": {
+      "audioUrl": null,
+      "durationSec": 18.58,
+      "textHash": "97c7a0055e635f8b",
+      "narration": "It's boiling. Vapour pushes the pressure from 2 bar to 2.27 bar. Above it sits the relief valve, waiting. It hasn't opened. Not yet. And the reaction isn't slowing down. It's making more heat than ever: 1,080 kW.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "It's boiling."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 5.906,
+          "lines": [
+            "Vapour pushes the pressure",
+            "from 2 bar to 2.27 bar."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.906,
+          "endSec": 10.508,
+          "lines": [
+            "Above it sits the relief valve,",
+            "waiting. It hasn't opened."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.508,
+          "endSec": 12.508,
+          "lines": [
+            "Not yet."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.508,
+          "endSec": 15.17,
+          "lines": [
+            "And the reaction isn't slowing down."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.17,
+          "endSec": 18.58,
+          "lines": [
+            "It's making more heat than ever: 1,080 kW."
+          ]
+        }
+      ]
+    },
+    "cstr_your_turn/beat_03_back": {
+      "audioUrl": null,
+      "durationSec": 16.713,
+      "textHash": "ecb112338a83b54e",
+      "narration": "Now the twist. Look at the conversion. It went up, from 88 % to 98 %. On paper, this reactor has never looked better. In real life, it's boiling. One beautiful number can hide a disaster. Quick, put the water back.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 5.652,
+          "lines": [
+            "Now the twist. Look at the conversion.",
+            "It went up, from 88 % to 98 %."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 5.652,
+          "endSec": 9.204,
+          "lines": [
+            "On paper, this reactor",
+            "has never looked better."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.204,
+          "endSec": 11.466,
+          "lines": [
+            "In real life, it's boiling."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.466,
+          "endSec": 16.713,
+          "lines": [
+            "One beautiful number can hide",
+            "a disaster. Quick, put the water back."
+          ]
+        }
+      ]
+    }
+  }
+}

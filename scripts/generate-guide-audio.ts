@@ -20,6 +20,7 @@ import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
 import { PLANT_DIRECTOR_SCRIPTS } from '../src/data/plant/director-scripts';
 import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from '../src/lib/plant/schema';
 import { solvePlant } from '../src/lib/plant/solver';
+import { LAB_OVERVIEWS } from '../src/data/labOverviews';
 
 const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
@@ -309,6 +310,10 @@ async function synthesizeTargetSet<TInput extends object, TResult>(opts: {
       const relUrl = `${opts.audioUrlBase}/${script.id}/${beat.id}.wav`;
       const diskPath = path.join(process.cwd(), ...opts.diskBaseParts, script.id, `${beat.id}.wav`);
 
+      // Words changed since this WAV was recorded: drop it, or it would be re-indexed as if it matched.
+      const recorded = existing?.beats?.[key];
+      if (recorded && recorded.textHash !== textHash && fs.existsSync(diskPath)) fs.rmSync(diskPath);
+
       if (opts.manifestOnly) {
         const cues = splitIntoNetflixCues(narration);
         const durationSec = cues.length > 0 ? cues[cues.length - 1].endSec : 4.0;
@@ -510,6 +515,24 @@ async function main() {
       manifestPath: path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json'),
       audioUrlBase: '/audio/guide-plant',
       diskBaseParts: ['public', 'audio', 'guide-plant'],
+      manifestOnly,
+      force,
+      apiKey,
+      models,
+      voice,
+    });
+  }
+
+  for (const { dataDir, overview } of LAB_OVERVIEWS) {
+    if (eqArg !== 'all' && eqArg !== 'overviews' && eqArg !== `overview-${dataDir}`) continue;
+    await synthesizeTargetSet({
+      label: `${overview.tag} overview`,
+      scripts: [overview.story, overview.followUp],
+      baseline: overview.baseline,
+      solve: overview.solve,
+      manifestPath: path.join(process.cwd(), 'src', 'data', dataDir, 'overview-audio-manifest.json'),
+      audioUrlBase: `/audio/overview-${dataDir}`,
+      diskBaseParts: ['public', 'audio', `overview-${dataDir}`],
       manifestOnly,
       force,
       apiKey,

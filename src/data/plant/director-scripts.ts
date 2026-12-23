@@ -10,6 +10,7 @@
  * the same for everyone whatever they changed before.
  */
 import type { DirectorBeat, DirectorScript } from '@/lib/arena/directorTypes';
+import type { YourTurnRow } from '@/lib/arena/labOverview';
 import { formatReadoutValue } from '@/lib/arena/stageReadouts';
 import type { PlantPartId } from '@/lib/plant/stageAnchors';
 import type { PlantChemicalTrackId } from '@/lib/plant/stageChemicals';
@@ -315,17 +316,6 @@ export const PLANT_COOLING_CHALLENGE: YourTurnChallenge = {
   restoreLabel: 'Put the cooling water back',
   restore: (input) => ({ ...input, ...coolingWaterAt(1) }),
 };
-
-export interface YourTurnRow {
-  id: string;
-  prompt: string;
-  guess: boolean | null;
-  truth: boolean;
-  right: boolean;
-  /** Live readouts, written as the labels write them. */
-  before: string;
-  after: string;
-}
 
 export function scoreYourTurn(
   ch: YourTurnChallenge,

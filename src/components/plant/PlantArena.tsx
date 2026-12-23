@@ -7,9 +7,9 @@ import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
-import { PlantWalkthroughInvite } from '@/components/plant/PlantWalkthroughInvite';
-import { YourTurnSheet, type YourTurnPhase } from '@/components/plant/YourTurnSheet';
-import { PLANT_COOLING_CHALLENGE, PLANT_WALKTHROUGH, baselineResult, type PlantStageVocabulary } from '@/data/plant/director-scripts';
+import { WalkthroughInvite } from '@/components/arena/WalkthroughInvite';
+import { YourTurnSheet, type YourTurnPhase } from '@/components/arena/YourTurnSheet';
+import { PLANT_COOLING_CHALLENGE, PLANT_WALKTHROUGH, baselineResult, scoreYourTurn, type PlantStageVocabulary } from '@/data/plant/director-scripts';
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
@@ -18,7 +18,7 @@ import { emptyStage, resolveBeatStage, type BeatStage } from '@/lib/arena/stageA
 import { chemicalParticleBudget } from '@/lib/three/chemicalParticles';
 import { plantHighlightFor } from '@/lib/plant/stageAnchors';
 import { buildPlantChemicalTracks } from '@/lib/plant/stageChemicals';
-import { buildPlantStageLabels } from '@/lib/plant/stageReadouts';
+import { buildPlantStageLabels, formatPlantReadout } from '@/lib/plant/stageReadouts';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
@@ -38,7 +38,7 @@ import { plantTanksForGibbs } from '@/lib/plant/tanksForGibbs';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
 import { markTourSeen, PLANT_TOUR_ID } from '@/lib/tour/progress';
 import { getPlantPresets } from '@/lib/plant/presets';
-import { markWalkthroughOffered, walkthroughOffered } from '@/lib/plant/walkthroughSeen';
+import { markWalkthroughOffered, walkthroughOffered } from '@/lib/arena/walkthroughSeen';
 import {
   BASELINE_PLANT_INPUT,
   normalizePlantInput,
@@ -1036,7 +1036,11 @@ export function PlantArena() {
         )}
 
         {inviteOpen && (
-          <PlantWalkthroughInvite
+          <WalkthroughInvite
+            kicker="PG plant · live"
+            heading="Follow one molecule through the plant."
+            blurb="Gibbs walks you through it live. Ask him anything on the way."
+            minutes={3}
             drawerOpen={drawerOpen}
             onStart={startWalkthrough}
             onSkip={() => {
@@ -1048,13 +1052,21 @@ export function PlantArena() {
 
         {yourTurnPhase && walkthroughActive && (
           <YourTurnSheet
-            challenge={PLANT_COOLING_CHALLENGE}
             phase={yourTurnPhase}
-            current={result}
-            outcome={yourTurnOutcome}
+            prompt={PLANT_COOLING_CHALLENGE.prompt}
+            detail={PLANT_COOLING_CHALLENGE.detail}
+            predictions={PLANT_COOLING_CHALLENGE.claims}
+            runLabel={PLANT_COOLING_CHALLENGE.cutLabel}
+            score={(guesses) =>
+              yourTurnOutcome ? scoreYourTurn(PLANT_COOLING_CHALLENGE, guesses, yourTurnOutcome.before, yourTurnOutcome.after) : []
+            }
+            restoreLabel={PLANT_COOLING_CHALLENGE.restoreLabel}
+            restoredHeading="The plant is back"
+            restoredText={`The reactor is back at ${formatPlantReadout('r100.tempC', result).text} and the column’s top product at ${formatPlantReadout('t101.topPurity', result).text}.`}
+            doneLabel="Explore the plant"
             drawerOpen={drawerOpen}
             onSkip={endWalkthrough}
-            onCut={handleYourTurnCut}
+            onRun={handleYourTurnCut}
             onRestore={() => {
               if (!walkthroughActiveRef.current) return;
               setInput(PLANT_COOLING_CHALLENGE.restore(inputRef.current));

@@ -877,7 +877,8 @@ export function ShellAndTubeModel({
     };
   }, []);
 
-  const ghostBundle = Boolean(overlays.ghost && selectedPartId && selectedPartId !== 'bundle');
+  const ghostFocusId = highlightedPartId ?? selectedPartId;
+  const ghostBundle = Boolean(overlays.ghost && ghostFocusId && ghostFocusId !== 'bundle');
   useLayoutEffect(() => {
     if (!axialTexRef.current) {
       const initData = new Uint8Array(64 * 4);
@@ -1227,7 +1228,7 @@ export function ShellAndTubeModel({
   });
 
   // Contextual soft ghosting & solo isolation helpers
-  const activeFocusId = selectedPartId;
+  const activeFocusId = highlightedPartId ?? selectedPartId;
   const isPartGhosted = (partId: string): boolean => {
     if (!overlays.ghost || !activeFocusId) return false;
     return partId !== activeFocusId;

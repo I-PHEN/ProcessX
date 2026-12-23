@@ -699,7 +699,7 @@ export function CentrifugalPumpModel({
 
   /* ---------------------------------------------------------------- selection helpers */
 
-  const activeFocusId = selectedPartId;
+  const activeFocusId = highlightedPartId ?? selectedPartId;
   const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
   const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
   type MatKey = Exclude<keyof typeof mats, 'dispose' | 'flowStreakTex'>;

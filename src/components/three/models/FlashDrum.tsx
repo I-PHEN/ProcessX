@@ -775,7 +775,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   const showInterior = cut || glass;
 
   /* ------------------------------------------------------------ selection helpers */
-  const activeFocusId = selectedPartId;
+  const activeFocusId = highlightedPartId ?? selectedPartId;
   const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
   const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
   const pick = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? ghostMats.ghostSteel : m);
@@ -986,7 +986,6 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   const noMesh = s.demister === 'none';
   // S-6 is fixed to the top head, so it leaves the picture while the head is lifted.
   const showS6 = inPlant || overlays.explode < 0.02;
-  void highlightedPartId;
   const piFrac = Math.max(0.03, Math.min(0.97, s.pressureBar / 1.0));
   const tiFrac = Math.max(0.03, Math.min(0.97, s.tempC / 100));
 

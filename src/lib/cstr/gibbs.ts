@@ -14,6 +14,18 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { CSTR_OVERVIEW } from '@/data/cstr/overview';
+import {
+  labGibbsRules,
+  type LabStageAction,
+  labStageDeclarations,
+  labStatusLabel,
+  refuseLabTool,
+  runLabStageTool,
+  WalkthroughStepSchema,
+} from '@/lib/gibbs/labStage';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
+import { buildCstrSpatialTargets } from '@/lib/three/spatialRegistry';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
 import {
   compareCstrRuns,
@@ -47,6 +59,8 @@ import { COLOR_MODES_3D } from '@/lib/three/types';
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
 const quizCatalog = quizCatalogJson as CstrQuizItemsCatalog;
+
+const CSTR_PART_IDS = new Set(buildCstrSpatialTargets().map((t) => t.id));
 
 export const CSTR_GIBBS_MODELS = selectGibbsModels();
 
@@ -93,6 +107,7 @@ export const CstrGibbsUiContextSchema = z.object({
   autopsySolved: z.boolean().default(false),
   activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: CstrGibbsDirectorBeatContextSchema.nullable().optional(),
+  walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
   physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
@@ -129,6 +144,7 @@ export interface CstrGibbsDemoBeatAction {
 }
 
 export type CstrGibbsClientAction =
+  | LabStageAction
   | {
       kind: 'update_sliders';
       narration: string;
@@ -358,8 +374,8 @@ export function buildCstrGibbsSystemPrompt(
 
 ## NON-NEGOTIABLE RULES
 1. NEVER calculate or invent numbers. Read every value strictly from Live Solver JSON or tool responses.
-2. When asked to modify parameters, remove baffles, trip the agitator, trigger runaway/dynamic mode, inspect hardware ("show me the relief valve", "zoom on seal pot"), or run demos, ALWAYS call UI tools immediately with a crisp 1-sentence \`narration\`.
-3. Reply in **2–4 punchy spoken sentences (~35–70 words)** using plain Unicode (\`X_A\`, \`Q_gen\`, \`Q_rem\`, \`h_i\`, \`U\`, \`R_f\`, \`73.5 °C\`). Never emit LaTeX \`$\` delimiters.
+2. When asked to modify parameters, remove baffles, trip the agitator, trigger runaway/dynamic mode, inspect hardware ("show me the relief valve", "zoom on seal pot"), or run demos, call the matching tool with a crisp 1-sentence \`narration\`.
+3. Reply in **2–4 plain spoken sentences** using plain Unicode (\`X_A\`, \`Q_gen\`, \`Q_rem\`, \`h_i\`, \`U\`, \`R_f\`, \`73.5 °C\`). Never emit LaTeX \`$\` delimiters.
 4. Model boundaries: ${buildCompactCstrBoundaryIndex()}. 3D tracers, plumes, and crust are solver-driven illustrations, not local CFD.
 
 ## HARDWARE IDS & BOUNDS
@@ -1026,12 +1042,7 @@ export async function streamCstrGibbsTurn(
 
   const initialSolved = solveCstrSteadyState(req.context.input);
   const systemPrompt = composeGibbsSystemPrompt(
-    buildCstrGibbsSystemPrompt(
-    req.context,
-    initialSolved,
-    latestQuery,
-    recentTurns,
-  ),
+    `${buildCstrGibbsSystemPrompt(req.context, initialSolved, latestQuery, recentTurns)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
   );
@@ -1044,13 +1055,24 @@ export async function streamCstrGibbsTurn(
     touchedProvenance: [],
   };
 
+  const gate = {
+    allowTry: canRunTryTool(trimmed, Boolean(req.context.walkthroughStep)),
+    paused: Boolean(req.context.walkthroughStep),
+  };
+
   const turn = await runGibbsTurn({
     apiKey,
     models: selectGibbsModels(),
     systemPrompt,
     contents,
-    functionDeclarations: CSTR_FUNCTION_DECLARATIONS,
-    executeTool: (name, args) => executeCstrToolCall(name, args, state, emit),
+    functionDeclarations: [...CSTR_FUNCTION_DECLARATIONS, ...labStageDeclarations(CSTR_OVERVIEW)],
+    executeTool: (name, args) =>
+      refuseLabTool(name, args, gate) ??
+      runLabStageTool(CSTR_OVERVIEW, CSTR_PART_IDS, solveCstrSteadyState(state.workingInput), name, args, (action) =>
+        emit({ type: 'action', action }),
+      ) ??
+      executeCstrToolCall(name, args, state, emit),
+    statusForTool: labStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
     getReceiptSources: (): ReceiptSource[] => {

@@ -14,7 +14,19 @@ import {
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
+import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
+import {
+  labGibbsRules,
+  type LabStageAction,
+  labStageDeclarations,
+  labStatusLabel,
+  refuseLabTool,
+  runLabStageTool,
+  WalkthroughStepSchema,
+} from '@/lib/gibbs/labStage';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
+import { buildDistillationSpatialTargets } from '@/lib/three/spatialRegistry';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
 import { compareDistillationRuns, SPEC_MAX_XB, SPEC_MIN_XD } from './compare';
 import { getComponentRecord, getProvenanceCatalog, normalizeComponentId } from './knowledge';
@@ -87,6 +99,7 @@ export const GibbsUiContextSchema = z.object({
   autopsySolved: z.boolean().default(false),
   activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: GibbsDirectorBeatContextSchema.nullable().optional(),
+  walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
   physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
@@ -123,6 +136,7 @@ export interface GibbsDemoBeatAction {
 }
 
 export type GibbsClientAction =
+  | LabStageAction
   | {
       kind: 'update_sliders';
       narration: string;
@@ -372,8 +386,8 @@ export function buildGibbsSystemPrompt(
 
 ## NON-NEGOTIABLE RULES
 1. NEVER calculate or invent engineering numbers. Read every number strictly from Live Solver JSON or tool responses (\`updateOperatingSliders\`, \`runWhatIfSimulation\`, \`runChoreographedDemo\`, \`navigateLabMode\`, \`lookupStageOrKnowledge\`).
-2. When asked to change parameters, inspect equipment ("show me the inlet valve"), walk through multiple steps ("flood the column and explain"), or switch views, ALWAYS call UI tools immediately with a crisp 1-sentence \`narration\`.
-3. Reply in **2–4 punchy spoken sentences (~35–70 words)** using plain Unicode (\`x_D\`, \`x_B\`, \`Q_c\`, \`Q_r\`, \`103.0 °C\`, \`95.5%\`). Never emit LaTeX \`$\` delimiters or TeX macros. State slider moves (\`from -> to\`) and exact solver outcomes.
+2. When asked to change parameters, inspect equipment ("show me the inlet valve"), walk through multiple steps ("flood the column and explain"), or switch views, call the matching tool with a crisp 1-sentence \`narration\`.
+3. Reply in **2–4 plain spoken sentences** using plain Unicode (\`x_D\`, \`x_B\`, \`Q_c\`, \`Q_r\`, \`103.0 °C\`, \`95.5%\`). Never emit LaTeX \`$\` delimiters or TeX macros. State slider moves (\`from -> to\`) and exact solver outcomes.
 4. Model boundaries: Hydraulics (flooding, weeping, tray ΔP) ARE rigorously modeled. Explicitly reject out-of-scope phenomena naming the required model: ${buildCompactBoundaryIndex()}.
 5. \`no_cfd\`: rising sieve bubbles, glossy downcomer waterfalls, q-split sparger flow, flood froth, weep rain, and external FLOW pipe streamlines are solver-driven illustrations, not Navier–Stokes CFD.
 
@@ -414,7 +428,7 @@ ${formatGibbsEnvironmentPrompt({
     );
   } else if (ctx.mode === 'guide' && activeChapter) {
     sections.push(
-      `## ACTIVE GUIDE CH. ${activeChapter.index}/${guideCatalog.chapters.length}\n"${activeChapter.title}" — ${activeChapter.subtitle} (Eq: ${activeChapter.equation}). Call UI tools immediately if the student asks to test/change anything.`,
+      `## ACTIVE GUIDE CH. ${activeChapter.index}/${guideCatalog.chapters.length}\n"${activeChapter.title}" — ${activeChapter.subtitle} (Eq: ${activeChapter.equation}). Use the matching tool if the student asks to test or change anything.`,
     );
   }
 
@@ -1332,12 +1346,7 @@ export async function streamGibbsTurn(
 
   const initialSolved = solveDistillation(req.context.input);
   const systemPrompt = composeGibbsSystemPrompt(
-    buildGibbsSystemPrompt(
-    req.context,
-    initialSolved,
-    latestUserQuery,
-    recentUserTurns,
-  ),
+    `${buildGibbsSystemPrompt(req.context, initialSolved, latestUserQuery, recentUserTurns)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
   );
@@ -1350,13 +1359,29 @@ export async function streamGibbsTurn(
     touchedProvenance: [],
   };
 
+  const paused = Boolean(req.context.walkthroughStep);
+  const gate = { allowTry: canRunTryTool(trimmedHistory, paused), paused };
+  // Trays come and go with the design, so the part list follows this request's column.
+  const partIds = new Set(
+    buildDistillationSpatialTargets({
+      stages: req.context.input.stages,
+      feedStage: req.context.input.feedStage,
+    }).map((t) => t.id),
+  );
+
   const turn = await runGibbsTurn({
     apiKey,
     models: selectGibbsModels(),
     systemPrompt,
     contents,
-    functionDeclarations: GIBBS_FUNCTION_DECLARATIONS,
-    executeTool: (name, args) => executeGibbsToolCall(name, args, state, emit),
+    functionDeclarations: [...GIBBS_FUNCTION_DECLARATIONS, ...labStageDeclarations(DISTILLATION_OVERVIEW)],
+    executeTool: (name, args) =>
+      refuseLabTool(name, args, gate) ??
+      runLabStageTool(DISTILLATION_OVERVIEW, partIds, solveDistillation(state.workingInput), name, args, (action) =>
+        emit({ type: 'action', action }),
+      ) ??
+      executeGibbsToolCall(name, args, state, emit),
+    statusForTool: labStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
     getReceiptSources: (): ReceiptSource[] => {

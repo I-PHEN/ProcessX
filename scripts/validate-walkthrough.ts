@@ -50,6 +50,11 @@ await check('kilowatts, seconds and kelvin after a number are read out in words'
   assert.equal(toSpoken('by another 95 K.'), 'by another 95 degrees.');
   assert.equal(toSpoken('the 3 stages and 2 Kelvin'), 'the 3 stages and 2 Kelvin');
 });
+await check('flow, height and speed after a number are read out in words', () => {
+  assert.equal(toSpoken('It moves 14.6 m³/h.'), 'It moves 14.6 cubic meters per hour.');
+  assert.equal(toSpoken('here it is 53.3 m.'), 'here it is 53.3 meters.');
+  assert.equal(toSpoken('rises at 0.701 m/s.'), 'rises at 0.701 meters per second.');
+});
 await check("no other lab's recorded narration changes its spoken form", () => {
   for (const lab of ['distillation', 'heat-exchanger', 'cstr']) {
     const file = path.join(process.cwd(), 'src', 'data', lab, 'guide-audio-manifest.json');
@@ -228,9 +233,10 @@ await check('the cut plays the follow-up, and the old feed question is gone', ()
   assert.doesNotMatch(src, /PLANT_YOUR_TURN\b/);
   const data = fs.readFileSync('src/data/plant/director-scripts.ts', 'utf8');
   assert.doesNotMatch(data, /feed_up_flooding|answerYourTurn|YourTurnQuestion/);
-  const sheet = fs.readFileSync('src/components/plant/YourTurnSheet.tsx', 'utf8');
+  assert.ok(!fs.existsSync('src/components/plant/YourTurnSheet.tsx'), 'one your-turn sheet, not two');
+  const sheet = fs.readFileSync('src/components/arena/YourTurnSheet.tsx', 'utf8');
   assert.match(sheet, /if \(phase === 'watching'\) return null;/);
-  assert.match(sheet, /challenge\.restoreLabel/);
+  assert.match(sheet, /\{restoreLabel\}/);
 });
 
 console.log('\nRecorded voice (check 3)');

@@ -9,7 +9,7 @@ import { LabCard } from '@/components/labs/LabCard';
 import { ACCOUNTS_ENABLED, accountHint, accountHintServer, subscribeAccountHint } from '@/lib/account/state';
 import { liveLabs } from '@/lib/arena/equipmentRegistry';
 import { C } from '@/lib/design/tokens';
-import { walkthroughOffered } from '@/lib/plant/walkthroughSeen';
+import { walkthroughOffered } from '@/lib/arena/walkthroughSeen';
 import { fmtAway, useLivingPeek } from '@/lib/plant/useLivingPeek';
 
 const noopSubscribe = () => () => undefined;

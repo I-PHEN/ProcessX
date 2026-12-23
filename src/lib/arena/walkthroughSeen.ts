@@ -1,4 +1,4 @@
-/** Whether "Start with Gibbs" has been offered on this device, per plant. Offered once, ever. */
+/** Whether "Start with Gibbs" has been offered on this device, per plant or lab. Offered once, ever. */
 const KEY = 'processx.walkthrough.v1';
 
 function read(): Record<string, number> {
@@ -10,13 +10,13 @@ function read(): Record<string, number> {
   }
 }
 
-export function walkthroughOffered(plantId: string): boolean {
-  return typeof read()[plantId] === 'number';
+export function walkthroughOffered(id: string): boolean {
+  return typeof read()[id] === 'number';
 }
 
-export function markWalkthroughOffered(plantId: string): void {
+export function markWalkthroughOffered(id: string): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ ...read(), [plantId]: Date.now() }));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: Date.now() }));
   } catch {
     // storage blocked: the invite may show again next time, which is harmless
   }

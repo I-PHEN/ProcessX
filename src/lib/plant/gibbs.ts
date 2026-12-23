@@ -12,6 +12,7 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt } from '@/lib/gibbs/learner';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import { retrievePlantContext, retrievePlantTopics } from './rag';
 import {
   BASELINE_PLANT_INPUT,
@@ -394,40 +395,7 @@ export function buildPlantBrief(ctx: PlantGibbsUiContext, solved: PlantResult): 
   return lines.join('\n');
 }
 
-/**
- * Code-enforced permission gate for Try tools (Spec 5.3):
- * Changing a control is allowed only when the student explicitly asked to change/restore a control
- * in their latest turn, OR accepted a direct offer from Gibbs's immediately preceding reply.
- * Disabled whenever a walkthrough is paused.
- */
-const EXPLICIT_CHANGE_RE =
-  /\b(set|change|drop|cut|lower|reduce|raise|increase|turn|switch|bypass|trip|open|close|shut|plug|foul|restore|reset|put it back|undo|revert|simulate|run|make)\b/i;
-const HYPOTHETICAL_RE = /^(?:what\s+(?:if|would|happens)|suppose|if\s+i|why\s+(?:does|would|did|is)|how\s+(?:does|would))/i;
-const ACCEPTANCE_RE =
-  /^(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|try it|show me|let'?s do it|let'?s try|sounds good|go for it)\b/i;
-const PRIOR_OFFER_RE = /\b(want me to|shall i|would you like me to|should i)\b/i;
-
-export function canRunTryTool(
-  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
-  walkthroughPaused = false,
-): boolean {
-  if (walkthroughPaused) return false;
-  const last = messages[messages.length - 1];
-  if (!last || last.role !== 'user') return false;
-  const userText = last.content.trim();
-  if (!userText) return false;
-
-  // Accepting an explicit offer Gibbs just made in the previous turn.
-  const prev = messages[messages.length - 2];
-  if (prev?.role === 'assistant' && PRIOR_OFFER_RE.test(prev.content) && ACCEPTANCE_RE.test(userText)) {
-    return true;
-  }
-
-  // Hypothetical "what if I cut cooling water?" must offer first, not change controls immediately.
-  if (HYPOTHETICAL_RE.test(userText)) return false;
-
-  return EXPLICIT_CHANGE_RE.test(userText);
-}
+export { canRunTryTool };
 
 export function plantToolStatusLabel(name: string, args: Record<string, unknown>): string | null {
   if (name === 'focus_plant_unit') {

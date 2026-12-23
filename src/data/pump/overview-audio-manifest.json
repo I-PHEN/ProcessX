@@ -1,0 +1,393 @@
+{
+  "generatedAt": "2026-12-23T00:38:50.261Z",
+  "voice": "Kore",
+  "model": "gemini-3.8-flash-tts",
+  "beats": {
+    "pump_overview/stop_01_job": {
+      "audioUrl": null,
+      "durationSec": 17.389,
+      "textHash": "7e4f374783349e65",
+      "narration": "The reactor sits higher than this tank, and it's under pressure. The liquid won't get there by itself. Somebody has to push. Before the pump, the gauge reads 0.224 bar. After it, 5.43 bar. What on earth happens in between?",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.649,
+          "lines": [
+            "The reactor sits higher than this tank,",
+            "and it's under pressure."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.649,
+          "endSec": 9.135,
+          "lines": [
+            "The liquid won't get there",
+            "by itself. Somebody has to push."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.135,
+          "endSec": 14.92,
+          "lines": [
+            "Before the pump, the gauge reads",
+            "0.224 bar. After it, 5.43 bar."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 14.92,
+          "endSec": 17.389,
+          "lines": [
+            "What on earth happens in between?"
+          ]
+        }
+      ]
+    },
+    "pump_overview/stop_02_inside": {
+      "audioUrl": null,
+      "durationSec": 14.383,
+      "textHash": "f374e1e32f6b40d6",
+      "narration": "Strip it down, and most of it is a supporting act. The motor turns the shaft. The seal stops the leaks. The casing catches the liquid. The star is one spinning wheel in the middle: the impeller.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.746,
+          "lines": [
+            "Strip it down, and most",
+            "of it is a supporting act."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.746,
+          "endSec": 7.781,
+          "lines": [
+            "The motor turns the shaft.",
+            "The seal stops the leaks."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.781,
+          "endSec": 10.056,
+          "lines": [
+            "The casing catches the liquid."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.056,
+          "endSec": 14.383,
+          "lines": [
+            "The star is one spinning wheel",
+            "in the middle: the impeller."
+          ]
+        }
+      ]
+    },
+    "pump_overview/stop_03_impeller": {
+      "audioUrl": null,
+      "durationSec": 15.72,
+      "textHash": "e6d1c5ce53174298",
+      "narration": "Liquid slips in at the centre, and the vanes throw it outward. Fast. Then the casing slows it down, and all that speed turns into pressure. Enough to hold up a column of this liquid 53.3 m tall.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.52,
+          "lines": [
+            "Liquid slips in at the centre,",
+            "and the vanes throw it outward."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.52,
+          "endSec": 6.52,
+          "lines": [
+            "Fast."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.52,
+          "endSec": 11.556,
+          "lines": [
+            "Then the casing slows it down,",
+            "and all that speed turns into pressure."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.556,
+          "endSec": 15.72,
+          "lines": [
+            "Enough to hold up a column",
+            "of this liquid 53.3 m tall."
+          ]
+        }
+      ]
+    },
+    "pump_overview/stop_04_flow": {
+      "audioUrl": null,
+      "durationSec": 16.869,
+      "textHash": "ce0271e24b78f225",
+      "narration": "You'd think the pump decides how much flows. It doesn't. The pipe pushes back. This valve pushes back. The flow settles where both sides agree: 14.6 m³/h. Open the valve and more gets through, but with less push behind it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.179,
+          "lines": [
+            "You'd think the pump",
+            "decides how much flows."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.179,
+          "endSec": 7.876,
+          "lines": [
+            "It doesn't. The pipe pushes",
+            "back. This valve pushes back."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.876,
+          "endSec": 12.026,
+          "lines": [
+            "The flow settles where both",
+            "sides agree: 14.6 m³/h."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.026,
+          "endSec": 16.869,
+          "lines": [
+            "Open the valve and more gets through,",
+            "but with less push behind it."
+          ]
+        }
+      ]
+    },
+    "pump_overview/stop_05_risk": {
+      "audioUrl": null,
+      "durationSec": 20.296,
+      "textHash": "51070fd81821f75b",
+      "narration": "Now its weak spot, and it isn't where you'd look. It's here, on the way in. Starve the inlet, and liquid boils inside the pump. It needs 1.66 m of head here. It has 12.4 m. Safe. So drain the tank low, and heat the liquid. You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.681,
+          "lines": [
+            "Now its weak spot,",
+            "and it isn't where you'd look."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.681,
+          "endSec": 5.814,
+          "lines": [
+            "It's here, on the way in."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.814,
+          "endSec": 9.625,
+          "lines": [
+            "Starve the inlet,",
+            "and liquid boils inside the pump."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.625,
+          "endSec": 13.823,
+          "lines": [
+            "It needs 1.66 m of head",
+            "here. It has 12.4 m."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.823,
+          "endSec": 15.823,
+          "lines": [
+            "Safe."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.823,
+          "endSec": 20.296,
+          "lines": [
+            "So drain the tank low,",
+            "and heat the liquid. You call it."
+          ]
+        }
+      ]
+    },
+    "pump_your_turn/beat_01_suction": {
+      "audioUrl": null,
+      "durationSec": 16.37,
+      "textHash": "0556e23d2a0a327d",
+      "narration": "The tank is low. The liquid is hot, and hot liquid is itching to boil. This inlet had 12.4 m of head. Now it has 1.3 m. The pump needs 2.64 m. It isn't enough, and the impeller is still spinning.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "The tank is low."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 5.939,
+          "lines": [
+            "The liquid is hot,",
+            "and hot liquid is itching to boil."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.939,
+          "endSec": 10.396,
+          "lines": [
+            "This inlet had 12.4 m",
+            "of head. Now it has 1.3 m."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.396,
+          "endSec": 12.495,
+          "lines": [
+            "The pump needs 2.64 m."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.495,
+          "endSec": 16.37,
+          "lines": [
+            "It isn't enough,",
+            "and the impeller is still spinning."
+          ]
+        }
+      ]
+    },
+    "pump_your_turn/beat_02_collapse": {
+      "audioUrl": null,
+      "durationSec": 16.465,
+      "textHash": "c4cafcf110cada62",
+      "narration": "Inside, the liquid flashes into vapour, and the impeller is suddenly spinning in almost nothing. You can't throw what isn't there. Head collapses from 53.3 m to 2.9 m. The whole pump shakes. And the flow? Gone.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.876,
+          "lines": [
+            "Inside, the liquid flashes into vapour,"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.876,
+          "endSec": 6.829,
+          "lines": [
+            "and the impeller is suddenly",
+            "spinning in almost nothing."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.829,
+          "endSec": 9.298,
+          "lines": [
+            "You can't throw what isn't there."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.298,
+          "endSec": 14.465,
+          "lines": [
+            "Head collapses from 53.3 m",
+            "to 2.9 m. The whole pump shakes."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.465,
+          "endSec": 16.465,
+          "lines": [
+            "And the flow? Gone."
+          ]
+        }
+      ]
+    },
+    "pump_your_turn/beat_03_back": {
+      "audioUrl": null,
+      "durationSec": 18.886,
+      "textHash": "10804fff204618f9",
+      "narration": "Here is the twist. A low tank alone? This pump survives. Hot liquid alone? It survives that too. It took both. And the motor is still turning, as if nothing happened. So when the flow dies, look behind the pump first. Now put it back.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.633,
+          "lines": [
+            "Here is the twist. A low tank",
+            "alone? This pump survives."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.633,
+          "endSec": 9.072,
+          "lines": [
+            "Hot liquid alone? It survives",
+            "that too. It took both."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.072,
+          "endSec": 13.141,
+          "lines": [
+            "And the motor is still turning,",
+            "as if nothing happened."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 13.141,
+          "endSec": 16.886,
+          "lines": [
+            "So when the flow dies,",
+            "look behind the pump first."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 16.886,
+          "endSec": 18.886,
+          "lines": [
+            "Now put it back."
+          ]
+        }
+      ]
+    }
+  }
+}

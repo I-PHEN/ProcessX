@@ -3,6 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Waves } from 'lucide-react';
+import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
@@ -13,6 +14,10 @@ import { StageLoader } from '@/components/three/StageLoader';
 import autopsyCatalogJson from '@/data/pump/autopsy-cases.json';
 import { PUMP_GUIDE } from '@/data/pump/guide';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
+import { PUMP_OVERVIEW } from '@/data/pump/overview';
+import overviewAudioManifestJson from '@/data/pump/overview-audio-manifest.json';
+import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
 import { C } from '@/lib/design/tokens';
@@ -266,7 +271,43 @@ export function PumpLabArena() {
     animRafRef.current = requestAnimationFrame(step);
   }, []);
 
+  const overview = useLabOverview(PUMP_OVERVIEW, {
+    inputRef,
+    isMobile,
+    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    applyInput: (next) => {
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    showView: (presetId) => {
+      setUseTargetCamera(false);
+      setActivePresetId(presetId);
+      setFocusNonce((n) => n + 1);
+      setSelectedPartId(null);
+      setInspectorOpen(false);
+    },
+    showWorkbench: (tab) => {
+      if (tab === 'operate') setWorkbenchTab(tab);
+      setDrawerOverride(Boolean(tab));
+    },
+  });
+  // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
+  const {
+    clearShown: clearOverviewShown,
+    end: endOverview,
+    handleGibbsAction: handleOverviewAction,
+    labelsFor: overviewLabelsFor,
+  } = overview;
+  const stageLabels = useMemo(
+    () => overviewLabelsFor(liveResult, spatialTargets),
+    [liveResult, overviewLabelsFor, spatialTargets],
+  );
+
   const handleSelectPart = useCallback((partId: string | null) => {
+    clearOverviewShown();
     setSelectedPartId(partId);
     if (partId) {
       setCinemaMode(false);
@@ -277,9 +318,10 @@ export function PumpLabArena() {
       setInspectorOpen(false);
       setOverlays((prev) => (prev.ghost || prev.isolate ? { ...prev, ghost: false, isolate: false } : prev));
     }
-  }, []);
+  }, [clearOverviewShown]);
 
   const handleSelectCameraPreset = useCallback((presetId: string) => {
+    clearOverviewShown();
     setUseTargetCamera(false);
     setActivePresetId(presetId);
     setFocusNonce((n) => n + 1);
@@ -287,7 +329,7 @@ export function PumpLabArena() {
     setSelectedPartId(null);
     setInspectorOpen(false);
     setOverlays((prev) => ({ ...prev, ghost: false, isolate: false, pidTags: false }));
-  }, []);
+  }, [clearOverviewShown]);
 
   const bumpFocus = useCallback(() => setFocusNonce((n) => n + 1), []);
   const guide = useLabGuideQuiz(PUMP_GUIDE, solvePump, {
@@ -310,7 +352,7 @@ export function PumpLabArena() {
     setUseTargetCamera,
     setActivePresetId,
     bumpFocus,
-  });
+  }, { ...overview, manifest: overviewAudioManifestJson as GuideAudioManifest });
   const guideOnEnterMode = guide.onEnterMode;
 
   const handleModeChange = useCallback(
@@ -535,6 +577,16 @@ export function PumpLabArena() {
   return (
     <>
       <EquipmentArenaShell
+        holdTour={overview.phase !== 'idle'}
+        overviewSlot={
+          <LabOverviewLayer
+            overview={PUMP_OVERVIEW}
+            ctl={overview}
+            director={guide.director}
+            drawerOpen={drawerOpen}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && guide.director.status === 'idle' && !cinemaMode}
+          />
+        }
         missions={
           mode === 'lab'
             ? {
@@ -577,6 +629,8 @@ export function PumpLabArena() {
               activePresetId={activePresetId}
               focusNonce={focusNonce}
               selectedPartId={selectedPartId}
+              highlightedPartId={overview.highlightedPartId}
+              stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera}
               spatialTargets={spatialTargets}

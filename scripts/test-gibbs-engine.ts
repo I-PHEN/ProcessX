@@ -5,7 +5,13 @@
 import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels } from '../src/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt } from '../src/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema, LearnerProfileSchema } from '../src/lib/gibbs/learner';
-import { canRunTryTool, executePlantToolCall, PlantGibbsUiContextSchema } from '../src/lib/plant/gibbs';
+import { refuseLabTool, runLabStageTool } from '../src/lib/gibbs/labStage';
+import { canRunTryTool } from '../src/lib/gibbs/tryGate';
+import { CSTR_OVERVIEW } from '../src/data/cstr/overview';
+import fs from 'node:fs';
+import * as plantGibbs from '../src/lib/plant/gibbs';
+import { executePlantToolCall, PlantGibbsUiContextSchema } from '../src/lib/plant/gibbs';
+import { canRunUniversalTryTool } from '../src/lib/machine/gibbsAdapter';
 import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
 import { probeVolumeHit } from '../src/lib/three/probe';
 
@@ -110,6 +116,37 @@ expect('accepting a prior Gibbs offer enables Try tools', canRunTryTool([
   { role: 'assistant', content: 'Cutting coolant heats R-100. Want me to try cutting it to 3 kg/s?' },
   { role: 'user', content: 'yes please' },
 ]));
+expect('one gate for the plant, the labs and the universal adapter', (plantGibbs as { canRunTryTool?: unknown }).canRunTryTool === canRunTryTool && canRunUniversalTryTool === canRunTryTool);
+const asks = (content: string) => canRunTryTool([{ role: 'user', content }]);
+expect('a question that mentions opening is not a request', !asks('What pressure does the relief valve open at?'));
+for (const chip of ['Remove wall baffles at 200 RPM', 'Simulate coolant loss runaway', 'Switch to Auto PID 75 °C', 'Simulate heavy fouling Rf 0.0016', 'Switch to co-current flow']) {
+  expect(`lab chip still works: ${chip}`, asks(chip));
+}
+const unasked = { allowTry: false, paused: false };
+for (const tool of ['updateReactorInputs', 'toggleDynamicSimulation', 'updateOperatingSliders', 'updateHxSliders', 'update_pump_controls', 'update_flash_controls']) {
+  expect(`${tool} asks first`, refuseLabTool(tool, {}, unasked) !== null);
+}
+expect('a demo that moves a control asks first', refuseLabTool('runChoreographedDemo', { beats: [{ inputPatch: { refluxRatio: 5 } }] }, unasked) !== null);
+expect('a look-only demo is free', refuseLabTool('runChoreographedDemo', { beats: [{ explode: 0.7 }] }, unasked) === null);
+expect('nothing breaks a paused story', refuseLabTool('navigateMode', {}, { allowTry: true, paused: true }) !== null);
+{
+  const base = CSTR_OVERVIEW.solve(CSTR_OVERVIEW.baseline);
+  const emitted: Array<{ kind: string }> = [];
+  const call = (name: string, args: Record<string, unknown>) =>
+    runLabStageTool(CSTR_OVERVIEW, new Set(['cooling_jacket']), base, name, args, (a) => emitted.push(a));
+  const shown = call('point_and_pin', { partId: 'cooling_jacket', readouts: ['jacketKW', 'nope'] });
+  expect('point_and_pin pins only real readouts, with live text', emitted.length === 1 && JSON.stringify(shown).includes('335 kW') && !JSON.stringify(emitted).includes('nope'));
+  call('point_and_pin', { partId: 'flux_capacitor' });
+  call('play_overview_stop', { stopId: 'stop_99' });
+  expect('an unknown part or stop shows nothing', emitted.length === 1);
+  expect("other tools are left to the lab's own executor", call('lookupCstrKnowledge', {}) === null);
+}
+for (const [file, exec] of [['cstr', 'executeCstrToolCall'], ['distillation', 'executeGibbsToolCall']] as const) {
+  const src = fs.readFileSync(`src/lib/${file}/gibbs.ts`, 'utf8');
+  const wired = src.slice(src.indexOf('executeTool: (name, args)'));
+  const gate = wired.indexOf('refuseLabTool(');
+  expect(`${file}: the gate runs before any lab tool`, gate > 0 && gate < wired.indexOf(`${exec}(`));
+}
 expect('paused walkthrough always disables Try tools', !canRunTryTool([{ role: 'user', content: 'cut the cooling water to 2 kg/s' }], true));
 
 const plantCtx = PlantGibbsUiContextSchema.parse({

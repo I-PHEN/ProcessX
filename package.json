@@ -28,6 +28,7 @@
     "validate:predict": "bun scripts/validate-predict.ts",
     "validate:stage": "bun scripts/validate-stage.ts",
     "validate:audio": "bun scripts/validate-audio.ts",
+    "validate:overviews": "bun scripts/validate-overviews.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",
@@ -46,6 +47,7 @@
     "generate:hx-audio": "bun scripts/generate-guide-audio.ts --equipment=heat-exchanger",
     "generate:cstr-audio": "bun scripts/generate-guide-audio.ts --equipment=cstr",
     "generate:plant-audio": "bun scripts/generate-guide-audio.ts --equipment=plant",
+    "generate:overview-audio": "bun scripts/generate-guide-audio.ts --equipment=overviews",
     "perf:budget": "node scripts/perf-budget.mjs"
   },
   "dependencies": {

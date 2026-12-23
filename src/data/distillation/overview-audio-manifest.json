@@ -1,0 +1,381 @@
+{
+  "generatedAt": "2026-12-23T00:38:50.144Z",
+  "voice": "Kore",
+  "model": "gemini-3.8-flash-tts",
+  "beats": {
+    "distillation_overview/stop_01_job": {
+      "audioUrl": null,
+      "durationSec": 17.948,
+      "textHash": "e16d349c9d666582",
+      "narration": "Benzene and toluene. Two clear liquids, mixed together. How do you unmix them? You can't filter it. You can't pick them apart. This tower does it with heat and gravity, and the benzene comes out the top 96 % pure. Let's see how.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.408,
+          "lines": [
+            "Benzene and toluene. Two clear",
+            "liquids, mixed together."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.408,
+          "endSec": 9.945,
+          "lines": [
+            "How do you unmix them? You can't",
+            "filter it. You can't pick them apart."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.945,
+          "endSec": 12.77,
+          "lines": [
+            "This tower does it with heat and gravity,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.77,
+          "endSec": 15.948,
+          "lines": [
+            "and the benzene comes",
+            "out the top 96 % pure."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 15.948,
+          "endSec": 17.948,
+          "lines": [
+            "Let's see how."
+          ]
+        }
+      ]
+    },
+    "distillation_overview/stop_02_inside": {
+      "audioUrl": null,
+      "durationSec": 15.212,
+      "textHash": "61c7c895b99d4d7d",
+      "narration": "Pull it open. At the bottom, a boiler. At the top, a cooler. In between, a stack of trays. Vapour fights its way up. Liquid falls back down. And on every single tray, the two of them meet.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 5.251,
+          "lines": [
+            "Pull it open. At the bottom,",
+            "a boiler. At the top, a cooler."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 5.251,
+          "endSec": 9.659,
+          "lines": [
+            "In between, a stack of trays.",
+            "Vapour fights its way up."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.659,
+          "endSec": 11.659,
+          "lines": [
+            "Liquid falls back down."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.659,
+          "endSec": 15.212,
+          "lines": [
+            "And on every single tray,",
+            "the two of them meet."
+          ]
+        }
+      ]
+    },
+    "distillation_overview/stop_03_tray": {
+      "audioUrl": null,
+      "durationSec": 16.223,
+      "textHash": "5bd19368130804e9",
+      "narration": "This is where it happens. Vapour bubbles through the liquid, and they trade. Benzene escapes upward. Toluene gets dragged down. Tray after tray, the same trade, until it is 120 °C at the bottom and only 89 °C at the top.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "This is where it happens."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 5.746,
+          "lines": [
+            "Vapour bubbles through the liquid,",
+            "and they trade."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.746,
+          "endSec": 9.652,
+          "lines": [
+            "Benzene escapes upward.",
+            "Toluene gets dragged down."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.652,
+          "endSec": 12.076,
+          "lines": [
+            "Tray after tray, the same trade,"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.076,
+          "endSec": 16.223,
+          "lines": [
+            "until it is 120 °C at the bottom",
+            "and only 89 °C at the top."
+          ]
+        }
+      ]
+    },
+    "distillation_overview/stop_04_reflux": {
+      "audioUrl": null,
+      "durationSec": 16.936,
+      "textHash": "ab5116c68b0a62a2",
+      "narration": "Here is the lever. Take some of that clean liquid from the top, and pour it back down. It's called reflux, and it washes the rising vapour. A little more, and the product gets purer. The price is heat: 6.29 MW of it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2,
+          "lines": [
+            "Here is the lever."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2,
+          "endSec": 6.843,
+          "lines": [
+            "Take some of that clean liquid",
+            "from the top, and pour it back down."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.843,
+          "endSec": 10.717,
+          "lines": [
+            "It's called reflux,",
+            "and it washes the rising vapour."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.717,
+          "endSec": 13.947,
+          "lines": [
+            "A little more, and the product gets purer."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.947,
+          "endSec": 16.936,
+          "lines": [
+            "The price is heat: 6.29 MW of it."
+          ]
+        }
+      ]
+    },
+    "distillation_overview/stop_05_risk": {
+      "audioUrl": null,
+      "durationSec": 16.774,
+      "textHash": "ebead7e108d9ec5e",
+      "narration": "So if more is better, why not pour in a lot more? Because the trays have a limit, and this tower is already at 65 % of it. Let's be greedy anyway. More than double the reflux. Purer product, or something worse? You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.681,
+          "lines": [
+            "So if more is better,",
+            "why not pour in a lot more?"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.681,
+          "endSec": 8.846,
+          "lines": [
+            "Because the trays have a limit,",
+            "and this tower is already at 65 % of it."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.846,
+          "endSec": 12.881,
+          "lines": [
+            "Let's be greedy anyway. More",
+            "than double the reflux."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.881,
+          "endSec": 16.774,
+          "lines": [
+            "Purer product,",
+            "or something worse? You call it."
+          ]
+        }
+      ]
+    },
+    "distillation_your_turn/beat_01_trays": {
+      "audioUrl": null,
+      "durationSec": 16.044,
+      "textHash": "2081060e9140fc69",
+      "narration": "All that extra liquid has to be boiled again, so the heat jumps from 6.29 MW to 12.4 MW. Vapour comes roaring up the tower. The trays can't drain against it. They hit 115 % of their limit. The column is flooding.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.083,
+          "lines": [
+            "All that extra liquid",
+            "has to be boiled again,"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.083,
+          "endSec": 6.813,
+          "lines": [
+            "so the heat jumps from 6.29 MW to 12.4 MW."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.813,
+          "endSec": 11.88,
+          "lines": [
+            "Vapour comes roaring up the tower.",
+            "The trays can't drain against it."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.88,
+          "endSec": 16.044,
+          "lines": [
+            "They hit 115 % of their limit.",
+            "The column is flooding."
+          ]
+        }
+      ]
+    },
+    "distillation_your_turn/beat_02_purity": {
+      "audioUrl": null,
+      "durationSec": 14.478,
+      "textHash": "9eef2bad6e6292ae",
+      "narration": "Now look at the top product. It was 96 % pure. You wanted better. You got 74 %. The vapour is dragging liquid up with it and undoing the work the trays did. Twice the heat, for a worse product.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.648,
+          "lines": [
+            "Now look at the top",
+            "product. It was 96 % pure."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.648,
+          "endSec": 6.392,
+          "lines": [
+            "You wanted better. You got 74 %."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.392,
+          "endSec": 11.635,
+          "lines": [
+            "The vapour is dragging liquid up with it",
+            "and undoing the work the trays did."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.635,
+          "endSec": 14.478,
+          "lines": [
+            "Twice the heat, for a worse product."
+          ]
+        }
+      ]
+    },
+    "distillation_your_turn/beat_03_back": {
+      "audioUrl": null,
+      "durationSec": 16.512,
+      "textHash": "f5e3a66e8ea1e4e8",
+      "narration": "That's the trap in this machine. The thing that helped you a moment ago is the thing that sank you. More reflux works, right up until it drowns the trays. Good operators know when to stop. Put it back, and let the tower breathe.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.405,
+          "lines": [
+            "That's the trap in this machine."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.405,
+          "endSec": 7.003,
+          "lines": [
+            "The thing that helped you a moment",
+            "ago is the thing that sank you."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.003,
+          "endSec": 11.006,
+          "lines": [
+            "More reflux works, right up",
+            "until it drowns the trays."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.006,
+          "endSec": 13.475,
+          "lines": [
+            "Good operators know when to stop."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.475,
+          "endSec": 16.512,
+          "lines": [
+            "Put it back, and let the tower breathe."
+          ]
+        }
+      ]
+    }
+  }
+}

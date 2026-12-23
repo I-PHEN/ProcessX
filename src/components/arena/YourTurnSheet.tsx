@@ -1,40 +1,52 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { YourTurnRow } from '@/lib/arena/labOverview';
 import { C } from '@/lib/design/tokens';
-import { scoreYourTurn, type YourTurnChallenge } from '@/data/plant/director-scripts';
-import type { PlantResult } from '@/lib/plant/schema';
-import { formatPlantReadout } from '@/lib/plant/stageReadouts';
 
 export type YourTurnPhase = 'predict' | 'watching' | 'reveal';
 
 /**
- * Your turn after "Follow one molecule": call three knock-on effects, cut the cooling water, step
- * aside while Gibbs walks the effects back through the plant, then see which calls were right and
- * put the water back. The sheet stays mounted while watching, so the calls are kept.
+ * Your turn: call what the fault will do, make it happen, step aside while Gibbs walks through it,
+ * then see which calls were right and put the machine back. The sheet stays mounted while watching,
+ * so the calls are kept.
  */
 export function YourTurnSheet({
-  challenge,
   phase,
-  current,
-  outcome,
-  onCut,
+  prompt,
+  detail,
+  predictions,
+  runLabel,
+  score,
+  costLine,
+  restoreLabel,
+  restoredHeading,
+  restoredText,
+  doneLabel,
+  onRun,
   onRestore,
   onDone,
   onSkip,
   drawerOpen = false,
 }: {
-  challenge: YourTurnChallenge;
   phase: YourTurnPhase;
-  /** The live plant: shows the recovery after the water goes back. */
-  current: PlantResult;
-  /** Before and after the cut, frozen when the follow-up ends. */
-  outcome: { before: PlantResult; after: PlantResult } | null;
-  onCut: () => void;
+  prompt: string;
+  detail: string;
+  predictions: ReadonlyArray<{ id: string; prompt: string }>;
+  runLabel: string;
+  /** Rows for the reveal, from the student's calls; the solver decides the truth. */
+  score: (guesses: Readonly<Record<string, boolean>>) => YourTurnRow[];
+  /** What this fault costs in a real plant, from the machine block. */
+  costLine?: string | null;
+  restoreLabel: string;
+  restoredHeading: string;
+  restoredText: string;
+  doneLabel: string;
+  onRun: () => void;
   onRestore: () => void;
-  onDone: (score: { right: number; total: number }) => void;
+  onDone: () => void;
   /** Leave without answering; no win is recorded. */
-  onSkip?: () => void;
+  onSkip: () => void;
   /** On desktop, centre over the stage beside the open workbench drawer (same offset as ArenaBottomDock). */
   drawerOpen?: boolean;
 }) {
@@ -42,25 +54,25 @@ export function YourTurnSheet({
   const [restored, setRestored] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const rows = phase === 'reveal' && outcome ? scoreYourTurn(challenge, guesses, outcome.before, outcome.after) : [];
+  const rows = phase === 'reveal' ? score(guesses) : [];
   const right = rows.filter((r) => r.right).length;
-  const allCalled = challenge.claims.every((c) => typeof guesses[c.id] === 'boolean');
+  const allCalled = predictions.every((c) => typeof guesses[c.id] === 'boolean');
 
   // Move focus to the heading when the sheet opens, when the reveal appears and after the restore.
   useEffect(() => {
     headingRef.current?.focus();
   }, [phase, restored]);
 
-  // Escape skips before the cut; on the reveal it finishes like "Explore the plant", so the win counts.
+  // Escape skips before the fault; on the reveal it finishes, so the win counts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (phase === 'predict') onSkip?.();
-      else if (phase === 'reveal') onDone({ right, total: rows.length });
+      if (phase === 'predict') onSkip();
+      else if (phase === 'reveal') onDone();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, onSkip, onDone, right, rows.length]);
+  }, [phase, onSkip, onDone]);
 
   if (phase === 'watching') return null;
 
@@ -70,6 +82,7 @@ export function YourTurnSheet({
     </div>
   );
   const primary = 'mt-4 w-full rounded-full py-3 text-sm font-extrabold disabled:opacity-40';
+  const primaryStyle = { backgroundColor: C.accentPrimary, color: C.bgBase };
 
   return (
     <div
@@ -85,13 +98,13 @@ export function YourTurnSheet({
         <>
           {kicker('Your turn')}
           <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-base font-bold leading-snug outline-none">
-            {challenge.prompt}
+            {prompt}
           </h2>
           <p className="mt-1 text-[12.5px]" style={{ color: C.textSecondary }}>
-            {challenge.detail}
+            {detail}
           </p>
           <div className="mt-3 grid gap-2">
-            {challenge.claims.map((c) => (
+            {predictions.map((c) => (
               <div
                 key={c.id}
                 role="group"
@@ -120,31 +133,23 @@ export function YourTurnSheet({
               </div>
             ))}
           </div>
+          <button type="button" disabled={!allCalled} onClick={onRun} className={primary} style={primaryStyle}>
+            {runLabel}
+          </button>
           <button
             type="button"
-            disabled={!allCalled}
-            onClick={onCut}
-            className={primary}
-            style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
+            onClick={onSkip}
+            className="mt-2 w-full py-1.5 text-center text-[13px] underline underline-offset-4"
+            style={{ color: C.textSecondary }}
           >
-            {challenge.cutLabel}
+            Skip, let me explore
           </button>
-          {onSkip && (
-            <button
-              type="button"
-              onClick={onSkip}
-              className="mt-2 w-full py-1.5 text-center text-[13px] underline underline-offset-4"
-              style={{ color: C.textSecondary }}
-            >
-              Skip, let me explore
-            </button>
-          )}
         </>
       ) : (
         <div aria-live="polite">
           {kicker(right === rows.length ? 'You called it' : `You called ${right} of ${rows.length}`)}
           <h2 id="your-turn-heading" ref={headingRef} tabIndex={-1} className="mt-1 text-xl font-bold outline-none">
-            {restored ? 'The plant is back' : 'What really happened'}
+            {restored ? restoredHeading : 'What really happened'}
           </h2>
           {!restored ? (
             <>
@@ -158,6 +163,7 @@ export function YourTurnSheet({
                   </li>
                 ))}
               </ul>
+              {costLine && <p className="mt-3 text-[13px] font-semibold">{costLine}</p>}
               <button
                 type="button"
                 onClick={() => {
@@ -165,24 +171,18 @@ export function YourTurnSheet({
                   setRestored(true);
                 }}
                 className={primary}
-                style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
+                style={primaryStyle}
               >
-                {challenge.restoreLabel}
+                {restoreLabel}
               </button>
             </>
           ) : (
             <>
               <p className="mt-2 text-[13px] leading-relaxed" style={{ color: C.textSecondary }}>
-                R-100 is back at {formatPlantReadout('r100.tempC', current).text} and the column’s top product at{' '}
-                {formatPlantReadout('t101.topPurity', current).text}.
+                {restoredText}
               </p>
-              <button
-                type="button"
-                onClick={() => onDone({ right, total: rows.length })}
-                className={primary}
-                style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
-              >
-                Explore the plant
+              <button type="button" onClick={onDone} className={primary} style={primaryStyle}>
+                {doneLabel}
               </button>
             </>
           )}

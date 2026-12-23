@@ -10,6 +10,7 @@ import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame } from 'lucide-react';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
+import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
 import {
@@ -24,10 +25,13 @@ import {
   type CstrDirectorBeat,
 } from '@/data/cstr/director-scripts';
 import guideAudioManifestJson from '@/data/cstr/guide-audio-manifest.json';
+import { CSTR_OVERVIEW } from '@/data/cstr/overview';
+import overviewAudioManifestJson from '@/data/cstr/overview-audio-manifest.json';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
+import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { CSTR_SPEC_MAX_TEMP, CSTR_SPEC_MIN_CONV, CSTR_SPEC_MIN_TEMP } from '@/lib/cstr/compare';
 import type { CstrGibbsClientAction, CstrGibbsUiContext } from '@/lib/cstr/gibbs';
 import {
@@ -71,7 +75,10 @@ import {
 import { CstrInspector } from './CstrInspector';
 import { CstrWorkbench, type CstrWorkbenchTab } from './CstrWorkbench';
 
-const guideAudioManifest = guideAudioManifestJson as GuideAudioManifest;
+const guideAudioManifest: GuideAudioManifest = {
+  ...(guideAudioManifestJson as GuideAudioManifest),
+  beats: { ...(guideAudioManifestJson as GuideAudioManifest).beats, ...(overviewAudioManifestJson as GuideAudioManifest).beats },
+};
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const provenanceCatalog = provenanceCatalogJson as CstrProvenanceCatalog;
 
@@ -492,8 +499,46 @@ export function CstrLabArena() {
     animRafRef.current = requestAnimationFrame(step);
   }, []);
 
+  const overview = useLabOverview(CSTR_OVERVIEW, {
+    inputRef,
+    isMobile,
+    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    applyInput: (next) => {
+      setDynamicMode(false);
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    showView: (presetId) => {
+      setUseTargetCamera(false);
+      setActivePresetId(presetId);
+      setFocusNonce((n) => n + 1);
+      setSelectedPartId(null);
+      setInspectorOpen(false);
+    },
+    showWorkbench: (tab) => {
+      if (tab === 'operate') setWorkbenchTab(tab);
+      setDrawerOverride(Boolean(tab));
+    },
+  });
+  // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
+  const {
+    ownsBeat: overviewOwnsBeat,
+    applyBeat: applyOverviewBeat,
+    clearShown: clearOverviewShown,
+    end: endOverview,
+    handleGibbsAction: handleOverviewAction,
+    labelsFor: overviewLabelsFor,
+  } = overview;
+
   const applyDirectorBeat = useCallback(
     ({ beat, resolvedInput }: { beat: CstrDirectorBeat; resolvedInput: CstrInput }) => {
+      if (overviewOwnsBeat(beat)) {
+        applyOverviewBeat({ beat, resolvedInput });
+        return;
+      }
       setDynamicMode(false);
       setViewingBaseline(false);
       animateInputsTo(resolvedInput);
@@ -535,7 +580,7 @@ export function CstrLabArena() {
         setFocusNonce((n) => n + 1);
       }
     },
-    [animateInputsTo],
+    [animateInputsTo, applyOverviewBeat, overviewOwnsBeat],
   );
 
   const director = useDirectorEngine<CstrInput, CstrResult>({
@@ -544,9 +589,11 @@ export function CstrLabArena() {
     getCurrentInput: () => inputRef.current,
     onApplyBeat: applyDirectorBeat,
     muted: voiceMuted,
+    onComplete: overview.handleComplete,
   });
 
   const handleSelectPart = useCallback((partId: string | null) => {
+    clearOverviewShown();
     setSelectedPartId(partId);
     if (partId) {
       setCinemaMode(false);
@@ -557,9 +604,10 @@ export function CstrLabArena() {
       setInspectorOpen(false);
       setOverlays((prev) => (prev.ghost || prev.isolate ? { ...prev, ghost: false, isolate: false } : prev));
     }
-  }, []);
+  }, [clearOverviewShown]);
 
   const handleSelectCameraPreset = useCallback((presetId: string) => {
+    clearOverviewShown();
     setUseTargetCamera(false);
     setActivePresetId(presetId);
     setFocusNonce((n) => n + 1);
@@ -574,10 +622,11 @@ export function CstrLabArena() {
       isolate: false,
       pidTags: false,
     }));
-  }, []);
+  }, [clearOverviewShown]);
 
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
+      endOverview();
       director.stop();
       setCinemaMode(false);
       setMode(nextMode);
@@ -587,7 +636,7 @@ export function CstrLabArena() {
         setWorkbenchTab('operate');
       }
     },
-    [director],
+    [director, endOverview],
   );
 
   const handleToggleCinemaMode = useCallback(() => {
@@ -605,6 +654,7 @@ export function CstrLabArena() {
 
   const handlePlayGuidedLab = useCallback(
     (chapter: CstrGuideChapter, startBeatIdx = 0) => {
+      endOverview();
       const idx = Math.max(0, chapter.number - 1);
       setChapterIndex(idx);
       setMode('guide');
@@ -616,7 +666,7 @@ export function CstrLabArena() {
       const script = getCstrDirectorScriptForChapter(chapter.id);
       if (script) director.playScript(script, startBeatIdx);
     },
-    [director],
+    [director, endOverview],
   );
 
   const handleAskGibbs = useCallback((prompt: string) => {
@@ -666,6 +716,7 @@ export function CstrLabArena() {
 
   const handleExecuteGibbsAction = useCallback(
     (act: CstrGibbsClientAction) => {
+      if (handleOverviewAction(act, director)) return;
       if (act.kind === 'update_sliders') {
         if (act.pinBaselineFirst && !baselineInput) {
           setBaselineInput(act.prevInput);
@@ -731,6 +782,7 @@ export function CstrLabArena() {
         return;
       }
       if (act.kind === 'navigate_mode') {
+        endOverview();
         director.stop();
         setMode(act.mode);
         setDrawerOverride(true);
@@ -759,6 +811,8 @@ export function CstrLabArena() {
       director,
       handleLoadAutopsyCase,
       handleToggleDynamicMode,
+      endOverview,
+      handleOverviewAction,
       handleTriggerUpset,
       physicsAudio,
     ],
@@ -788,6 +842,8 @@ export function CstrLabArena() {
     },
     [dynamicMode],
   );
+
+  const walkthroughStep = walkthroughStepOf(director);
 
   const gibbsContext: CstrGibbsUiContext = useMemo(
     () => ({
@@ -829,6 +885,7 @@ export function CstrLabArena() {
               beatTitle: director.activeBeat.title,
             }
           : null,
+      walkthroughStep,
       cinemaMode,
       physicsAudio: {
         enabled: physicsAudio.enabled,
@@ -866,8 +923,14 @@ export function CstrLabArena() {
       shellMode,
       simSpeed,
       viewingBaseline,
+      walkthroughStep,
       workbenchTab,
     ],
+  );
+
+  const stageLabels = useMemo(
+    () => overviewLabelsFor(liveResult, spatialTargets),
+    [liveResult, overviewLabelsFor, spatialTargets],
   );
 
   const directorOverlayVisible =
@@ -934,6 +997,16 @@ export function CstrLabArena() {
   return (
     <>
       <EquipmentArenaShell
+        holdTour={overview.phase !== 'idle'}
+        overviewSlot={
+          <LabOverviewLayer
+            overview={CSTR_OVERVIEW}
+            ctl={overview}
+            director={director}
+            drawerOpen={drawerOpen}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
+          />
+        }
         missions={
           mode === 'lab'
             ? {
@@ -981,6 +1054,8 @@ export function CstrLabArena() {
               activePresetId={activePresetId}
               focusNonce={focusNonce}
               selectedPartId={selectedPartId}
+              highlightedPartId={overview.highlightedPartId}
+              stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera}
               spatialTargets={spatialTargets}

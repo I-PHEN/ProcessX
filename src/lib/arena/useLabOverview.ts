@@ -1,0 +1,231 @@
+'use client';
+
+/**
+ * Runs a lab's "Start with Gibbs": offer, story, prediction, fault, reveal, restore. The lab lends
+ * its own setters and director; this hook owns the order of events and what the stage shows. The
+ * story never selects a part, so no inspector or callout opens over the 3D.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { track } from '@/lib/analytics/track';
+import { recordWin } from '@/lib/capture/firstWin';
+import type { LabStageAction, WalkthroughStep } from '@/lib/gibbs/labStage';
+import type { ColorMode3D, ShellMode, StageOverlays3D } from '@/lib/three/types';
+import type { DirectorBeat } from './directorTypes';
+import { faultInput, type LabOverview } from './labOverview';
+import { buildStageLabels } from './stageLabels';
+import type { DirectorEngineState } from './useDirectorEngine';
+import { markWalkthroughOffered, walkthroughOffered } from './walkthroughSeen';
+
+export type OverviewPhase = 'idle' | 'invite' | 'story' | 'predict' | 'watching' | 'reveal';
+
+export interface LabOverviewHost<TInput> {
+  inputRef: MutableRefObject<TInput>;
+  isMobile: boolean;
+  /** Lab mode, no autopsy, stage ready: the only time the offer may appear. */
+  canOffer: boolean;
+  applyInput: (next: TInput) => void;
+  setShellMode: (m: ShellMode) => void;
+  setColorMode: (m: ColorMode3D) => void;
+  setOverlays: Dispatch<SetStateAction<StageOverlays3D>>;
+  /** Moves to a camera view and drops any selected part and its inspector. */
+  showView: (presetId: string) => void;
+  /** Opens the workbench on a tab, or closes it with null. */
+  showWorkbench: (tab: string | null) => void;
+}
+
+interface Shown {
+  partId: string | null;
+  labels: ReadonlyArray<{ at: string; readout: string }>;
+}
+const NOTHING: Shown = { partId: null, labels: [] };
+
+export function useLabOverview<TInput extends object, TResult, K extends string>(
+  ov: LabOverview<TInput, TResult, K>,
+  host: LabOverviewHost<TInput>,
+) {
+  type Engine = DirectorEngineState<TInput, TResult>;
+  type Beat = DirectorBeat<TInput, TResult>;
+  const [phase, setPhase] = useState<OverviewPhase>('idle');
+  const [shown, setShown] = useState<Shown>(NOTHING);
+  const phaseRef = useRef<OverviewPhase>('idle');
+  const inputBeforeRef = useRef<TInput | null>(null);
+  const hostRef = useRef(host);
+  useEffect(() => {
+    hostRef.current = host;
+  });
+
+  const go = useCallback((next: OverviewPhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
+
+  const beatIds = useMemo(() => new Set([...ov.story.beats, ...ov.followUp.beats].map((b) => b.audioKey)), [ov]);
+  const ownsBeat = useCallback((beat: Pick<Beat, 'audioKey'>) => Boolean(beat.audioKey) && beatIds.has(beat.audioKey), [beatIds]);
+
+  const applyBeat = useCallback(({ beat, resolvedInput }: { beat: Beat; resolvedInput: TInput }) => {
+    const h = hostRef.current;
+    h.applyInput(resolvedInput);
+    // The camera first: a view change resets overlays, and the step's own picture must win.
+    h.showView(beat.cameraPreset ?? 'overview');
+    if (beat.shellMode) h.setShellMode(beat.shellMode);
+    if (beat.colorMode) h.setColorMode(beat.colorMode);
+    h.setOverlays((prev) => ({
+      ...prev,
+      flowPath: beat.overlays?.flowPath ?? false,
+      heatPath: beat.overlays?.heatPath ?? false,
+      explode: beat.overlays?.explode ?? 0,
+      ghost: beat.viewMode === 'ghost',
+      isolate: beat.viewMode === 'isolate',
+      pidTags: false,
+    }));
+    // Spec 2.2: only a step that changes a control shows the workbench; phones keep the 3D in view.
+    h.showWorkbench(beat.workbenchTab && !h.isMobile ? beat.workbenchTab : null);
+    setShown({ partId: beat.targetPartId ?? null, labels: beat.labels ?? [] });
+  }, []);
+
+  /** Ends the story and gives the student's own settings back. Safe to call at any time. */
+  const end = useCallback(() => {
+    if (phaseRef.current === 'idle') return;
+    go('idle');
+    setShown(NOTHING);
+    const h = hostRef.current;
+    if (inputBeforeRef.current) h.applyInput(inputBeforeRef.current);
+    inputBeforeRef.current = null;
+    h.showView('overview');
+    h.setOverlays((prev) => ({ ...prev, explode: 0, ghost: false, isolate: false }));
+  }, [go]);
+
+  const start = useCallback(
+    (director: Engine, stopId?: string) => {
+      const idx = stopId ? ov.story.beats.findIndex((b) => b.id === stopId) : 0;
+      markWalkthroughOffered(ov.slug);
+      track('walkthrough_start', { plant: ov.slug });
+      inputBeforeRef.current ??= { ...hostRef.current.inputRef.current };
+      go('story');
+      director.playScript(ov.story, Math.max(0, idx));
+    },
+    [go, ov],
+  );
+
+  const run = useCallback(
+    (director: Engine) => {
+      go('watching');
+      director.playScript(ov.followUp, 0);
+    },
+    [go, ov],
+  );
+
+  const skipInvite = useCallback(() => {
+    markWalkthroughOffered(ov.slug);
+    go('idle');
+  }, [go, ov.slug]);
+
+  const restore = useCallback(() => {
+    hostRef.current.applyInput({ ...ov.baseline });
+    hostRef.current.showView('overview');
+    setShown(NOTHING);
+  }, [ov.baseline]);
+
+  const finish = useCallback(() => {
+    if (recordWin('walkthrough').first) track('first_win', { source: 'walkthrough' });
+    end();
+  }, [end]);
+
+  const handleComplete = useCallback(
+    (script: { id: string }) => {
+      if (script.id === ov.story.id && phaseRef.current === 'story') {
+        track('walkthrough_complete', { plant: ov.slug });
+        go('predict');
+      } else if (script.id === ov.followUp.id && phaseRef.current === 'watching') {
+        go('reveal');
+      }
+    },
+    [go, ov],
+  );
+
+  /** The student closed the caption: the director is idle but the story still holds the lab. */
+  const handleDirectorStatus = useCallback(
+    (status: Engine['status']) => {
+      if (status === 'idle' && (phaseRef.current === 'story' || phaseRef.current === 'watching')) end();
+    },
+    [end],
+  );
+
+  /** Gibbs's two shared stage actions. True when it was one of them. */
+  const handleGibbsAction = useCallback(
+    (action: { kind: string }, director: Engine): boolean => {
+      const act = action as LabStageAction;
+      if (act.kind === 'lab_stage') {
+        setShown({ partId: act.partId, labels: act.labels });
+        hostRef.current.setOverlays((prev) => ({ ...prev, ghost: true, isolate: false }));
+        return true;
+      }
+      if (act.kind === 'play_overview_stop') {
+        start(director, act.stopId);
+        return true;
+      }
+      return false;
+    },
+    [start],
+  );
+
+  // First visit: one offer, once the stage is up.
+  const { canOffer } = host;
+  useEffect(() => {
+    if (!canOffer || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
+    const t = window.setTimeout(() => {
+      if (phaseRef.current === 'idle') go('invite');
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [canOffer, go, ov.slug, phase]);
+
+  const labelsFor = useCallback(
+    (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>) =>
+      buildStageLabels(
+        shown.labels as ReadonlyArray<{ at: string; readout: K }>,
+        ov.readouts,
+        result,
+        (id) => targets.find((t) => t.id === id)?.anchor ?? null,
+      ),
+    [ov.readouts, shown.labels],
+  );
+
+  const outcome = useMemo(() => {
+    if (phase !== 'reveal') return null;
+    return ov.evaluateFailures(ov.solve(faultInput(ov)));
+  }, [ov, phase]);
+
+  return {
+    phase,
+    outcome,
+    highlightedPartId: shown.partId,
+    /** Clears a part Gibbs pointed at; call it when the student picks a part or a view. */
+    clearShown: useCallback(() => setShown(NOTHING), []),
+    labelsFor,
+    ownsBeat,
+    applyBeat,
+    start,
+    run,
+    skipInvite,
+    restore,
+    finish,
+    end,
+    handleComplete,
+    handleDirectorStatus,
+    handleGibbsAction,
+  };
+}
+
+/** What Gibbs is told when the student interrupts any guided story. */
+export function walkthroughStepOf<TInput, TResult>(
+  director: Pick<DirectorEngineState<TInput, TResult>, 'status' | 'script' | 'activeBeat' | 'beatIndex' | 'totalBeats' | 'cues'>,
+): WalkthroughStep | undefined {
+  if (director.status !== 'playing' && director.status !== 'paused') return undefined;
+  if (!director.script || !director.activeBeat) return undefined;
+  return {
+    title: director.activeBeat.title.slice(0, 80),
+    index: director.beatIndex + 1,
+    total: director.totalBeats,
+    narration: director.cues.map((c) => c.lines.join(' ')).join(' ').slice(0, 400),
+  };
+}

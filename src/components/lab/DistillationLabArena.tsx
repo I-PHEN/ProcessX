@@ -32,10 +32,14 @@ import {
   type DistillationDirectorBeat,
 } from '@/data/distillation/director-scripts';
 import guideAudioManifestJson from '@/data/distillation/guide-audio-manifest.json';
+import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
+import overviewAudioManifestJson from '@/data/distillation/overview-audio-manifest.json';
 import guideCatalogJson from '@/data/distillation/guide-chapters.json';
 import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
+import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
+import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import type { GibbsClientAction, GibbsUiContext } from '@/lib/distillation/gibbs';
 import {
   formatCalloutTelemetry,
@@ -61,7 +65,10 @@ import {
   type QuizItemsCatalog,
 } from '@/lib/distillation/schema';
 
-const guideAudioManifest = guideAudioManifestJson as GuideAudioManifest;
+const guideAudioManifest: GuideAudioManifest = {
+  ...(guideAudioManifestJson as GuideAudioManifest),
+  beats: { ...(guideAudioManifestJson as GuideAudioManifest).beats, ...(overviewAudioManifestJson as GuideAudioManifest).beats },
+};
 import { solveDistillation } from '@/lib/distillation/solver';
 import {
   DEFAULT_OVERLAYS_3D,
@@ -237,8 +244,15 @@ export function DistillationLabArena() {
     [selectedRecord],
   );
 
+  /** A chapter, case or question sets its own conditions: stop any slider still gliding elsewhere. */
+  const cancelInputGlide = useCallback(() => {
+    if (animRafRef.current !== null) cancelAnimationFrame(animRafRef.current);
+    animRafRef.current = null;
+  }, []);
+
   const applyGuideChapter = useCallback((idx: number, chapter: GuideChapter) => {
     directorStopRef.current();
+    cancelInputGlide();
     setChapterIndex(idx);
     setUseTargetCamera(false);
     setActivePresetId(chapter.cameraPreset);
@@ -258,7 +272,7 @@ export function DistillationLabArena() {
     setInput(chapter.specOverride ? { ...BASELINE_INPUT, ...chapter.specOverride } : BASELINE_INPUT);
     setBaselineInput(null);
     setViewingBaseline(false);
-  }, []);
+  }, [cancelInputGlide]);
 
   const handleModeChange = useCallback(
     (nextMode: LabMode) => {
@@ -294,7 +308,9 @@ export function DistillationLabArena() {
     });
   }, []);
 
+  const clearOverviewRef = useRef<() => void>(() => {});
   const handleSelectPart = useCallback((id: string | null) => {
+    clearOverviewRef.current();
     setSelectedPartId(id);
     if (id) {
       setCinemaMode(false);
@@ -479,6 +495,44 @@ export function DistillationLabArena() {
     [],
   );
 
+  const stageReady = usePersistentStageReady();
+  const overview = useLabOverview(DISTILLATION_OVERVIEW, {
+    inputRef,
+    isMobile,
+    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    showView: (presetId) => {
+      setUseTargetCamera(false);
+      setActivePresetId(presetId);
+      setFocusNonce((n) => n + 1);
+      setSelectedPartId(null);
+      setInspectorOpen(false);
+    },
+    showWorkbench: (tab) => {
+      if (tab === 'operate') setWorkbenchTab(tab);
+      setDrawerOverride(Boolean(tab));
+    },
+  });
+  // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
+  const {
+    ownsBeat: overviewOwnsBeat,
+    applyBeat: applyOverviewBeat,
+    clearShown: clearOverviewShown,
+    end: endOverview,
+    handleGibbsAction: handleOverviewAction,
+    labelsFor: overviewLabelsFor,
+  } = overview;
+  useEffect(() => {
+    clearOverviewRef.current = clearOverviewShown;
+  }, [clearOverviewShown]);
+  const stageLabels = useMemo(
+    () => overviewLabelsFor(displayedResult, spatialTargets),
+    [displayedResult, overviewLabelsFor, spatialTargets],
+  );
+
   const applyDirectorBeat = useCallback(
     ({
       beat,
@@ -487,6 +541,10 @@ export function DistillationLabArena() {
       beat: DistillationDirectorBeat;
       resolvedInput: DistillationInput;
     }) => {
+      if (overviewOwnsBeat(beat)) {
+        applyOverviewBeat({ beat, resolvedInput });
+        return;
+      }
       if (beat.pinBaselineBeforePatch) {
         setBaselineInput((prev) => prev ?? inputRef.current);
       }
@@ -537,7 +595,7 @@ export function DistillationLabArena() {
         animateInputTransition(resolvedInput, { keepMode: true, preserveTab: true });
       }
     },
-    [animateInputTransition],
+    [animateInputTransition, applyOverviewBeat, overviewOwnsBeat],
   );
 
   const getCurrentInput = useCallback(() => inputRef.current, []);
@@ -548,10 +606,12 @@ export function DistillationLabArena() {
     getCurrentInput,
     onApplyBeat: applyDirectorBeat,
     muted: voiceMuted,
+    onComplete: overview.handleComplete,
   });
 
   useEffect(() => {
     directorStopRef.current = () => {
+      endOverview();
       if (director.script?.source === 'guide') {
         director.stop();
       }
@@ -565,6 +625,7 @@ export function DistillationLabArena() {
     (chapter: GuideChapter, startBeatIdx = 0) => {
       const script = getDirectorScriptForChapter(chapter.id);
       if (!script) return;
+      endOverview();
       setBargeInDismissed(false);
       if (isMobileRef.current) {
         setDrawerOverride(false);
@@ -572,7 +633,7 @@ export function DistillationLabArena() {
       }
       director.playScript(script, startBeatIdx);
     },
-    [director],
+    [director, endOverview],
   );
 
   const handleAskGibbs = useCallback((prompt: string) => {
@@ -597,6 +658,7 @@ export function DistillationLabArena() {
 
   const handleGibbsAction = useCallback(
     (action: GibbsClientAction) => {
+      if (handleOverviewAction(action, director)) return;
       if (action.kind === 'run_demo') {
         setBargeInDismissed(false);
         director.playScript(
@@ -702,6 +764,8 @@ export function DistillationLabArena() {
       }
 
       if (action.kind === 'navigate_mode') {
+        endOverview();
+        cancelInputGlide();
         if (action.mode === 'guide') {
           setMode('guide');
           setDrawerOverride(true);
@@ -731,6 +795,7 @@ export function DistillationLabArena() {
         } else {
           handleModeChange('lab');
           if (action.nextInput) {
+            cancelInputGlide();
             setInput(action.nextInput);
           }
         }
@@ -745,9 +810,15 @@ export function DistillationLabArena() {
       handleLoadAutopsyCase,
       handleLoadQuizItem,
       handleModeChange,
+      handleOverviewAction,
+      cancelInputGlide,
+      director,
+      endOverview,
       physicsAudio,
     ],
   );
+
+  const walkthroughStep = walkthroughStepOf(director);
 
   const gibbsUiContext: GibbsUiContext = useMemo(
     () => ({
@@ -780,6 +851,7 @@ export function DistillationLabArena() {
               beatTitle: director.activeBeat.title,
             }
           : null,
+      walkthroughStep,
       cinemaMode,
       physicsAudio: {
         enabled: physicsAudio.enabled,
@@ -813,13 +885,13 @@ export function DistillationLabArena() {
       director.activeBeat,
       director.beatIndex,
       director.totalBeats,
+      walkthroughStep,
       physicsAudio.activeSignature,
       physicsAudio.alertLevel,
       physicsAudio.enabled,
     ],
   );
 
-  const stageReady = usePersistentStageReady();
   const warningCount = displayedResult.diagnostics.warnings.length;
   const hasBaseline = baselineInput !== null;
   const drawerBadgeText = warningCount > 0 ? String(warningCount) : hasBaseline ? 'Δ' : null;
@@ -839,6 +911,16 @@ export function DistillationLabArena() {
   return (
     <>
       <EquipmentArenaShell
+        holdTour={overview.phase !== 'idle'}
+        overviewSlot={
+          <LabOverviewLayer
+            overview={DISTILLATION_OVERVIEW}
+            ctl={overview}
+            director={director}
+            drawerOpen={drawerOpen}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
+          />
+        }
         missions={
           mode === 'lab'
             ? {
@@ -894,6 +976,8 @@ export function DistillationLabArena() {
             calloutTelemetry={calloutTelemetry}
             focusNonce={focusNonce}
             selectedPartId={selectedPartId}
+            highlightedPartId={overview.highlightedPartId}
+            stageLabels={stageLabels}
             onPartSelect={handleSelectPart}
             onToggleGhost={handleToggleGhostFromCallout}
             onToggleIsolate={handleToggleIsolateFromCallout}
@@ -1047,7 +1131,9 @@ export function DistillationLabArena() {
             chapterLabel={
               director.script.chapterIndex !== undefined
                 ? `CH. ${String(director.script.chapterIndex + 1).padStart(2, '0')}`
-                : 'LIVE DEMO'
+                : director.script.source === 'guide'
+                  ? 'GUIDED LAB'
+                  : 'LIVE DEMO'
             }
             beatTitle={director.activeBeat?.title ?? ''}
             beatIndex={director.beatIndex}
@@ -1160,6 +1246,7 @@ export function DistillationLabArena() {
       cameraPresets={cameraPresets}
       activePresetId={activePresetId}
       onSelectPreset={(presetId) => {
+        clearOverviewShown();
         setUseTargetCamera(false);
         setActivePresetId(presetId);
         setFocusNonce((n) => n + 1);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Box, Crosshair, Flag, Laptop, X } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
 import type { ProbePin } from '@/lib/three/probe';
@@ -103,6 +103,10 @@ export interface EquipmentArenaShellProps {
     /** Called once the first-visit tour closes; `openList` asks for the mission list. */
     afterTour?: (openList: boolean) => void;
   };
+  /** "Start with Gibbs" holds the screen: the generic tour waits for a later visit. */
+  holdTour?: boolean;
+  /** Drawn over the stage: the offer, the replay button and the your-turn sheet. */
+  overviewSlot?: ReactNode;
 }
 
 /**
@@ -125,6 +129,8 @@ export function EquipmentArenaShell({
   onSelectPreset,
   probe,
   missions,
+  holdTour = false,
+  overviewSlot,
 }: EquipmentArenaShellProps) {
   const tipDismissed = useSyncExternalStore(
     subscribeLaptopTip,
@@ -135,13 +141,15 @@ export function EquipmentArenaShell({
   // First visit to any lab: walk through the four controls once, then hand over to missions.
   const [tourOpen, setTourOpen] = useState(false);
   const hasMissions = Boolean(missions);
+  const heldRef = useRef(false);
   useEffect(() => {
-    if (!hasMissions) return;
+    if (holdTour) heldRef.current = true;
+    if (!hasMissions || heldRef.current) return;
     const t = window.setTimeout(() => {
       if (!tourSeen(LAB_TOUR_ID)) setTourOpen(true);
     }, 1400);
     return () => window.clearTimeout(t);
-  }, [hasMissions]);
+  }, [hasMissions, holdTour]);
 
   const afterTour = missions?.afterTour;
   const closeTour = useCallback(
@@ -276,6 +284,8 @@ export function EquipmentArenaShell({
           activePresetId={activePresetId}
           onSelectPreset={onSelectPreset}
         />
+
+        {overviewSlot}
 
         <GuidedTour
           open={tourOpen}

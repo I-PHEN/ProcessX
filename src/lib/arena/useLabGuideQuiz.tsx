@@ -10,7 +10,7 @@
 
 import { useCallback, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
-import type { DirectorBeat } from '@/lib/arena/directorTypes';
+import type { DirectorBeat, GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { scriptForChapter, type LabGuideCatalog, type LabGuideChapter, type LabQuizItem } from '@/lib/arena/labGuide';
 import type { ArenaMode } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
@@ -39,11 +39,22 @@ export interface LabGuideQuizHost<TInput, TTab extends string> {
   bumpFocus: () => void;
 }
 
+/** The lab's "Start with Gibbs", which plays through this hook's director. */
+export interface GuideOverviewHooks<TInput, TResult> {
+  manifest: GuideAudioManifest;
+  end: () => void;
+  ownsBeat: (beat: { audioKey?: string }) => boolean;
+  applyBeat: (p: { beat: DirectorBeat<TInput, TResult>; resolvedInput: TInput }) => void;
+  handleComplete: (script: { id: string }) => void;
+}
+
 export function useLabGuideQuiz<TInput extends object, TResult, TTab extends string>(
   catalog: LabGuideCatalog<TInput, TResult, TTab>,
   solve: (input: TInput) => TResult,
   host: LabGuideQuizHost<TInput, TTab>,
+  overview: GuideOverviewHooks<TInput, TResult>,
 ) {
+  const { end: endOverview, ownsBeat: overviewOwnsBeat, applyBeat: applyOverviewBeat } = overview;
   const [chapterIndex, setChapterIndex] = useState(0);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [quizCompletedIds, setQuizCompletedIds] = useState<string[]>([]);
@@ -74,6 +85,10 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
 
   const applyBeat = useCallback(
     ({ beat, resolvedInput }: { beat: DirectorBeat<TInput, TResult>; resolvedInput: TInput }) => {
+      if (overviewOwnsBeat(beat)) {
+        applyOverviewBeat({ beat, resolvedInput });
+        return;
+      }
       setViewingBaseline(false);
       animateInputsTo(resolvedInput);
       if (beat.shellMode) setShellMode(beat.shellMode);
@@ -101,9 +116,11 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
     },
     [
       animateInputsTo,
+      applyOverviewBeat,
       bumpFocus,
       isMobileRef,
       isWorkbenchTab,
+      overviewOwnsBeat,
       setActivePresetId,
       setColorMode,
       setInspectorOpen,
@@ -117,11 +134,12 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
   );
 
   const director = useDirectorEngine<TInput, TResult>({
-    manifest: null,
+    manifest: overview.manifest,
     solve,
     getCurrentInput: () => inputRef.current,
     onApplyBeat: applyBeat,
     muted,
+    onComplete: overview.handleComplete,
   });
 
   /** Opens a chapter without playing it: sets the plant and the view the chapter starts from. */
@@ -142,6 +160,7 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
 
   const playChapter = useCallback(
     (ch: LabGuideChapter<TInput, TTab>) => {
+      endOverview();
       setChapterIndex(Math.max(0, ch.number - 1));
       setMode('guide');
       setBargeInDismissed(false);
@@ -152,7 +171,7 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
       const script = scriptForChapter(catalog, ch.id);
       if (script) director.playScript(script, 0);
     },
-    [catalog, director, isMobileRef, setDrawerOverride, setInspectorOpen, setMode],
+    [catalog, director, endOverview, isMobileRef, setDrawerOverride, setInspectorOpen, setMode],
   );
 
   const loadQuiz = useCallback(
@@ -172,13 +191,14 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
   /** Entering a mode: Quiz loads its first question so the plant matches what is asked. */
   const onEnterMode = useCallback(
     (next: ArenaMode) => {
+      endOverview();
       director.stop();
       if (next === 'quiz') {
         const first = catalog.quiz.find((q) => q.id === activeQuizId) ?? catalog.quiz[0];
         if (first) loadQuiz(first);
       }
     },
-    [activeQuizId, catalog.quiz, director, loadQuiz],
+    [activeQuizId, catalog.quiz, director, endOverview, loadQuiz],
   );
 
   const directorOverlayVisible =

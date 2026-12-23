@@ -4,7 +4,7 @@
  * the model.
  */
 
-export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'K' | 'kW' | 'kg_h' | 's' | 'bar';
+export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'K' | 'kW' | 'kg_h' | 's' | 'bar' | 'm' | 'm3_h' | 'm_s' | 'mm_s' | 'MW' | 'kPa' | 'W_m2K';
 
 export interface ReadoutDef<TResult> {
   /** Short name shown on the label, e.g. "Conversion". */
@@ -29,6 +29,13 @@ const SUFFIX: Record<ReadoutUnit, string> = {
   kg_h: 'kg/h',
   s: 's',
   bar: 'bar',
+  m: 'm',
+  m3_h: 'm³/h',
+  m_s: 'm/s',
+  mm_s: 'mm/s',
+  MW: 'MW',
+  kPa: 'kPa',
+  W_m2K: 'W/m²·K',
 };
 
 function threeFigures(v: number): string {

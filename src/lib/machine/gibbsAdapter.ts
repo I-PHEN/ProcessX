@@ -19,40 +19,12 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import type { FailureEnvelopeReport, MachineBlockSpec } from './blockSpec';
 
-const EXPLICIT_TRY_RE =
-  /\b(set|change|adjust|turn|raise|lower|increase|decrease|cut|drop|push|ramp|open|close|shut|trip|break|stress|test|simulate|run|restore|reset|apply|load|trigger|kill|plug|foul|starve|deadhead|cavitate|flood|boil|stall|put)\b/i;
-const ACCEPT_OFFER_RE = /^(yes|yeah|yep|sure|okay|ok|please|go ahead|do it|try it|show me)\b/i;
-const QUESTION_ONLY_RE = /^(what if|tell me|explain|why|how does|describe|show me where|point to)\b/i;
-
-/**
- * Code-enforced Try-tier gate matching the plant Gibbs behavior:
- * Gibbs may only mutate machine inputs when the user explicitly requests a change/stress
- * test or accepts a prior Gibbs offer (and never while a guided walkthrough is paused).
- */
-export function canRunUniversalTryTool(
-  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
-  walkthroughPaused = false,
-): boolean {
-  if (walkthroughPaused) return false;
-  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser) return false;
-  const text = lastUser.content.trim();
-  if (!text) return false;
-
-  const prevAssistant = [...messages]
-    .slice(0, messages.lastIndexOf(lastUser))
-    .reverse()
-    .find((m) => m.role === 'assistant');
-  if (ACCEPT_OFFER_RE.test(text) && prevAssistant && /\?\s*$/.test(prevAssistant.content.trim())) {
-    return true;
-  }
-
-  if (QUESTION_ONLY_RE.test(text)) return false;
-  return EXPLICIT_TRY_RE.test(text);
-}
+/** The shared Try gate, under the name the universal adapter has always exported. */
+export const canRunUniversalTryTool = canRunTryTool;
 
 /** Concise grounded telemetry brief for any MachineBlockSpec including live failure economics. */
 export function buildUniversalMachineBrief<TInput extends Record<string, unknown>, TResult>(

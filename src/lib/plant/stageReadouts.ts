@@ -2,7 +2,7 @@
  * The plant's label vocabulary: each key names one live number in PlantResult. Labels are built
  * from these keys and the shared formatter, never from typed text.
  */
-import { MAX_STAGE_LABELS } from '@/lib/arena/directorTypes';
+import { buildStageLabels } from '@/lib/arena/stageLabels';
 import { formatReadout, type FormattedReadout, type ReadoutDef } from '@/lib/arena/stageReadouts';
 import type { StageLabel3D } from '@/lib/three/types';
 import type { PlantResult } from './schema';
@@ -36,27 +36,9 @@ export function formatPlantReadout(key: PlantReadoutKey, result: PlantResult): F
   return formatReadout<PlantResult, PlantReadoutKey>(PLANT_READOUTS, key, result);
 }
 
-/** Height between two labels pinned to the same part (m). */
-const LABEL_STACK_M = 0.38;
-
 export function buildPlantStageLabels(
   labels: ReadonlyArray<{ at: string; readout: PlantReadoutKey }>,
   result: PlantResult,
 ): StageLabel3D[] {
-  const out: StageLabel3D[] = [];
-  const onPart = new Map<string, number>();
-  for (const l of labels.slice(0, MAX_STAGE_LABELS)) {
-    const anchor = plantPartAnchor(l.at);
-    if (!anchor || !isPlantReadoutKey(l.readout)) continue;
-    const n = onPart.get(l.at) ?? 0;
-    onPart.set(l.at, n + 1);
-    const f = formatPlantReadout(l.readout, result);
-    out.push({
-      id: `${l.at}|${l.readout}`,
-      position: [anchor.position[0], anchor.position[1] + n * LABEL_STACK_M, anchor.position[2]],
-      title: f.label,
-      value: f.text,
-    });
-  }
-  return out;
+  return buildStageLabels<PlantResult, PlantReadoutKey>(labels, PLANT_READOUTS, result, (id) => plantPartAnchor(id)?.position ?? null);
 }
