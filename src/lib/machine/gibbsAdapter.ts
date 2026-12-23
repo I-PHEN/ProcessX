@@ -429,7 +429,8 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
       .join('\n\n');
 
     return composeGibbsSystemPrompt(
-      `${basePrompt}\n\n${labGibbsRules(context.walkthroughStep)}`,
+      // Last, so it settles "say numbers in words": the checker can only verify digits.
+      `${basePrompt}\n\n${labGibbsRules(context.walkthroughStep)}\n\nWrite every number in digits with its unit, like 2.3 cm. Never spell a number out.`,
       extras.learner ?? null,
       context.probes,
     );

@@ -241,6 +241,8 @@ console.log('\n4b. the adapter follows a paused story and shares the lab stage t
   const step = { title: 'Speed into pressure', index: 3, total: 5, narration: 'Liquid slips in at the centre.' };
   const paused = handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput, walkthroughStep: step }, [{ role: 'user', content: 'why?' }]);
   expect('the prompt says which step is paused', paused.includes('WALKTHROUGH PAUSED') && paused.includes(step.title));
+  // The number checker reads digits: "two point three" would pass unchecked.
+  expect('the last word on numbers is digits, so the checker can read them', paused.lastIndexOf('in digits') > paused.indexOf('HOW YOU ACT'), 'no digits rule');
   expect('the prompt always carries the Show, Try and Teach rules', handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput }, [{ role: 'user', content: 'hi' }]).includes('HOW YOU ACT'));
 }
 
