@@ -1,0 +1,116 @@
+{
+  "entries": [
+    {
+      "id": "iapws_sat",
+      "label": "Saturated Water and Steam (IAPWS SR1-86)",
+      "category": "Property",
+      "citation": "Wagner, W., & Pruss, A. (1993). International equations for the saturation properties of ordinary water substance. J. Phys. Chem. Ref. Data, 22, 783–787. IAPWS SR1-86(1992).",
+      "equation": "ln(P/P_c) = (T_c/T)·Σ aᵢτ^nᵢ",
+      "scope": "Valid from the triple point to the critical point (0.01 to 373.9 °C). The lab uses about 20 to 290 °C."
+    },
+    {
+      "id": "combustion",
+      "label": "Methane Combustion and Flue Heat Capacities",
+      "category": "Property",
+      "citation": "Smith, J. M., Van Ness, H. C., & Abbott, M. M. (2005). Introduction to Chemical Engineering Thermodynamics (7th ed.), Table C.1. McGraw-Hill.",
+      "equation": "CH₄ + 2(1+e)(O₂ + 3.77 N₂)",
+      "scope": "Gas taken as pure methane: 55.5 MJ/kg higher and 50.0 MJ/kg lower heating value. Fits are given to 2000 K. No dissociation."
+    },
+    {
+      "id": "doe_tip4",
+      "label": "Combustion Efficiency of Natural Gas",
+      "category": "Data",
+      "citation": "U.S. Department of Energy, Advanced Manufacturing Office (2012). Steam Tip Sheet 4: Improve Your Boiler’s Combustion Efficiency.",
+      "equation": "η = f(excess air, flue − air temperature)",
+      "scope": "Used only to check the flue-loss calculation: it agrees within 1 point."
+    },
+    {
+      "id": "gas_radiation",
+      "label": "Well-stirred Furnace Radiation",
+      "category": "Correlation",
+      "citation": "Hottel, H. C., & Sarofim, A. F. (1967). Radiative Transfer. McGraw-Hill.",
+      "equation": "Q = 𝓕·σ·A·(T_g⁴ − T_w⁴)",
+      "scope": "One gas zone at the furnace exit temperature. The exchange factor (0.50) and the peak-to-average flux (1.6) are typical design values chosen for this lab, not measured ones."
+    },
+    {
+      "id": "entu_bank",
+      "label": "Generating Bank (ε-NTU)",
+      "category": "Correlation",
+      "citation": "Incropera, F. P., DeWitt, D. P., Bergman, T. L., & Lavine, A. S. (2007). Fundamentals of Heat and Mass Transfer (6th ed.). Wiley.",
+      "equation": "ε = 1 − e^(−NTU), boiling side at constant temperature",
+      "scope": "Gas-side coefficient 50 W/m²·K at full flow, scaling with flow to the 0.6."
+    },
+    {
+      "id": "tube_wall",
+      "label": "Heat Through Scale and Tube",
+      "category": "Correlation",
+      "citation": "Fourier conduction in series; scale data: Port, R. D., & Herro, H. M. (1991). The Nalco Guide to Boiler Failure Analysis. McGraw-Hill.",
+      "equation": "ΔT = q·δ/k",
+      "scope": "Scale conductivity taken as 1.0 W/m·K. Real scale runs from about 0.2 (silica) to 2.5 (calcium), so the same thickness can be better or much worse."
+    },
+    {
+      "id": "tube_limit",
+      "label": "Carbon-steel Tube Temperature Limit",
+      "category": "Standard",
+      "citation": "Babcock & Wilcox (2005). Steam: Its Generation and Use (41st ed.). Carbon-steel tube, long-service oxidation limit 850 °F (454 °C).",
+      "equation": "T_metal ≤ 454 °C",
+      "scope": "A long-service limit. Passing it does not burst a tube at once. The lab does not predict time to rupture."
+    },
+    {
+      "id": "api520",
+      "label": "Relief Valve Capacity in Steam",
+      "category": "Standard",
+      "citation": "API Standard 520 Part I (2020), Sizing and Selection of Pressure-relieving Devices, steam service.",
+      "equation": "W = A·P₁·K_d·K_sh / 190.5",
+      "scope": "Saturated steam, K_d 0.975, L orifice (1841 mm²). Fully open 3 % above set pressure."
+    },
+    {
+      "id": "asme_i",
+      "label": "Power Boiler Protection",
+      "category": "Standard",
+      "citation": "ASME Boiler and Pressure Vessel Code, Section I: safety valves must hold pressure within 6 % of the maximum allowable working pressure.",
+      "equation": "P ≤ 1.06·MAWP",
+      "scope": "Maximum allowable working pressure 14 bar gauge. Trip settings (20 % level, 12.5 bar) are this lab’s own."
+    },
+    {
+      "id": "abma_water",
+      "label": "Boiler Water Limits",
+      "category": "Standard",
+      "citation": "American Boiler Manufacturers Association (ABMA) boiler water limits: 3500 ppm total dissolved solids up to 300 psig.",
+      "equation": "c = c_feed / (b + (1−b)·m)",
+      "scope": "Carry-over above the limit rises on a slope assumed for this lab; the real slope depends on alkalinity, oil and drum internals."
+    },
+    {
+      "id": "casing_loss",
+      "label": "Casing Heat Loss",
+      "category": "Data",
+      "citation": "ASME PTC 4 (2013), Fired Steam Generators; ABMA radiation-loss chart.",
+      "equation": "Q ≈ 1 % of full-fire heat",
+      "scope": "Held constant with load."
+    },
+    {
+      "id": "mass_balance",
+      "label": "Water and Solids Balance",
+      "category": "Balance",
+      "citation": "Conservation of mass around the drum.",
+      "equation": "F = S + B ;  F·c_F = B·c + S·m·c",
+      "scope": "Closed to rounding in every state."
+    },
+    {
+      "id": "failure_cost",
+      "label": "Repair Cost and Downtime",
+      "category": "Estimate",
+      "citation": "ProcessX training estimate, not a quotation.",
+      "equation": "n/a",
+      "scope": "Order-of-magnitude figures for a boiler of this size, there to compare one mistake with another."
+    }
+  ],
+  "modelBoundaries": [
+    "Settled states only. The solver gives the state a fault settles into, plus the minutes until the glass empties, not the path between.",
+    "After a trip the boiler is shown shut in: fire out, valves shut, pressure held.",
+    "Dry tubes are treated as glowing brick in the heat balance: they take no heat. Their temperature allows for weak steam cooling and stops at the melting point of steel.",
+    "No economiser and no superheater, so the stack runs hotter than on a boiler that has them.",
+    "Scale is taken as even along the furnace tubes. Its growth with time is not modelled.",
+    "Swell and shrink of the drum level during load changes are not modelled."
+  ]
+}

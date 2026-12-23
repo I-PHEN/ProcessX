@@ -1,0 +1,206 @@
+{
+  "components": [
+    {
+      "id": "steam_drum",
+      "tag": "Steam drum",
+      "title": "Steam Drum",
+      "tier": "core",
+      "summary": "A long pressure vessel half full of boiling water. Steam gathers above, water below.",
+      "detail": "Pressure and temperature are tied together here: at one pressure the water can only boil at one temperature.",
+      "equation": "T_s = T_sat(P)",
+      "cameraPreset": "drum",
+      "provenanceIds": [
+        "iapws_sat",
+        "abma_water"
+      ]
+    },
+    {
+      "id": "separators",
+      "tag": "Separators",
+      "title": "Steam Separators",
+      "tier": "core",
+      "summary": "Baffles that make the steam turn sharply, so water drops fall out before it leaves.",
+      "detail": "When the drum foams, water gets past them and rides out in the steam.",
+      "equation": "h = h″ − m·h_fg",
+      "cameraPreset": "drum",
+      "provenanceIds": [
+        "abma_water"
+      ]
+    },
+    {
+      "id": "mud_drum",
+      "tag": "Mud drum",
+      "title": "Mud Drum",
+      "tier": "core",
+      "summary": "The lower drum. It feeds the hot tubes with water, and sludge settles here.",
+      "detail": "Cooler, denser water comes down the back of the bank into it. Hotter, bubbly water rises from it.",
+      "equation": "TDS = TDS_feed / blowdown fraction",
+      "cameraPreset": "furnace",
+      "provenanceIds": [
+        "abma_water"
+      ]
+    },
+    {
+      "id": "furnace_tubes",
+      "tag": "Tube wall",
+      "title": "Furnace Tubes",
+      "tier": "core",
+      "summary": "Steel tubes full of boiling water, wrapped round the flame. They are the furnace wall.",
+      "detail": "Water keeps the steel cool. Scale or a dry tube breaks that, and the steel heats towards the flame.",
+      "equation": "T_metal = T_s + q·(1/h_b + δ_s/k_s + δ_t/k_t)",
+      "cameraPreset": "furnace",
+      "provenanceIds": [
+        "gas_radiation",
+        "tube_wall",
+        "tube_limit"
+      ]
+    },
+    {
+      "id": "generating_bank",
+      "tag": "Bank",
+      "title": "Generating Bank",
+      "tier": "core",
+      "summary": "Rows of tubes joining the two drums. The gas crosses them after the furnace and boils more water.",
+      "detail": "What heat is left after the bank goes up the stack.",
+      "equation": "T_out = T_s + (T_in − T_s)·e^(−UA/C)",
+      "cameraPreset": "furnace",
+      "provenanceIds": [
+        "entu_bank"
+      ]
+    },
+    {
+      "id": "burner",
+      "tag": "BR-110",
+      "title": "Gas Burner",
+      "tier": "core",
+      "summary": "Mixes gas and air and holds the flame. The pressure controller turns it up and down.",
+      "detail": "Too little air makes carbon monoxide. Too much air carries heat up the stack.",
+      "equation": "CH₄ + 2 O₂ → CO₂ + 2 H₂O",
+      "cameraPreset": "burner",
+      "provenanceIds": [
+        "combustion",
+        "doe_tip4"
+      ]
+    },
+    {
+      "id": "fan",
+      "tag": "FD-110",
+      "title": "Forced-draught Fan",
+      "tier": "hydraulic",
+      "summary": "Pushes the combustion air into the windbox.",
+      "detail": "A few per cent of oxygen left in the flue gas shows the fire has a little more air than it needs.",
+      "equation": "air = stoichiometric·(1 + e)",
+      "cameraPreset": "burner",
+      "provenanceIds": [
+        "combustion"
+      ]
+    },
+    {
+      "id": "stack",
+      "tag": "Stack",
+      "title": "Flue Stack",
+      "tier": "hydraulic",
+      "summary": "Carries the burned gas away. Its temperature shows how much heat was missed.",
+      "detail": "A stack that creeps up at the same load means the tubes are getting dirty.",
+      "equation": "loss = Σ nᵢ∫Cp dT + n_H₂O·ΔH_vap",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "doe_tip4",
+        "combustion"
+      ]
+    },
+    {
+      "id": "casing",
+      "tag": "Casing",
+      "title": "Insulated Casing",
+      "tier": "hydraulic",
+      "summary": "Insulated steel box that keeps the furnace gas in and the operator safe.",
+      "detail": "Its loss hardly changes with load, so it matters most when the boiler runs low.",
+      "equation": "Q_casing ≈ constant",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "casing_loss"
+      ]
+    },
+    {
+      "id": "gauge_glass",
+      "tag": "LG-110",
+      "title": "Gauge Glass & Low-water Cutout",
+      "tier": "instrumentation",
+      "summary": "Shows where the water stands in the drum. The cutout beside it stops the fire before a tube is bare.",
+      "detail": "Jumper the cutout and nothing stands between a failed feed pump and melted tubes.",
+      "equation": "t = ΔV·ρ′ / shortfall",
+      "cameraPreset": "drum",
+      "provenanceIds": [
+        "asme_i"
+      ]
+    },
+    {
+      "id": "pressure_gauge",
+      "tag": "PI-110",
+      "title": "Drum Pressure Gauge",
+      "tier": "instrumentation",
+      "summary": "Reads drum pressure. The controller holds it by changing the fire.",
+      "detail": "It says nothing about how hot the tube steel is.",
+      "equation": "P_gauge = P_abs − 1.013 bar",
+      "cameraPreset": "relief",
+      "provenanceIds": [
+        "iapws_sat"
+      ]
+    },
+    {
+      "id": "relief_valve",
+      "tag": "PSV-110",
+      "title": "Relief Valve",
+      "tier": "instrumentation",
+      "summary": "A spring-loaded valve that opens by itself when the drum passes its safe pressure.",
+      "detail": "Sized to pass more steam than the burner can ever boil.",
+      "equation": "W = A·P₁·K_d / 190.5",
+      "cameraPreset": "relief",
+      "provenanceIds": [
+        "api520",
+        "asme_i"
+      ]
+    },
+    {
+      "id": "steam_line",
+      "tag": "Steam",
+      "title": "Main Steam Line",
+      "tier": "hydraulic",
+      "summary": "Takes the steam to the plant.",
+      "detail": "If pressure sags, the plant valves pass less steam.",
+      "equation": "W_plant ∝ P",
+      "cameraPreset": "relief",
+      "provenanceIds": [
+        "iapws_sat"
+      ]
+    },
+    {
+      "id": "feed_valve",
+      "tag": "FV-110",
+      "title": "Feedwater Valve",
+      "tier": "hydraulic",
+      "summary": "Lets in exactly as much water as leaves as steam and blowdown.",
+      "detail": "If the feed pumps cannot keep up, the drum level falls within minutes.",
+      "equation": "feed = steam + blowdown",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "mass_balance"
+      ]
+    },
+    {
+      "id": "blowdown_valve",
+      "tag": "BD-110",
+      "title": "Blowdown Valve",
+      "tier": "hydraulic",
+      "summary": "Drains a little drum water all the time to carry dissolved solids out.",
+      "detail": "Shut it and the solids stay behind: the drum foams, and scale grows on the tubes.",
+      "equation": "B = F·c_feed / c_drum",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "abma_water",
+        "mass_balance"
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
  */
 
 import type { AnyMachineBlockSpec } from './blockSpec';
+import { BOILER_MACHINE_BLOCK } from './blocks/boilerBlock';
 import { CSTR_MACHINE_BLOCK } from './blocks/cstrBlock';
 import { DISTILLATION_MACHINE_BLOCK } from './blocks/distillationBlock';
 import { FLASH_MACHINE_BLOCK } from './blocks/flashBlock';
@@ -20,6 +21,7 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
   DISTILLATION_MACHINE_BLOCK,
   HEAT_EXCHANGER_MACHINE_BLOCK,
   FLASH_MACHINE_BLOCK,
+  BOILER_MACHINE_BLOCK,
 ];
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();
