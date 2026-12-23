@@ -39,6 +39,7 @@ import {
   computeDistillationLiveAnchor,
   getDistillationSubsystem,
 } from '@/lib/three/spatialRegistry';
+import { LitMaterials } from '@/lib/three/litMaterials';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import {
   BoltedFlangeRing,
@@ -1474,6 +1475,9 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
 
   const mats = useMemo(() => createIndustrialMaterialSet(dark), [dark]);
   const ghostMats = useMemo(() => createGhostMaterialSet(mats), [mats]);
+  const lit = useMemo(() => new LitMaterials(), []);
+  useSafeDispose(lit, (l) => l.dispose());
+  const litMats = useMemo(() => lit.setOf(mats), [lit, mats]);
   useSafeDispose(mats, (m) => m.dispose());
 
   // Shared pooled materials + pre-compiled instanced GLSL shaders (zero runtime recompilations)
@@ -2844,7 +2848,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   const matsFor = (partIds: string[], vesselParentIds?: string[]) => {
     if (!ghosting && !isolating) return mats;
     if (ghosting) {
-      return activeHighlight && partIds.includes(activeHighlight) ? mats : ghostMats;
+      return activeHighlight && partIds.includes(activeHighlight) ? litMats : ghostMats;
     }
     if (
       activeHighlight &&
@@ -2857,7 +2861,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   };
 
   const towerMats = matsFor(['tower_shell']);
-  const towerGhosted = towerMats !== mats;
+  const towerGhosted = towerMats === ghostMats;
   const catwalkMats = matsFor(['tower_shell']);
   const feedSkidMats = matsFor(['feed_preheater']);
   const feedPumpMats = matsFor(['feed_pump'], ['feed_preheater']);
@@ -3172,7 +3176,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
           pumpMats={feedPumpMats}
           pi102Mats={pi102Mats}
           ti101Mats={ti101Mats}
-          ghostedCollar={feedSkidMats !== mats}
+          ghostedCollar={feedSkidMats === ghostMats}
         />
       </group>
 
@@ -3290,7 +3294,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
           steamMats={steamValveMats}
           lgMats={lg102Mats}
           bottomsMats={bottomsValveMats}
-          ghostedPool={reboilerMats !== mats}
+          ghostedPool={reboilerMats === ghostMats}
         />
       </group>
 
@@ -3440,7 +3444,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
               <sphereGeometry args={[0.214, 20, 14]} />
             </mesh>
           ))}
-          <mesh position={[0, -0.06, 0]} rotation={[Math.PI / 2, 0, 0]} material={drumMats !== mats ? mats.ghostAccent : pools.drumLiquidMat} raycast={NO_RAYCAST}>
+          <mesh position={[0, -0.06, 0]} rotation={[Math.PI / 2, 0, 0]} material={drumMats === ghostMats ? mats.ghostAccent : pools.drumLiquidMat} raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.185, 0.185, 0.84, 18, 1, false, 0, Math.PI]} />
           </mesh>
           <SightGlass

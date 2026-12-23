@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import type { LabStageAction, WalkthroughStep } from '@/lib/gibbs/labStage';
-import type { ColorMode3D, ShellMode, StageOverlays3D } from '@/lib/three/types';
+import type { ColorMode3D, ShellMode, StageLabel3D, StageOverlays3D } from '@/lib/three/types';
 import type { DirectorBeat } from './directorTypes';
 import { faultInput, type LabOverview } from './labOverview';
 import { buildStageLabels } from './stageLabels';
@@ -36,6 +36,8 @@ export interface LabOverviewHost<TInput> {
 interface Shown {
   partId: string | null;
   labels: ReadonlyArray<{ at: string; readout: string }>;
+  /** What a person calls the lit part, shown beside it while it is being named. */
+  name?: string;
 }
 const NOTHING: Shown = { partId: null, labels: [] };
 
@@ -80,6 +82,11 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     }));
     h.closeWorkbench();
     setShown({ partId: beat.targetPartId ?? null, labels: beat.labels ?? [] });
+  }, []);
+
+  const handleSpotlight = useCallback((beat: Beat, index: number) => {
+    const s = beat.spotlights?.[index];
+    if (s) setShown({ partId: s.part, labels: [], name: s.name });
   }, []);
 
   /** Ends the story and gives the student's own settings back. Safe to call at any time. */
@@ -179,14 +186,17 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
   }, [go, mayOffer, ov.slug, phase, stageReady]);
 
   const labelsFor = useCallback(
-    (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>) =>
-      buildStageLabels(
+    (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>): StageLabel3D[] => {
+      const lit = shown.name ? targets.find((t) => t.id === shown.partId) : undefined;
+      if (lit) return [{ id: `name|${lit.id}`, position: [...lit.anchor], title: shown.name!, value: '', side: 'right' }];
+      return buildStageLabels(
         shown.labels as ReadonlyArray<{ at: string; readout: K }>,
         ov.readouts,
         result,
         (id) => targets.find((t) => t.id === id)?.anchor ?? null,
-      ).map((label, i) => ({ ...label, side: i % 2 === 0 ? ('right' as const) : ('left' as const) })),
-    [ov.readouts, shown.labels],
+      ).map((label, i) => ({ ...label, side: i % 2 === 0 ? ('right' as const) : ('left' as const) }));
+    },
+    [ov.readouts, shown],
   );
 
   const outcome = useMemo(() => {
@@ -216,6 +226,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     finish,
     end,
     handleComplete,
+    handleSpotlight,
     handleDirectorStatus,
     handleGibbsAction,
   };

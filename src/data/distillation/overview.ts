@@ -52,6 +52,12 @@ const story: Script = {
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, heatPath: false, explode: 0.72 },
+      viewMode: 'ghost',
+      spotlights: [
+        { phrase: 'a boiler', part: 'reboiler', name: 'Boiler' },
+        { phrase: 'a cooler', part: 'condenser', name: 'Cooler' },
+        { phrase: 'a stack of trays', part: 'tray_07', name: 'Trays' },
+      ],
       buildNarration: () =>
         'Pull it open. At the bottom, a boiler. At the top, a cooler. In between, a stack of trays. Vapour fights its way up. Liquid falls back down. And on every single tray, the two of them meet.',
     },

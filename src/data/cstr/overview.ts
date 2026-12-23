@@ -46,10 +46,17 @@ const story: Script = {
       id: 'stop_02_inside',
       title: 'Four guards',
       audioKey: `${STORY}/stop_02_inside`,
-      cameraPreset: 'overview',
+      cameraPreset: 'teardown',
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, heatPath: false, explode: 0.72 },
+      viewMode: 'ghost',
+      spotlights: [
+        { phrase: 'The motor', part: 'agitator_drive', name: 'Motor' },
+        { phrase: 'The impellers', part: 'impellers', name: 'Impellers' },
+        { phrase: 'The baffles', part: 'wall_baffles', name: 'Baffles' },
+        { phrase: 'a jacket', part: 'cooling_jacket', name: 'Cooling jacket' },
+      ],
       buildNarration: () =>
         'Four things stand between you and trouble. The motor. The impellers it spins. The baffles, which stop the liquid swirling like a whirlpool. And wrapped around all of it, a jacket of cooling water. Remember the jacket.',
     },

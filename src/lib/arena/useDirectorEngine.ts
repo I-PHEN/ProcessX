@@ -39,6 +39,8 @@ export interface UseDirectorEngineOptions<TInput, TResult, V extends StageVocabu
   }) => void;
   muted: boolean;
   onComplete?: (script: DirectorScript<TInput, TResult, V>) => void;
+  /** The voice has just reached `beat.spotlights[index]`. */
+  onSpotlight?: (beat: DirectorBeat<TInput, TResult, V>, index: number) => void;
 }
 
 export interface DirectorEngineState<TInput, TResult, V extends StageVocabulary = StageVocabulary> {
@@ -71,7 +73,7 @@ export interface DirectorEngineState<TInput, TResult, V extends StageVocabulary 
 export function useDirectorEngine<TInput extends object, TResult, V extends StageVocabulary = StageVocabulary>(
   options: UseDirectorEngineOptions<TInput, TResult, V>,
 ): DirectorEngineState<TInput, TResult, V> {
-  const { manifest, solve, getCurrentInput, onApplyBeat, muted, onComplete } = options;
+  const { manifest, solve, getCurrentInput, onApplyBeat, muted, onComplete, onSpotlight } = options;
 
   const [script, setScript] = useState<DirectorScript<TInput, TResult, V> | null>(null);
   const [status, setStatus] = useState<DirectorPlaybackStatus>('idle');
@@ -93,6 +95,9 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
   const getCurrentInputRef = useRef(getCurrentInput);
   const onApplyBeatRef = useRef(onApplyBeat);
   const onCompleteRef = useRef(onComplete);
+  const onSpotlightRef = useRef(onSpotlight);
+  const spotSecRef = useRef<number[]>([]);
+  const spotIndexRef = useRef(-1);
 
   useEffect(() => {
     scriptRef.current = script;
@@ -106,6 +111,7 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
     getCurrentInputRef.current = getCurrentInput;
     onApplyBeatRef.current = onApplyBeat;
     onCompleteRef.current = onComplete;
+    onSpotlightRef.current = onSpotlight;
   });
 
   const progressBarElRef = useRef<HTMLDivElement | null>(null);
@@ -197,6 +203,13 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
           setCueIndex(nextCueIdx);
         }
 
+        let spot = -1;
+        while (spot + 1 < spotSecRef.current.length && spotSecRef.current[spot + 1] <= elapsedSec + 0.1) spot += 1;
+        if (spot !== spotIndexRef.current) {
+          spotIndexRef.current = spot;
+          if (spot >= 0) onSpotlightRef.current?.(nextScript.beats[idx], spot);
+        }
+
         // In silent mode (muted or audio blocked), auto-advance cleanly at cue end
         if (!usingAudioRef.current && elapsedSec >= totalDur + 0.35) {
           if (idx + 1 < nextScript.beats.length) {
@@ -274,6 +287,11 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
       const fallbackEnd =
         initialCues.length > 0 ? initialCues[initialCues.length - 1].endSec : 4.2;
       const durationSec = manifestEntry?.durationSec ?? Math.max(beat.fallbackDurationSec ?? 3.8, fallbackEnd);
+
+      const fresh = manifestEntry?.narration === narration ? manifestEntry.spotSec : undefined;
+      spotIndexRef.current = -1;
+      spotSecRef.current =
+        fresh ?? (beat.spotlights ?? []).map((s) => (Math.max(0, narration.indexOf(s.phrase)) / narration.length) * durationSec);
 
       const segmentId = `${nextScript.id}:${beat.id}:${myToken}`;
       activeSegmentIdRef.current = segmentId;

@@ -537,6 +537,29 @@ const STORY_VOICE = 'am_puck';
 const STORY_MODEL = 'paradee-8m-v1.3';
 const PARADEE_DIR = path.resolve('local-voice-test/paradee');
 
+interface SpokenClip {
+  file: string;
+  durationSec: number;
+  /** Each word as the voice said it, and when it starts. */
+  words: Array<[string, number]>;
+}
+
+/** When each phrase starts in the recording, in order. A phrase the voice never says is an error. */
+function whenSpoken(phrases: string[], words: SpokenClip['words']): number[] {
+  const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const said = words.map(([w]) => plain(w));
+  let from = 0;
+  return phrases.map((phrase) => {
+    const want = toSpoken(phrase).split(/[\s-]+/).map(plain).filter(Boolean).slice(0, 3);
+    for (let i = from; i < said.length; i++) {
+      if (!want.every((w, k) => said[i + k] === w)) continue;
+      from = i + 1;
+      return words[i][1];
+    }
+    throw new Error(`"${phrase}" was not found in what the voice said: ${said.slice(from, from + 12).join(' ')}`);
+  });
+}
+
 /**
  * Records one lab's story and follow-up. Only steps whose words changed are spoken again, so a
  * recording can never drift from its caption. Captions are timed to the real clip length.
@@ -559,6 +582,7 @@ function recordOverview(
         spoken,
         url,
         file: path.resolve('public', url.slice(1)),
+        spotlights: script.beats.find((b) => b.id === s.beatId)?.spotlights ?? [],
         textHash: createHash('sha256').update(`${STORY_VOICE}:${spoken}`).digest('hex').slice(0, 16),
       };
     }),
@@ -568,7 +592,7 @@ function recordOverview(
     return !opts.force && e?.textHash === s.textHash && e.audioUrl === s.url && fs.existsSync(s.file) ? e : null;
   };
   const todo = opts.manifestOnly ? [] : steps.filter((s) => !kept(s));
-  const durations = new Map<string, number>();
+  const clips = new Map<string, SpokenClip>();
   if (todo.length > 0) {
     const python = path.join(PARADEE_DIR, 'Scripts', 'python.exe');
     if (!fs.existsSync(python)) throw new Error('Paradee is not installed: see the top of scripts/voice-test.ts');
@@ -580,18 +604,27 @@ function recordOverview(
       maxBuffer: 1 << 20,
     }).toString('utf8');
     for (const line of out.split(/\r?\n/).filter((l) => l.startsWith('{'))) {
-      const clip = JSON.parse(line) as { file: string; durationSec: number };
-      durations.set(clip.file, clip.durationSec);
+      const clip = JSON.parse(line) as SpokenClip;
+      clips.set(clip.file, clip);
     }
   }
   const beats: Record<string, GuideAudioManifestEntry> = {};
   for (const s of steps) {
     const before = kept(s);
-    const spokenSec = durations.get(s.file);
+    const clip = clips.get(s.file);
     if (before) {
       beats[s.key] = before;
-    } else if (spokenSec) {
-      beats[s.key] = { audioUrl: s.url, durationSec: spokenSec, textHash: s.textHash, narration: s.narration, cues: splitIntoNetflixCues(s.narration, spokenSec) };
+    } else if (clip) {
+      const cues = splitIntoNetflixCues(s.narration, clip.durationSec);
+      const starts = whenSpoken(cues.map((c) => c.lines.join(' ')), clip.words);
+      beats[s.key] = {
+        audioUrl: s.url,
+        durationSec: clip.durationSec,
+        textHash: s.textHash,
+        narration: s.narration,
+        cues: cues.map((c, i) => ({ ...c, startSec: i === 0 ? 0 : starts[i], endSec: starts[i + 1] ?? clip.durationSec })),
+        ...(s.spotlights.length > 0 ? { spotSec: whenSpoken(s.spotlights.map((x) => x.phrase), clip.words) } : {}),
+      };
     } else {
       if (fs.existsSync(s.file)) fs.rmSync(s.file);
       const cues = splitIntoNetflixCues(s.narration);
@@ -601,7 +634,7 @@ function recordOverview(
   const manifest: GuideAudioManifest = { generatedAt: new Date().toISOString(), voice: STORY_VOICE, model: STORY_MODEL, beats };
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const total = Object.values(beats).reduce((n, b) => n + b.durationSec, 0);
-  console.log(`✓ [${overview.tag} story] ${durations.size} recorded, ${steps.length - todo.length} kept, ${total.toFixed(0)} s in all`);
+  console.log(`✓ [${overview.tag} story] ${clips.size} recorded, ${steps.length - todo.length} kept, ${total.toFixed(0)} s in all`);
 }
 
 main().catch((err) => {

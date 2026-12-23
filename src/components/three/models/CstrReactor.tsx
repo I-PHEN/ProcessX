@@ -56,6 +56,7 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
+import { LitMaterials } from '@/lib/three/litMaterials';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
 import { ControlValve, PipeLine, controlValveLength } from './Piping';
@@ -800,6 +801,8 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   const cs = cstrState ?? DEFAULT_CSTR_STATE;
   const mats = useMemo(() => createIndustrialMaterialSet(dark), [dark]);
   const ghostMats = useMemo(() => createGhostMaterialSet(mats), [mats]);
+  const lit = useMemo(() => new LitMaterials(), []);
+  useSafeDispose(lit, (l) => l.dispose());
   useSafeDispose(mats, (m) => m.dispose());
 
   // Custom procedural PBR / shader materials
@@ -1421,9 +1424,10 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       if (useGhosting && activeHighlight !== partId) {
         return ghostMats[key] as unknown as THREE.Material;
       }
-      return mats[key] as unknown as THREE.Material;
+      const own = mats[key] as unknown as THREE.Material;
+      return useGhosting && overlays.ghost ? lit.of(own) : own;
     },
-    [useGhosting, activeHighlight, ghostMats, mats],
+    [useGhosting, activeHighlight, ghostMats, lit, mats, overlays.ghost],
   );
 
   const ghostFor = (partId: string): THREE.Material | undefined =>
@@ -1447,9 +1451,9 @@ export const CstrReactorModel = memo(function CstrReactorModel({
       if (useGhosting && activeHighlight !== partId) {
         return ghostMats.vesselCladding;
       }
-      return regular;
+      return useGhosting && overlays.ghost ? lit.of(regular) : regular;
     },
-    [useGhosting, activeHighlight, ghostMats],
+    [useGhosting, activeHighlight, ghostMats, lit, overlays.ghost],
   );
 
   const partBind = useCallback(
@@ -1566,13 +1570,14 @@ export const CstrReactorModel = memo(function CstrReactorModel({
     sampleTempColor(s.jacketOutletTempC, scratch.warmJacket);
     jacketCoolantMat.uniforms.uColdColor.value.copy(scratch.coldJacket);
     jacketCoolantMat.uniforms.uWarmColor.value.copy(scratch.warmJacket);
+    // In glass view the channel is only a hint, so the impellers show through it.
     jacketCoolantMat.uniforms.uOpacity.value =
       mode === 'assembled'
         ? 0
         : mode === 'glass'
           ? overlays.flowPath
-            ? 0.38
-            : 0.16
+            ? 0.12
+            : 0.05
           : overlays.flowPath
             ? 0.84
             : 0.56;
@@ -1851,7 +1856,10 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   const isCutaway = mode === 'cutaway';
   const isGlass = mode === 'glass';
   const showAllBaffles = !isCutaway || overlays.explode > 0.35;
-  const showFullSpiral = !isCutaway || overlays.explode > 0.35;
+  // Cutaway stays cut while it comes apart; closing the rings again would hide the inside.
+  const showFullSpiral = !isCutaway;
+  // You drain a reactor before you open it: no water hangs where the jacket and vessel were.
+  const drained = !preview && overlays.explode > 0.04;
 
   return (
     <group name="r100_cstr_root">
@@ -2022,7 +2030,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
         )}
 
         {/* 4. Bulk Liquid Body + Rankine Free-Surface Vortex Shader */}
-        <group visible={mode !== 'assembled'}>
+        <group visible={mode !== 'assembled' && !drained}>
           <mesh
             geometry={isCutaway ? geos.liquidCylCut : geos.liquidCylFull}
             material={liquidBodyMat}
@@ -2066,6 +2074,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           <mesh
             geometry={showFullSpiral ? geos.coolantFluidFull : geos.coolantFluidCut}
             material={jacketCoolantMat}
+            visible={!drained}
             renderOrder={4}
             raycast={NO_RAYCAST}
           />

@@ -881,7 +881,7 @@ export function createIndustrialMaterialSet(dark: boolean): IndustrialMaterialSe
   const ghostSteel = new THREE.MeshStandardMaterial({
     color: dark ? '#64748b' : '#94a3b8',
     transparent: true,
-    opacity: dark ? 0.11 : 0.13,
+    opacity: 0.2,
     roughness: 0.4,
     metalness: 0.35,
     depthWrite: false,
@@ -890,7 +890,7 @@ export function createIndustrialMaterialSet(dark: boolean): IndustrialMaterialSe
   const ghostAccent = new THREE.MeshStandardMaterial({
     color: dark ? '#94a3b8' : '#64748b',
     transparent: true,
-    opacity: dark ? 0.16 : 0.18,
+    opacity: 0.22,
     roughness: 0.35,
     metalness: 0.2,
     depthWrite: false,

@@ -587,6 +587,7 @@ export function CstrLabArena() {
     onApplyBeat: applyDirectorBeat,
     muted: voiceMuted,
     onComplete: overview.handleComplete,
+    onSpotlight: overview.handleSpotlight,
   });
 
   const handleSelectPart = useCallback((partId: string | null) => {

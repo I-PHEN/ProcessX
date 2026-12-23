@@ -131,8 +131,8 @@ const EQUIPMENT_TAG = /\b[A-Z]{1,3}-\d{3}\b/;
 /** What the lab's own 3D and controls really have. */
 type P3 = readonly [number, number, number];
 export interface OverviewVocabulary<TInput> {
-  /** Part id → where it is, with the machine assembled. */
-  parts: ReadonlyMap<string, P3>;
+  /** Part id → where it is, for this much teardown (0 assembled, 1 fully apart). */
+  partsAt: (explode: number) => ReadonlyMap<string, P3>;
   /** Camera view id → where the camera stands, what it looks at, and its vertical angle (deg). */
   views: ReadonlyMap<string, { position: P3; target: P3; fov: number }>;
   inputOk: (input: TInput) => boolean;
@@ -164,12 +164,14 @@ export function checkLabOverview<TInput extends object, TResult, K extends strin
     const steps = replayOverview(ov, script);
     script.beats.forEach((beat, i) => {
       const at = `${script.id}/${beat.id}`;
+      const parts = vocab.partsAt(beat.overlays?.explode ?? 0);
+      const view = vocab.views.get(beat.cameraPreset ?? '');
       const step = steps[i];
       claimIds.delete(beat.id);
       if (beat.audioKey !== at) problems.push(`${at}: audioKey must be "${at}"`);
       if (!beat.cameraPreset || !vocab.views.has(beat.cameraPreset)) problems.push(`${at}: no camera view "${beat.cameraPreset}"`);
-      if (beat.targetPartId && !vocab.parts.has(beat.targetPartId)) problems.push(`${at}: no part "${beat.targetPartId}"`);
-      if ((beat.viewMode === 'ghost' || beat.viewMode === 'isolate') && !beat.targetPartId) {
+      if (beat.targetPartId && !parts.has(beat.targetPartId)) problems.push(`${at}: no part "${beat.targetPartId}"`);
+      if ((beat.viewMode === 'ghost' || beat.viewMode === 'isolate') && !beat.targetPartId && !beat.spotlights) {
         problems.push(`${at}: ${beat.viewMode} needs a part`);
       }
       // Every step sets the whole picture, so a teardown never leaks into the next step.
@@ -179,11 +181,24 @@ export function checkLabOverview<TInput extends object, TResult, K extends strin
       const labels = beat.labels ?? [];
       if (labels.length > MAX_STAGE_LABELS) problems.push(`${at}: ${labels.length} labels (max ${MAX_STAGE_LABELS})`);
       for (const l of labels) {
-        const point = vocab.parts.get(l.at);
-        const view = vocab.views.get(beat.cameraPreset ?? '');
+        const point = parts.get(l.at);
         if (!point) problems.push(`${at}: label on unknown part "${l.at}"`);
         else if (view && !inView(point, view)) problems.push(`${at}: the label on "${l.at}" is outside the "${beat.cameraPreset}" view`);
         if (!keys.includes(l.readout)) problems.push(`${at}: unknown readout "${l.readout}"`);
+      }
+      // Naming parts while the machine is apart means nothing unless each one lights up as it is named.
+      const spots = beat.spotlights ?? [];
+      if ((beat.overlays?.explode ?? 0) >= 0.5 && (spots.length < 2 || beat.viewMode !== 'ghost')) {
+        problems.push(`${at}: a teardown must light up each part it names (spotlights, viewMode ghost)`);
+      }
+      let heard = -1;
+      for (const s of spots) {
+        const where = step.narration.indexOf(s.phrase);
+        if (where <= heard) problems.push(`${at}: spotlight phrase "${s.phrase}" is not spoken in this order`);
+        heard = where;
+        const point = parts.get(s.part);
+        if (!point) problems.push(`${at}: spotlight on unknown part "${s.part}"`);
+        else if (view && !inView(point, view)) problems.push(`${at}: "${s.name}" is outside the "${beat.cameraPreset}" view when it is named`);
       }
       if (!vocab.inputOk(step.input)) problems.push(`${at}: control out of range`);
 

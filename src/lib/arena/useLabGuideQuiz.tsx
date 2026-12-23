@@ -46,6 +46,7 @@ export interface GuideOverviewHooks<TInput, TResult> {
   ownsBeat: (beat: { audioKey?: string }) => boolean;
   applyBeat: (p: { beat: DirectorBeat<TInput, TResult>; resolvedInput: TInput }) => void;
   handleComplete: (script: { id: string }) => void;
+  handleSpotlight: (beat: DirectorBeat<TInput, TResult>, index: number) => void;
 }
 
 export function useLabGuideQuiz<TInput extends object, TResult, TTab extends string>(
@@ -140,6 +141,7 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
     onApplyBeat: applyBeat,
     muted,
     onComplete: overview.handleComplete,
+    onSpotlight: overview.handleSpotlight,
   });
 
   /** Opens a chapter without playing it: sets the plant and the view the chapter starts from. */

@@ -51,6 +51,11 @@ const story: Script = {
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, heatPath: false, explode: 0.85 },
+      viewMode: 'ghost',
+      spotlights: [
+        { phrase: 'the shell', part: 'shell', name: 'Shell' },
+        { phrase: 'a bundle', part: 'bundle', name: 'Tubes' },
+      ],
       buildNarration: () =>
         'Slide it apart. Inside the shell sits a bundle of thin metal tubes. Cooling water runs through the inside of them. Hot liquid flows around the outside. All that separates the two is a thin wall of metal, and the heat goes straight through it.',
     },

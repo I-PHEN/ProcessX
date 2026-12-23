@@ -47,6 +47,8 @@ export interface DirectorBeat<TInput, TResult, V extends StageVocabulary = Stage
   fallbackDurationSec?: number;
   /** Up to MAX_STAGE_LABELS live-value labels; cleared when the step ends. */
   labels?: Array<LabelSpec<V>>;
+  /** Parts to light up one by one, each at the moment its phrase is spoken. */
+  spotlights?: Array<{ phrase: string; part: V['part']; name: string }>;
   /** Chemical particles for this step; fade away when the step ends. */
   chemicals?: ChemicalFlowSpec<V>;
   buildNarration: (ctx: { result: TResult; prevResult: TResult | null }) => string;
@@ -66,6 +68,8 @@ export interface GuideAudioManifestEntry {
   textHash: string;
   narration: string;
   cues: SubtitleCue[];
+  /** When each spotlight's phrase starts in the recording. */
+  spotSec?: number[];
 }
 
 export interface GuideAudioManifest {

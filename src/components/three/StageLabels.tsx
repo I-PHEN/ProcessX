@@ -20,8 +20,14 @@ function Chip({ label, dark }: { label: StageLabel3D; dark: boolean }) {
         color: dark ? '#F1F5F9' : '#0F172A',
       }}
     >
-      <span className="text-[10px] font-medium opacity-70">{label.title}</span>
-      <span className="text-[12.5px] font-semibold">{label.value}</span>
+      {label.value ? (
+        <>
+          <span className="text-[10px] font-medium opacity-70">{label.title}</span>
+          <span className="text-[12.5px] font-semibold">{label.value}</span>
+        </>
+      ) : (
+        <span className="px-0.5 text-[15px] font-semibold">{label.title}</span>
+      )}
     </div>
   );
 }
@@ -34,12 +40,15 @@ function PointerLabel({ label, dark }: { label: StageLabel3D; dark: boolean }) {
   const chip = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const side = useRef<'left' | 'right' | null>(null);
+  /** The chip `side` was last written to; drei may rebuild the DOM under us. */
+  const placed = useRef<HTMLDivElement | null>(null);
   useFrame(({ camera }) => {
     if (!chip.current || !line.current) return;
     const x = scratch.set(...label.position).project(camera).x;
     const next = x > 0.3 ? 'left' : x < -0.3 ? 'right' : (side.current ?? label.side ?? 'right');
-    if (next === side.current) return;
+    if (next === side.current && placed.current === chip.current) return;
     side.current = next;
+    placed.current = chip.current;
     chip.current.style.left = next === 'right' ? '34px' : 'auto';
     chip.current.style.right = next === 'left' ? '34px' : 'auto';
     line.current.style.transform = `rotate(${next === 'right' ? -40 : -140}deg)`;

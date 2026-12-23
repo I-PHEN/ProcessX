@@ -604,6 +604,7 @@ export function DistillationLabArena() {
     onApplyBeat: applyDirectorBeat,
     muted: voiceMuted,
     onComplete: overview.handleComplete,
+    onSpotlight: overview.handleSpotlight,
   });
 
   useEffect(() => {

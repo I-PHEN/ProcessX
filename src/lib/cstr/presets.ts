@@ -10,6 +10,14 @@ export function getCstrPresets(): CameraPreset[] {
       fov: 44,
     },
     {
+      // The head and motor lift well above the frame, so this view stands further back.
+      id: 'teardown',
+      label: 'Taken apart',
+      position: [4.8, 3.3, 5.9],
+      target: [0.05, 2.65, 0],
+      fov: 44,
+    },
+    {
       id: 'internals',
       label: 'Internals',
       position: [1.75, 1.88, 1.85],

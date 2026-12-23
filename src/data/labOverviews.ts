@@ -38,7 +38,7 @@ type Parts = ReadonlyArray<{ id: string; anchor: readonly [number, number, numbe
 function entry<TInput extends object, TResult, K extends string>(
   dataDir: string,
   overview: LabOverview<TInput, TResult, K>,
-  parts: Parts,
+  partsAt: (explode: number) => Parts,
   views: readonly CameraPreset[],
 ): LabOverviewEntry {
   const block = Object.values(MACHINE_BLOCK_REGISTRY).find((b) => b.slug === overview.slug);
@@ -47,7 +47,7 @@ function entry<TInput extends object, TResult, K extends string>(
     dataDir,
     overview: overview as unknown as LabOverviewEntry['overview'],
     vocab: {
-      parts: new Map(parts.map((p) => [p.id, p.anchor])),
+      partsAt: (explode) => new Map(partsAt(explode).map((p) => [p.id, p.anchor])),
       views: new Map(views.map((v) => [v.id, { position: v.position, target: v.target, fov: v.fov ?? 40 }])),
       inputOk: (i) => block.inputSchema.safeParse(i).success,
     },
@@ -58,19 +58,19 @@ const col = DISTILLATION_OVERVIEW.baseline;
 const hx = HEAT_EXCHANGER_OVERVIEW.baseline;
 
 export const LAB_OVERVIEWS: LabOverviewEntry[] = [
-  entry('cstr', CSTR_OVERVIEW, buildCstrSpatialTargets(), getCstrPresets()),
+  entry('cstr', CSTR_OVERVIEW, (explode) => buildCstrSpatialTargets({ explode }), getCstrPresets()),
   entry(
     'distillation',
     DISTILLATION_OVERVIEW,
-    buildDistillationSpatialTargets({ stages: col.stages, feedStage: col.feedStage }),
+    (explode) => buildDistillationSpatialTargets({ explode, stages: col.stages, feedStage: col.feedStage }),
     getDistillationPresets(col.feedStage, col.stages),
   ),
   entry(
     'heat-exchanger',
     HEAT_EXCHANGER_OVERVIEW,
-    buildHeatExchangerSpatialTargets({ baffleCount: hx.baffleCount, tubePasses: hx.tubePasses }),
+    (explode) => buildHeatExchangerSpatialTargets({ explode, baffleCount: hx.baffleCount, tubePasses: hx.tubePasses }),
     getHeatExchangerPresets(),
   ),
-  entry('pump', PUMP_OVERVIEW, buildPumpSpatialTargets(), getPumpPresets()),
-  entry('flash', FLASH_OVERVIEW, buildFlashSpatialTargets(), getFlashPresets()),
+  entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets()),
+  entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets()),
 ];

@@ -54,6 +54,12 @@ const story: Script = {
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, explode: 0.85 },
+      viewMode: 'ghost',
+      spotlights: [
+        { phrase: 'A vane', part: 'inlet_device', name: 'Inlet vane' },
+        { phrase: 'A pool', part: 'vortex_breaker', name: 'Pool' },
+        { phrase: 'a pad of wire mesh', part: 'mesh_pad', name: 'Wire mesh' },
+      ],
       buildNarration: () =>
         "Open it up, and there's hardly anything in it. A vane at the inlet calms the rush of liquid. A pool gathers at the bottom. And up near the top sits a pad of wire mesh. It looks like nothing. Watch what it does.",
     },

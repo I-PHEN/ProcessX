@@ -53,6 +53,13 @@ const story: Script = {
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, explode: 0.85 },
+      viewMode: 'ghost',
+      spotlights: [
+        { phrase: 'The motor', part: 'motor', name: 'Motor' },
+        { phrase: 'The seal', part: 'mech_seal', name: 'Seal' },
+        { phrase: 'The casing', part: 'casing', name: 'Casing' },
+        { phrase: 'The star', part: 'impeller', name: 'Impeller' },
+      ],
       buildNarration: () =>
         'Strip it down, and most of it is a supporting act. The motor turns the shaft. The seal stops the leaks. The casing catches the liquid. The star is one spinning wheel in the middle: the impeller.',
     },
