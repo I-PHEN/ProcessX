@@ -68,6 +68,8 @@ export const DEFAULT_OVERLAYS_3D: StageOverlays3D = {
 
 /** A live-value label pinned in 3D by a director step (or, later, by Gibbs). */
 export interface StageLabel3D {
+  /** Sit beside the part on a short pointer line, so the label never covers what it names. */
+  side?: 'left' | 'right';
   id: string;
   position: [number, number, number];
   title: string;

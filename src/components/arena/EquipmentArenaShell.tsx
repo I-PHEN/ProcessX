@@ -105,6 +105,8 @@ export interface EquipmentArenaShellProps {
   };
   /** "Start with Gibbs" holds the screen: the generic tour waits for a later visit. */
   holdTour?: boolean;
+  /** A story is playing: clear the Probe and Missions buttons off the 3D. */
+  storyPlaying?: boolean;
   /** Drawn over the stage: the offer, the replay button and the your-turn sheet. */
   overviewSlot?: ReactNode;
 }
@@ -130,6 +132,7 @@ export function EquipmentArenaShell({
   probe,
   missions,
   holdTour = false,
+  storyPlaying = false,
   overviewSlot,
 }: EquipmentArenaShellProps) {
   const tipDismissed = useSyncExternalStore(
@@ -178,7 +181,7 @@ export function EquipmentArenaShell({
           onOpenFeedback={headerProps.onOpenFeedback}
           onOpenTour={openTour}
           belowBarSlot={
-            !inspectorOpen && !headerProps.cinemaMode ? (
+            !inspectorOpen && !headerProps.cinemaMode && !storyPlaying ? (
               <div className="pointer-events-none flex flex-col items-start gap-2">
                 <div className="pointer-events-none flex items-center gap-2">
                   <button

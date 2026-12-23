@@ -31,6 +31,12 @@ Proven there: `tsc` clean, `eslint` clean on the files touched, and 14 suites pa
 
 **Not proven:** nothing has been run in a browser. No audio is recorded. T-101 and E-100 are not wired.
 
+## Progress (2026-12-23)
+
+Tasks 1 to 5 are built on branch `guided-stage-labs`: the plant uses the shared parts, one Try gate, five rewritten stories, and the reactor and column labs play end to end in the browser with captions. Added along the way: the checker rejects a label outside its camera view; labels sit beside their part on a pointer line; the lab tour and mission list wait for the story. All validators and the production build pass.
+
+Still open in PR 4: the smoothness check on a real phone, asking live Gibbs a question mid-story (needs an API key), and Task 6 (voice). The pump and flash drum pages already show their stories but have not been played in a browser, and their Gibbs has no gate until Task 9.
+
 ## Decisions, and where they depart from the spec
 
 | Decision | Why |

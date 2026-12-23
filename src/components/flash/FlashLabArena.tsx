@@ -241,7 +241,8 @@ export function FlashLabArena() {
   const overview = useLabOverview(FLASH_OVERVIEW, {
     inputRef,
     isMobile,
-    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    stageReady,
     applyInput: (next) => {
       setViewingBaseline(false);
       animateInputsTo(next);
@@ -359,7 +360,7 @@ export function FlashLabArena() {
     input,
     solve: solveFlash,
     applyInput: animateInputsTo,
-    enabled: mode === 'lab' && !cinemaMode,
+    enabled: mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: handleMissionStart,
   });
 
@@ -533,7 +534,8 @@ export function FlashLabArena() {
   return (
     <>
       <EquipmentArenaShell
-        holdTour={overview.phase !== 'idle'}
+        holdTour={overview.holdsScreen}
+        storyPlaying={overview.playing}
         overviewSlot={
           <LabOverviewLayer
             overview={FLASH_OVERVIEW}
@@ -737,7 +739,7 @@ export function FlashLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={guide.captionSlot}
+        captionSlot={overview.sheetOpen ? undefined : guide.captionSlot}
         phaseLegendSlot={legendSlot}
         copilotSlot={
           <GibbsVoiceBar<FlashGibbsUiContext, FlashGibbsClientAction>

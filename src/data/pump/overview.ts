@@ -82,7 +82,7 @@ const story: Script = {
       overlays: { flowPath: true, explode: 0 },
       labels: [
         { at: 'fv100', readout: 'flow' },
-        { at: 'casing', readout: 'head' },
+        { at: 'pi102', readout: 'head' },
       ],
       buildNarration: ({ result }) =>
         `You'd think the pump decides how much flows. It doesn't. The pipe pushes back. This valve pushes back. The flow settles where both sides agree: ${say('flow', result)}. Open the valve and more gets through, but with less push behind it.`,

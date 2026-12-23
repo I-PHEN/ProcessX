@@ -59,7 +59,7 @@ const story: Script = {
       audioKey: `${STORY}/stop_03_mixing`,
       cameraPreset: 'internals',
       targetPartId: 'impellers',
-      viewMode: 'ghost',
+      viewMode: 'isolate',
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: true, heatPath: false, explode: 0 },
@@ -141,7 +141,6 @@ const followUp: Script = {
       overlays: { flowPath: false, heatPath: false, explode: 0 },
       labels: [
         { at: 'psv_relief', readout: 'pressureBar' },
-        { at: 'vessel_shell', readout: 'heatMadeKW' },
       ],
       buildNarration: ({ result }) =>
         `It's boiling. Vapour pushes the pressure from ${say('pressureBar', base)} to ${say('pressureBar', result)}. Above it sits the relief valve, waiting. It hasn't opened. Not yet. And the reaction isn't slowing down. It's making more heat than ever: ${say('heatMadeKW', result)}.`,

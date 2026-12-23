@@ -94,7 +94,6 @@ const story: Script = {
       overlays: { flowPath: false, heatPath: false, explode: 0 },
       labels: [
         { at: 'bundle', readout: 'dirtShare' },
-        { at: 'shell_outlet', readout: 'hotOutC' },
       ],
       buildNarration: ({ result }) =>
         `But this machine has an enemy, and it makes no sound. Dirt. A film builds up on the tubes, and heat struggles through it. It's already ${say('dirtShare', result)} of the resistance. Now let it build, and build. What gives it away? You call it.`,

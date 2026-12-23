@@ -139,7 +139,7 @@ const followUp: Script = {
       id: 'beat_02_liquid',
       title: "Somebody else's problem",
       audioKey: `${FOLLOW}/beat_02_liquid`,
-      cameraPreset: 'liquid',
+      cameraPreset: 'overview',
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: true, explode: 0 },

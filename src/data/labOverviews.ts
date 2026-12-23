@@ -21,6 +21,7 @@ import {
   buildDistillationSpatialTargets,
   buildHeatExchangerSpatialTargets,
 } from '@/lib/three/spatialRegistry';
+import type { CameraPreset } from '@/lib/three/types';
 
 /** Labs differ in input and result type; the list only needs what they share. */
 type AnyInput = Record<string, unknown>;
@@ -32,20 +33,24 @@ export interface LabOverviewEntry {
   vocab: OverviewVocabulary<AnyInput>;
 }
 
-const ids = (list: ReadonlyArray<{ id: string }>) => new Set(list.map((x) => x.id));
+type Parts = ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>;
 
 function entry<TInput extends object, TResult, K extends string>(
   dataDir: string,
   overview: LabOverview<TInput, TResult, K>,
-  parts: ReadonlyArray<{ id: string }>,
-  views: ReadonlyArray<{ id: string }>,
+  parts: Parts,
+  views: readonly CameraPreset[],
 ): LabOverviewEntry {
   const block = Object.values(MACHINE_BLOCK_REGISTRY).find((b) => b.slug === overview.slug);
   if (!block) throw new Error(`${overview.slug} has no machine block`);
   return {
     dataDir,
     overview: overview as unknown as LabOverviewEntry['overview'],
-    vocab: { parts: ids(parts), views: ids(views), inputOk: (i) => block.inputSchema.safeParse(i).success },
+    vocab: {
+      parts: new Map(parts.map((p) => [p.id, p.anchor])),
+      views: new Map(views.map((v) => [v.id, { position: v.position, target: v.target, fov: v.fov ?? 40 }])),
+      inputOk: (i) => block.inputSchema.safeParse(i).success,
+    },
   };
 }
 

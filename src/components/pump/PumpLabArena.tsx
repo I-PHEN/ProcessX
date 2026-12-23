@@ -274,7 +274,8 @@ export function PumpLabArena() {
   const overview = useLabOverview(PUMP_OVERVIEW, {
     inputRef,
     isMobile,
-    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    stageReady,
     applyInput: (next) => {
       setViewingBaseline(false);
       animateInputsTo(next);
@@ -392,7 +393,7 @@ export function PumpLabArena() {
     input,
     solve: solvePump,
     applyInput: animateInputsTo,
-    enabled: mode === 'lab' && !cinemaMode,
+    enabled: mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: handleMissionStart,
   });
 
@@ -577,7 +578,8 @@ export function PumpLabArena() {
   return (
     <>
       <EquipmentArenaShell
-        holdTour={overview.phase !== 'idle'}
+        holdTour={overview.holdsScreen}
+        storyPlaying={overview.playing}
         overviewSlot={
           <LabOverviewLayer
             overview={PUMP_OVERVIEW}
@@ -782,7 +784,7 @@ export function PumpLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={guide.captionSlot}
+        captionSlot={overview.sheetOpen ? undefined : guide.captionSlot}
         phaseLegendSlot={legendSlot}
         copilotSlot={
           <GibbsVoiceBar<PumpGibbsUiContext, PumpGibbsClientAction>

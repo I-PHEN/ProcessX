@@ -129,10 +129,23 @@ export function replayOverview<TInput extends object, TResult, K extends string>
 const EQUIPMENT_TAG = /\b[A-Z]{1,3}-\d{3}\b/;
 
 /** What the lab's own 3D and controls really have. */
+type P3 = readonly [number, number, number];
 export interface OverviewVocabulary<TInput> {
-  parts: ReadonlySet<string>;
-  views: ReadonlySet<string>;
+  /** Part id → where it is, with the machine assembled. */
+  parts: ReadonlyMap<string, P3>;
+  /** Camera view id → where the camera stands, what it looks at, and its vertical angle (deg). */
+  views: ReadonlyMap<string, { position: P3; target: P3; fov: number }>;
   inputOk: (input: TInput) => boolean;
+}
+
+/** Is a point inside the middle of a camera view? The narrowest screens crop more than this. */
+function inView(point: P3, view: { position: P3; target: P3; fov: number }): boolean {
+  const minus = (a: P3, b: P3) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const forward = minus(view.target, view.position);
+  const to = minus(point, view.position);
+  const angle = Math.acos(dot(forward, to) / (Math.hypot(...forward) * Math.hypot(...to)));
+  return angle < ((view.fov / 2) * Math.PI) / 180;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -166,7 +179,10 @@ export function checkLabOverview<TInput extends object, TResult, K extends strin
       const labels = beat.labels ?? [];
       if (labels.length > MAX_STAGE_LABELS) problems.push(`${at}: ${labels.length} labels (max ${MAX_STAGE_LABELS})`);
       for (const l of labels) {
-        if (!vocab.parts.has(l.at)) problems.push(`${at}: label on unknown part "${l.at}"`);
+        const point = vocab.parts.get(l.at);
+        const view = vocab.views.get(beat.cameraPreset ?? '');
+        if (!point) problems.push(`${at}: label on unknown part "${l.at}"`);
+        else if (view && !inView(point, view)) problems.push(`${at}: the label on "${l.at}" is outside the "${beat.cameraPreset}" view`);
         if (!keys.includes(l.readout)) problems.push(`${at}: unknown readout "${l.readout}"`);
       }
       if (!vocab.inputOk(step.input)) problems.push(`${at}: control out of range`);

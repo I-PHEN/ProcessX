@@ -502,7 +502,8 @@ export function CstrLabArena() {
   const overview = useLabOverview(CSTR_OVERVIEW, {
     inputRef,
     isMobile,
-    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    stageReady,
     applyInput: (next) => {
       setDynamicMode(false);
       setViewingBaseline(false);
@@ -684,7 +685,7 @@ export function CstrLabArena() {
     input,
     solve: solveCstrSteadyState,
     applyInput: animateInputsTo,
-    enabled: mode === 'lab' && !cinemaMode,
+    enabled: mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: handleMissionStart,
   });
 
@@ -997,7 +998,8 @@ export function CstrLabArena() {
   return (
     <>
       <EquipmentArenaShell
-        holdTour={overview.phase !== 'idle'}
+        holdTour={overview.holdsScreen}
+        storyPlaying={overview.playing}
         overviewSlot={
           <LabOverviewLayer
             overview={CSTR_OVERVIEW}
@@ -1241,7 +1243,7 @@ export function CstrLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={captionSlot}
+        captionSlot={overview.sheetOpen ? undefined : captionSlot}
         phaseLegendSlot={phaseLegendSlot}
         copilotSlot={
           <GibbsVoiceBar<CstrGibbsUiContext, CstrGibbsClientAction>

@@ -499,7 +499,8 @@ export function DistillationLabArena() {
   const overview = useLabOverview(DISTILLATION_OVERVIEW, {
     inputRef,
     isMobile,
-    canOffer: stageReady && mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    stageReady,
     applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
     setShellMode,
     setColorMode,
@@ -652,7 +653,7 @@ export function DistillationLabArena() {
     input,
     solve: solveDistillation,
     applyInput: applyMissionInput,
-    enabled: mode === 'lab' && !cinemaMode,
+    enabled: mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: handleMissionStart,
   });
 
@@ -911,7 +912,8 @@ export function DistillationLabArena() {
   return (
     <>
       <EquipmentArenaShell
-        holdTour={overview.phase !== 'idle'}
+        holdTour={overview.holdsScreen}
+        storyPlaying={overview.playing}
         overviewSlot={
           <LabOverviewLayer
             overview={DISTILLATION_OVERVIEW}
@@ -1124,7 +1126,7 @@ export function DistillationLabArena() {
         setInspectorOpen(true);
       }}
       captionSlot={
-        director.script && director.status !== 'idle' && !liveCaptionVisible ? (
+        director.script && director.status !== 'idle' && !liveCaptionVisible && !overview.sheetOpen ? (
           <CinematicCaptionOverlay
             variant="director"
             scriptTitle={director.script.title}

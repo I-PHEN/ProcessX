@@ -21,8 +21,9 @@ export type OverviewPhase = 'idle' | 'invite' | 'story' | 'predict' | 'watching'
 export interface LabOverviewHost<TInput> {
   inputRef: MutableRefObject<TInput>;
   isMobile: boolean;
-  /** Lab mode, no autopsy, stage ready: the only time the offer may appear. */
-  canOffer: boolean;
+  /** Lab mode, no autopsy, no deep link: the only time the offer may appear. */
+  mayOffer: boolean;
+  stageReady: boolean;
   applyInput: (next: TInput) => void;
   setShellMode: (m: ShellMode) => void;
   setColorMode: (m: ColorMode3D) => void;
@@ -170,14 +171,14 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
   );
 
   // First visit: one offer, once the stage is up.
-  const { canOffer } = host;
+  const { mayOffer, stageReady } = host;
   useEffect(() => {
-    if (!canOffer || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
+    if (!mayOffer || !stageReady || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
     const t = window.setTimeout(() => {
       if (phaseRef.current === 'idle') go('invite');
     }, 600);
     return () => window.clearTimeout(t);
-  }, [canOffer, go, ov.slug, phase]);
+  }, [go, mayOffer, ov.slug, phase, stageReady]);
 
   const labelsFor = useCallback(
     (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>) =>
@@ -186,7 +187,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
         ov.readouts,
         result,
         (id) => targets.find((t) => t.id === id)?.anchor ?? null,
-      ),
+      ).map((label, i) => ({ ...label, side: i % 2 === 0 ? ('right' as const) : ('left' as const) })),
     [ov.readouts, shown.labels],
   );
 
@@ -197,6 +198,12 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
 
   return {
     phase,
+    /** The your-turn sheet is up: the finished caption steps aside. */
+    sheetOpen: phase === 'predict' || phase === 'reveal',
+    /** From the first stop to the reveal. */
+    playing: phase !== 'idle' && phase !== 'invite',
+    /** The story is on, or its offer is coming once the 3D is up: the tour and mission list wait. */
+    holdsScreen: phase !== 'idle' || (mayOffer && !walkthroughOffered(ov.slug)),
     outcome,
     highlightedPartId: shown.partId,
     /** Clears a part Gibbs pointed at; call it when the student picks a part or a view. */
