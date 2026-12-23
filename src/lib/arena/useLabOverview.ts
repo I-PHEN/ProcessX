@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { track } from '@/lib/analytics/track';
+import { gibbsVoice } from '@/lib/audio/gibbsVoice';
 import { recordWin } from '@/lib/capture/firstWin';
 import type { LabStageAction, WalkthroughStep } from '@/lib/gibbs/labStage';
 import type { ColorMode3D, ShellMode, StageLabel3D, StageOverlays3D } from '@/lib/three/types';
@@ -107,6 +108,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
       markWalkthroughOffered(ov.slug);
       track('walkthrough_start', { plant: ov.slug });
       inputBeforeRef.current ??= { ...hostRef.current.inputRef.current };
+      gibbsVoice.warmUp();
       go('story');
       director.playScript(ov.story, Math.max(0, idx));
     },

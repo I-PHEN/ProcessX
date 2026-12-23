@@ -11,6 +11,7 @@ import { LAB_OVERVIEWS } from '../src/data/labOverviews';
 import type { GuideAudioManifest } from '../src/lib/arena/directorTypes';
 import { checkLabOverview, replayOverview, scoreOverview } from '../src/lib/arena/labOverview';
 import { toSpoken } from '../src/lib/audio/spoken';
+import { GIBBS_LIVE_VOICE } from '../src/lib/server/gibbsVoice';
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -38,6 +39,13 @@ check('every story ends on "You call it."', () => {
 });
 
 console.log('\nRecorded voice');
+check('live answers use the same voice as the recordings', () => {
+  for (const { dataDir } of LAB_OVERVIEWS) {
+    const m = JSON.parse(fs.readFileSync(`src/data/${dataDir}/overview-audio-manifest.json`, 'utf8')) as GuideAudioManifest;
+    assert.equal(`${m.model}/${m.voice}`, GIBBS_LIVE_VOICE, dataDir);
+  }
+  assert.doesNotMatch(fs.readFileSync('src/app/api/tts/route.ts', 'utf8'), /gemini|GOOGLE/i, 'no second voice in /api/tts');
+});
 for (const { dataDir, overview: o } of LAB_OVERVIEWS) {
   check(`${o.tag}: every step has an entry made from these exact words`, () => {
     const file = `src/data/${dataDir}/overview-audio-manifest.json`;

@@ -5,7 +5,7 @@
  *
  * - Uses standard MediaRecorder + AudioContext mic metering -> POST /api/stt (zero browser Speech APIs).
  * - Renders live SSE replies as Netflix-style 1-2 line lower-third subtitles via CinematicCaptionOverlay,
- *   while pipelining Gemini Kore WAV playback through /api/tts.
+ *   while pipelining voice playback through /api/tts.
  * - Coordinates cleanly with Guided Lab / Live Demo Director (automatic barge-in pause + Resume chip).
  */
 
@@ -743,6 +743,7 @@ export function GibbsVoiceBar<
   );
 
   const startListening = useCallback(() => {
+    gibbsVoice.warmUp();
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       stopLiveLoop(
         "You're offline — 3D labs, physics solvers & sound keep working locally. Reconnect to talk to Gibbs.",
@@ -1362,7 +1363,10 @@ export function GibbsVoiceBar<
           type="button"
           onClick={() => {
             const next = !keyboardOpen;
-            if (next) onBargeInRef.current?.();
+            if (next) {
+              onBargeInRef.current?.();
+              gibbsVoice.warmUp();
+            }
             setKeyboardOpen(next);
             setHistoryOpen(false);
             if (next) setTimeout(() => inputRef.current?.focus(), 40);

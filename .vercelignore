@@ -30,3 +30,6 @@ mini-services
 worklog.md
 Caddyfile
 *.log
+
+# Voice experiments on the laptop
+local-*

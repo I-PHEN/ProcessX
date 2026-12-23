@@ -4,7 +4,7 @@
  * Studio neural voice controller for Gibbs (zero browser Web Speech APIs).
  *
  * - Prerecorded Guided Labs play static studio WAV URLs via `playStaticUrl()` with zero API calls.
- * - Live Gibbs Q&A and dynamic choreographed demos prefetch Gemini Kore WAVs from `/api/tts`
+ * - Live Gibbs Q&A and dynamic choreographed demos prefetch clips in the same voice from `/api/tts`
  *   with sequential gapless playback, an LRU blob cache, instant pause/resume, barge-in stop(),
  *   and clean degradation to silent synced Netflix captions when muted, capped, or unavailable.
  */
@@ -63,6 +63,7 @@ class GibbsVoiceController {
   private activeEphemeralUrl: string | null = null;
   private pendingAborts = new Set<AbortController>();
   private queue: QueueItem[] = [];
+  private warmedAtMs = 0;
   private blobCache = new Map<string, CachedBlobEntry>();
   private hdCapListeners = new Set<() => void>();
   private speakingListeners = new Set<(speaking: boolean) => void>();
@@ -281,6 +282,14 @@ class GibbsVoiceController {
       this.stop();
     }
     this.enqueueLiveText(text, cb?.segmentId ?? 'reply', cb);
+  }
+
+  /** Wakes the live voice when a question is likely, so the first answer is not the slow one. */
+  warmUp(): void {
+    const now = Date.now();
+    if (this.muted || now - this.warmedAtMs < 4 * 60_000) return;
+    this.warmedAtMs = now;
+    void fetch('/api/tts').catch(() => {});
   }
 
   private async fetchTtsBlob(spoken: string): Promise<CachedBlobEntry | null> {

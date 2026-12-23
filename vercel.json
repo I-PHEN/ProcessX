@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 7 * * *" }]
+  "crons": [{ "path": "/api/cron/daily", "schedule": "0 7 * * *" }],
+  "functions": {
+    "api/gibbs_voice.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{.next,docs,node_modules,public,scripts,src,local-voice-test}/**"
+    }
+  }
 }
