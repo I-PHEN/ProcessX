@@ -5,6 +5,7 @@
 import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels } from '../src/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt } from '../src/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema, LearnerProfileSchema } from '../src/lib/gibbs/learner';
+import { healthyFirst, restModel } from '../src/lib/gibbs/engine';
 import { refuseLabTool, runLabStageTool } from '../src/lib/gibbs/labStage';
 import { canRunTryTool } from '../src/lib/gibbs/tryGate';
 import { CSTR_OVERVIEW } from '../src/data/cstr/overview';
@@ -116,6 +117,9 @@ expect('accepting a prior Gibbs offer enables Try tools', canRunTryTool([
   { role: 'assistant', content: 'Cutting coolant heats R-100. Want me to try cutting it to 3 kg/s?' },
   { role: 'user', content: 'yes please' },
 ]));
+restModel('slow-model', 1_000);
+expect('a model that hung is tried last for a while', healthyFirst(['slow-model', 'quick-model'], 2_000).join() === 'quick-model,slow-model');
+expect('and gets its turn back later', healthyFirst(['slow-model', 'quick-model'], 1_000 + 6 * 60_000).join() === 'slow-model,quick-model');
 expect('one gate for the plant, the labs and the universal adapter', (plantGibbs as { canRunTryTool?: unknown }).canRunTryTool === canRunTryTool && canRunUniversalTryTool === canRunTryTool);
 const asks = (content: string) => canRunTryTool([{ role: 'user', content }]);
 expect('a question that mentions opening is not a request', !asks('What pressure does the relief valve open at?'));

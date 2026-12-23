@@ -503,6 +503,22 @@ export function checkReplyNumbers(reply: string, groundText: string): string[] {
 
 /* ---------------------------------------------------------------- turn runner */
 
+/** How long to wait for a model that has another behind it. A healthy one answers in 2 to 4 s. */
+const FIRST_CHOICE_WAIT_MS = 8_000;
+const HANGING_MODEL_REST_MS = 5 * 60_000;
+/** Models that just hung, and until when to try the others first. Per server instance. */
+const restingUntil = new Map<string, number>();
+
+/** The same models, with any that hung in the last few minutes moved to the back. */
+export function healthyFirst(models: readonly string[], now = Date.now()): string[] {
+  const resting = (m: string) => (restingUntil.get(m) ?? 0) > now;
+  return [...models.filter((m) => !resting(m)), ...models.filter(resting)];
+}
+
+export function restModel(model: string, now = Date.now()): void {
+  restingUntil.set(model, now + HANGING_MODEL_REST_MS);
+}
+
 export async function runGibbsTurn(
   opts: GibbsTurnOptions,
 ): Promise<GibbsTurnResult | { error: string }> {
@@ -519,7 +535,7 @@ export async function runGibbsTurn(
   } = opts;
 
   const provider = opts.provider ?? resolveGibbsProvider();
-  const activeModels: readonly string[] = provider.kind === 'ollama' ? [provider.model] : models;
+  const activeModels: readonly string[] = provider.kind === 'ollama' ? [provider.model] : healthyFirst(models);
 
   const baseBody = (contents: GeminiContent[], withTools = true) => ({
     systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -550,7 +566,7 @@ export async function runGibbsTurn(
   for (let i = 0; i < activeModels.length; i++) {
     if (signal?.aborted) return { error: 'aborted' };
     try {
-      const r = await invokeModel(activeModels[i], opts.contents, true, 20_000);
+      const r = await invokeModel(activeModels[i], opts.contents, true, i < activeModels.length - 1 ? FIRST_CHOICE_WAIT_MS : 20_000);
       if (!r.ok) {
         const providerLabel = provider.kind === 'ollama' ? 'Ollama' : 'Gemini';
         lastError = `${providerLabel} (${activeModels[i]}) HTTP ${r.status}: ${r.detail}`;
@@ -565,6 +581,8 @@ export async function runGibbsTurn(
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
       if (i === activeModels.length - 1 || signal?.aborted) return { error: lastError };
+      restModel(activeModels[i]);
+      console.warn(`[gibbs] ${activeModels[i]} did not answer in time; trying ${activeModels[i + 1]}`);
     }
   }
   if (!content) return { error: lastError };

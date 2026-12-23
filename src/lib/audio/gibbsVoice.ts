@@ -64,6 +64,10 @@ class GibbsVoiceController {
   private pendingAborts = new Set<AbortController>();
   private queue: QueueItem[] = [];
   private warmedAtMs = 0;
+  /** Sentences are asked for one at a time: two at once would wake two sleeping servers. */
+  private lastFetch: Promise<unknown> = Promise.resolve();
+  /** Counts stop() calls, so a sentence still waiting its turn is dropped after an interruption. */
+  private stops = 0;
   private blobCache = new Map<string, CachedBlobEntry>();
   private hdCapListeners = new Set<() => void>();
   private speakingListeners = new Set<(speaking: boolean) => void>();
@@ -208,6 +212,7 @@ class GibbsVoiceController {
   /** Instant barge-in stop: cancels in-flight fetch, queued clips, and active playback. */
   stop(): void {
     this.token++;
+    this.stops++;
     this.setSpeakingState(false);
     this.paused = false;
     this.activeSegmentId = null;
@@ -251,7 +256,9 @@ class GibbsVoiceController {
       return;
     }
 
-    const prefetch = this.fetchTtsBlob(spoken);
+    const asked = this.stops;
+    const prefetch = this.lastFetch.then(() => (asked === this.stops ? this.fetchTtsBlob(spoken) : null));
+    this.lastFetch = prefetch;
     this.queue.push({
       kind: 'tts',
       spoken,
@@ -287,7 +294,7 @@ class GibbsVoiceController {
   /** Wakes the live voice when a question is likely, so the first answer is not the slow one. */
   warmUp(): void {
     const now = Date.now();
-    if (this.muted || now - this.warmedAtMs < 4 * 60_000) return;
+    if (this.muted || now - this.warmedAtMs < 20_000) return;
     this.warmedAtMs = now;
     void fetch('/api/tts').catch(() => {});
   }

@@ -465,6 +465,7 @@ export function GibbsVoiceBar<
       if (!userText) return;
 
       const snap = getQuotaSnapshot();
+      gibbsVoice.warmUp();
       if (snap.tutorRemaining <= 0) {
         interruptAll();
         stopLiveLoop(
@@ -947,7 +948,7 @@ export function GibbsVoiceBar<
           >
             <Play className="h-3 w-3" aria-hidden="true" />
             <span>
-              Resume Guided Lab · Beat {pausedDirectorInfo.beatIndex + 1}/{pausedDirectorInfo.totalBeats}
+              Resume the story · {pausedDirectorInfo.beatIndex + 1}/{pausedDirectorInfo.totalBeats}
             </span>
           </button>
           <button

@@ -465,7 +465,7 @@ function LiveStreamCaptionView({
               </div>
             ) : (
               <p className="text-[12px] text-slate-300" style={SUBTITLE_SHADOW}>
-                {error ? '' : statusLabel ?? 'Reading the equipment...'}
+                {error ? '' : statusLabel ?? 'One moment…'}
               </p>
             )}
           </div>
