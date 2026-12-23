@@ -27,7 +27,7 @@ export function buildBoilerSpatialTargets(opts: { explode?: number } = {}): Spat
       ['separator', 'separators', 'dryer', 'chevron', 'drum internals'], { focusPadding: 1.3 }),
     t('mud_drum', 'Mud drum', 'Mud Drum', 'vessel', 'vessel', [0.2, MUD_DRUM.y, MUD_DRUM.z + MUD_DRUM.r], [4, 0.8, 0.8], [-0.25, 0.25, 0.94],
       ['mud drum', 'lower drum', 'bottom drum', 'water drum'], { focusPadding: 1.2, isPrimaryTag: true }),
-    t('furnace_tubes', 'Tube wall', 'Furnace Tubes', 'internal', 'internals', [0.2, (FURNACE.y0 + FURNACE.y1) / 2 + 0.6, FURNACE.z1 + tubesZ], [3.8, 2.2, 1.5], [-0.3, 0.2, 0.93],
+    t('furnace_tubes', 'Tube wall', 'Furnace Tubes', 'internal', 'internals', [1.55, (FURNACE.y0 + FURNACE.y1) / 2, FURNACE.z1 + tubesZ], [3.8, 2.2, 1.5], [-0.3, 0.2, 0.93],
       ['furnace tubes', 'tube wall', 'water wall', 'wall tubes', 'tubes', 'd tubes', 'scale'], { focusPadding: 1.15, isPrimaryTag: true }),
     t('generating_bank', 'Bank', 'Generating Bank', 'internal', 'internals', [0.7, 1.9, -0.45], [3.6, 1.6, 0.7], [-0.2, 0.2, 0.96],
       ['generating bank', 'bank', 'convection bank', 'boiler bank', 'risers', 'downcomers']),

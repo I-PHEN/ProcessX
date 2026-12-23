@@ -107,7 +107,7 @@ function evaluateBoilerFailures(r: BoilerResult) {
   }
   if (codes.has('RELIEF_BLOCKED')) {
     add({
-      code: 'RELIEF_BLOCKED', category: 'mechanical_stress', severity: 'caution', title: 'Relief valve partly blocked',
+      code: 'RELIEF_BLOCKED', category: 'mechanical_stress', severity: 'caution', title: 'Relief valve blocked',
       mechanism: `It can pass ${n0(r.reliefCapacityKgH)} kg/h.`, damageState: 'The last protection against overpressure is weakened.',
       interlockTripped: false, estimatedRepairUsd: 2500, estimatedDowntimeHrs: 12, operatorAction: 'Shut down and clear or replace the valve.',
     });

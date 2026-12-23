@@ -9,6 +9,7 @@
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BANK, BLOWDOWN_LINE, BLOWDOWN_VALVE, BURNER, CASING, FAN, FEED_LINE, FEED_VALVE, FURNACE, GAUGE, GLASS, GLASS_HALF, HALF_L,
   MUD_DRUM, RELIEF, STACK, STEAM_DRUM, STEAM_LINE, TEARDOWN, TUBE_R, WALL_TUBES, WALL_TUBE_PATH,
@@ -39,7 +40,7 @@ const CUT_X = 1.35;
 function makeMaterials(dark: boolean) {
   const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p);
   const glow = (color: string, opacity: number) =>
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   return {
     clad: std({ color: dark ? '#7f93a3' : '#9db1c0', roughness: 0.5, metalness: 0.35 }),
     drum: std({ color: dark ? '#868e95' : '#a3abb1', roughness: 0.5, metalness: 0.45, side: THREE.DoubleSide }),
@@ -130,12 +131,24 @@ function mouth(): { y: number; z: number } {
   return { y: p.y, z: p.z };
 }
 
+/** Shells per flame layer; light adds up through them, so the edge fades instead of cutting off. */
+const FLAME_SHELLS = 6;
 function flameGeo(): THREE.BufferGeometry {
-  // A teardrop of unit length along +X, unit radius.
-  const pts = [0.25, 0.62, 0.9, 1, 0.94, 0.76, 0.5, 0.24, 0].map((r, i) => new THREE.Vector2(r, i / 8));
-  const g = new THREE.LatheGeometry(pts, 20);
-  g.rotateZ(-Math.PI / 2);
-  return g;
+  // Nested teardrops of unit length along +X. Vertex colour dims to black at the tip, which an additive
+  // material draws as nothing.
+  const outline = [0.25, 0.55, 0.82, 0.97, 1, 0.95, 0.84, 0.68, 0.49, 0.28, 0];
+  const shells = Array.from({ length: FLAME_SHELLS }, (_, k) => {
+    const size = (k + 1) / FLAME_SHELLS;
+    const g = new THREE.LatheGeometry(outline.map((r, i) => new THREE.Vector2(r * size, (i / 10) * (0.55 + 0.45 * size))), 20).rotateZ(-Math.PI / 2);
+    const pos = g.getAttribute('position');
+    const color = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) color.fill(Math.max(0, 1 - pos.getX(i)) ** 1.3 / FLAME_SHELLS * 1.5, i * 3, i * 3 + 3);
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+    return g;
+  });
+  const merged = mergeGeometries(shells)!;
+  shells.forEach((g) => g.dispose());
+  return merged;
 }
 
 const WATER_N = 28;
@@ -334,7 +347,7 @@ const GAS_PATH = new THREE.CatmullRomCurve3(
   ([[-1.8, 1.65, 0.62], [0.6, 1.7, 0.62], [1.6, 1.75, 0.35], [1.65, 1.8, -0.5], [0.6, 1.8, -0.7], [-1.0, 1.8, -0.75], [-1.45, 1.8, -1.35], [STACK.x, 2.4, STACK.z], [STACK.x, 5.9, STACK.z]] as const).map((p) => new THREE.Vector3(...p)),
 );
 const BUBBLES = 60;
-const WATER_DOTS = 90;
+const WATER_DOTS = 180;
 const GAS_DOTS = 60;
 
 export interface SteamBoilerModelProps {
@@ -409,6 +422,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   const shell = (id: string, mat: THREE.Material) => (glass ? (ghosted(id) ? mats.ghostAccent : mats.glassShell) : pick(id, mat));
   const tubeMat = pick('furnace_tubes', m.tube);
   const drumsFade = ghosted('steam_drum');
+  const bankFades = ghosted('generating_bank');
 
   /* ------------------------------------------------------------ live parts */
   const drumRef = useRef<THREE.Group>(null);
@@ -431,7 +445,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   const live = useRef<Record<'t' | 'fire' | 'soot' | 'depth' | 'written' | 'level' | 'metal' | 'scale' | 'steam' | 'relief' | 'explode', number>>({ t: 0, fire: s.firingFrac, soot: s.sootFrac, depth: STEAM_DRUM.r, written: -1, level: s.levelPct, metal: s.tubeMetalC, scale: -1, steam: s.steamFrac, relief: 0, explode: overlays.explode });
 
   const nBubbles = lowPower ? 24 : BUBBLES;
-  const nWater = lowPower ? 40 : WATER_DOTS;
+  const nWater = lowPower ? 80 : WATER_DOTS;
   const nGas = lowPower ? 26 : GAS_DOTS;
 
   useFrame((_, rawDt) => {
@@ -532,7 +546,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
           const ph = (hash(i, 5) + L.t * (0.1 + 0.14 * L.steam)) % 1;
           if (i % 3 === 0) {
             const x = -HALF_L + 0.06 + 2 * (HALF_L - 0.06) * hash(i, 6);
-            o.position.set(x, THREE.MathUtils.lerp(STEAM_DRUM.y - 0.4, MUD_DRUM.y + 0.3, ph), STEAM_DRUM.z + 2 * BANK.pitchZ + BANK.r + 0.015);
+            o.position.set(x, bankFades ? -10 : THREE.MathUtils.lerp(STEAM_DRUM.y - 0.4, MUD_DRUM.y + 0.3, ph), STEAM_DRUM.z + 2 * BANK.pitchZ + BANK.r + 0.015);
           } else {
             loop.getPoint(1 - ph, p);
             const x = tubeX(Math.floor(hash(i, 7) * WALL_TUBES));
@@ -540,7 +554,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
             // Drawn just outside the tube, on the side that faces the viewer.
             o.position.set(x, open ? -10 : p.y + (p.y > 2.6 ? TUBE_R : 0), p.z + (p.y < 2.6 ? TUBE_R : 0));
           }
-          o.scale.setScalar(0.021);
+          o.scale.setScalar(0.018);
           o.updateMatrix();
           dots.setMatrixAt(i, o.matrix);
         }
@@ -561,11 +575,11 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
         gas.instanceMatrix.needsUpdate = true;
       }
     }
-    // Scale narrows the open bore of each cut tube. Drawn about four times thicker than life.
+    // Scale narrows the open bore of each cut tube. Drawn about seven times thicker than life.
     const bore = boreRef.current;
     if (bore && L.scale !== s.scaleMm) {
       L.scale = s.scaleMm;
-      const open = 0.86 * Math.max(0.2, 1 - (4 * s.scaleMm) / (TUBE_R * 1000));
+      const open = 0.86 * Math.max(0.2, 1 - (7 * s.scaleMm) / (TUBE_R * 1000));
       cutTubes.forEach((x, i) => {
         o.position.set(x, g.mouth.y + 0.006, g.mouth.z);
         o.scale.set(open, 1, open);

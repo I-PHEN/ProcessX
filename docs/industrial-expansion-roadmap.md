@@ -39,7 +39,7 @@ Expand ProcessX beyond strictly chemical engineering into broader industrial ope
   - `D-101` Gravity Decanter / Phase Separator (Stokes settling, emulsion carry-over, interface level control)
   - Biodiesel Reaction Pack (reusing `R-100`, `E-100`, `P-100`, `V-102` alongside `D-101`)
 - **P1:**
-  - `B-101` Industrial Steam Boiler (water-tube / fire-tube steam drum, low-water trip, blowdown / scale fouling, relief valve)
+  - `B-101` Industrial Steam Boiler — **Done**: D-type water-tube, `src/lib/boiler/`, `/lab/boiler`, four Break-It presets (low water, scaled tubes, blocked relief, starved burner), scale story. Left for later: story voice recording, lab card picture, Autopsy cases, spatial probe. Plan: [2026-12-23-batch-3-boiler-lab.md](superpowers/plans/2026-12-23-batch-3-boiler-lab.md)
   - `K-101` Centrifugal Gas Compressor (polytropic head, surge-line chug, stonewall, anti-surge recycle)
 - **P2:**
   - `CT-101` Cooling Tower / `RO-101` Reverse Osmosis Utility Skid (plant-wide industrial utilities)

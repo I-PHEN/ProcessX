@@ -45,7 +45,7 @@
       "tag": "Tube wall",
       "title": "Furnace Tubes",
       "tier": "core",
-      "summary": "Steel tubes full of boiling water, wrapped round the flame. They are the furnace wall.",
+      "summary": "Steel tubes full of boiling water, wrapped round the flame. They are the furnace wall. The cream ring in the cut ends is scale, drawn about seven times too thick so you can see it.",
       "detail": "Water keeps the steel cool. Scale or a dry tube breaks that, and the steel heats towards the flame.",
       "equation": "T_metal = T_s + q·(1/h_b + δ_s/k_s + δ_t/k_t)",
       "cameraPreset": "furnace",

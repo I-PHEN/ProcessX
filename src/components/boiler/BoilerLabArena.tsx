@@ -231,9 +231,11 @@ export function BoilerLabArena() {
     (presetId: string) => {
       clearShown();
       showView(presetId);
-      setOverlays((p) => ({ ...p, ghost: false, isolate: false, pidTags: false, ...(presetId === 'teardown' ? { explode: 0.85 } : {}) }));
+      // Opening "Taken apart" pulls the boiler apart; leaving it puts it back together.
+      const explode = presetId === 'teardown' ? 0.85 : activePresetId === 'teardown' ? 0 : null;
+      setOverlays((p) => ({ ...p, ghost: false, isolate: false, pidTags: false, explode: explode ?? p.explode }));
     },
-    [clearShown, showView],
+    [activePresetId, clearShown, showView],
   );
 
   const guide = useLabGuideQuiz(
