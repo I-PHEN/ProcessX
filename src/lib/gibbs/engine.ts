@@ -84,8 +84,9 @@ export function isGibbsConfigured(
 }
 
 export const GIBBS_MODELS_FREE = [
-  'gemini-3.5-flash',
+  // First because it answers: on 2026-12-23 it took 1.3 s while gemini-3.5-flash hung past 8 s.
   'gemini-3-flash-preview',
+  'gemini-3.5-flash',
   'gemini-2.5-flash',
   'gemini-3.5-flash-lite',
 ] as const;
