@@ -50,7 +50,7 @@ const story: Script = {
       id: 'stop_02_inside',
       title: 'Almost nothing inside',
       audioKey: `${STORY}/stop_02_inside`,
-      cameraPreset: 'overview',
+      cameraPreset: 'teardown',
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, explode: 0.85 },

@@ -1,26 +1,26 @@
 {
-  "generatedAt": "2026-12-23T01:23:06.838Z",
+  "generatedAt": "2026-12-23T02:04:21.456Z",
   "voice": "am_puck",
   "model": "paradee-8m-v1.3",
   "beats": {
     "heat_exchanger_overview/stop_01_job": {
-      "audioUrl": null,
-      "durationSec": 19.252,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_overview/stop_01_job.mp3",
+      "durationSec": 19.117,
       "textHash": "e7282552ae4968ba",
       "narration": "Two liquids pass through this machine. One comes in at 130 °C, hotter than boiling water. The other is cooling water. They never touch. Not once. And yet the hot one leaves at 60 °C. So how does the heat get across? Let's open it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.792,
+          "endSec": 2.547,
           "lines": [
             "Two liquids pass through this machine."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.792,
-          "endSec": 6.537,
+          "startSec": 2.547,
+          "endSec": 7.872,
           "lines": [
             "One comes in at 130 °C,",
             "hotter than boiling water."
@@ -28,8 +28,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.537,
-          "endSec": 10.121,
+          "startSec": 7.872,
+          "endSec": 11.372,
           "lines": [
             "The other is cooling",
             "water. They never touch."
@@ -37,16 +37,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.121,
-          "endSec": 12.121,
+          "startSec": 11.372,
+          "endSec": 12.722,
           "lines": [
             "Not once."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 12.121,
-          "endSec": 17.252,
+          "startSec": 12.722,
+          "endSec": 18.272,
           "lines": [
             "And yet the hot one leaves at 60 °C.",
             "So how does the heat get across?"
@@ -54,8 +54,8 @@
         },
         {
           "id": "cue-5",
-          "startSec": 17.252,
-          "endSec": 19.252,
+          "startSec": 18.272,
+          "endSec": 19.117,
           "lines": [
             "Let's open it."
           ]
@@ -63,23 +63,23 @@
       ]
     },
     "heat_exchanger_overview/stop_02_inside": {
-      "audioUrl": null,
-      "durationSec": 17.863,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_overview/stop_02_inside.mp3",
+      "durationSec": 14.818,
       "textHash": "50a02cf7674985dc",
       "narration": "Slide it apart. Inside the shell sits a bundle of thin metal tubes. Cooling water runs through the inside of them. Hot liquid flows around the outside. All that separates the two is a thin wall of metal, and the heat goes straight through it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.641,
           "lines": [
             "Slide it apart."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 5.63,
+          "startSec": 1.641,
+          "endSec": 5.091,
           "lines": [
             "Inside the shell sits",
             "a bundle of thin metal tubes."
@@ -87,8 +87,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 5.63,
-          "endSec": 8.938,
+          "startSec": 5.091,
+          "endSec": 7.866,
           "lines": [
             "Cooling water runs through",
             "the inside of them."
@@ -96,16 +96,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 8.938,
-          "endSec": 11.601,
+          "startSec": 7.866,
+          "endSec": 10.466,
           "lines": [
             "Hot liquid flows around the outside."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 11.601,
-          "endSec": 15.071,
+          "startSec": 10.466,
+          "endSec": 13.341,
           "lines": [
             "All that separates the two",
             "is a thin wall of metal,"
@@ -113,32 +113,36 @@
         },
         {
           "id": "cue-5",
-          "startSec": 15.071,
-          "endSec": 17.863,
+          "startSec": 13.341,
+          "endSec": 14.818,
           "lines": [
             "and the heat goes straight through it."
           ]
         }
+      ],
+      "spotSec": [
+        1.978,
+        2.628
       ]
     },
     "heat_exchanger_overview/stop_03_baffles": {
-      "audioUrl": null,
-      "durationSec": 18.213,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_overview/stop_03_baffles.mp3",
+      "durationSec": 15.461,
       "textHash": "034c3f1c0c7351fe",
       "narration": "See these plates? They're baffles, and they are here to make life hard. Without them, the hot liquid would take the lazy way, straight past. Instead it zigzags across the tubes, again and again. The price is pressure: 12.1 kPa lost.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.553,
           "lines": [
             "See these plates?"
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 5.939,
+          "startSec": 1.553,
+          "endSec": 4.553,
           "lines": [
             "They're baffles, and they",
             "are here to make life hard."
@@ -146,8 +150,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 5.939,
-          "endSec": 11.026,
+          "startSec": 4.553,
+          "endSec": 8.678,
           "lines": [
             "Without them, the hot liquid would",
             "take the lazy way, straight past."
@@ -155,8 +159,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.026,
-          "endSec": 14.966,
+          "startSec": 8.678,
+          "endSec": 12.103,
           "lines": [
             "Instead it zigzags across",
             "the tubes, again and again."
@@ -164,8 +168,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 14.966,
-          "endSec": 18.213,
+          "startSec": 12.103,
+          "endSec": 15.461,
           "lines": [
             "The price is pressure: 12.1 kPa lost."
           ]
@@ -173,23 +177,23 @@
       ]
     },
     "heat_exchanger_overview/stop_04_duty": {
-      "audioUrl": null,
-      "durationSec": 16.274,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_overview/stop_04_duty.mp3",
+      "durationSec": 15.577,
       "textHash": "c7cb52c101469ddc",
       "narration": "Here is the score. 0.99 MW of heat, crossing that metal right now. That is hundreds of electric heaters, all running flat out. No flame. No mixing. Just a hot side, a cold side, and a wall in between.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.626,
           "lines": [
             "Here is the score."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 5.892,
+          "startSec": 1.626,
+          "endSec": 6.076,
           "lines": [
             "0.99 MW of heat,",
             "crossing that metal right now."
@@ -197,8 +201,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 5.892,
-          "endSec": 10.219,
+          "startSec": 6.076,
+          "endSec": 10.026,
           "lines": [
             "That is hundreds of electric heaters,",
             "all running flat out."
@@ -206,16 +210,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.219,
-          "endSec": 12.219,
+          "startSec": 10.026,
+          "endSec": 12.851,
           "lines": [
             "No flame. No mixing."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 12.219,
-          "endSec": 16.274,
+          "startSec": 12.851,
+          "endSec": 15.577,
           "lines": [
             "Just a hot side, a cold side,",
             "and a wall in between."
@@ -224,15 +228,15 @@
       ]
     },
     "heat_exchanger_overview/stop_05_risk": {
-      "audioUrl": null,
-      "durationSec": 18.597,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_overview/stop_05_risk.mp3",
+      "durationSec": 15.709,
       "textHash": "ee8f851f948e7f5c",
       "narration": "But this machine has an enemy, and it makes no sound. Dirt. A film builds up on the tubes, and heat struggles through it. It's already 9.3 % of the resistance. Now let it build, and build. What gives it away? You call it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.939,
+          "endSec": 3.498,
           "lines": [
             "But this machine has an enemy,",
             "and it makes no sound."
@@ -240,16 +244,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.939,
-          "endSec": 5.939,
+          "startSec": 3.498,
+          "endSec": 4.498,
           "lines": [
             "Dirt."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.939,
-          "endSec": 10.395,
+          "startSec": 4.498,
+          "endSec": 8.074,
           "lines": [
             "A film builds up on the tubes,",
             "and heat struggles through it."
@@ -257,8 +261,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.395,
-          "endSec": 15.853,
+          "startSec": 8.074,
+          "endSec": 13.349,
           "lines": [
             "It's already 9.3 % of the resistance.",
             "Now let it build, and build."
@@ -266,8 +270,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.853,
-          "endSec": 18.597,
+          "startSec": 13.349,
+          "endSec": 15.709,
           "lines": [
             "What gives it away? You call it."
           ]
@@ -275,15 +279,15 @@
       ]
     },
     "heat_exchanger_your_turn/beat_01_dirt": {
-      "audioUrl": null,
-      "durationSec": 16.673,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_your_turn/beat_01_dirt.mp3",
+      "durationSec": 18.445,
       "textHash": "432a63cc8adadf89",
       "narration": "Fast forward. The dirt never stopped building. It was 9.3 % of the resistance. Now it is 56 %. The dirt fights the heat harder than everything else combined. The heat getting through falls from 0.99 MW to 0.679 MW.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.648,
+          "endSec": 3.618,
           "lines": [
             "Fast forward. The dirt",
             "never stopped building."
@@ -291,8 +295,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.648,
-          "endSec": 7.7,
+          "startSec": 3.618,
+          "endSec": 8.868,
           "lines": [
             "It was 9.3 % of the resistance.",
             "Now it is 56 %."
@@ -300,8 +304,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 7.7,
-          "endSec": 12.04,
+          "startSec": 8.868,
+          "endSec": 12.568,
           "lines": [
             "The dirt fights the heat harder",
             "than everything else combined."
@@ -309,8 +313,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.04,
-          "endSec": 16.673,
+          "startSec": 12.568,
+          "endSec": 18.445,
           "lines": [
             "The heat getting through falls",
             "from 0.99 MW to 0.679 MW."
@@ -319,23 +323,23 @@
       ]
     },
     "heat_exchanger_your_turn/beat_02_outlets": {
-      "audioUrl": null,
-      "durationSec": 16.305,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_your_turn/beat_02_outlets.mp3",
+      "durationSec": 19.787,
       "textHash": "20fdb444c86680ea",
       "narration": "Now play detective. The hot side leaves at 83 °C, not 60 °C. That's the easy clue. Here is the one people miss: the water comes out cooler, 39 °C instead of 45 °C. Of course it does. The heat never reached it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.792,
           "lines": [
             "Now play detective."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 6.86,
+          "startSec": 1.792,
+          "endSec": 8.842,
           "lines": [
             "The hot side leaves at 83 °C,",
             "not 60 °C. That's the easy clue."
@@ -343,8 +347,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.86,
-          "endSec": 12.721,
+          "startSec": 8.842,
+          "endSec": 17.042,
           "lines": [
             "Here is the one people miss: the water",
             "comes out cooler, 39 °C instead of 45 °C."
@@ -352,8 +356,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.721,
-          "endSec": 16.305,
+          "startSec": 17.042,
+          "endSec": 19.787,
           "lines": [
             "Of course it does.",
             "The heat never reached it."
@@ -362,23 +366,23 @@
       ]
     },
     "heat_exchanger_your_turn/beat_03_back": {
-      "audioUrl": null,
-      "durationSec": 17.276,
+      "audioUrl": "/audio/am_puck/heat-exchanger/heat_exchanger_your_turn/beat_03_back.mp3",
+      "durationSec": 15.57,
       "textHash": "cae6238359abca04",
       "narration": "Nothing broke. Nothing leaked. Same flows, same metal, same inlet temperatures. It just quietly got worse. Not with a bang, with a slow drift. Catch the drift early, and you clean it on your terms. Go on. Clean it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.615,
+          "endSec": 3.13,
           "lines": [
             "Nothing broke. Nothing leaked."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.615,
-          "endSec": 6.412,
+          "startSec": 3.13,
+          "endSec": 6.355,
           "lines": [
             "Same flows, same metal,",
             "same inlet temperatures."
@@ -386,8 +390,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.412,
-          "endSec": 11.272,
+          "startSec": 6.355,
+          "endSec": 10.58,
           "lines": [
             "It just quietly got worse. Not",
             "with a bang, with a slow drift."
@@ -395,8 +399,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.272,
-          "endSec": 15.276,
+          "startSec": 10.58,
+          "endSec": 13.705,
           "lines": [
             "Catch the drift early,",
             "and you clean it on your terms."
@@ -404,8 +408,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.276,
-          "endSec": 17.276,
+          "startSec": 13.705,
+          "endSec": 15.57,
           "lines": [
             "Go on. Clean it."
           ]

@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-23T01:23:06.823Z",
+  "generatedAt": "2026-12-23T02:02:14.786Z",
   "voice": "am_puck",
   "model": "paradee-8m-v1.3",
   "beats": {
     "distillation_overview/stop_01_job": {
-      "audioUrl": null,
-      "durationSec": 17.948,
+      "audioUrl": "/audio/am_puck/distillation/distillation_overview/stop_01_job.mp3",
+      "durationSec": 16.657,
       "textHash": "0cc4932a2001c08a",
       "narration": "Benzene and toluene. Two clear liquids, mixed together. How do you unmix them? You can't filter it. You can't pick them apart. This tower does it with heat and gravity, and the benzene comes out the top 96 % pure. Let's see how.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.408,
+          "endSec": 4.232,
           "lines": [
             "Benzene and toluene. Two clear",
             "liquids, mixed together."
@@ -20,8 +20,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.408,
-          "endSec": 9.945,
+          "startSec": 4.232,
+          "endSec": 9.507,
           "lines": [
             "How do you unmix them? You can't",
             "filter it. You can't pick them apart."
@@ -29,16 +29,16 @@
         },
         {
           "id": "cue-2",
-          "startSec": 9.945,
-          "endSec": 12.77,
+          "startSec": 9.507,
+          "endSec": 11.757,
           "lines": [
             "This tower does it with heat and gravity,"
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 12.77,
-          "endSec": 15.948,
+          "startSec": 11.757,
+          "endSec": 15.782,
           "lines": [
             "and the benzene comes",
             "out the top 96 % pure."
@@ -46,8 +46,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.948,
-          "endSec": 17.948,
+          "startSec": 15.782,
+          "endSec": 16.657,
           "lines": [
             "Let's see how."
           ]
@@ -55,15 +55,15 @@
       ]
     },
     "distillation_overview/stop_02_inside": {
-      "audioUrl": null,
-      "durationSec": 15.212,
+      "audioUrl": "/audio/am_puck/distillation/distillation_overview/stop_02_inside.mp3",
+      "durationSec": 13.472,
       "textHash": "1c114ec3f73836cf",
       "narration": "Pull it open. At the bottom, a boiler. At the top, a cooler. In between, a stack of trays. Vapour fights its way up. Liquid falls back down. And on every single tray, the two of them meet.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 5.251,
+          "endSec": 5.143,
           "lines": [
             "Pull it open. At the bottom,",
             "a boiler. At the top, a cooler."
@@ -71,8 +71,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 5.251,
-          "endSec": 9.659,
+          "startSec": 5.143,
+          "endSec": 9.143,
           "lines": [
             "In between, a stack of trays.",
             "Vapour fights its way up."
@@ -80,41 +80,46 @@
         },
         {
           "id": "cue-2",
-          "startSec": 9.659,
-          "endSec": 11.659,
+          "startSec": 9.143,
+          "endSec": 11.093,
           "lines": [
             "Liquid falls back down."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 11.659,
-          "endSec": 15.212,
+          "startSec": 11.093,
+          "endSec": 13.472,
           "lines": [
             "And on every single tray,",
             "the two of them meet."
           ]
         }
+      ],
+      "spotSec": [
+        2.105,
+        3.88,
+        5.555
       ]
     },
     "distillation_overview/stop_03_tray": {
-      "audioUrl": null,
-      "durationSec": 16.223,
+      "audioUrl": "/audio/am_puck/distillation/distillation_overview/stop_03_tray.mp3",
+      "durationSec": 16.863,
       "textHash": "704652917a14ced1",
       "narration": "This is where it happens. Vapour bubbles through the liquid, and they trade. Benzene escapes upward. Toluene gets dragged down. Tray after tray, the same trade, until it is 120 °C at the bottom and only 89 °C at the top.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.941,
           "lines": [
             "This is where it happens."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 5.746,
+          "startSec": 1.941,
+          "endSec": 4.816,
           "lines": [
             "Vapour bubbles through the liquid,",
             "and they trade."
@@ -122,8 +127,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 5.746,
-          "endSec": 9.652,
+          "startSec": 4.816,
+          "endSec": 8.866,
           "lines": [
             "Benzene escapes upward.",
             "Toluene gets dragged down."
@@ -131,16 +136,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 9.652,
-          "endSec": 12.076,
+          "startSec": 8.866,
+          "endSec": 10.878,
           "lines": [
             "Tray after tray, the same trade,"
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 12.076,
-          "endSec": 16.223,
+          "startSec": 10.878,
+          "endSec": 16.863,
           "lines": [
             "until it is 120 °C at the bottom",
             "and only 89 °C at the top."
@@ -149,23 +154,23 @@
       ]
     },
     "distillation_overview/stop_04_reflux": {
-      "audioUrl": null,
-      "durationSec": 16.936,
+      "audioUrl": "/audio/am_puck/distillation/distillation_overview/stop_04_reflux.mp3",
+      "durationSec": 14.609,
       "textHash": "c81ae1cd4659c1b1",
       "narration": "Here is the lever. Take some of that clean liquid from the top, and pour it back down. It's called reflux, and it washes the rising vapour. A little more, and the product gets purer. The price is heat: 6.29 MW of it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.634,
           "lines": [
             "Here is the lever."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 6.843,
+          "startSec": 1.634,
+          "endSec": 5.709,
           "lines": [
             "Take some of that clean liquid",
             "from the top, and pour it back down."
@@ -173,8 +178,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.843,
-          "endSec": 10.717,
+          "startSec": 5.709,
+          "endSec": 9.134,
           "lines": [
             "It's called reflux,",
             "and it washes the rising vapour."
@@ -182,16 +187,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.717,
-          "endSec": 13.947,
+          "startSec": 9.134,
+          "endSec": 11.884,
           "lines": [
             "A little more, and the product gets purer."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 13.947,
-          "endSec": 16.936,
+          "startSec": 11.884,
+          "endSec": 14.609,
           "lines": [
             "The price is heat: 6.29 MW of it."
           ]
@@ -199,15 +204,15 @@
       ]
     },
     "distillation_overview/stop_05_risk": {
-      "audioUrl": null,
-      "durationSec": 16.774,
+      "audioUrl": "/audio/am_puck/distillation/distillation_overview/stop_05_risk.mp3",
+      "durationSec": 15.546,
       "textHash": "8a1b71272dabaea4",
       "narration": "So if more is better, why not pour in a lot more? Because the trays have a limit, and this tower is already at 65 % of it. Let's be greedy anyway. More than double the reflux. Purer product, or something worse? You call it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.681,
+          "endSec": 3.192,
           "lines": [
             "So if more is better,",
             "why not pour in a lot more?"
@@ -215,8 +220,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.681,
-          "endSec": 8.846,
+          "startSec": 3.192,
+          "endSec": 8.517,
           "lines": [
             "Because the trays have a limit,",
             "and this tower is already at 65 % of it."
@@ -224,8 +229,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 8.846,
-          "endSec": 12.881,
+          "startSec": 8.517,
+          "endSec": 12.392,
           "lines": [
             "Let's be greedy anyway. More",
             "than double the reflux."
@@ -233,8 +238,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.881,
-          "endSec": 16.774,
+          "startSec": 12.392,
+          "endSec": 15.546,
           "lines": [
             "Purer product,",
             "or something worse? You call it."
@@ -243,15 +248,15 @@
       ]
     },
     "distillation_your_turn/beat_01_trays": {
-      "audioUrl": null,
-      "durationSec": 16.044,
+      "audioUrl": "/audio/am_puck/distillation/distillation_your_turn/beat_01_trays.mp3",
+      "durationSec": 16.829,
       "textHash": "99c55a7a94046d6c",
       "narration": "All that extra liquid has to be boiled again, so the heat jumps from 6.29 MW to 12.4 MW. Vapour comes roaring up the tower. The trays can't drain against it. They hit 115 % of their limit. The column is flooding.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.083,
+          "endSec": 2.562,
           "lines": [
             "All that extra liquid",
             "has to be boiled again,"
@@ -259,16 +264,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.083,
-          "endSec": 6.813,
+          "startSec": 2.562,
+          "endSec": 8.037,
           "lines": [
             "so the heat jumps from 6.29 MW to 12.4 MW."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 6.813,
-          "endSec": 11.88,
+          "startSec": 8.037,
+          "endSec": 12.562,
           "lines": [
             "Vapour comes roaring up the tower.",
             "The trays can't drain against it."
@@ -276,8 +281,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.88,
-          "endSec": 16.044,
+          "startSec": 12.562,
+          "endSec": 16.829,
           "lines": [
             "They hit 115 % of their limit.",
             "The column is flooding."
@@ -286,15 +291,15 @@
       ]
     },
     "distillation_your_turn/beat_02_purity": {
-      "audioUrl": null,
-      "durationSec": 14.478,
+      "audioUrl": "/audio/am_puck/distillation/distillation_your_turn/beat_02_purity.mp3",
+      "durationSec": 14.458,
       "textHash": "b32d005e978f65d0",
       "narration": "Now look at the top product. It was 96 % pure. You wanted better. You got 74 %. The vapour is dragging liquid up with it and undoing the work the trays did. Twice the heat, for a worse product.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.648,
+          "endSec": 4.424,
           "lines": [
             "Now look at the top",
             "product. It was 96 % pure."
@@ -302,16 +307,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.648,
-          "endSec": 6.392,
+          "startSec": 4.424,
+          "endSec": 8.049,
           "lines": [
             "You wanted better. You got 74 %."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 6.392,
-          "endSec": 11.635,
+          "startSec": 8.049,
+          "endSec": 12.824,
           "lines": [
             "The vapour is dragging liquid up with it",
             "and undoing the work the trays did."
@@ -319,8 +324,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.635,
-          "endSec": 14.478,
+          "startSec": 12.824,
+          "endSec": 14.458,
           "lines": [
             "Twice the heat, for a worse product."
           ]
@@ -328,23 +333,23 @@
       ]
     },
     "distillation_your_turn/beat_03_back": {
-      "audioUrl": null,
-      "durationSec": 16.512,
+      "audioUrl": "/audio/am_puck/distillation/distillation_your_turn/beat_03_back.mp3",
+      "durationSec": 13.532,
       "textHash": "2188484287e7d77c",
       "narration": "That's the trap in this machine. The thing that helped you a moment ago is the thing that sank you. More reflux works, right up until it drowns the trays. Good operators know when to stop. Put it back, and let the tower breathe.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.405,
+          "endSec": 2.189,
           "lines": [
             "That's the trap in this machine."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.405,
-          "endSec": 7.003,
+          "startSec": 2.189,
+          "endSec": 6.039,
           "lines": [
             "The thing that helped you a moment",
             "ago is the thing that sank you."
@@ -352,8 +357,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 7.003,
-          "endSec": 11.006,
+          "startSec": 6.039,
+          "endSec": 9.639,
           "lines": [
             "More reflux works, right up",
             "until it drowns the trays."
@@ -361,16 +366,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.006,
-          "endSec": 13.475,
+          "startSec": 9.639,
+          "endSec": 11.839,
           "lines": [
             "Good operators know when to stop."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 13.475,
-          "endSec": 16.512,
+          "startSec": 11.839,
+          "endSec": 13.532,
           "lines": [
             "Put it back, and let the tower breathe."
           ]

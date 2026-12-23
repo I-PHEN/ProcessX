@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-23T01:23:06.950Z",
+  "generatedAt": "2026-12-23T02:03:06.187Z",
   "voice": "am_puck",
   "model": "paradee-8m-v1.3",
   "beats": {
     "flash_overview/stop_01_job": {
-      "audioUrl": null,
-      "durationSec": 17.355,
+      "audioUrl": "/audio/am_puck/flash/flash_overview/stop_01_job.mp3",
+      "durationSec": 17.964,
       "textHash": "ac56d9fb683c7bdb",
       "narration": "Liquid comes in at 52 °C. That is far too cool to boil. And yet, the moment it enters this drum, it does. No flame. No heater. So what is the trick? The drum is almost empty of air. The pressure in here is just 0.15 bar.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.228,
+          "endSec": 5.295,
           "lines": [
             "Liquid comes in at 52 °C.",
             "That is far too cool to boil."
@@ -20,8 +20,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.228,
-          "endSec": 8.09,
+          "startSec": 5.295,
+          "endSec": 8.52,
           "lines": [
             "And yet, the moment it",
             "enters this drum, it does."
@@ -29,24 +29,24 @@
         },
         {
           "id": "cue-2",
-          "startSec": 8.09,
-          "endSec": 11.819,
+          "startSec": 8.52,
+          "endSec": 12.845,
           "lines": [
             "No flame. No heater. So what is the trick?"
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 11.819,
-          "endSec": 14.224,
+          "startSec": 12.845,
+          "endSec": 15.095,
           "lines": [
             "The drum is almost empty of air."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 14.224,
-          "endSec": 17.355,
+          "startSec": 15.095,
+          "endSec": 17.964,
           "lines": [
             "The pressure in here is just 0.15 bar."
           ]
@@ -54,15 +54,15 @@
       ]
     },
     "flash_overview/stop_02_inside": {
-      "audioUrl": null,
-      "durationSec": 15.51,
+      "audioUrl": "/audio/am_puck/flash/flash_overview/stop_02_inside.mp3",
+      "durationSec": 13.605,
       "textHash": "d462ec6bf5b8498a",
       "narration": "Open it up, and there's hardly anything in it. A vane at the inlet calms the rush of liquid. A pool gathers at the bottom. And up near the top sits a pad of wire mesh. It looks like nothing. Watch what it does.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.488,
+          "endSec": 2.896,
           "lines": [
             "Open it up, and there's",
             "hardly anything in it."
@@ -70,8 +70,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.488,
-          "endSec": 6.731,
+          "startSec": 2.896,
+          "endSec": 5.721,
           "lines": [
             "A vane at the inlet calms",
             "the rush of liquid."
@@ -79,16 +79,16 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.731,
-          "endSec": 8.942,
+          "startSec": 5.721,
+          "endSec": 7.796,
           "lines": [
             "A pool gathers at the bottom."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 8.942,
-          "endSec": 12.121,
+          "startSec": 7.796,
+          "endSec": 10.771,
           "lines": [
             "And up near the top sits",
             "a pad of wire mesh."
@@ -96,24 +96,29 @@
         },
         {
           "id": "cue-4",
-          "startSec": 12.121,
-          "endSec": 15.51,
+          "startSec": 10.771,
+          "endSec": 13.605,
           "lines": [
             "It looks like nothing. Watch what it does."
           ]
         }
+      ],
+      "spotSec": [
+        2.896,
+        5.721,
+        8.784
       ]
     },
     "flash_overview/stop_03_mesh": {
-      "audioUrl": null,
-      "durationSec": 14.963,
+      "audioUrl": "/audio/am_puck/flash/flash_overview/stop_03_mesh.mp3",
+      "durationSec": 15.304,
       "textHash": "693a7afd712a2db6",
       "narration": "Vapour rises at 0.701 m/s, and it carries a fine mist of liquid with it. Let that mist escape, and you're throwing product away. So it has to squeeze through this mesh first. The mesh catches 99 % of it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 5.505,
+          "endSec": 7.307,
           "lines": [
             "Vapour rises at 0.701 m/s, and it",
             "carries a fine mist of liquid with it."
@@ -121,8 +126,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 5.505,
-          "endSec": 9.574,
+          "startSec": 7.307,
+          "endSec": 10.607,
           "lines": [
             "Let that mist escape,",
             "and you're throwing product away."
@@ -130,8 +135,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 9.574,
-          "endSec": 12.817,
+          "startSec": 10.607,
+          "endSec": 13.282,
           "lines": [
             "So it has to squeeze",
             "through this mesh first."
@@ -139,8 +144,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.817,
-          "endSec": 14.963,
+          "startSec": 13.282,
+          "endSec": 15.304,
           "lines": [
             "The mesh catches 99 % of it."
           ]
@@ -148,15 +153,15 @@
       ]
     },
     "flash_overview/stop_04_split": {
-      "audioUrl": null,
-      "durationSec": 17.399,
+      "audioUrl": "/audio/am_puck/flash/flash_overview/stop_04_split.mp3",
+      "durationSec": 19.134,
       "textHash": "c2848b8c400e115d",
       "narration": "Now the strange part. The liquid came in at 52 °C. The drum sits at 38 °C. Nobody is cooling it. Boiling takes the heat out of the liquid itself. And 27 % of the leftover propylene oxide leaves with the vapour. One quick, cheap split.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.906,
+          "endSec": 4.972,
           "lines": [
             "Now the strange part.",
             "The liquid came in at 52 °C."
@@ -164,8 +169,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.906,
-          "endSec": 7.489,
+          "startSec": 4.972,
+          "endSec": 9.822,
           "lines": [
             "The drum sits at 38 °C.",
             "Nobody is cooling it."
@@ -173,8 +178,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 7.489,
-          "endSec": 10.926,
+          "startSec": 9.822,
+          "endSec": 12.597,
           "lines": [
             "Boiling takes the heat",
             "out of the liquid itself."
@@ -182,8 +187,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.926,
-          "endSec": 15.395,
+          "startSec": 12.597,
+          "endSec": 17.897,
           "lines": [
             "And 27 % of the leftover propylene",
             "oxide leaves with the vapour."
@@ -191,8 +196,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.395,
-          "endSec": 17.399,
+          "startSec": 17.897,
+          "endSec": 19.134,
           "lines": [
             "One quick, cheap split."
           ]
@@ -200,15 +205,15 @@
       ]
     },
     "flash_overview/stop_05_risk": {
-      "audioUrl": null,
-      "durationSec": 18.869,
+      "audioUrl": "/audio/am_puck/flash/flash_overview/stop_05_risk.mp3",
+      "durationSec": 19.182,
       "textHash": "fb271a80850aa7bd",
       "narration": "One thing holds all of this together, and you can't see it. The vacuum. Right now, 246 kg/h of propylene oxide goes on to the column. Then the vacuum trips. The feed keeps coming. The drum keeps draining. So what changes? You call it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.326,
+          "endSec": 3.468,
           "lines": [
             "One thing holds all of this together,",
             "and you can't see it."
@@ -216,16 +221,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.326,
-          "endSec": 6.326,
+          "startSec": 3.468,
+          "endSec": 4.868,
           "lines": [
             "The vacuum."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 6.326,
-          "endSec": 10.782,
+          "startSec": 4.868,
+          "endSec": 11.343,
           "lines": [
             "Right now, 246 kg/h of propylene",
             "oxide goes on to the column."
@@ -233,8 +238,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.782,
-          "endSec": 14.365,
+          "startSec": 11.343,
+          "endSec": 14.868,
           "lines": [
             "Then the vacuum trips.",
             "The feed keeps coming."
@@ -242,8 +247,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 14.365,
-          "endSec": 18.869,
+          "startSec": 14.868,
+          "endSec": 19.182,
           "lines": [
             "The drum keeps draining. So",
             "what changes? You call it."
@@ -252,23 +257,23 @@
       ]
     },
     "flash_your_turn/beat_01_vacuum": {
-      "audioUrl": null,
-      "durationSec": 16.663,
+      "audioUrl": "/audio/am_puck/flash/flash_your_turn/beat_01_vacuum.mp3",
+      "durationSec": 17.374,
       "textHash": "1ec83a027bdd8130",
       "narration": "The vacuum is gone. Pressure creeps up, from 0.15 bar to 0.307 bar. It doesn't sound like much. But watch the boiling. A moment ago, 3.2 % was leaving as vapour. Now? Nothing. It just stopped.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2,
+          "endSec": 1.76,
           "lines": [
             "The vacuum is gone."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2,
-          "endSec": 6.232,
+          "startSec": 1.76,
+          "endSec": 7.21,
           "lines": [
             "Pressure creeps up,",
             "from 0.15 bar to 0.307 bar."
@@ -276,8 +281,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.232,
-          "endSec": 10.138,
+          "startSec": 7.21,
+          "endSec": 10.81,
           "lines": [
             "It doesn't sound like much.",
             "But watch the boiling."
@@ -285,8 +290,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.138,
-          "endSec": 14.37,
+          "startSec": 10.81,
+          "endSec": 15.285,
           "lines": [
             "A moment ago, 3.2 % was",
             "leaving as vapour. Now?"
@@ -294,8 +299,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 14.37,
-          "endSec": 16.663,
+          "startSec": 15.285,
+          "endSec": 17.374,
           "lines": [
             "Nothing. It just stopped."
           ]
@@ -303,15 +308,15 @@
       ]
     },
     "flash_your_turn/beat_02_liquid": {
-      "audioUrl": null,
-      "durationSec": 17.622,
+      "audioUrl": "/audio/am_puck/flash/flash_your_turn/beat_02_liquid.mp3",
+      "durationSec": 22.006,
       "textHash": "acdefa063a26a2a7",
       "narration": "With nothing boiling, nothing cools the drum. 38 °C becomes 52 °C. And the propylene oxide that used to escape? It can only go down. The column was getting 246 kg/h. Now it gets 338 kg/h. Somebody else's problem just got bigger.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.423,
+          "endSec": 3.029,
           "lines": [
             "With nothing boiling,",
             "nothing cools the drum."
@@ -319,16 +324,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.423,
-          "endSec": 5.423,
+          "startSec": 3.029,
+          "endSec": 7.279,
           "lines": [
             "38 °C becomes 52 °C."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.423,
-          "endSec": 8.602,
+          "startSec": 7.279,
+          "endSec": 10.179,
           "lines": [
             "And the propylene oxide",
             "that used to escape?"
@@ -336,8 +341,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 8.602,
-          "endSec": 12.701,
+          "startSec": 10.179,
+          "endSec": 16.229,
           "lines": [
             "It can only go down. The column",
             "was getting 246 kg/h."
@@ -345,16 +350,16 @@
         },
         {
           "id": "cue-4",
-          "startSec": 12.701,
-          "endSec": 14.701,
+          "startSec": 16.229,
+          "endSec": 19.979,
           "lines": [
             "Now it gets 338 kg/h."
           ]
         },
         {
           "id": "cue-5",
-          "startSec": 14.701,
-          "endSec": 17.622,
+          "startSec": 19.979,
+          "endSec": 22.006,
           "lines": [
             "Somebody else's problem just got bigger."
           ]
@@ -362,15 +367,15 @@
       ]
     },
     "flash_your_turn/beat_03_back": {
-      "audioUrl": null,
-      "durationSec": 17.462,
+      "audioUrl": "/audio/am_puck/flash/flash_your_turn/beat_03_back.mp3",
+      "durationSec": 14.949,
       "textHash": "cb0c8f47fbce0059",
       "narration": "That's the sneaky part. The feed is the same. The drum still drains. It simply stopped doing its job, and the trouble shows up next door. In a plant, the machine that complains isn't always the one at fault. Bring the vacuum back.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.583,
+          "endSec": 3.493,
           "lines": [
             "That's the sneaky part.",
             "The feed is the same."
@@ -378,16 +383,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.583,
-          "endSec": 5.583,
+          "startSec": 3.493,
+          "endSec": 5.318,
           "lines": [
             "The drum still drains."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.583,
-          "endSec": 10.49,
+          "startSec": 5.318,
+          "endSec": 9.618,
           "lines": [
             "It simply stopped doing its job,",
             "and the trouble shows up next door."
@@ -395,8 +400,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.49,
-          "endSec": 15.462,
+          "startSec": 9.618,
+          "endSec": 13.818,
           "lines": [
             "In a plant, the machine that complains",
             "isn't always the one at fault."
@@ -404,8 +409,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.462,
-          "endSec": 17.462,
+          "startSec": 13.818,
+          "endSec": 14.949,
           "lines": [
             "Bring the vacuum back."
           ]

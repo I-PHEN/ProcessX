@@ -11,6 +11,14 @@ export function getPumpPresets(): CameraPreset[] {
       fov: 38,
     },
     {
+      // The rotor and motor slide out to the right, so this view looks further that way.
+      id: 'teardown',
+      label: 'Taken apart',
+      position: [1.1, 1.75, 3.3],
+      target: [0.12, 0.62, 0],
+      fov: 40,
+    },
+    {
       id: 'impeller',
       label: 'Casing & Impeller',
       position: [-1.45, 1.02, 1.25],

@@ -9,6 +9,7 @@
  * Paradee (free, 8.5 MB, two male voices) needs no key:
  *   python -m venv local-voice-test/paradee
  *   local-voice-test/paradee/Scripts/python -m pip install git+https://github.com/sahilmahendrakar/paradee
+ * To record stories (npm run generate:overview-audio), also install lameenc in that folder.
  * Keys: INWORLD_API_KEY · GOOGLE_API_KEY · AZURE_SPEECH_KEY + AZURE_SPEECH_REGION. Kokoro needs no key:
  *   npm install --prefix local-voice-test/kokoro kokoro-js
  */

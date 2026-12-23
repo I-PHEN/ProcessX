@@ -36,6 +36,7 @@ import {
   type ShellMode,
   type StageOverlays3D,
 } from '@/lib/three/types';
+import { LitMaterials } from '@/lib/three/litMaterials';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import {
   AXIS_Y,
@@ -205,6 +206,8 @@ export function CentrifugalPumpModel({
     return base;
   }, [dark]);
   const ghostMats = useMemo(() => createGhostMaterialSet(mats), [mats]);
+  const lit = useMemo(() => new LitMaterials(), []);
+  useSafeDispose(lit, (l) => l.dispose());
   useSafeDispose(mats, (m) => m.dispose());
 
   const own = useMemo(() => {
@@ -701,10 +704,11 @@ export function CentrifugalPumpModel({
 
   const activeFocusId = highlightedPartId ?? selectedPartId;
   const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
+  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && partId === activeFocusId ? lit.of(m) : m);
   const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
   type MatKey = Exclude<keyof typeof mats, 'dispose' | 'flowStreakTex'>;
-  const pickMat = (partId: string, key: MatKey): THREE.Material => (ghosted(partId) ? ghostMats[key] : mats[key]);
-  const pickOwn = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? mats.ghostSteel : m);
+  const pickMat = (partId: string, key: MatKey): THREE.Material => (ghosted(partId) ? ghostMats[key] : litIf(partId, mats[key]));
+  const pickOwn = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? mats.ghostSteel : litIf(partId, m));
   const glass = shellMode === 'glass';
   const cut = shellMode === 'cutaway';
   const casingMat = (partId: string, m: THREE.Material) =>

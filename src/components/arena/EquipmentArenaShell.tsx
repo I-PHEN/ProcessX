@@ -298,7 +298,7 @@ export function EquipmentArenaShell({
         {overviewSlot}
 
         <GuidedTour
-          open={tourOpen}
+          open={tourOpen && !holdTour}
           steps={LAB_TOUR_STEPS}
           onClose={closeTour}
           finalAction={

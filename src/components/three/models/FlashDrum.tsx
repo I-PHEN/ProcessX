@@ -89,6 +89,7 @@ import {
   type ShellMode,
   type StageOverlays3D,
 } from '@/lib/three/types';
+import { LitMaterials } from '@/lib/three/litMaterials';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { ControlValve, PipeLine } from './Piping';
 import { getEndSuctionPumpGeos } from './TankFarm';
@@ -763,6 +764,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   useSafeDispose(own, (o) => o.set?.dispose());
   const mats = (sharedMats ?? own.set) as IndustrialMaterialSet;
   const ghostMats = useMemo(() => createGhostMaterialSet(mats), [mats]);
+  const lit = useMemo(() => new LitMaterials(), []);
+  useSafeDispose(lit, (l) => l.dispose());
   const geos = getDrumGeos();
   const pkg = getPackageGeos();
   const dm = getDrumMaterials(dark);
@@ -777,8 +780,11 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   /* ------------------------------------------------------------ selection helpers */
   const activeFocusId = highlightedPartId ?? selectedPartId;
   const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
+  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && partId === activeFocusId ? lit.of(m) : m);
+  // The pool has no part of its own; it stands on the vortex breaker, so it glows with it.
+  const liquidMat = litIf('vortex_breaker', dm.liquid);
   const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
-  const pick = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? ghostMats.ghostSteel : m);
+  const pick = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? ghostMats.ghostSteel : litIf(partId, m));
   const partBind = (id: string, label: string) => {
     if (preview) return {};
     return {
@@ -1091,8 +1097,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
           {/* See-through layers draw in a fixed order (liquid, froth, spray, vapour tint) instead of
               being re-sorted by distance every frame, which made them swap and flicker as the
               camera orbited. */}
-          <mesh ref={liquidRef} geometry={geos.liquidUnit} material={dm.liquid} renderOrder={1} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
-          <mesh geometry={geos.liquidHead} material={dm.liquid} renderOrder={1} raycast={NO_RAYCAST} />
+          <mesh ref={liquidRef} geometry={geos.liquidUnit} material={liquidMat} renderOrder={1} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
+          <mesh geometry={geos.liquidHead} material={liquidMat} renderOrder={1} raycast={NO_RAYCAST} />
           <mesh ref={frothRef} geometry={geos.frothUnit} material={dm.froth} renderOrder={2} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
           <mesh ref={vapourSpaceRef} geometry={geos.vapourColumn} material={dm.vapourSpace} renderOrder={4} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
           <instancedMesh ref={dropsRef} args={[dropGeo, dm.droplet, dropN]} frustumCulled={false} raycast={NO_RAYCAST} />

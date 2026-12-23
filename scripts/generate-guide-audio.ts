@@ -575,7 +575,7 @@ function recordOverview(
   const steps = [overview.story, overview.followUp].flatMap((script) =>
     replayOverview(overview, script).map((s) => {
       const spoken = toSpoken(s.narration);
-      const url = `${urlBase}/${script.id}/${s.beatId}.wav`;
+      const url = `${urlBase}/${script.id}/${s.beatId}.mp3`;
       return {
         key: `${script.id}/${s.beatId}`,
         narration: s.narration,

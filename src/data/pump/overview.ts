@@ -49,7 +49,7 @@ const story: Script = {
       id: 'stop_02_inside',
       title: 'The star of the show',
       audioKey: `${STORY}/stop_02_inside`,
-      cameraPreset: 'overview',
+      cameraPreset: 'teardown',
       shellMode: 'cutaway',
       colorMode: 'realistic',
       overlays: { flowPath: false, explode: 0.85 },
@@ -106,7 +106,7 @@ const story: Script = {
       overlays: { flowPath: true, explode: 0 },
       labels: [
         { at: 'suction_line', readout: 'inletHas' },
-        { at: 'impeller', readout: 'inletNeeds' },
+        { at: 'suction_line', readout: 'inletNeeds' },
       ],
       buildNarration: ({ result }) =>
         `Now its weak spot, and it isn't where you'd look. It's here, on the way in. Starve the inlet, and liquid boils inside the pump. It needs ${say('inletNeeds', result)} of head here. It has ${say('inletHas', result)}. Safe. So drain the tank low, and heat the liquid. You call it.`,
@@ -132,7 +132,7 @@ const followUp: Script = {
       overlays: { flowPath: true, explode: 0 },
       labels: [
         { at: 'suction_line', readout: 'inletHas' },
-        { at: 'impeller', readout: 'inletNeeds' },
+        { at: 'suction_line', readout: 'inletNeeds' },
       ],
       inputPatch: PATCH,
       buildNarration: ({ result }) =>

@@ -35,6 +35,7 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
+import { LitMaterials } from '@/lib/three/litMaterials';
 import { useSafeDispose } from '@/lib/three/useDispose';
 
 const NO_RAYCAST: THREE.Object3D['raycast'] = () => null;
@@ -485,6 +486,8 @@ export function ShellAndTubeModel({
     return base;
   }, [dark]);
   const ghostMats = useMemo(() => createGhostMaterialSet(mats), [mats]);
+  const lit = useMemo(() => new LitMaterials(), []);
+  useSafeDispose(lit, (l) => l.dispose());
   useSafeDispose(mats, (m) => m.dispose());
 
   const plugMat = useMemo(
@@ -1246,7 +1249,11 @@ export function ShellAndTubeModel({
     partId: string,
     key: K,
   ): ReturnType<typeof createIndustrialMaterialSet>[K] =>
-    (isPartGhosted(partId) ? ghostMats[key] : mats[key]) as ReturnType<
+    (isPartGhosted(partId)
+      ? ghostMats[key]
+      : overlays.ghost && partId === activeFocusId
+        ? lit.of(mats[key])
+        : mats[key]) as ReturnType<
       typeof createIndustrialMaterialSet
     >[K];
 
