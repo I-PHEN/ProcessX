@@ -29,6 +29,8 @@ const TRY_TOOLS = new Set([
   'updateHxSliders',
   'update_pump_controls',
   'update_flash_controls',
+  'set_machine_controls',
+  'run_stress_test',
 ]);
 /** Tools that would throw away a paused story. */
 const STORY_BREAKING_TOOLS = new Set(['runChoreographedDemo', 'navigateMode', 'navigateLabMode', 'play_overview_stop']);

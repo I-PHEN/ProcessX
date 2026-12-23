@@ -207,6 +207,43 @@ expect(
   stressOut,
 );
 
+console.log('\n4b. the adapter follows a paused story and shares the lab stage tools');
+{
+  const pump = LAB_OVERVIEWS.find((e) => e.overview.slug === 'pump')!.overview;
+  const handler = createUniversalGibbsHandler(pumpBlock, pump);
+  const names = handler.functionDeclarations.map((d) => (d as { name: string }).name);
+  expect('offers point_and_pin and play_overview_stop', names.includes('point_and_pin') && names.includes('play_overview_stop'), names);
+  expect('without an overview it offers neither', pumpHandler.functionDeclarations.length === 3);
+
+  const state = (paused: boolean) => ({
+    workingInput: { ...pumpBlock.baselineInput }, baselineInput: { ...pumpBlock.baselineInput }, allowTryTools: true, autopsyLocked: false, paused,
+  });
+  const run = (name: string, args: Record<string, unknown>, paused = false) => {
+    const events: Array<Record<string, unknown>> = [];
+    const out = handler.executeTool(name, args, state(paused), (ev) => events.push(ev as unknown as Record<string, unknown>));
+    return { out, events };
+  };
+  const pinned = run('point_and_pin', { partId: 'impeller', readouts: ['head', 'made_up'] });
+  const action = pinned.events[0]?.action as { kind?: string; labels?: unknown[] } | undefined;
+  expect('point_and_pin lights a real part with real readouts only', action?.kind === 'lab_stage' && action.labels?.length === 1, pinned);
+  expect('point_and_pin refuses an unknown part', 'error' in run('point_and_pin', { partId: 'nope' }).out);
+  for (const [name, args] of [
+    ['set_machine_controls', { patch: { valveOpeningPct: 0 } }],
+    ['run_stress_test', { presetId: 'deadhead' }],
+    ['play_overview_stop', { stopId: pump.story.beats[0].id }],
+    ['focus_machine_view', { narration: 'x', mode: 'quiz' }],
+  ] as const) {
+    const { out, events } = run(name, args, true);
+    expect(`a paused story refuses ${name}`, out.refused === true && events.length === 0, out);
+  }
+  expect('a paused story still lets Gibbs point', run('point_and_pin', { partId: 'impeller' }, true).events.length === 1);
+
+  const step = { title: 'Speed into pressure', index: 3, total: 5, narration: 'Liquid slips in at the centre.' };
+  const paused = handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput, walkthroughStep: step }, [{ role: 'user', content: 'why?' }]);
+  expect('the prompt says which step is paused', paused.includes('WALKTHROUGH PAUSED') && paused.includes(step.title));
+  expect('the prompt always carries the Show, Try and Teach rules', handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput }, [{ role: 'user', content: 'hi' }]).includes('HOW YOU ACT'));
+}
+
 console.log('\n5. Ollama / OpenAI-compatible provider hook');
 expect('defaults to Gemini provider', resolveGibbsProvider({}).kind === 'gemini');
 const ollamaCfg = resolveGibbsProvider({
