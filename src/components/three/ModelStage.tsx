@@ -42,6 +42,7 @@ import {
   type ColorMode3D,
   type Cstr3dState,
   type Flash3dState,
+  type Decanter3dState,
   type Pump3dState,
   type Distill3dState,
   type HeatExchanger3dState,
@@ -53,6 +54,7 @@ import {
 } from '@/lib/three/types';
 import { CentrifugalPumpModel } from './models/CentrifugalPump';
 import { FlashDrumModel } from './models/FlashDrum';
+import { GravityDecanterModel } from './models/GravityDecanter';
 import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
@@ -1400,6 +1402,7 @@ export interface ModelStageProps {
   cstrState?: Cstr3dState;
   pumpState?: Pump3dState;
   flashState?: Flash3dState;
+  decanterState?: Decanter3dState;
   plantState?: PlantBay3dState;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
@@ -1557,6 +1560,7 @@ export default function ModelStage({
   cstrState,
   pumpState,
   flashState,
+  decanterState,
   plantState,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
@@ -1870,6 +1874,23 @@ export default function ModelStage({
           shellMode={effectiveShell}
           colorMode={colorMode}
           flashState={flashState}
+          overlays={overlays}
+          preview={preview}
+          lowPower={effectiveLowPower}
+          dark={theme.dark}
+          selectedPartId={selectedPartId}
+          highlightedPartId={highlightedPartId}
+          onPartSelect={preview ? undefined : handlePartSelect}
+          onPartHover={preview ? undefined : handlePartHover}
+        />
+      );
+    }
+    if (model.component === 'gravity-decanter') {
+      return (
+        <GravityDecanterModel
+          shellMode={effectiveShell}
+          colorMode={colorMode}
+          decanterState={decanterState}
           overlays={overlays}
           preview={preview}
           lowPower={effectiveLowPower}
