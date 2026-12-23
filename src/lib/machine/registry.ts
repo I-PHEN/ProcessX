@@ -6,6 +6,7 @@
  * `/api/tutor` automatically discovers registered blocks via `getUniversalGibbsHandler`.
  */
 
+import type { LabOverview } from '@/lib/arena/labOverview';
 import type { AnyMachineBlockSpec } from './blockSpec';
 import { BOILER_MACHINE_BLOCK } from './blocks/boilerBlock';
 import { CSTR_MACHINE_BLOCK } from './blocks/cstrBlock';
@@ -23,6 +24,12 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
   FLASH_MACHINE_BLOCK,
   BOILER_MACHINE_BLOCK,
 ];
+
+/**
+ * Guided stories for machines that talk through the universal Gibbs adapter. Labs with their own
+ * Gibbs route (the first five) wire theirs there instead.
+ */
+const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {};
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();
 for (const block of MACHINE_BLOCK_REGISTRY) {
@@ -45,7 +52,7 @@ export function getUniversalGibbsHandler(slugOrId: string) {
   if (!block) return null;
   let cached = GIBBS_HANDLER_CACHE.get(block.slug);
   if (!cached) {
-    cached = createUniversalGibbsHandler(block);
+    cached = createUniversalGibbsHandler(block, STORY_BY_SLUG[block.slug]);
     GIBBS_HANDLER_CACHE.set(block.slug, cached);
   }
   return cached;
