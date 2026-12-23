@@ -56,6 +56,8 @@ export interface DirectorEngineState<TInput, TResult, V extends StageVocabulary 
   toggleCaptions: () => void;
   setCaptionsEnabled: (next: boolean) => void;
   registerProgressBar: (el: HTMLDivElement | null) => void;
+  /** One line for the whole script, filling smoothly from the first step to the last. */
+  registerStoryBar: (el: HTMLDivElement | null) => void;
   playScript: (nextScript: DirectorScript<TInput, TResult, V>, startBeatIndex?: number) => void;
   jumpToBeat: (idx: number) => void;
   nextBeat: () => void;
@@ -107,6 +109,9 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
   });
 
   const progressBarElRef = useRef<HTMLDivElement | null>(null);
+  const storyBarElRef = useRef<HTMLDivElement | null>(null);
+  /** Where the current step starts and how much of the whole script it is, both 0..1. */
+  const storySpanRef = useRef({ start: 0, share: 1 });
   const rafRef = useRef<number | null>(null);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playTokenRef = useRef<number>(0);
@@ -125,10 +130,10 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
   const onAudioUnavailableRef = useRef<() => void>(() => {});
 
   const setBarProgress = useCallback((fraction: number) => {
-    const el = progressBarElRef.current;
-    if (!el) return;
     const clamped = Math.max(0, Math.min(1, fraction));
-    el.style.transform = `scaleX(${clamped.toFixed(4)})`;
+    if (progressBarElRef.current) progressBarElRef.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
+    const { start, share } = storySpanRef.current;
+    if (storyBarElRef.current) storyBarElRef.current.style.transform = `scaleX(${(start + share * clamped).toFixed(4)})`;
   }, []);
 
   const clearTimers = useCallback(() => {
@@ -288,6 +293,12 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
       setCues(initialCues);
       setCueIndex(0);
       setPausedByBargeIn(false);
+      const lengths = nextScript.beats.map((b) => (b.audioKey && manifestRef.current?.beats?.[b.audioKey]?.durationSec) || durationSec);
+      const whole = lengths.reduce((sum, sec) => sum + sec, 0);
+      storySpanRef.current = {
+        start: lengths.slice(0, idx).reduce((sum, sec) => sum + sec, 0) / whole,
+        share: lengths[idx] / whole,
+      };
       setBarProgress(0);
 
       const scheduleAdvance = () => {
@@ -523,6 +534,10 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
     progressBarElRef.current = el;
   }, []);
 
+  const registerStoryBar = useCallback((el: HTMLDivElement | null) => {
+    storyBarElRef.current = el;
+  }, []);
+
   const toggleCaptions = useCallback(() => {
     setCaptionsEnabled((v) => !v);
   }, []);
@@ -546,6 +561,7 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
     toggleCaptions,
     setCaptionsEnabled,
     registerProgressBar,
+    registerStoryBar,
     playScript,
     jumpToBeat,
     nextBeat,

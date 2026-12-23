@@ -127,7 +127,6 @@ const followUp: Script = {
         { at: 'vessel_shell', readout: 'tempC' },
       ],
       inputPatch: PATCH,
-      workbenchTab: 'operate',
       buildNarration: ({ result }) =>
         `The water is down to a trickle. The jacket was carrying away ${say('jacketKW', base)}. Now it manages ${say('jacketKW', result)}. The heat keeps coming, and it has nowhere to go. ${say('tempC', base)}. Climbing. Still climbing. ${say('tempC', result)}.`,
     },

@@ -89,6 +89,7 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.spin !== b.spin ||
     a.drawerOffsetPx !== b.drawerOffsetPx ||
     Boolean(a.inspectorOpen) !== Boolean(b.inspectorOpen) ||
+    Boolean(a.storyFrame) !== Boolean(b.storyFrame) ||
     a.frameContentAspect !== b.frameContentAspect ||
     a.frameLongAxis !== b.frameLongAxis ||
     a.frameAxisMaxDeg !== b.frameAxisMaxDeg ||

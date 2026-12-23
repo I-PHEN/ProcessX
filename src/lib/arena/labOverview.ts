@@ -211,17 +211,16 @@ export function checkLabOverview<TInput extends object, TResult, K extends strin
   if (!same({ ...ov.baseline, ...story[0]?.inputPatch }, ov.baseline) || !same(Object.keys(story[0]?.inputPatch ?? {}).sort(), Object.keys(ov.baseline).sort())) {
     problems.push(`${ov.story.id}: the first stop must reset every control to the baseline`);
   }
-  if (story.slice(1).some((b) => b.inputPatch) || story.some((b) => b.workbenchTab)) {
-    problems.push(`${ov.story.id}: the story changes no control and opens no workbench`);
-  }
+  if (story.slice(1).some((b) => b.inputPatch)) problems.push(`${ov.story.id}: the story changes no control`);
+  if ([...story, ...ov.followUp.beats].some((b) => b.workbenchTab)) problems.push(`${ov.slug}: a story never opens the workbench`);
   if (!story.some((b) => (b.overlays?.explode ?? 0) >= 0.5)) problems.push(`${ov.story.id}: no stop takes the machine apart`);
   if (!story.some((b) => b.viewMode === 'ghost')) problems.push(`${ov.story.id}: no stop ghosts the rest around a working part`);
 
   const [first, ...rest] = ov.followUp.beats;
-  if (!first?.workbenchTab || !same({ ...ov.baseline, ...first.inputPatch }, faultInput(ov))) {
-    problems.push(`${ov.followUp.id}: the first step must apply the challenge and show its control`);
+  if (!same({ ...ov.baseline, ...first?.inputPatch }, faultInput(ov))) {
+    problems.push(`${ov.followUp.id}: the first step must apply the challenge`);
   }
-  if (rest.some((b) => b.inputPatch || b.workbenchTab)) problems.push(`${ov.followUp.id}: only the first step changes a control`);
+  if (rest.some((b) => b.inputPatch)) problems.push(`${ov.followUp.id}: only the first step changes a control`);
 
   const truths = scoreOverview(ov, {}).map((r) => r.truth);
   if (!truths.includes(true) || !truths.includes(false)) problems.push(`${ov.slug}: predictions need at least one yes and one no`);

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-23T01:11:37.774Z",
-  "voice": "Kore",
-  "model": "gemini-3.8-flash-tts",
+  "generatedAt": "2026-12-23T01:23:06.870Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
   "beats": {
     "pump_overview/stop_01_job": {
       "audioUrl": null,
       "durationSec": 17.389,
-      "textHash": "7e4f374783349e65",
+      "textHash": "2a5a6d9e7bdadf96",
       "narration": "The reactor sits higher than this tank, and it's under pressure. The liquid won't get there by itself. Somebody has to push. Before the pump, the gauge reads 0.224 bar. After it, 5.43 bar. What on earth happens in between?",
       "cues": [
         {
@@ -49,7 +49,7 @@
     "pump_overview/stop_02_inside": {
       "audioUrl": null,
       "durationSec": 14.383,
-      "textHash": "f374e1e32f6b40d6",
+      "textHash": "a7062bca4baa6db1",
       "narration": "Strip it down, and most of it is a supporting act. The motor turns the shaft. The seal stops the leaks. The casing catches the liquid. The star is one spinning wheel in the middle: the impeller.",
       "cues": [
         {
@@ -92,7 +92,7 @@
     "pump_overview/stop_03_impeller": {
       "audioUrl": null,
       "durationSec": 15.72,
-      "textHash": "e6d1c5ce53174298",
+      "textHash": "90ae16aafe75bdc9",
       "narration": "Liquid slips in at the centre, and the vanes throw it outward. Fast. Then the casing slows it down, and all that speed turns into pressure. Enough to hold up a column of this liquid 53.3 m tall.",
       "cues": [
         {
@@ -135,7 +135,7 @@
     "pump_overview/stop_04_flow": {
       "audioUrl": null,
       "durationSec": 16.869,
-      "textHash": "ce0271e24b78f225",
+      "textHash": "03b3540cb150c653",
       "narration": "You'd think the pump decides how much flows. It doesn't. The pipe pushes back. This valve pushes back. The flow settles where both sides agree: 14.6 m³/h. Open the valve and more gets through, but with less push behind it.",
       "cues": [
         {
@@ -179,7 +179,7 @@
     "pump_overview/stop_05_risk": {
       "audioUrl": null,
       "durationSec": 20.296,
-      "textHash": "51070fd81821f75b",
+      "textHash": "2c9cd34e91e9605f",
       "narration": "Now its weak spot, and it isn't where you'd look. It's here, on the way in. Starve the inlet, and liquid boils inside the pump. It needs 1.66 m of head here. It has 12.4 m. Safe. So drain the tank low, and heat the liquid. You call it.",
       "cues": [
         {
@@ -239,7 +239,7 @@
     "pump_your_turn/beat_01_suction": {
       "audioUrl": null,
       "durationSec": 16.37,
-      "textHash": "0556e23d2a0a327d",
+      "textHash": "e19d7d9631c52f6e",
       "narration": "The tank is low. The liquid is hot, and hot liquid is itching to boil. This inlet had 12.4 m of head. Now it has 1.3 m. The pump needs 2.64 m. It isn't enough, and the impeller is still spinning.",
       "cues": [
         {
@@ -290,7 +290,7 @@
     "pump_your_turn/beat_02_collapse": {
       "audioUrl": null,
       "durationSec": 16.465,
-      "textHash": "c4cafcf110cada62",
+      "textHash": "dc4f8135fef7e079",
       "narration": "Inside, the liquid flashes into vapour, and the impeller is suddenly spinning in almost nothing. You can't throw what isn't there. Head collapses from 53.3 m to 2.9 m. The whole pump shakes. And the flow? Gone.",
       "cues": [
         {
@@ -340,7 +340,7 @@
     "pump_your_turn/beat_03_back": {
       "audioUrl": null,
       "durationSec": 18.886,
-      "textHash": "10804fff204618f9",
+      "textHash": "4d49796b1cb7fb1f",
       "narration": "Here is the twist. A low tank alone? This pump survives. Hot liquid alone? It survives that too. It took both. And the motor is still turning, as if nothing happened. So when the flow dies, look behind the pump first. Now put it back.",
       "cues": [
         {

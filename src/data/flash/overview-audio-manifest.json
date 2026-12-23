@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-23T01:11:38.026Z",
-  "voice": "Kore",
-  "model": "gemini-3.8-flash-tts",
+  "generatedAt": "2026-12-23T01:23:06.950Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
   "beats": {
     "flash_overview/stop_01_job": {
       "audioUrl": null,
       "durationSec": 17.355,
-      "textHash": "2974f36029da542f",
+      "textHash": "ac56d9fb683c7bdb",
       "narration": "Liquid comes in at 52 °C. That is far too cool to boil. And yet, the moment it enters this drum, it does. No flame. No heater. So what is the trick? The drum is almost empty of air. The pressure in here is just 0.15 bar.",
       "cues": [
         {
@@ -56,7 +56,7 @@
     "flash_overview/stop_02_inside": {
       "audioUrl": null,
       "durationSec": 15.51,
-      "textHash": "843053201751c916",
+      "textHash": "d462ec6bf5b8498a",
       "narration": "Open it up, and there's hardly anything in it. A vane at the inlet calms the rush of liquid. A pool gathers at the bottom. And up near the top sits a pad of wire mesh. It looks like nothing. Watch what it does.",
       "cues": [
         {
@@ -107,7 +107,7 @@
     "flash_overview/stop_03_mesh": {
       "audioUrl": null,
       "durationSec": 14.963,
-      "textHash": "6c7937d6142ba3f2",
+      "textHash": "693a7afd712a2db6",
       "narration": "Vapour rises at 0.701 m/s, and it carries a fine mist of liquid with it. Let that mist escape, and you're throwing product away. So it has to squeeze through this mesh first. The mesh catches 99 % of it.",
       "cues": [
         {
@@ -150,7 +150,7 @@
     "flash_overview/stop_04_split": {
       "audioUrl": null,
       "durationSec": 17.399,
-      "textHash": "a35f8133d6937986",
+      "textHash": "c2848b8c400e115d",
       "narration": "Now the strange part. The liquid came in at 52 °C. The drum sits at 38 °C. Nobody is cooling it. Boiling takes the heat out of the liquid itself. And 27 % of the leftover propylene oxide leaves with the vapour. One quick, cheap split.",
       "cues": [
         {
@@ -202,7 +202,7 @@
     "flash_overview/stop_05_risk": {
       "audioUrl": null,
       "durationSec": 18.869,
-      "textHash": "73f95241a6c58e5a",
+      "textHash": "fb271a80850aa7bd",
       "narration": "One thing holds all of this together, and you can't see it. The vacuum. Right now, 246 kg/h of propylene oxide goes on to the column. Then the vacuum trips. The feed keeps coming. The drum keeps draining. So what changes? You call it.",
       "cues": [
         {
@@ -254,7 +254,7 @@
     "flash_your_turn/beat_01_vacuum": {
       "audioUrl": null,
       "durationSec": 16.663,
-      "textHash": "80ba1bc1f3408d82",
+      "textHash": "1ec83a027bdd8130",
       "narration": "The vacuum is gone. Pressure creeps up, from 0.15 bar to 0.307 bar. It doesn't sound like much. But watch the boiling. A moment ago, 3.2 % was leaving as vapour. Now? Nothing. It just stopped.",
       "cues": [
         {
@@ -305,7 +305,7 @@
     "flash_your_turn/beat_02_liquid": {
       "audioUrl": null,
       "durationSec": 17.622,
-      "textHash": "ef2a163ee3df9a20",
+      "textHash": "acdefa063a26a2a7",
       "narration": "With nothing boiling, nothing cools the drum. 38 °C becomes 52 °C. And the propylene oxide that used to escape? It can only go down. The column was getting 246 kg/h. Now it gets 338 kg/h. Somebody else's problem just got bigger.",
       "cues": [
         {
@@ -364,7 +364,7 @@
     "flash_your_turn/beat_03_back": {
       "audioUrl": null,
       "durationSec": 17.462,
-      "textHash": "8d0157bdee552ecb",
+      "textHash": "cb0c8f47fbce0059",
       "narration": "That's the sneaky part. The feed is the same. The drum still drains. It simply stopped doing its job, and the trouble shows up next door. In a plant, the machine that complains isn't always the one at fault. Bring the vacuum back.",
       "cues": [
         {

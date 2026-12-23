@@ -501,7 +501,6 @@ export function CstrLabArena() {
 
   const overview = useLabOverview(CSTR_OVERVIEW, {
     inputRef,
-    isMobile,
     mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
     stageReady,
     applyInput: (next) => {
@@ -519,10 +518,7 @@ export function CstrLabArena() {
       setSelectedPartId(null);
       setInspectorOpen(false);
     },
-    showWorkbench: (tab) => {
-      if (tab === 'operate') setWorkbenchTab(tab);
-      setDrawerOverride(Boolean(tab));
-    },
+    closeWorkbench: () => setDrawerOverride(false),
   });
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const {
@@ -1000,12 +996,15 @@ export function CstrLabArena() {
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
         storyPlaying={overview.playing}
+        storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
           <LabOverviewLayer
             overview={CSTR_OVERVIEW}
             ctl={overview}
             director={director}
             drawerOpen={drawerOpen}
+            muted={voiceMuted}
+            onMutedChange={setVoiceMuted}
             canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
           />
         }
@@ -1056,6 +1055,7 @@ export function CstrLabArena() {
               activePresetId={activePresetId}
               focusNonce={focusNonce}
               selectedPartId={selectedPartId}
+              storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
@@ -1243,7 +1243,7 @@ export function CstrLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={overview.sheetOpen ? undefined : captionSlot}
+        captionSlot={overview.playing ? undefined : captionSlot}
         phaseLegendSlot={phaseLegendSlot}
         copilotSlot={
           <GibbsVoiceBar<CstrGibbsUiContext, CstrGibbsClientAction>

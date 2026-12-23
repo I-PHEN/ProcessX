@@ -273,7 +273,6 @@ export function PumpLabArena() {
 
   const overview = useLabOverview(PUMP_OVERVIEW, {
     inputRef,
-    isMobile,
     mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
     stageReady,
     applyInput: (next) => {
@@ -290,10 +289,7 @@ export function PumpLabArena() {
       setSelectedPartId(null);
       setInspectorOpen(false);
     },
-    showWorkbench: (tab) => {
-      if (tab === 'operate') setWorkbenchTab(tab);
-      setDrawerOverride(Boolean(tab));
-    },
+    closeWorkbench: () => setDrawerOverride(false),
   });
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const {
@@ -580,12 +576,15 @@ export function PumpLabArena() {
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
         storyPlaying={overview.playing}
+        storyMode={overview.watching ? (guide.director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
           <LabOverviewLayer
             overview={PUMP_OVERVIEW}
             ctl={overview}
             director={guide.director}
             drawerOpen={drawerOpen}
+            muted={voiceMuted}
+            onMutedChange={setVoiceMuted}
             canReplay={stageReady && mode === 'lab' && !activeAutopsyId && guide.director.status === 'idle' && !cinemaMode}
           />
         }
@@ -631,6 +630,7 @@ export function PumpLabArena() {
               activePresetId={activePresetId}
               focusNonce={focusNonce}
               selectedPartId={selectedPartId}
+              storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
@@ -784,7 +784,7 @@ export function PumpLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={overview.sheetOpen ? undefined : guide.captionSlot}
+        captionSlot={overview.playing ? undefined : guide.captionSlot}
         phaseLegendSlot={legendSlot}
         copilotSlot={
           <GibbsVoiceBar<PumpGibbsUiContext, PumpGibbsClientAction>

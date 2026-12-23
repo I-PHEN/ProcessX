@@ -16,6 +16,7 @@ import {
 } from './ArenaPrincipleAidsBar';
 
 const LAPTOP_TIP_KEY = 'processx_laptop_tip_v1';
+const NO_PRESETS: CameraPreset[] = [];
 const tipListeners = new Set<() => void>();
 
 function readLaptopTipDismissed(): boolean {
@@ -105,8 +106,10 @@ export interface EquipmentArenaShellProps {
   };
   /** "Start with Gibbs" holds the screen: the generic tour waits for a later visit. */
   holdTour?: boolean;
-  /** A story is playing: clear the Probe and Missions buttons off the 3D. */
+  /** From the first stop to the reveal: no Probe or Missions buttons on the 3D. */
   storyPlaying?: boolean;
+  /** A story is being watched like a film: hide every bar. While asking Gibbs, only his bar returns. */
+  storyMode?: 'watching' | 'asking' | null;
   /** Drawn over the stage: the offer, the replay button and the your-turn sheet. */
   overviewSlot?: ReactNode;
 }
@@ -133,6 +136,7 @@ export function EquipmentArenaShell({
   missions,
   holdTour = false,
   storyPlaying = false,
+  storyMode = null,
   overviewSlot,
 }: EquipmentArenaShellProps) {
   const tipDismissed = useSyncExternalStore(
@@ -171,8 +175,9 @@ export function EquipmentArenaShell({
       <main className="relative min-h-0 flex-1">
         {stageSlot}
 
-        <ArenaHeader {...headerProps} onOpenTour={openTour} />
+        {!storyMode && <ArenaHeader {...headerProps} onOpenTour={openTour} />}
 
+        {!storyMode && (
         <ArenaPrincipleAidsBar
           {...principleAidsProps}
           drawerOpen={headerProps.drawerOpen}
@@ -254,6 +259,7 @@ export function EquipmentArenaShell({
             ) : undefined
           }
         />
+        )}
 
         {probe?.active && !headerProps.cinemaMode && (
           <div className="pointer-events-none absolute inset-x-0 top-[188px] z-30 flex justify-center px-3 sm:top-[152px] md:top-[76px]">
@@ -280,10 +286,11 @@ export function EquipmentArenaShell({
         <ArenaBottomDock
           drawerOpen={headerProps.drawerOpen}
           inspectorOpen={inspectorOpen}
+          hidden={storyMode === 'watching'}
           captionSlot={captionSlot}
-          phaseLegendSlot={phaseLegendSlot}
+          phaseLegendSlot={storyMode ? undefined : phaseLegendSlot}
           copilotSlot={copilotSlot}
-          cameraPresets={cameraPresets}
+          cameraPresets={storyMode ? NO_PRESETS : cameraPresets}
           activePresetId={activePresetId}
           onSelectPreset={onSelectPreset}
         />

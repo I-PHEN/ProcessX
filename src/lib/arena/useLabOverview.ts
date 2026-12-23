@@ -20,7 +20,6 @@ export type OverviewPhase = 'idle' | 'invite' | 'story' | 'predict' | 'watching'
 
 export interface LabOverviewHost<TInput> {
   inputRef: MutableRefObject<TInput>;
-  isMobile: boolean;
   /** Lab mode, no autopsy, no deep link: the only time the offer may appear. */
   mayOffer: boolean;
   stageReady: boolean;
@@ -30,8 +29,8 @@ export interface LabOverviewHost<TInput> {
   setOverlays: Dispatch<SetStateAction<StageOverlays3D>>;
   /** Moves to a camera view and drops any selected part and its inspector. */
   showView: (presetId: string) => void;
-  /** Opens the workbench on a tab, or closes it with null. */
-  showWorkbench: (tab: string | null) => void;
+  /** The story is watched on the machine itself, so the workbench stays shut. */
+  closeWorkbench: () => void;
 }
 
 interface Shown {
@@ -79,8 +78,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
       isolate: beat.viewMode === 'isolate',
       pidTags: false,
     }));
-    // Spec 2.2: only a step that changes a control shows the workbench; phones keep the 3D in view.
-    h.showWorkbench(beat.workbenchTab && !h.isMobile ? beat.workbenchTab : null);
+    h.closeWorkbench();
     setShown({ partId: beat.targetPartId ?? null, labels: beat.labels ?? [] });
   }, []);
 
@@ -198,8 +196,8 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
 
   return {
     phase,
-    /** The your-turn sheet is up: the finished caption steps aside. */
-    sheetOpen: phase === 'predict' || phase === 'reveal',
+    /** Being watched: everything but the 3D and the story player steps aside. */
+    watching: phase === 'story' || phase === 'watching',
     /** From the first stop to the reveal. */
     playing: phase !== 'idle' && phase !== 'invite',
     /** The story is on, or its offer is coming once the 3D is up: the tour and mission list wait. */

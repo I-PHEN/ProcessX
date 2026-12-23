@@ -35,6 +35,8 @@ Proven there: `tsc` clean, `eslint` clean on the files touched, and 14 suites pa
 
 Tasks 1 to 5 are built on branch `guided-stage-labs`: the plant uses the shared parts, one Try gate, five rewritten stories, and the reactor and column labs play end to end in the browser with captions. Added along the way: the checker rejects a label outside its camera view; labels sit beside their part on a pointer line; the lab tour and mission list wait for the story. All validators and the production build pass.
 
+**Story mode (`StoryPlayer.tsx`):** while a story plays, every bar is hidden and the machine fills the screen, with subtitles on the picture, one unbroken progress line, controls that fade after 3 s, and a mic that pauses to ask Gibbs. The workbench never opens during a story. `npm run generate:overview-audio` now records with Paradee; the reactor story is recorded on the laptop but not committed until the clips are MP3. Later: give the plant story the same player.
+
 Still open in PR 4: the smoothness check on a real phone, asking live Gibbs a question mid-story (needs an API key), and Task 6 (voice). The pump and flash drum pages already show their stories but have not been played in a browser, and their Gibbs has no gate until Task 9.
 
 ## Decisions, and where they depart from the spec

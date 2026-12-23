@@ -5,6 +5,7 @@ import { scoreOverview, type LabOverview } from '@/lib/arena/labOverview';
 import type { DirectorEngineState } from '@/lib/arena/useDirectorEngine';
 import type { useLabOverview } from '@/lib/arena/useLabOverview';
 import { C } from '@/lib/design/tokens';
+import { StoryPlayer } from './StoryPlayer';
 import { WalkthroughInvite } from './WalkthroughInvite';
 import { YourTurnSheet } from './YourTurnSheet';
 
@@ -15,6 +16,8 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
   director,
   drawerOpen,
   canReplay,
+  muted,
+  onMutedChange,
 }: {
   overview: LabOverview<TInput, TResult, K>;
   ctl: ReturnType<typeof useLabOverview<TInput, TResult, K>>;
@@ -22,6 +25,8 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
   drawerOpen: boolean;
   /** Lab mode with nothing else playing. */
   canReplay: boolean;
+  muted: boolean;
+  onMutedChange: (muted: boolean) => void;
 }) {
   const { status } = director;
   const { handleDirectorStatus, outcome, phase } = ctl;
@@ -45,9 +50,21 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
       />
     );
   }
-  if (phase === 'predict' || phase === 'watching' || phase === 'reveal') {
+  if (phase === 'story' || phase === 'predict' || phase === 'watching' || phase === 'reveal') {
     const c = ov.challenge;
+    const player = ctl.watching && (
+      <StoryPlayer
+        director={director}
+        muted={muted}
+        onMutedChange={onMutedChange}
+        onAsk={() => director.pause(true)}
+        onLeave={leave}
+      />
+    );
+    if (phase === 'story') return player;
     return (
+      <>
+      {player}
       <YourTurnSheet
         phase={phase}
         prompt={c.prompt}
@@ -73,6 +90,7 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
         }}
         onSkip={leave}
       />
+      </>
     );
   }
   if (phase === 'idle' && canReplay) {

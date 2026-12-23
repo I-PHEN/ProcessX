@@ -483,7 +483,10 @@ function arenaFrameInsets(
   height: number,
   drawerOffsetPx: number,
   inspectorOpen = false,
+  storyFrame = false,
 ): FrameInsets {
+  // A story hides every bar; only the subtitles need room.
+  if (storyFrame) return { top: 28, right: 0, bottom: 110, left: 0 };
   if (width < 768) {
     // Phones: header + toolbar on top, part chips + Gibbs bar (or workbench / compact inspector sheet) at the bottom.
     const sheetOpen = drawerOffsetPx > 0;
@@ -995,6 +998,7 @@ function ShadowThrottle({ enabled, motionRef }: { enabled: boolean; motionRef: R
 function FramedCamera({
   preview,
   drawerOffsetPx,
+  storyFrame = false,
   inspectorOpen = false,
   frameContentAspect,
   frameLongAxis,
@@ -1004,6 +1008,7 @@ function FramedCamera({
   frameAxisMaxDeg?: number;
   preview: boolean;
   drawerOffsetPx: number;
+  storyFrame?: boolean;
   inspectorOpen?: boolean;
   frameContentAspect?: number;
   frameLongAxis?: 'x' | 'z';
@@ -1023,8 +1028,8 @@ function FramedCamera({
   const height = useThree((s) => s.size.height);
   const framed = Boolean(frameContentAspect) && !preview;
   const insets = useMemo(
-    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen) : null),
-    [framed, width, height, drawerOffsetPx, inspectorOpen],
+    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen, storyFrame) : null),
+    [framed, width, height, drawerOffsetPx, inspectorOpen, storyFrame],
   );
   const freeAspect = insets
     ? (width - insets.left - insets.right) / Math.max(1, height - insets.top - insets.bottom)
@@ -1433,6 +1438,8 @@ export interface ModelStageProps {
   drawerOffsetPx?: number;
   /** Shifts camera framing upward on mobile when the compact bottom inspector is open */
   inspectorOpen?: boolean;
+  /** A story is being watched: frame the machine in the space the hidden bars leave. */
+  storyFrame?: boolean;
   /** Full-stage unobstructed Cinema view (tightens FOV without changing 1:1 mesh scale) */
   cinemaMode?: boolean;
   /**
@@ -1580,6 +1587,7 @@ export default function ModelStage({
   onAskGibbs,
   spin = false,
   drawerOffsetPx = 0,
+  storyFrame = false,
   inspectorOpen = false,
   cinemaMode = false,
   cameraProgressRef,
@@ -2039,6 +2047,7 @@ export default function ModelStage({
               preview={preview}
               drawerOffsetPx={drawerOffsetPx}
               inspectorOpen={inspectorOpen}
+              storyFrame={storyFrame}
               frameContentAspect={frameContentAspect}
               frameLongAxis={frameLongAxis}
               frameAxisMaxDeg={frameAxisMaxDeg}

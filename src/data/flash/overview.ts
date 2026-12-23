@@ -131,7 +131,6 @@ const followUp: Script = {
         { at: 'mesh_pad', readout: 'vapour' },
       ],
       inputPatch: PATCH,
-      workbenchTab: 'operate',
       buildNarration: ({ result }) =>
         `The vacuum is gone. Pressure creeps up, from ${say('pressureBar', base)} to ${say('pressureBar', result)}. It doesn't sound like much. But watch the boiling. A moment ago, ${say('vapour', base)} was leaving as vapour. Now? Nothing. It just stopped.`,
     },

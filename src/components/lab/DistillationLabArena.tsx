@@ -498,7 +498,6 @@ export function DistillationLabArena() {
   const stageReady = usePersistentStageReady();
   const overview = useLabOverview(DISTILLATION_OVERVIEW, {
     inputRef,
-    isMobile,
     mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
     stageReady,
     applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
@@ -512,10 +511,7 @@ export function DistillationLabArena() {
       setSelectedPartId(null);
       setInspectorOpen(false);
     },
-    showWorkbench: (tab) => {
-      if (tab === 'operate') setWorkbenchTab(tab);
-      setDrawerOverride(Boolean(tab));
-    },
+    closeWorkbench: () => setDrawerOverride(false),
   });
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const {
@@ -914,12 +910,15 @@ export function DistillationLabArena() {
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
         storyPlaying={overview.playing}
+        storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
           <LabOverviewLayer
             overview={DISTILLATION_OVERVIEW}
             ctl={overview}
             director={director}
             drawerOpen={drawerOpen}
+            muted={voiceMuted}
+            onMutedChange={setVoiceMuted}
             canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
           />
         }
@@ -978,7 +977,8 @@ export function DistillationLabArena() {
             calloutTelemetry={calloutTelemetry}
             focusNonce={focusNonce}
             selectedPartId={selectedPartId}
-            highlightedPartId={overview.highlightedPartId}
+            storyFrame={overview.watching}
+              highlightedPartId={overview.highlightedPartId}
             stageLabels={stageLabels}
             onPartSelect={handleSelectPart}
             onToggleGhost={handleToggleGhostFromCallout}
@@ -1126,7 +1126,7 @@ export function DistillationLabArena() {
         setInspectorOpen(true);
       }}
       captionSlot={
-        director.script && director.status !== 'idle' && !liveCaptionVisible && !overview.sheetOpen ? (
+        director.script && director.status !== 'idle' && !liveCaptionVisible && !overview.playing ? (
           <CinematicCaptionOverlay
             variant="director"
             scriptTitle={director.script.title}

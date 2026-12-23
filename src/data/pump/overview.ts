@@ -128,7 +128,6 @@ const followUp: Script = {
         { at: 'impeller', readout: 'inletNeeds' },
       ],
       inputPatch: PATCH,
-      workbenchTab: 'operate',
       buildNarration: ({ result }) =>
         `The tank is low. The liquid is hot, and hot liquid is itching to boil. This inlet had ${say('inletHas', base)} of head. Now it has ${say('inletHas', result)}. The pump needs ${say('inletNeeds', result)}. It isn't enough, and the impeller is still spinning.`,
     },

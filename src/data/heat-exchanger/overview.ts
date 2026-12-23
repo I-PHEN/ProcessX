@@ -122,7 +122,6 @@ const followUp: Script = {
         { at: 'shell', readout: 'dutyMW' },
       ],
       inputPatch: PATCH,
-      workbenchTab: 'operate',
       buildNarration: ({ result }) =>
         `Fast forward. The dirt never stopped building. It was ${say('dirtShare', base)} of the resistance. Now it is ${say('dirtShare', result)}. The dirt fights the heat harder than everything else combined. The heat getting through falls from ${say('dutyMW', base)} to ${say('dutyMW', result)}.`,
     },

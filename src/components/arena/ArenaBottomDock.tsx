@@ -7,6 +7,8 @@ import type { CameraPreset } from '@/lib/three/types';
 export interface ArenaBottomDockProps {
   drawerOpen: boolean;
   inspectorOpen?: boolean;
+  /** Out of sight but still mounted, so a conversation with Gibbs survives a story. */
+  hidden?: boolean;
   captionSlot?: ReactNode;
   phaseLegendSlot?: ReactNode;
   copilotSlot?: ReactNode;
@@ -22,6 +24,7 @@ export interface ArenaBottomDockProps {
 export function ArenaBottomDock({
   drawerOpen,
   inspectorOpen = false,
+  hidden = false,
   captionSlot,
   phaseLegendSlot,
   copilotSlot,
@@ -32,7 +35,7 @@ export function ArenaBottomDock({
   return (
     <div
       className={`pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex-col items-center gap-1.5 ${
-        inspectorOpen ? 'hidden md:flex' : 'flex'
+        hidden ? 'hidden' : inspectorOpen ? 'hidden md:flex' : 'flex'
       } ${
         drawerOpen ? 'md:right-[368px] xl:right-[388px]' : ''
       }`}

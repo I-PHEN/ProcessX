@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CSTR_DIRECTOR_SCRIPTS } from '../src/data/cstr/director-scripts';
 import { DISTILLATION_DIRECTOR_SCRIPTS } from '../src/data/distillation/director-scripts';
 import { HX_DIRECTOR_SCRIPTS } from '../src/data/heat-exchanger/director-scripts';
+import { replayOverview } from '../src/lib/arena/labOverview';
 import type {
   DirectorScript,
   GuideAudioManifest,
@@ -451,7 +453,8 @@ async function main() {
   const voice = (process.env.GOOGLE_TTS_VOICE ?? DEFAULT_TTS_VOICE).trim() || DEFAULT_TTS_VOICE;
   const apiKey = (process.env.GOOGLE_API_KEY ?? '').trim();
 
-  if (!manifestOnly && !apiKey) {
+  const storiesOnly = eqArg.startsWith('overview');
+  if (!manifestOnly && !storiesOnly && !apiKey) {
     throw new Error('GOOGLE_API_KEY is missing in environment / .env.local');
   }
 
@@ -525,21 +528,80 @@ async function main() {
 
   for (const { dataDir, overview } of LAB_OVERVIEWS) {
     if (eqArg !== 'all' && eqArg !== 'overviews' && eqArg !== `overview-${dataDir}`) continue;
-    await synthesizeTargetSet({
-      label: `${overview.tag} overview`,
-      scripts: [overview.story, overview.followUp],
-      baseline: overview.baseline,
-      solve: overview.solve,
-      manifestPath: path.join(process.cwd(), 'src', 'data', dataDir, 'overview-audio-manifest.json'),
-      audioUrlBase: `/audio/overview-${dataDir}`,
-      diskBaseParts: ['public', 'audio', `overview-${dataDir}`],
-      manifestOnly,
-      force,
-      apiKey,
-      models,
-      voice,
-    });
+    recordOverview(dataDir, overview, { manifestOnly, force });
   }
+}
+
+/** Gibbs's one voice for the lab stories. Runs on the laptop from the Paradee test folder. */
+const STORY_VOICE = 'am_puck';
+const STORY_MODEL = 'paradee-8m-v1.3';
+const PARADEE_DIR = path.resolve('local-voice-test/paradee');
+
+/**
+ * Records one lab's story and follow-up. Only steps whose words changed are spoken again, so a
+ * recording can never drift from its caption. Captions are timed to the real clip length.
+ */
+function recordOverview(
+  dataDir: string,
+  overview: (typeof LAB_OVERVIEWS)[number]['overview'],
+  opts: { manifestOnly: boolean; force: boolean },
+): void {
+  const manifestPath = path.resolve('src', 'data', dataDir, 'overview-audio-manifest.json');
+  const old = fs.existsSync(manifestPath) ? (JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as GuideAudioManifest) : null;
+  const urlBase = `/audio/${STORY_VOICE}/${dataDir}`;
+  const steps = [overview.story, overview.followUp].flatMap((script) =>
+    replayOverview(overview, script).map((s) => {
+      const spoken = toSpoken(s.narration);
+      const url = `${urlBase}/${script.id}/${s.beatId}.wav`;
+      return {
+        key: `${script.id}/${s.beatId}`,
+        narration: s.narration,
+        spoken,
+        url,
+        file: path.resolve('public', url.slice(1)),
+        textHash: createHash('sha256').update(`${STORY_VOICE}:${spoken}`).digest('hex').slice(0, 16),
+      };
+    }),
+  );
+  const kept = (s: (typeof steps)[number]): GuideAudioManifestEntry | null => {
+    const e = old?.beats[s.key];
+    return !opts.force && e?.textHash === s.textHash && e.audioUrl === s.url && fs.existsSync(s.file) ? e : null;
+  };
+  const todo = opts.manifestOnly ? [] : steps.filter((s) => !kept(s));
+  const durations = new Map<string, number>();
+  if (todo.length > 0) {
+    const python = path.join(PARADEE_DIR, 'Scripts', 'python.exe');
+    if (!fs.existsSync(python)) throw new Error('Paradee is not installed: see the top of scripts/voice-test.ts');
+    for (const s of todo) fs.mkdirSync(path.dirname(s.file), { recursive: true });
+    const out = execFileSync(python, ['scripts/paradee_say.py'], {
+      input: JSON.stringify({ voice: STORY_VOICE, lines: todo.map((s) => ({ text: s.spoken, file: s.file })) }),
+      env: { ...process.env, PYTHONUTF8: '1', HF_HOME: path.join(PARADEE_DIR, 'models'), HF_HUB_OFFLINE: '1' },
+      stdio: ['pipe', 'pipe', 'inherit'],
+      maxBuffer: 1 << 20,
+    }).toString('utf8');
+    for (const line of out.split(/\r?\n/).filter((l) => l.startsWith('{'))) {
+      const clip = JSON.parse(line) as { file: string; durationSec: number };
+      durations.set(clip.file, clip.durationSec);
+    }
+  }
+  const beats: Record<string, GuideAudioManifestEntry> = {};
+  for (const s of steps) {
+    const before = kept(s);
+    const spokenSec = durations.get(s.file);
+    if (before) {
+      beats[s.key] = before;
+    } else if (spokenSec) {
+      beats[s.key] = { audioUrl: s.url, durationSec: spokenSec, textHash: s.textHash, narration: s.narration, cues: splitIntoNetflixCues(s.narration, spokenSec) };
+    } else {
+      if (fs.existsSync(s.file)) fs.rmSync(s.file);
+      const cues = splitIntoNetflixCues(s.narration);
+      beats[s.key] = { audioUrl: null, durationSec: Number((cues.at(-1)?.endSec ?? 4).toFixed(3)), textHash: s.textHash, narration: s.narration, cues };
+    }
+  }
+  const manifest: GuideAudioManifest = { generatedAt: new Date().toISOString(), voice: STORY_VOICE, model: STORY_MODEL, beats };
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const total = Object.values(beats).reduce((n, b) => n + b.durationSec, 0);
+  console.log(`✓ [${overview.tag} story] ${durations.size} recorded, ${steps.length - todo.length} kept, ${total.toFixed(0)} s in all`);
 }
 
 main().catch((err) => {

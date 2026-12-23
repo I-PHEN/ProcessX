@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-23T01:11:37.671Z",
-  "voice": "Kore",
-  "model": "gemini-3.8-flash-tts",
+  "generatedAt": "2026-12-23T01:23:06.838Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
   "beats": {
     "heat_exchanger_overview/stop_01_job": {
       "audioUrl": null,
       "durationSec": 19.252,
-      "textHash": "3da624382d6cd790",
+      "textHash": "e7282552ae4968ba",
       "narration": "Two liquids pass through this machine. One comes in at 130 °C, hotter than boiling water. The other is cooling water. They never touch. Not once. And yet the hot one leaves at 60 °C. So how does the heat get across? Let's open it.",
       "cues": [
         {
@@ -65,7 +65,7 @@
     "heat_exchanger_overview/stop_02_inside": {
       "audioUrl": null,
       "durationSec": 17.863,
-      "textHash": "24f804989e27d6ac",
+      "textHash": "50a02cf7674985dc",
       "narration": "Slide it apart. Inside the shell sits a bundle of thin metal tubes. Cooling water runs through the inside of them. Hot liquid flows around the outside. All that separates the two is a thin wall of metal, and the heat goes straight through it.",
       "cues": [
         {
@@ -124,7 +124,7 @@
     "heat_exchanger_overview/stop_03_baffles": {
       "audioUrl": null,
       "durationSec": 18.213,
-      "textHash": "e53172407b4b3e00",
+      "textHash": "034c3f1c0c7351fe",
       "narration": "See these plates? They're baffles, and they are here to make life hard. Without them, the hot liquid would take the lazy way, straight past. Instead it zigzags across the tubes, again and again. The price is pressure: 12.1 kPa lost.",
       "cues": [
         {
@@ -175,7 +175,7 @@
     "heat_exchanger_overview/stop_04_duty": {
       "audioUrl": null,
       "durationSec": 16.274,
-      "textHash": "df768f0365cc5fab",
+      "textHash": "c7cb52c101469ddc",
       "narration": "Here is the score. 0.99 MW of heat, crossing that metal right now. That is hundreds of electric heaters, all running flat out. No flame. No mixing. Just a hot side, a cold side, and a wall in between.",
       "cues": [
         {
@@ -226,7 +226,7 @@
     "heat_exchanger_overview/stop_05_risk": {
       "audioUrl": null,
       "durationSec": 18.597,
-      "textHash": "ef756526f2102f37",
+      "textHash": "ee8f851f948e7f5c",
       "narration": "But this machine has an enemy, and it makes no sound. Dirt. A film builds up on the tubes, and heat struggles through it. It's already 9.3 % of the resistance. Now let it build, and build. What gives it away? You call it.",
       "cues": [
         {
@@ -277,7 +277,7 @@
     "heat_exchanger_your_turn/beat_01_dirt": {
       "audioUrl": null,
       "durationSec": 16.673,
-      "textHash": "7cf2761bd84701f1",
+      "textHash": "432a63cc8adadf89",
       "narration": "Fast forward. The dirt never stopped building. It was 9.3 % of the resistance. Now it is 56 %. The dirt fights the heat harder than everything else combined. The heat getting through falls from 0.99 MW to 0.679 MW.",
       "cues": [
         {
@@ -321,7 +321,7 @@
     "heat_exchanger_your_turn/beat_02_outlets": {
       "audioUrl": null,
       "durationSec": 16.305,
-      "textHash": "31d4824bafc6d624",
+      "textHash": "20fdb444c86680ea",
       "narration": "Now play detective. The hot side leaves at 83 °C, not 60 °C. That's the easy clue. Here is the one people miss: the water comes out cooler, 39 °C instead of 45 °C. Of course it does. The heat never reached it.",
       "cues": [
         {
@@ -364,7 +364,7 @@
     "heat_exchanger_your_turn/beat_03_back": {
       "audioUrl": null,
       "durationSec": 17.276,
-      "textHash": "f7615105e31478d7",
+      "textHash": "cae6238359abca04",
       "narration": "Nothing broke. Nothing leaked. Same flows, same metal, same inlet temperatures. It just quietly got worse. Not with a bang, with a slow drift. Catch the drift early, and you clean it on your terms. Go on. Clean it.",
       "cues": [
         {

@@ -120,7 +120,6 @@ const followUp: Script = {
         { at: 'tray_07', readout: 'flooding' },
       ],
       inputPatch: PATCH,
-      workbenchTab: 'operate',
       buildNarration: ({ result }) =>
         `All that extra liquid has to be boiled again, so the heat jumps from ${say('reboilerMW', base)} to ${say('reboilerMW', result)}. Vapour comes roaring up the tower. The trays can't drain against it. They hit ${say('flooding', result)} of their limit. The column is flooding.`,
     },
