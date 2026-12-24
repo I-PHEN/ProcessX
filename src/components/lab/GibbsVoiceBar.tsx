@@ -751,7 +751,7 @@ export function GibbsVoiceBar<
 
   /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
   const startListening = useCallback(() => {
-    gibbsVoice.warmUp();
+    gibbsVoice.warmUp('/api/talk');
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       endTalk('You are offline. The lab still works; reconnect to talk to Gibbs.');
       return;
@@ -798,6 +798,7 @@ export function GibbsVoiceBar<
           void sendTurn(words, asked);
           return;
         }
+        if (res.status === 429) whole = null;
         notice = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'I could not hear that. Try once more.';
       } catch {
         // Fall through: try the whole recording, or say so.
@@ -819,7 +820,8 @@ export function GibbsVoiceBar<
         mediaStreamRef.current = stream;
 
         const mimeType = pickSupportedRecorderMime();
-        const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        // Plenty for speech, and a quarter of the size: the upload is what a slow connection waits for.
+        const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32_000, ...(mimeType ? { mimeType } : {}) });
         const chunks: Blob[] = [];
         const recording = () => new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
         let headStart = false;

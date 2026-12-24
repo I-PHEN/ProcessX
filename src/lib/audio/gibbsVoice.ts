@@ -334,11 +334,11 @@ class GibbsVoiceController {
   }
 
   /** Wakes the live voice when a question is likely, so the first answer is not the slow one. */
-  warmUp(): void {
+  warmUp(route: '/api/tts' | '/api/talk' = '/api/tts'): void {
     const now = Date.now();
     if (this.muted || now - this.warmedAtMs < 20_000) return;
     this.warmedAtMs = now;
-    void fetch('/api/tts').catch(() => {});
+    void fetch(route).catch(() => {});
   }
 
   private async fetchTtsBlob(spoken: string): Promise<CachedBlobEntry | null> {

@@ -5,6 +5,7 @@
  */
 import { countQuestion, type GibbsAsk, streamAnswer } from '@/lib/server/gibbsAnswer';
 import { gibbsGate } from '@/lib/server/gibbsGate';
+import { warmGibbsVoice } from '@/lib/server/gibbsVoice';
 import { checkRateLimit, requestClientKey } from '@/lib/server/rateLimit';
 import { MAX_AUDIO_BYTES, transcribe } from '@/lib/server/transcribe';
 
@@ -13,6 +14,12 @@ export const dynamic = 'force-dynamic';
 
 const MAX_ASK_CHARS = 64 * 1024;
 const fail = (status: number, error: string, code?: string) => Response.json({ error, code }, { status });
+
+/** Called as the microphone opens: wakes this server and the voice while the student is speaking. */
+export async function GET(req: Request) {
+  if (!checkRateLimit(`talk:warm:${requestClientKey(req)}`, 60, 60_000).allowed) return new Response(null, { status: 429 });
+  return new Response(null, { status: (await warmGibbsVoice(req)) ? 204 : 503 });
+}
 
 export async function POST(req: Request) {
   // Per address, and a whole class can share one, so these only stop a runaway loop.
@@ -38,7 +45,7 @@ export async function POST(req: Request) {
 
   const heard = await transcribe(audio, req.signal);
   if (req.signal.aborted) return new Response(null, { status: 499 });
-  if (!heard.ok) return fail(503, heard.error, 'NOT_HEARD');
+  if (!heard.ok) return heard.busy ? fail(429, heard.error, 'VOICE_BUSY') : fail(503, heard.error, 'NOT_HEARD');
   if (!heard.transcript) return fail(422, 'I did not catch that. Try once more.', 'NOT_HEARD');
   const question = { 'X-Gibbs-Heard': encodeURIComponent(heard.transcript.slice(0, 1500)) };
 

@@ -144,6 +144,15 @@ await checkAsync('half a transcript is never acted on, and a lite model never li
   assert.equal(res.status, 503);
   assert.ok(models.length === 2 && models.every((m) => !m.includes('lite')), models.join());
 });
+await checkAsync('out of allowance: he says so at once, and it is not a question', async () => {
+  globalThis.fetch = (async () => new Response('{"quotaId": "PerDay"}', { status: 429 })) as unknown as typeof fetch;
+  const form = new FormData();
+  form.append('audio', new Blob([new Uint8Array(900)], { type: 'audio/webm' }), 'question');
+  form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context }));
+  const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, headers: { 'x-forwarded-for': '10.0.0.5' } }));
+  globalThis.fetch = realFetch;
+  assert.deepEqual([res.status, (await res.json()).code], [429, 'VOICE_BUSY']);
+});
 await checkAsync('carrying on after a pause does not use up a question', async () => {
   for (let i = 0; i < 25; i++) {
     const { res, models } = await ask('10.0.0.4', [{ text: 'Turn the' }], AbortSignal.abort());

@@ -17,7 +17,7 @@ const STT_PROMPT = [
   'Return ONLY the transcribed text (no quotes, no preamble). If silent or unintelligible, return an empty string.',
 ].join(' ');
 
-export type Heard = { ok: true; transcript: string } | { ok: false; error: string };
+export type Heard = { ok: true; transcript: string } | { ok: false; error: string; busy?: boolean };
 
 export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Heard> {
   const apiKey = (process.env.GOOGLE_API_KEY ?? '').trim();
@@ -43,7 +43,7 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(7_000)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
       });
       if (!res.ok) {
         console.warn(`[talk] ${model} HTTP ${res.status} ${whyRefused(await res.text().catch(() => ''))}`);
@@ -64,5 +64,7 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
       console.warn(`[talk] ${model} ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return { ok: false, error: busy ? 'I am being asked a lot right now. Give me a minute, then try again.' : 'I could not hear that. Try once more.' };
+  return busy
+    ? { ok: false, busy, error: 'I have reached my limit for spoken questions right now. You can still write to me.' }
+    : { ok: false, error: 'I could not hear that. Try once more.' };
 }
