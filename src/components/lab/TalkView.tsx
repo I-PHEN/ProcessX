@@ -182,7 +182,7 @@ export function TalkView({
         </p>
       )}
 
-      {onBackToStory && phase !== 'sending' && (
+      {onBackToStory && (
         <button
           type="button"
           onClick={onBackToStory}

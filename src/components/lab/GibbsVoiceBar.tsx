@@ -174,6 +174,9 @@ interface Asked {
 /** Early sends per turn: someone who pauses a lot should not cost a request each time. */
 const MAX_HEAD_STARTS = 3;
 
+/** Hearing them takes a second or two, and at worst about fifteen on a cold server. */
+const HEARD_BY_MS = 20_000;
+
 const subscribeNoop = () => () => {};
 const getMicSupport = () =>
   typeof window !== 'undefined' &&
@@ -804,8 +807,11 @@ export function GibbsVoiceBar<
       setTranscribing(true);
       askedRef.current = asked;
       let notice = 'The connection dropped. Try once more.';
+      // A stalled connection never answers: let go of it rather than wait for ever.
+      const giveUp = setTimeout(() => asked.ctrl.abort(), HEARD_BY_MS);
       try {
         const res = await asked.res;
+        clearTimeout(giveUp);
         if (!mine()) return;
         const words = decodeURIComponent(res.headers.get('X-Gibbs-Heard') ?? '');
         const wish = res.headers.get('X-Gibbs-Story');
@@ -823,7 +829,10 @@ export function GibbsVoiceBar<
         if (res.status === 429) whole = null;
         notice = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'I could not hear that. Try once more.';
       } catch {
-        // Fall through: try the whole recording, or say so.
+        // Fall through: try the whole recording, or say so. Not again after a stall: that would double the wait.
+        if (asked.ctrl.signal.aborted) whole = null;
+      } finally {
+        clearTimeout(giveUp);
       }
       if (!mine()) return;
       if (whole) return answerSpoken(sendRecording(whole), null);
