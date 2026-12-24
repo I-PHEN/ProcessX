@@ -1,38 +1,44 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronRight, Pin, PinOff, RotateCcw, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
+import type { WorkbenchControls } from '@/components/arena/MachineLab';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
+import type { BoilerFaultCase } from '@/data/boiler/faultCases';
 import provenanceJson from '@/data/boiler/provenance.json';
 import { BOILER_INPUT_LIMITS as LIM, type BoilerInput, type BoilerNumericKey, type BoilerProvenanceCatalog, type BoilerResult } from '@/lib/boiler/schema';
 import { B101 } from '@/lib/boiler/solver';
 import { C } from '@/lib/design/tokens';
 import { BOILER_MACHINE_BLOCK } from '@/lib/machine/blocks/boilerBlock';
+import { BoilerFaultCases, openFaultCase } from './BoilerFaultCases';
 
 export type BoilerWorkbenchTab = 'operate' | 'heat' | 'provenance';
 const provenance = provenanceJson as BoilerProvenanceCatalog;
 const TABS: ReadonlyArray<readonly [BoilerWorkbenchTab, string]> = [['operate', 'Operate'], ['heat', 'Heat & Water'], ['provenance', 'Sources']];
 const n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 
-export interface BoilerWorkbenchProps {
-  open: boolean;
-  onClose: () => void;
-  tab: BoilerWorkbenchTab;
-  onTabChange: (tab: BoilerWorkbenchTab) => void;
-  input: BoilerInput;
-  onInputChange: (next: BoilerInput) => void;
-  highlighted: ReadonlySet<keyof BoilerInput>;
-  onResetToBaseline: () => void;
-  result: BoilerResult;
-  baselineResult: BoilerResult | null;
-  onPinBaseline: () => void;
-  onClearBaseline: () => void;
-  focusedProvenanceId: string | null;
-  onOpenProvenance: (id: string) => void;
-  onAskGibbs: (prompt: string) => void;
+export type BoilerWorkbenchProps = WorkbenchControls<BoilerInput, BoilerResult, BoilerWorkbenchTab, BoilerFaultCase>;
+
+/**
+ * Every mode opens on a healthy boiler, whatever an episode, a fault case or a mission did to it, so it
+ * never looks broken for no reason. Prove sets its own machine and, but for Learn, puts back what it found.
+ */
+function useCleanStart({ mode, highlighted, faults, onResetToBaseline, onClearBaseline }: BoilerWorkbenchProps) {
+  const before = useRef({ mode, highlighted });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { mode, highlighted };
+    if (was.mode === mode || mode === 'quiz' || (was.mode === 'quiz' && mode !== 'guide')) return;
+    if (was.mode !== 'lab') {
+      faults.onClearAutopsyCase();
+      onClearBaseline();
+    }
+    // New highlights in the same breath: a story or Gibbs is already setting the machine for what comes next.
+    if (was.highlighted === highlighted) onResetToBaseline();
+  });
 }
 
 function Kpi({ label, value, ok = true }: { label: string; value: string; ok?: boolean }) {
@@ -136,10 +142,12 @@ function TubeLadder({ result }: { result: BoilerResult }) {
   );
 }
 
-export function BoilerWorkbench({
-  open, onClose, tab, onTabChange, input, onInputChange, highlighted, onResetToBaseline, result, baselineResult,
-  onPinBaseline, onClearBaseline, focusedProvenanceId, onOpenProvenance, onAskGibbs,
-}: BoilerWorkbenchProps) {
+export function BoilerWorkbench(props: BoilerWorkbenchProps) {
+  const {
+    open, onClose, mode, tab, onTabChange, input, onInputChange, highlighted, onResetToBaseline, result, baselineResult,
+    onPinBaseline, onClearBaseline, focusedProvenanceId, onOpenProvenance, onAskGibbs, modeSlot, faults,
+  } = props;
+  useCleanStart(props);
   const [faultsOpen, setFaultsOpen] = useState(false);
   const report = useMemo(() => BOILER_MACHINE_BLOCK.evaluateFailures(result), [result]);
   if (!open) return null;
@@ -162,6 +170,10 @@ export function BoilerWorkbench({
   );
   const critical = result.warnings.some((w) => w.severity === 'critical');
   const manual = input.burnerMode === 'manual';
+  const { open: openCase, named } = openFaultCase(faults);
+  /** Until the culprit is named, nothing on this panel may name it: no sliders (below), no alerts, no steel reading. */
+  const unsolved = mode === 'autopsy' && openCase !== null && !named;
+  const showFaults = faultsOpen || (mode === 'autopsy' && named);
   const pill = 'focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium';
 
   return (
@@ -194,36 +206,64 @@ export function BoilerWorkbench({
         <Kpi label="Pressure" value={`${result.pressureBarG.toFixed(1)} bar`} ok={result.pressureBarG <= B101.highPressureTripBarG} />
         <Kpi label="Steam" value={`${n0(result.steamKgH)} kg/h`} ok={result.trip === null} />
         <Kpi label="Level" value={`${result.levelPct.toFixed(0)} %`} ok={result.levelPct > B101.lowWaterTripPct} />
-        <Kpi label="Tube steel" value={`${n0(result.tubeMetalC)} °C`} ok={result.tubeMetalC <= B101.metalLimitC} />
+        {unsolved ? (
+          <Kpi label="Chimney" value={`${n0(result.stackTempC)} °C`} />
+        ) : (
+          <Kpi label="Tube steel" value={`${n0(result.tubeMetalC)} °C`} ok={result.tubeMetalC <= B101.metalLimitC} />
+        )}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      {/* On a phone the part sheet slides over the bottom of a lesson: leave room to scroll clear of it. */}
+      <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto p-3 ${mode === 'lab' ? '' : 'pb-[34dvh] md:pb-3'}`}>
         {tab === 'operate' && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex gap-1.5">
-                <button type="button" onClick={baselineResult ? onClearBaseline : onPinBaseline} className={pill} style={{ borderColor: baselineResult ? C.accentPrimary : C.glassBorder, color: baselineResult ? C.accentPrimary : C.textSecondary }}>
-                  {baselineResult ? <PinOff className="h-3 w-3" aria-hidden="true" /> : <Pin className="h-3 w-3" aria-hidden="true" />}
-                  {baselineResult ? 'Unpin' : 'Pin baseline'}
-                </button>
-                <button type="button" onClick={onResetToBaseline} className={pill} style={{ borderColor: C.glassBorder, color: C.textSecondary }}>
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset
+            {modeSlot}
+            {mode === 'autopsy' && (
+              <BoilerFaultCases
+                faults={{
+                  ...faults,
+                  onClearAutopsyCase: () => {
+                    faults.onClearAutopsyCase();
+                    onClearBaseline();
+                    onResetToBaseline();
+                  },
+                }}
+                result={result}
+                onClose={onClose}
+              />
+            )}
+          </>
+        )}
+        {tab === 'operate' && (mode !== 'autopsy' || named) && (
+          <>
+            {!openCase && (
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={baselineResult ? onClearBaseline : onPinBaseline} className={pill} style={{ borderColor: baselineResult ? C.accentPrimary : C.glassBorder, color: baselineResult ? C.accentPrimary : C.textSecondary }}>
+                    {baselineResult ? <PinOff className="h-3 w-3" aria-hidden="true" /> : <Pin className="h-3 w-3" aria-hidden="true" />}
+                    {baselineResult ? 'Unpin' : 'Pin baseline'}
+                  </button>
+                  <button type="button" onClick={onResetToBaseline} className={pill} style={{ borderColor: C.glassBorder, color: C.textSecondary }}>
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset
+                  </button>
+                </div>
+                <button type="button" onClick={() => onAskGibbs('Diagnose the boiler right now: is the tube steel safe, and where is the fuel going?')} className={pill} style={{ borderColor: C.ctaBorder, backgroundColor: C.ctaBg, color: C.ctaText }}>
+                  <Sparkles className="h-3 w-3" aria-hidden="true" /> Diagnose
                 </button>
               </div>
-              <button type="button" onClick={() => onAskGibbs('Diagnose the boiler right now: is the tube steel safe, and where is the fuel going?')} className={pill} style={{ borderColor: C.ctaBorder, backgroundColor: C.ctaBg, color: C.ctaText }}>
-                <Sparkles className="h-3 w-3" aria-hidden="true" /> Diagnose
-              </button>
-            </div>
+            )}
 
-            <FailureConsequencePanel
-              unitTag="B-101"
-              baselineInput={BOILER_MACHINE_BLOCK.baselineInput}
-              stressPresets={BOILER_MACHINE_BLOCK.stressPresets}
-              report={report}
-              onApplyInput={onInputChange}
-              onResetToBaseline={onResetToBaseline}
-              onAskGibbs={onAskGibbs}
-            />
+            {mode === 'lab' && (
+              <FailureConsequencePanel
+                unitTag="B-101"
+                baselineInput={BOILER_MACHINE_BLOCK.baselineInput}
+                stressPresets={BOILER_MACHINE_BLOCK.stressPresets}
+                report={report}
+                onApplyInput={onInputChange}
+                onResetToBaseline={onResetToBaseline}
+                onAskGibbs={onAskGibbs}
+              />
+            )}
 
             <SectionTitle>Steam</SectionTitle>
             <div className="space-y-2.5">
@@ -241,15 +281,15 @@ export function BoilerWorkbench({
             <SectionTitle>Water</SectionTitle>
             <div className="space-y-2.5">
               {slider('feedwaterTempC', 'Feedwater temperature', '°C', 1, 0)}
-              {slider('blowdownPct', 'Blowdown', '% of feed', 0.5, 1, 'BD-110')}
+              {slider('blowdownPct', 'Drain valve', '% of feed', 0.5, 1, 'BD-110')}
               {slider('feedTdsPpm', 'Solids in the feedwater', 'ppm', 10, 0)}
             </div>
 
-            <button type="button" onClick={() => setFaultsOpen((v) => !v)} aria-expanded={faultsOpen} className="focus-ring flex w-full items-center justify-between pt-1 text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: C.textMuted }}>
+            <button type="button" onClick={() => setFaultsOpen((v) => !v)} aria-expanded={showFaults} className="focus-ring flex w-full items-center justify-between pt-1 text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: C.textMuted }}>
               <span>Faults</span>
-              <ChevronRight className="h-3.5 w-3.5 transition-transform" style={{ transform: faultsOpen ? 'rotate(90deg)' : undefined }} aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 transition-transform" style={{ transform: showFaults ? 'rotate(90deg)' : undefined }} aria-hidden="true" />
             </button>
-            {faultsOpen && (
+            {showFaults && (
               <div className="space-y-2.5">
                 {slider('scaleMm', 'Scale in the tubes', 'mm', 0.1, 1)}
                 {slider('feedwaterAvailPct', 'Feed pump capacity', '%', 1, 0, 'FV-110')}
@@ -258,7 +298,7 @@ export function BoilerWorkbench({
               </div>
             )}
 
-            {result.warnings.length > 0 && (
+            {mode !== 'quiz' && result.warnings.length > 0 && (
               <div className="rounded-2xl border p-2.5" role="alert" style={{ borderColor: critical ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.3)', backgroundColor: critical ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.07)' }}>
                 <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: C.textPrimary }}>
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" style={{ color: critical ? C.statusError : C.statusWarning }} aria-hidden="true" />
@@ -279,8 +319,12 @@ export function BoilerWorkbench({
             <p className="text-[11px]" style={{ color: C.textSecondary }}>
               Efficiency {result.efficiencyPct.toFixed(1)} % (higher heating value). Stack {result.stackTempC.toFixed(0)} °C, oxygen {result.o2DryPct.toFixed(1)} %.
             </p>
-            <SectionTitle>How hot is the steel?</SectionTitle>
-            <TubeLadder result={result} />
+            {!unsolved && (
+              <>
+                <SectionTitle>How hot is the steel?</SectionTitle>
+                <TubeLadder result={result} />
+              </>
+            )}
             <SectionTitle>Water and solids</SectionTitle>
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <Kpi label="Feedwater" value={`${n0(result.feedKgH)} kg/h`} />

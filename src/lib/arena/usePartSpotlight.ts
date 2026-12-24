@@ -102,8 +102,11 @@ export function usePartSpotlight<R>(host: PartSpotlightHost<R>) {
     [letGo, light],
   );
 
+  /** The whole machine again, closed up and with nothing lit: how every mode and Prove item starts. */
   const bringBack = useCallback(() => {
-    hostRef.current.selectView('overview');
+    const h = hostRef.current;
+    h.selectView('overview');
+    h.setOverlays((p) => ({ ...p, explode: 0 }));
     letGo();
   }, [letGo]);
 

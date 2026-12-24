@@ -417,5 +417,4 @@ export const PUMP_GUIDE: LabGuideCatalog<PumpInput, PumpResult, PumpWorkbenchTab
       provenanceIds: ['hi_9_6_3'],
     },
   ],
-  quiz: [],
 };

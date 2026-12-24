@@ -138,7 +138,7 @@ export function StoryPlayer({
   const reach = controls ? '' : 'invisible';
 
   return (
-    <div data-testid="story-player" className="pointer-events-none absolute inset-0 z-30 text-white" role="region" aria-label="Guided story">
+    <div data-testid="story-player" className="pointer-events-none absolute inset-0 z-30 text-white" role="region" aria-label="Story">
       <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/75 to-transparent" aria-hidden="true" />
       <div className={`absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 to-transparent ${fade}`} aria-hidden="true" />
 

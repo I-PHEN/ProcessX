@@ -24,3 +24,9 @@ export const ARENA_MODES: readonly ArenaModeTab[] = (Object.keys(MODE_NAME) as A
 
 /** For Gibbs' tools: he is handed the id, the student sees and says the name. */
 export const MODE_IDS_FOR_GIBBS = `${ARENA_MODES.map((m) => `${m.id} (on screen: "${m.label}")`).join(', ')}. Say the on-screen name to the student, never the id.`;
+
+/** What the caption player calls what is playing. */
+export function captionLabel(script: { source: 'guide' | 'live_demo'; chapterIndex?: number }): string {
+  if (script.source === 'live_demo') return 'Gibbs shows you';
+  return script.chapterIndex === undefined ? 'Story' : `Episode ${script.chapterIndex + 1}`;
+}

@@ -35,6 +35,7 @@ import overviewAudioManifestJson from '@/data/heat-exchanger/overview-audio-mani
 import { HX_PARTS } from '@/data/heat-exchanger/partNotes';
 import provenanceCatalogJson from '@/data/heat-exchanger/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { captionLabel } from '@/lib/arena/modes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
@@ -484,10 +485,12 @@ export function HeatExchangerLabArena() {
     setWorkbenchOpen: setDrawerOverride,
   });
 
+  const { bringBack } = spot;
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
       endOverview();
       director.stop();
+      bringBack();
       setCinemaMode(false);
       setMode(nextMode);
       setDrawerOverride(true);
@@ -496,7 +499,7 @@ export function HeatExchangerLabArena() {
         setWorkbenchTab('operate');
       }
     },
-    [director],
+    [bringBack, director],
   );
 
   const handleToggleCinemaMode = useCallback(() => {
@@ -602,6 +605,7 @@ export function HeatExchangerLabArena() {
       }
       if (act.kind === 'navigate_mode') {
         director.stop();
+        bringBack();
         setMode(act.mode);
         setDrawerOverride(true);
         if (act.resetToBaseline) animateInputsTo(BASELINE_HX_INPUT);
@@ -623,7 +627,7 @@ export function HeatExchangerLabArena() {
         director.playScript(script, 0);
       }
     },
-    [animateInputsTo, baselineInput, director, handleOverviewAction],
+    [animateInputsTo, baselineInput, bringBack, director, handleOverviewAction],
   );
 
   const walkthroughStep = walkthroughStepOf(director);
@@ -712,7 +716,7 @@ export function HeatExchangerLabArena() {
     <CinematicCaptionOverlay
       variant="director"
       scriptTitle={director.script!.title}
-      chapterLabel={director.script!.source === 'guide' ? 'GUIDED LAB' : 'GIBBS DEMO'}
+      chapterLabel={captionLabel(director.script!)}
       beatTitle={director.activeBeat!.title}
       beatIndex={director.beatIndex}
       totalBeats={director.totalBeats}

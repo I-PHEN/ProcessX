@@ -12,6 +12,7 @@ import { useCallback, useState, type Dispatch, type MutableRefObject, type React
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import type { DirectorBeat, GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { scriptForChapter, type LabGuideCatalog, type LabGuideChapter } from '@/lib/arena/labGuide';
+import { captionLabel } from '@/lib/arena/modes';
 import type { ArenaMode } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import type { ColorMode3D, ShellMode, StageOverlays3D } from '@/lib/three/types';
@@ -187,7 +188,7 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
     <CinematicCaptionOverlay
       variant="director"
       scriptTitle={director.script!.title}
-      chapterLabel="GUIDED LAB"
+      chapterLabel={captionLabel(director.script!)}
       beatTitle={director.activeBeat!.title}
       beatIndex={director.beatIndex}
       totalBeats={director.totalBeats}

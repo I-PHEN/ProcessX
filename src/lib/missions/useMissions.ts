@@ -69,15 +69,16 @@ export function useMissions<I, R>({
     applyInput({ ...input, ...active.def.run.target } as I);
   }, [active, applyInput, input]);
 
+  // Saving happens here, not inside a setActive updater: React runs those while it renders, and the
+  // save tells other parts of the page to update.
   const reveal = useCallback(() => {
-    setActive((a) => {
-      if (!a) return a;
-      markMissionDone(a.def.id);
-      recordMissionDone(a.def.title);
-      if (a.choice && a.choice !== a.def.predict.correct) recordMissedCheck(a.def.predict.question);
-      return { ...a, step: 'explain' };
-    });
-  }, []);
+    if (active?.step !== 'run') return;
+    const { def, choice } = active;
+    markMissionDone(def.id);
+    recordMissionDone(def.title);
+    if (choice && choice !== def.predict.correct) recordMissedCheck(def.predict.question);
+    setActive({ ...active, step: 'explain' });
+  }, [active]);
 
   const exit = useCallback(() => setActive(null), []);
 

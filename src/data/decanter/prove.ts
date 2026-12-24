@@ -1,89 +1,93 @@
 import type { DecanterInput, DecanterResult } from '@/lib/decanter/schema';
-import { DECANTER_SPEC } from '@/lib/decanter/solver';
+import { D101, DECANTER_SPEC } from '@/lib/decanter/solver';
 import type { ProveSet } from '@/lib/prove/types';
 
 const left = { label: 'Glycerol left in the fuel', unit: '%', decimals: 2, read: (r: DecanterResult) => r.glycerolInBiodieselPct };
-const fall = { label: 'Speed of a falling drop', unit: 'mm/s', decimals: 2, read: (r: DecanterResult) => r.medianSettleMmS };
 
+/** The lessons halve the drops, block every plate, double the feed and add soap. These ask what follows from that. */
 export const DECANTER_PROVE: ProveSet<DecanterInput, DecanterResult> = [
   {
     kind: 'call',
-    id: 'half-the-drop',
-    title: 'Half the drop',
+    id: 'gentle-pump',
+    title: 'A gentler pump',
     view: 'inlet',
-    change: { dropletMicron: 90 },
-    scene: ({ from, to, n }) => `A rough pump upstream chops the glycerol drops from ${n(from.dropletMicron, 0)} to ${n(to.dropletMicron, 0)} thousandths of a millimetre: half as wide.`,
-    ask: 'How fast do they fall now?',
-    gauge: { ...fall, range: [0, 2], close: 0.12 },
-    why: ({ before, after }) => `A quarter as fast, not half: ${before} becomes ${after}. That is why a gentle pump upstream is worth more here than a bigger tank.`,
-    holds: (was, now) => Math.abs(now.medianSettleMmS / was.medianSettleMmS - 0.25) < 0.01,
+    change: { dropletMicron: 360 },
+    scene: ({ from, to, n }) => `The old pump upstream is swapped for a gentle one. The glycerol drops now arrive ${n(to.dropletMicron, 0)} thousandths of a millimetre wide instead of ${n(from.dropletMicron, 0)}.`,
+    ask: 'How fast do they fall?',
+    gauge: { label: 'Speed of a falling drop', unit: 'mm/s', decimals: 2, range: [0, 8], close: 0.35, read: (r) => r.medianSettleMmS },
+    why: ({ before, after }) => `Four times as fast, not twice: ${before} becomes ${after}. A drop twice as wide is eight times as heavy, and the fuel holds it back only twice as hard.`,
+    holds: (was, now) => Math.abs(now.medianSettleMmS / was.medianSettleMmS - 4) < 0.01 && now.inputs.dropletMicron === 2 * was.inputs.dropletMicron,
   },
   {
     kind: 'call',
-    id: 'cold-morning',
-    title: 'A cold morning',
-    view: 'overview',
-    change: { tempC: 25 },
-    scene: ({ from, to, n }) => `The heater trips, and the feed arrives at ${n(to.tempC, 0)} °C instead of ${n(from.tempC, 0)}.`,
-    ask: 'How fast do the drops fall now?',
-    gauge: { ...fall, range: [0, 2], close: 0.12 },
-    why: ({ before, after }) => `About half as fast: ${before} becomes ${after}. The drops are as heavy as ever, but cold fuel is nearly twice as thick, and they have to push through it.`,
-    holds: (was, now) => Math.abs(now.medianSettleMmS / was.medianSettleMmS - 0.5) < 0.05 && now.props.muLightPaS > was.props.muLightPaS * 1.8,
-  },
-  {
-    kind: 'call',
-    id: 'blocked-plates',
-    title: 'Blocked plates',
-    view: 'plates',
-    change: { plateFoulingPct: 100 },
-    scene: () => 'The plate pack is completely blocked. The tank is still full, and the flow is unchanged.',
-    ask: 'How much glycerol stays in the fuel?',
-    gauge: { ...left, range: [0, 3], close: 0.25 },
-    why: ({ was, now, before, after, n }) =>
-      `${after}, up from ${before}. Between the plates a drop only has to fall a few centimetres. Without them it must cross the whole layer of fuel, so every drop under ${n(now.cutMicron, 0)} thousandths of a millimetre can escape, not just those under ${n(was.cutMicron, 0)}.`,
-    holds: (was, now) => now.glycerolInBiodieselPct > was.glycerolInBiodieselPct * 10 && now.cutMicron > was.cutMicron * 1.5,
-  },
-  {
-    kind: 'call',
-    id: 'soap',
-    title: 'Soap gets in',
-    view: 'interface',
-    change: { soapPpm: 5000 },
-    scene: ({ from, to, n }) => `A bad batch brings soap: ${n(to.soapPpm, 0)} parts per million instead of ${n(from.soapPpm, 0)}.`,
-    ask: 'How thick does the cloudy band grow?',
-    gauge: { label: 'Cloudy band', unit: 'cm', decimals: 0, range: [0, 80], close: 7, read: (r) => r.bandM * 100 },
-    why: ({ before, after }) =>
-      `From ${before} to ${after}. Drops have to merge before they can join the layer below. Soap coats each one so they will not, and they pile up instead of clearing.`,
-    holds: (was, now) => now.bandM > was.bandM * 10 && Math.abs(now.medianSettleMmS - was.medianSettleMmS) < 1e-6,
-  },
-  {
-    kind: 'call',
-    id: 'double-flow',
-    title: 'Twice the flow',
+    id: 'pump-pays',
+    title: 'Pushing your luck',
     view: 'weir',
-    change: { feedFlowM3h: 8 },
-    scene: ({ from, to, n }) => `The feed doubles, from ${n(from.feedFlowM3h, 0)} to ${n(to.feedFlowM3h, 0)} m³ an hour.`,
-    ask: 'How much glycerol stays in the fuel?',
+    change: { feedFlowM3h: 8, dropletMicron: 360 },
+    scene: ({ from, to, n }) => `The gentle pump goes so well that the boss doubles the feed as well, from ${n(from.feedFlowM3h, 0)} to ${n(to.feedFlowM3h, 0)} m³ an hour.`,
+    ask: 'Against the old pump at the old feed, how much glycerol is left in the fuel?',
+    gauge: { ...left, range: [0, 1], close: 0.08 },
+    hardlyMoves: true,
+    why: ({ was, now, before, after, n }) =>
+      `Even less than before: ${after}, against ${before}. The fuel gets ${n(now.residenceLightMin, 0)} minutes instead of ${n(was.residenceLightMin, 0)}, but the drops fall four times as fast. Half the time, and still a win.`,
+    holds: (was, now) => now.glycerolInBiodieselPct < was.glycerolInBiodieselPct && now.medianSettleMmS / was.medianSettleMmS > 3.9 && now.residenceLightMin / was.residenceLightMin > 0.45,
+  },
+  {
+    kind: 'call',
+    id: 'twice-the-glycerol',
+    title: 'Twice the glycerol',
+    view: 'outlets',
+    change: { glycerolVolPct: 24 },
+    scene: ({ from, to, n }) => `A new recipe brings twice the glycerol: ${n(to.glycerolVolPct, 0)} % of the feed instead of ${n(from.glycerolVolPct, 0)}. The controls keep the line between the layers where it is.`,
+    ask: 'How far open is the glycerol valve now?',
+    gauge: { label: 'Glycerol valve open', unit: '%', decimals: 0, range: [0, 100], close: 6, read: (r) => r.valveOpeningPct },
+    why: ({ before, after }) => `Only from ${before} to ${after}, for twice the glycerol. This valve lets a little more through with each turn at first, and a lot more near the end. So it looks nearly wide open, and it is still passing only about half of what it can.`,
+    holds: (was, now) => now.heavyFeedM3h / was.heavyFeedM3h > 1.99 && now.valveOpeningPct / was.valveOpeningPct < 1.35 && Math.abs(now.interfacePct - was.interfacePct) < 0.01 && Math.abs(now.streams.heavy.volM3h / D101.valveMaxM3h - 0.5) < 0.06,
+  },
+  {
+    kind: 'call',
+    id: 'higher-line',
+    title: 'A higher line',
+    view: 'interface',
+    change: { interfaceSetPct: 50 },
+    scene: ({ from, to, n }) => `Someone raises the line between the layers, from ${n(from.interfaceSetPct, 0)} % of the tank to ${n(to.interfaceSetPct, 0)} %. The flow stays the same.`,
+    ask: 'How long does the fuel get to clear?',
+    gauge: { label: 'Time for the fuel', unit: 'min', decimals: 0, range: [0, 60], close: 4, read: (r) => r.residenceLightMin },
+    why: ({ was, now, before, after, n }) =>
+      `It drops from ${before} to ${after}. The fuel now has less of the tank to itself, so the same flow has to hurry through. What is left in it climbs from ${n(was.glycerolInBiodieselPct, 2)} to ${n(now.glycerolInBiodieselPct, 2)} %.`,
+    holds: (was, now) => now.clearLightVolM3 < was.clearLightVolM3 * 0.75 && now.glycerolInBiodieselPct > was.glycerolInBiodieselPct * 2,
+  },
+  {
+    kind: 'call',
+    id: 'half-the-plates',
+    title: 'Half the plates',
+    view: 'plates',
+    change: { plateFoulingPct: 50 },
+    scene: () => 'Half of the plate pack has blocked. The other half still works.',
+    ask: 'How much glycerol is left in the fuel?',
     gauge: { ...left, range: [0, 1], close: 0.08 },
     why: ({ was, now, before, after, n }) =>
-      `Five times as much: ${before} becomes ${after}. The fuel gets ${n(now.residenceLightMin, 0)} minutes to clear instead of ${n(was.residenceLightMin, 0)}, and it is the finest drops that needed the longest.`,
-    holds: (was, now) => Math.abs(now.glycerolInBiodieselPct / was.glycerolInBiodieselPct - 5) < 0.3 && now.residenceLightMin < was.residenceLightMin * 0.55,
+      `${after}, up from ${before}: nearly five times as much. Half the plates still catch everything above ${n(now.cutMicron, 0)} thousandths of a millimetre, against ${n(was.cutMicron, 0)} before. It is that thin slice of fine drops in between that fails the fuel.`,
+    holds: (was, now) => {
+      const r = now.glycerolInBiodieselPct / was.glycerolInBiodieselPct;
+      return r > 4.5 && r < 5 && now.glycerolInBiodieselPct > DECANTER_SPEC.maxGlycerolInBiodieselPct;
+    },
   },
   {
     kind: 'job',
-    id: 'save-the-batch',
-    title: 'Save the soapy batch',
-    view: 'interface',
-    start: { soapPpm: 5000 },
-    scene: 'The soapy batch is in the tank, and the fuel is leaving off spec.',
+    id: 'fussy-customer',
+    title: 'The fussy customer',
+    view: 'overview',
+    start: { feedFlowM3h: 8 },
+    scene: 'The feed has doubled and has to stay there. Then a customer asks for cleaner fuel than the standard.',
     ask: 'Use only the interface (the line between the layers) and the feed temperature.',
     goals: [
-      { ...left, max: DECANTER_SPEC.maxGlycerolInBiodieselPct },
+      { ...left, max: 0.2 },
       { label: 'Fuel lost with the glycerol', unit: '%', decimals: 1, read: (r) => r.biodieselInGlycerolPct, max: DECANTER_SPEC.maxBiodieselInGlycerolPct },
     ],
     mayMove: ['interfaceSetPct', 'tempC'],
-    solution: { interfaceSetPct: 20 },
+    solution: { interfaceSetPct: 25, tempC: 62 },
     why: ({ was, now, n }) =>
-      `The fuel is down from ${n(was.glycerolInBiodieselPct, 2)} to ${n(now.glycerolInBiodieselPct, 2)} % glycerol. The cloudy band was crowding the outlet. Lower the line and the band drops with it, which leaves the fuel more clear room to finish.`,
+      `From ${n(was.glycerolInBiodieselPct, 2)} to ${n(now.glycerolInBiodieselPct, 2)} %. A lower line gives the fuel ${n(now.residenceLightMin, 0)} minutes instead of ${n(was.residenceLightMin, 0)}, and warmer fuel is thinner, so the drops fall faster. Together they do it with room to spare.`,
   },
 ];

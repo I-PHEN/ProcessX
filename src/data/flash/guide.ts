@@ -342,5 +342,4 @@ export const FLASH_GUIDE: LabGuideCatalog<FlashInput, FlashResult, FlashWorkbenc
       provenanceIds: ['liquid_holdup', 'npsh_saturated', 'foaming'],
     },
   ],
-  quiz: [],
 };

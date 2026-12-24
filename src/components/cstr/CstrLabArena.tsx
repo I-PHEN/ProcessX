@@ -35,6 +35,7 @@ import overviewAudioManifestJson from '@/data/cstr/overview-audio-manifest.json'
 import { CSTR_PARTS } from '@/data/cstr/partNotes';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { captionLabel } from '@/lib/arena/modes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
@@ -664,10 +665,12 @@ export function CstrLabArena() {
     setWorkbenchOpen: setDrawerOverride,
   });
 
+  const { bringBack } = spot;
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
       endOverview();
       director.stop();
+      bringBack();
       setCinemaMode(false);
       setMode(nextMode);
       setDrawerOverride(true);
@@ -676,7 +679,7 @@ export function CstrLabArena() {
         setWorkbenchTab('operate');
       }
     },
-    [director, endOverview],
+    [bringBack, director, endOverview],
   );
 
   const handleToggleCinemaMode = useCallback(() => {
@@ -823,6 +826,7 @@ export function CstrLabArena() {
       if (act.kind === 'navigate_mode') {
         endOverview();
         director.stop();
+        bringBack();
         setMode(act.mode);
         setDrawerOverride(true);
         if (act.resetToBaseline) {
@@ -988,7 +992,7 @@ export function CstrLabArena() {
     <CinematicCaptionOverlay
       variant="director"
       scriptTitle={director.script!.title}
-      chapterLabel={director.script!.source === 'guide' ? 'GUIDED LAB' : 'GIBBS DEMO'}
+      chapterLabel={captionLabel(director.script!)}
       beatTitle={director.activeBeat!.title}
       beatIndex={director.beatIndex}
       totalBeats={director.totalBeats}

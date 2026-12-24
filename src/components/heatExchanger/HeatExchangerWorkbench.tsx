@@ -331,10 +331,10 @@ export function HeatExchangerWorkbench({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-extrabold tracking-wider" style={{ color: C.accentPrimary }}>
-                    E-100 guided labs ({guideCatalog.chapters.length})
+                    Episodes
                   </span>
                   <span className="font-mono text-[9.5px]" style={{ color: C.textMuted }}>
-                    Ch {chapterIndex + 1}/{guideCatalog.chapters.length}
+                    {chapterIndex + 1} of {guideCatalog.chapters.length}
                   </span>
                 </div>
 
@@ -361,7 +361,7 @@ export function HeatExchangerWorkbench({
                             className="focus-ring flex-1 text-left"
                           >
                             <div className="font-mono text-[10px] font-bold" style={{ color: C.textMuted }}>
-                              CHAPTER {ch.number} · {ch.durationHint}
+                              Episode {ch.number} · {ch.durationHint}
                             </div>
                             <div className="text-[12.5px] font-bold" style={{ color: C.textPrimary }}>
                               {ch.title}
@@ -385,7 +385,7 @@ export function HeatExchangerWorkbench({
                               {playingThis ? (
                                 <>
                                   <Pause className="h-3 w-3" aria-hidden="true" />
-                                  BEAT {directorBeatIndex + 1}
+                                  Step {directorBeatIndex + 1}
                                 </>
                               ) : pausedThis ? (
                                 <>
@@ -395,7 +395,7 @@ export function HeatExchangerWorkbench({
                               ) : (
                                 <>
                                   <Play className="h-3 w-3" aria-hidden="true" />
-                                  Play tour
+                                  Play
                                 </>
                               )}
                             </button>

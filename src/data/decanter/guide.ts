@@ -229,7 +229,6 @@ export const DECANTER_GUIDE: LabGuideCatalog<DecanterInput, DecanterResult, Tab>
     }),
   ),
   scripts: EPISODES.map((e, i): Script => ({ id: e.id, chapterIndex: i, title: e.title, source: 'guide', beats: e.beats })),
-  quiz: [],
 };
 
 const about = (value: number, target: number, within: number) => Math.abs(value - target) <= within;
