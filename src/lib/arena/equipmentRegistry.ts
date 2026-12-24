@@ -113,6 +113,22 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'compressor',
+    slug: 'compressor',
+    tag: 'K-101',
+    name: 'Centrifugal Gas Compressor',
+    shortTitle: 'Gas Compressor',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: 'Three-wheel barrel · natural gas from 35 to 70 bar · 6.8 MW motor · anti-surge recycle',
+    physicsSummary: 'Real-gas squeeze, performance map with affinity laws, stonewall & the Greitzer surge cycle',
+    autopsySummary: 'Surge, light gas, a blocked strainer, caked wheels and a recycle valve stuck open',
+    href: '/lab/compressor',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
@@ -120,7 +136,7 @@ export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefi
 }
 
 /** The order feed travels through the plant (pump to column), then the machines outside it. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101'];
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {

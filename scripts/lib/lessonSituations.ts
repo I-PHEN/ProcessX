@@ -6,6 +6,7 @@ import cstrChapters from '../../src/data/cstr/guide-chapters.json';
 import hxChapters from '../../src/data/heat-exchanger/guide-chapters.json';
 import columnChapters from '../../src/data/distillation/guide-chapters.json';
 import { BOILER_GUIDE } from '../../src/data/boiler/guide';
+import { COMPRESSOR_GUIDE } from '../../src/data/compressor/guide';
 import { CSTR_DIRECTOR_SCRIPTS } from '../../src/data/cstr/director-scripts';
 import { DECANTER_GUIDE } from '../../src/data/decanter/guide';
 import { DISTILLATION_DIRECTOR_SCRIPTS } from '../../src/data/distillation/director-scripts';
@@ -15,6 +16,7 @@ import type { LabOverviewEntry } from '../../src/data/labOverviews';
 import { PUMP_GUIDE } from '../../src/data/pump/guide';
 import { BOILER_MISSIONS } from '../../src/lib/missions/boiler';
 import { CSTR_MISSIONS, DISTILLATION_MISSIONS, FLASH_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../../src/lib/missions/catalog';
+import { COMPRESSOR_MISSIONS } from '../../src/lib/missions/compressor';
 import { DECANTER_MISSIONS } from '../../src/lib/missions/decanter';
 
 type Input = Record<string, unknown>;
@@ -41,6 +43,7 @@ const TAUGHT: Record<string, Taught> = {
   flash: { scripts: FLASH_GUIDE.scripts, chapters: FLASH_GUIDE.chapters, missions: FLASH_MISSIONS },
   decanter: { scripts: DECANTER_GUIDE.scripts, chapters: DECANTER_GUIDE.chapters, missions: DECANTER_MISSIONS },
   boiler: { scripts: BOILER_GUIDE.scripts, chapters: BOILER_GUIDE.chapters, missions: BOILER_MISSIONS },
+  compressor: { scripts: COMPRESSOR_GUIDE.scripts, chapters: COMPRESSOR_GUIDE.chapters, missions: COMPRESSOR_MISSIONS },
 };
 
 export function situationsShown(lab: LabOverviewEntry): Situation[] {

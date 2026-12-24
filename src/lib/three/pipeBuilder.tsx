@@ -505,6 +505,7 @@ export function PressureGauge({
   label,
   unit,
   fraction = 0.55,
+  readFraction,
   radius = 0.065,
   ghosted = false,
   mats,
@@ -516,6 +517,8 @@ export function PressureGauge({
   valueText?: string;
   unit: string;
   fraction?: number;
+  /** Live reading, asked every frame, for a needle that swings by itself (a surging compressor). */
+  readFraction?: () => number;
   radius?: number;
   ghosted?: boolean;
   mats: IndustrialMaterialSet;
@@ -529,7 +532,8 @@ export function PressureGauge({
   useFrame((_, rawDt) => {
     const m = needleRef.current;
     if (!m) return;
-    const next = approach(live.current, target, 0.5, Math.min(rawDt, 0.05));
+    const goal = readFraction ? Math.max(0.03, Math.min(0.97, readFraction())) : target;
+    const next = approach(live.current, goal, readFraction ? 0.12 : 0.5, Math.min(rawDt, 0.05));
     if (next === live.current && m.userData.placed) return;
     live.current = next;
     // Canvas angles run clockwise with y down; on the dial they run the other way.

@@ -43,6 +43,16 @@ export interface UniversalAcousticChannels {
     pitchHz: number;
     gain: number;
   };
+  /** Compressor surge: one heavy blow each time the gas turns back. */
+  surgeThump?: {
+    rateHz: number;
+    gain: number;
+  };
+  /** Whine of a fast rotor. Give a pitch a person can stand: a real blade-pass note is far higher. */
+  rotorWhine?: {
+    hz: number;
+    gain: number;
+  };
   alertLevel: PhysicsAudioAlertLevel;
   activeSignature: string;
 }
@@ -86,6 +96,11 @@ export function universalChannelsToPhysicsAudio(
     ? clamp(ch.reliefShriek.pitchHz, 1200, 3600)
     : SILENT_PHYSICS_AUDIO.psvPitchHz;
 
+  const thumpRateHz = ch.surgeThump ? clamp(ch.surgeThump.rateHz, 0.4, 4) : SILENT_PHYSICS_AUDIO.thumpRateHz;
+  const thumpGain = ch.surgeThump ? clamp(ch.surgeThump.gain, 0, 0.34) : 0;
+  const whineHz = ch.rotorWhine ? clamp(ch.rotorWhine.hz, 300, 1400) : SILENT_PHYSICS_AUDIO.whineHz;
+  const whineGain = ch.rotorWhine ? clamp(ch.rotorWhine.gain, 0, 0.12) : 0;
+
   return {
     motorHumHz,
     bladePassHz,
@@ -101,6 +116,10 @@ export function universalChannelsToPhysicsAudio(
     thermalBoilGain,
     psvShriekGain,
     psvPitchHz,
+    thumpRateHz,
+    thumpGain,
+    whineHz,
+    whineGain,
     alertLevel: ch.alertLevel,
     activeSignature: ch.activeSignature || 'Quiet',
   };

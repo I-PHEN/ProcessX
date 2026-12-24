@@ -6,6 +6,10 @@ import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { BOILER_FIX } from '@/data/boiler/fix';
 import { BOILER_PARTS } from '@/data/boiler/partNotes';
 import { BOILER_PROVE } from '@/data/boiler/prove';
+import { COMPRESSOR_OVERVIEW } from '@/data/compressor/overview';
+import { COMPRESSOR_FIX } from '@/data/compressor/fix';
+import { COMPRESSOR_PARTS } from '@/data/compressor/partNotes';
+import { COMPRESSOR_PROVE } from '@/data/compressor/prove';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
 import { CSTR_FIX } from '@/data/cstr/fix';
 import { CSTR_PARTS } from '@/data/cstr/partNotes';
@@ -33,6 +37,7 @@ import { PUMP_PROVE } from '@/data/pump/prove';
 import type { LabOverview, OverviewVocabulary } from '@/lib/arena/labOverview';
 import type { PartNotes } from '@/lib/arena/partNotes';
 import { getBoilerPresets } from '@/lib/boiler/presets';
+import { getCompressorPresets } from '@/lib/compressor/presets';
 import { getCstrPresets } from '@/lib/cstr/presets';
 import { getDecanterPresets } from '@/lib/decanter/presets';
 import { getDistillationPresets } from '@/lib/distillation/presets';
@@ -44,6 +49,7 @@ import type { ProveSet } from '@/lib/prove/types';
 import { getPumpPresets } from '@/lib/pump/presets';
 import { buildDecanterSpatialTargets } from '@/lib/three/decanterSpatial';
 import { buildBoilerSpatialTargets } from '@/lib/three/boilerSpatial';
+import { buildCompressorSpatialTargets } from '@/lib/three/compressorSpatial';
 import { buildFlashSpatialTargets } from '@/lib/three/flashSpatial';
 import { buildPumpSpatialTargets } from '@/lib/three/pumpSpatial';
 import {
@@ -121,4 +127,5 @@ export const LAB_OVERVIEWS: LabOverviewEntry[] = [
   entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets(), FLASH_PARTS, FLASH_PROVE, FLASH_FIX),
   entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets(), DECANTER_PARTS, DECANTER_PROVE, DECANTER_FIX),
   entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets(), BOILER_PARTS, BOILER_PROVE, BOILER_FIX),
+  entry('compressor', COMPRESSOR_OVERVIEW, (explode) => buildCompressorSpatialTargets({ explode }), getCompressorPresets(), COMPRESSOR_PARTS, COMPRESSOR_PROVE, COMPRESSOR_FIX),
 ];

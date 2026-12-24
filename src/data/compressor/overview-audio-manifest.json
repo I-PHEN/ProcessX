@@ -1,0 +1,469 @@
+{
+  "generatedAt": "2026-12-24T13:37:03.686Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
+  "beats": {
+    "compressor_overview/stop_01_job": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_overview/stop_01_job.mp3",
+      "durationSec": 19.029,
+      "textHash": "ab42b89d3020e630",
+      "narration": "Somewhere tonight a stove lights, far from any gas field. But gas doesn't travel by itself. It gets tired, and machines like this one push it on: in at 34.8 bar, out at 69.6 bar. It's strong, it's fast, and it's afraid of one thing. Not having enough gas to push.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.61,
+          "lines": [
+            "Somewhere tonight a stove lights,",
+            "far from any gas field."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.61,
+          "endSec": 6.21,
+          "lines": [
+            "But gas doesn't travel by itself."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.21,
+          "endSec": 11.085,
+          "lines": [
+            "It gets tired, and machines like",
+            "this one push it on: in at 34.8 bar,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.085,
+          "endSec": 14.16,
+          "lines": [
+            "out at 69.6 bar."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.16,
+          "endSec": 17.46,
+          "lines": [
+            "It's strong, it's fast,",
+            "and it's afraid of one thing."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.46,
+          "endSec": 19.029,
+          "lines": [
+            "Not having enough gas to push."
+          ]
+        }
+      ]
+    },
+    "compressor_overview/stop_02_inside": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_overview/stop_02_inside.mp3",
+      "durationSec": 17.254,
+      "textHash": "1a02e395d57aa88e",
+      "narration": "Open it up. The wheels throw the gas, at 12,000 turns a minute. The diffusers catch it. The volute gathers it up. And on the end, the thrust bearing. All that pressure shoves the shaft one way, day and night, and this little ring holds it. Remember the ring.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.427,
+          "lines": [
+            "Open it up."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.427,
+          "endSec": 5.002,
+          "lines": [
+            "The wheels throw the gas,",
+            "at 12,000 turns a minute."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.002,
+          "endSec": 8.752,
+          "lines": [
+            "The diffusers catch it.",
+            "The volute gathers it up."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.752,
+          "endSec": 10.927,
+          "lines": [
+            "And on the end, the thrust bearing."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 10.927,
+          "endSec": 14.027,
+          "lines": [
+            "All that pressure shoves",
+            "the shaft one way, day and night,"
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.027,
+          "endSec": 17.254,
+          "lines": [
+            "and this little ring holds",
+            "it. Remember the ring."
+          ]
+        }
+      ],
+      "spotSec": [
+        1.427,
+        5.002,
+        6.852,
+        9.29
+      ]
+    },
+    "compressor_overview/stop_03_wheels": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_overview/stop_03_wheels.mp3",
+      "durationSec": 21.256,
+      "textHash": "81719c7fc0007e0f",
+      "narration": "How do you squeeze something you can't hold? You throw it. Gas slips in at the middle, and the blades fling it out at 251 m/s. Then it runs into a quiet passage, has to slow down, and its speed turns into pressure. Three wheels, three throws. It leaves at 93 °C, and nobody lit a fire.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.503,
+          "lines": [
+            "How do you squeeze",
+            "something you can't hold?"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.503,
+          "endSec": 3.878,
+          "lines": [
+            "You throw it."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 3.878,
+          "endSec": 9.903,
+          "lines": [
+            "Gas slips in at the middle,",
+            "and the blades fling it out at 251 m/s."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.903,
+          "endSec": 12.928,
+          "lines": [
+            "Then it runs into a quiet passage,",
+            "has to slow down,"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.928,
+          "endSec": 17.553,
+          "lines": [
+            "and its speed turns into pressure.",
+            "Three wheels, three throws."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.553,
+          "endSec": 21.256,
+          "lines": [
+            "It leaves at 93 °C, and nobody lit a fire."
+          ]
+        }
+      ]
+    },
+    "compressor_overview/stop_04_loop": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_overview/stop_04_loop.mp3",
+      "durationSec": 16.545,
+      "textHash": "e308993dbfc86b91",
+      "narration": "Now look up. This pipe takes gas we've paid to squeeze and sends it straight back to the start. Sounds mad. Today its valve is shut. But if the wheels ever run short of gas, it opens by itself and feeds them. Unless somebody has told it not to.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.416,
+          "lines": [
+            "Now look up."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.416,
+          "endSec": 6.266,
+          "lines": [
+            "This pipe takes gas we've paid to squeeze",
+            "and sends it straight back to the start."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.266,
+          "endSec": 9.566,
+          "lines": [
+            "Sounds mad. Today its valve is shut."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.566,
+          "endSec": 14.616,
+          "lines": [
+            "But if the wheels ever run short of gas,",
+            "it opens by itself and feeds them."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.616,
+          "endSec": 16.545,
+          "lines": [
+            "Unless somebody has told it not to."
+          ]
+        }
+      ]
+    },
+    "compressor_overview/stop_05_risk": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_overview/stop_05_risk.mp3",
+      "durationSec": 19.374,
+      "textHash": "aeace5dcf9761e3e",
+      "narration": "Read the gauge. 69.6 bar. Close the outlet slowly, and it climbs. It looks better and better, right up to 75.1 bar, the most this machine can make. So what happens one step past its best number ever? Shut the outlet, and hold that recycle closed. You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.606,
+          "lines": [
+            "Read the gauge. 69.6 bar."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.606,
+          "endSec": 6.156,
+          "lines": [
+            "Close the outlet slowly, and it climbs."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.156,
+          "endSec": 12.206,
+          "lines": [
+            "It looks better and better, right up to",
+            "75.1 bar, the most this machine can make."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.206,
+          "endSec": 15.581,
+          "lines": [
+            "So what happens one step",
+            "past its best number ever?"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 15.581,
+          "endSec": 18.581,
+          "lines": [
+            "Shut the outlet,",
+            "and hold that recycle closed."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 18.581,
+          "endSec": 19.374,
+          "lines": [
+            "You call it."
+          ]
+        }
+      ]
+    },
+    "compressor_your_turn/beat_01_turn": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_your_turn/beat_01_turn.mp3",
+      "durationSec": 18.555,
+      "textHash": "7851f3b6a52c2317",
+      "narration": "75.1 bar. The best number it ever showed. Then the wheels ran out of gas to throw, and the gas in the pipe turned round and came back. 74 tonnes an hour, the wrong way, through wheels still spinning forwards. Then forwards. Then back again. Watch it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.367,
+          "lines": [
+            "75.1 bar. The best number it ever showed."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.367,
+          "endSec": 6.467,
+          "lines": [
+            "Then the wheels ran out of gas to throw,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.467,
+          "endSec": 9.917,
+          "lines": [
+            "and the gas in the pipe",
+            "turned round and came back."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.917,
+          "endSec": 14.617,
+          "lines": [
+            "74 tonnes an hour, the wrong way,",
+            "through wheels still spinning forwards."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.617,
+          "endSec": 18.555,
+          "lines": [
+            "Then forwards. Then back again. Watch it."
+          ]
+        }
+      ]
+    },
+    "compressor_your_turn/beat_02_slam": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_your_turn/beat_02_slam.mp3",
+      "durationSec": 20.133,
+      "textHash": "0ba9f717c564c2ca",
+      "narration": "This is surge. 61 times a minute, the push on that shaft lets go and slams back. Remember the ring? It was built to lean, not to be hammered. And the same gas gets squeezed twice: it left at 93 °C, and now it's 130 °C. The motor never slowed down.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.571,
+          "lines": [
+            "This is surge."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.571,
+          "endSec": 6.446,
+          "lines": [
+            "61 times a minute, the push on that",
+            "shaft lets go and slams back."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.446,
+          "endSec": 7.971,
+          "lines": [
+            "Remember the ring?"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 7.971,
+          "endSec": 10.521,
+          "lines": [
+            "It was built to lean, not to be hammered."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 10.521,
+          "endSec": 18.796,
+          "lines": [
+            "And the same gas gets squeezed twice:",
+            "it left at 93 °C, and now it's 130 °C."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 18.796,
+          "endSec": 20.133,
+          "lines": [
+            "The motor never slowed down."
+          ]
+        }
+      ]
+    },
+    "compressor_your_turn/beat_03_starving": {
+      "audioUrl": "/audio/am_puck/compressor/compressor_your_turn/beat_03_starving.mp3",
+      "durationSec": 17.548,
+      "textHash": "17f0e49a81a165a7",
+      "narration": "Your gut says push harder. That won't save it. This machine isn't weak, it's starving. And here's the pipe that could have fed it, held shut by hand, because somebody thought it was wasting gas. The gauge never warned them. It just kept looking better. Now give that valve back.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.672,
+          "lines": [
+            "Your gut says push harder.",
+            "That won't save it."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.672,
+          "endSec": 6.172,
+          "lines": [
+            "This machine isn't weak, it's starving."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.172,
+          "endSec": 9.122,
+          "lines": [
+            "And here's the pipe that could",
+            "have fed it, held shut by hand,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.122,
+          "endSec": 12.297,
+          "lines": [
+            "because somebody thought",
+            "it was wasting gas."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.297,
+          "endSec": 16.272,
+          "lines": [
+            "The gauge never warned them.",
+            "It just kept looking better."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.272,
+          "endSec": 17.548,
+          "lines": [
+            "Now give that valve back."
+          ]
+        }
+      ]
+    }
+  }
+}

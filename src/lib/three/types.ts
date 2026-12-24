@@ -81,7 +81,7 @@ export interface StageLabel3D {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler' | 'gas-compressor';
   title: string;
   blurb: string;
   credit: string;
@@ -389,3 +389,14 @@ export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {
   cutawayCaption: 'CONNECTED PG PLANT · S-1 → R-100 → S-2 → E-100 → S-3 → T-101 → PG PRODUCT',
 };
 
+export const COMPRESSOR_MODEL_ENTRY: ModelEntry = {
+  id: 'gas-compressor',
+  component: 'gas-compressor',
+  title: 'Centrifugal Gas Compressor (K-101)',
+  blurb:
+    'A three-wheel centrifugal compressor lifting natural gas for a pipeline: motor and gearbox, wheels, diffusers and volute in one barrel, a gas cooler, and the anti-surge recycle that keeps it breathing.',
+  credit: 'Procedural PBR compressor · live real-gas, performance-map and Greitzer surge solver',
+  dims: [8.4, 3.6, 2.6],
+  cutaway: true,
+  cutawayCaption: 'THREE WHEELS · DIFFUSERS · VOLUTE · ANTI-SURGE RECYCLE',
+};

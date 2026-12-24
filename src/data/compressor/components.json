@@ -1,0 +1,235 @@
+{
+  "components": [
+    {
+      "id": "casing",
+      "tag": "K-101",
+      "title": "Compressor Casing",
+      "tier": "core",
+      "summary": "The thick steel barrel. The wheels, diffusers and volute sit inside it.",
+      "detail": "Gas enters near the motor and leaves at the far end. The cut faces are painted red so you can see where it has been opened.",
+      "equation": "H_p = ∫ v dP",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "mg_map",
+        "polytropic"
+      ]
+    },
+    {
+      "id": "impellers",
+      "tag": "Wheels",
+      "title": "Impellers",
+      "tier": "core",
+      "summary": "Three wheels, 0.40 m across, with 17 blades each. They fling the gas outwards.",
+      "detail": "Push goes with the square of speed and depends hardly at all on the gas. How much pressure that push buys depends on how heavy the gas is. A crust of dirt darkens them here.",
+      "equation": "H_p = ψ·N²",
+      "cameraPreset": "wheels",
+      "provenanceIds": [
+        "mg_map",
+        "affinity",
+        "fouling"
+      ]
+    },
+    {
+      "id": "shaft",
+      "tag": "Shaft",
+      "title": "Shaft",
+      "tier": "core",
+      "summary": "It spins the three wheels together.",
+      "detail": "In surge it shuttles back and forth along its thrust bearing. The real movement is a fraction of a millimetre; it is drawn about thirty times larger.",
+      "equation": "P = ṁ·H_p/η",
+      "cameraPreset": "thrust",
+      "provenanceIds": [
+        "energy_balance",
+        "surge_damage"
+      ]
+    },
+    {
+      "id": "diffusers",
+      "tag": "Diffusers",
+      "title": "Diffusers and Return Passages",
+      "tier": "core",
+      "summary": "Quiet passages where fast gas slows down and its speed becomes pressure. They then turn it back to the next wheel.",
+      "detail": "When too little gas comes through, the flow in here breaks away from the walls first. That is how surge begins.",
+      "equation": "h + v²/2 = constant",
+      "cameraPreset": "wheels",
+      "provenanceIds": [
+        "mg_map",
+        "greitzer"
+      ]
+    },
+    {
+      "id": "volute",
+      "tag": "Volute",
+      "title": "Volute",
+      "tier": "core",
+      "summary": "A snail-shaped passage that collects the gas from the last wheel.",
+      "detail": "It grows on its way round, because more gas joins it at every step.",
+      "equation": "h₂ = h₁ + H_p/η_p",
+      "cameraPreset": "wheels",
+      "provenanceIds": [
+        "polytropic",
+        "srk"
+      ]
+    },
+    {
+      "id": "seals",
+      "tag": "Seals",
+      "title": "Shaft Seals",
+      "tier": "core",
+      "summary": "Rings with a hair of space round the shaft, so gas cannot escape along it.",
+      "detail": "They run almost touching. A shaft that jumps in surge makes them rub.",
+      "equation": "leak ∝ gap · P₁",
+      "cameraPreset": "thrust",
+      "provenanceIds": [
+        "surge_damage"
+      ]
+    },
+    {
+      "id": "bearings",
+      "tag": "Bearings",
+      "title": "Journal and Thrust Bearings",
+      "tier": "core",
+      "summary": "Oil-film bearings at both ends, and a thrust ring that takes the sideways push of the gas.",
+      "detail": "The thrust ring leans one way for years. In surge the load on it lets go and slams back with every beat.",
+      "equation": "F ∝ P₂ − P₁",
+      "cameraPreset": "thrust",
+      "provenanceIds": [
+        "surge_damage",
+        "greitzer"
+      ]
+    },
+    {
+      "id": "motor",
+      "tag": "KM-101",
+      "title": "Electric Motor",
+      "tier": "hydraulic",
+      "summary": "A 6.8 MW motor whose speed can be changed.",
+      "detail": "Heavy or cold gas is denser, so the same wheels move more of it and the motor works harder. It trips at 105 %.",
+      "equation": "P_motor = P_shaft/0.945",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "energy_balance"
+      ]
+    },
+    {
+      "id": "gearbox",
+      "tag": "Gearbox",
+      "title": "Gearbox",
+      "tier": "hydraulic",
+      "summary": "It turns 1,800 turns a minute from the motor into 12,000 at the wheels.",
+      "detail": "A turbine could drive the shaft here instead of the motor.",
+      "equation": "N₂/N₁ = 6.67",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "energy_balance"
+      ]
+    },
+    {
+      "id": "strainer",
+      "tag": "ST-101",
+      "title": "Suction Strainer",
+      "tier": "hydraulic",
+      "summary": "A steel basket that catches rust and grit. Dirt builds up brown on the cone.",
+      "detail": "A blocked strainer starves the wheels twice: less pressure to start from, and thinner gas. Past 3.5 bar the basket can fold.",
+      "equation": "ΔP = K·ṁ²/ρ₁/(1−b)²",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "strainer"
+      ]
+    },
+    {
+      "id": "flow_meter",
+      "tag": "FT-101",
+      "title": "Suction Flow Meter",
+      "tier": "instrumentation",
+      "summary": "It measures the gas going into the wheels.",
+      "detail": "This is the number that warns of surge. The pressure gauge does not: it looks its best right at the edge.",
+      "equation": "Q₁ = ṁ/ρ₁",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "asc_line",
+        "mass_balance"
+      ]
+    },
+    {
+      "id": "gas_analyser",
+      "tag": "AT-101",
+      "title": "Gas Analyser",
+      "tier": "instrumentation",
+      "summary": "It reads what the gas is made of, and so how heavy it is.",
+      "detail": "Natural gas here is mostly methane, with ethane and propane. Hydrogen makes it lighter.",
+      "equation": "M = Σ yᵢMᵢ",
+      "cameraPreset": "suction",
+      "provenanceIds": [
+        "srk"
+      ]
+    },
+    {
+      "id": "pressure_gauge",
+      "tag": "PI-101",
+      "title": "Discharge Pressure Gauge",
+      "tier": "instrumentation",
+      "summary": "The pressure the wheels are making.",
+      "detail": "It climbs all the way to the edge of surge, then swings with every beat.",
+      "equation": "P₂",
+      "cameraPreset": "gauge",
+      "provenanceIds": [
+        "mg_map",
+        "greitzer"
+      ]
+    },
+    {
+      "id": "cooler",
+      "tag": "E-101",
+      "title": "Gas Cooler",
+      "tier": "hydraulic",
+      "summary": "Copper tubes full of cooling water take out the heat of squeezing.",
+      "detail": "The recycle starts after it. Hot gas sent round again would come out hotter every time.",
+      "equation": "Q = ṁ(h₂ − h₃)",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "energy_balance"
+      ]
+    },
+    {
+      "id": "check_valve",
+      "tag": "NRV-101",
+      "title": "Check Valve",
+      "tier": "hydraulic",
+      "summary": "A flap that lets gas out and never back in. The yellow arm shows whether it is open.",
+      "detail": "In surge it keeps the pipeline's gas out, so only the gas between here and the wheels runs back.",
+      "equation": "ṁ ≥ 0",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "greitzer"
+      ]
+    },
+    {
+      "id": "discharge_valve",
+      "tag": "PV-101",
+      "title": "Outlet Valve",
+      "tier": "hydraulic",
+      "summary": "It sets how easily the gas gets out into the pipeline.",
+      "detail": "Closing it raises the pressure and cuts the flow. Close it too far and the wheels run short.",
+      "equation": "ṁ = C_v·x·√(ΔP·ρ)",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "mass_balance"
+      ]
+    },
+    {
+      "id": "recycle_valve",
+      "tag": "FV-101",
+      "title": "Anti-surge Recycle Valve",
+      "tier": "instrumentation",
+      "summary": "It sends cooled gas back to the start, so the wheels always have enough.",
+      "detail": "On automatic it keeps a tenth of the flow between the machine and surge. Held by hand, it protects nothing.",
+      "equation": "Q₁ ≥ Q_surge/0.9",
+      "cameraPreset": "recycle",
+      "provenanceIds": [
+        "asc_line",
+        "energy_balance"
+      ]
+    }
+  ]
+}

@@ -58,6 +58,8 @@ import { FlashDrumModel } from './models/FlashDrum';
 import { GravityDecanterModel } from './models/GravityDecanter';
 import { SteamBoilerModel } from './models/SteamBoiler';
 import type { Boiler3dState } from '@/lib/boiler/state3d';
+import { GasCompressorModel } from './models/GasCompressor';
+import type { Compressor3dState } from '@/lib/compressor/state3d';
 import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
@@ -1437,6 +1439,7 @@ export interface ModelStageProps {
   flashState?: Flash3dState;
   decanterState?: Decanter3dState;
   boilerState?: Boiler3dState;
+  compressorState?: Compressor3dState;
   plantState?: PlantBay3dState;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
@@ -1598,6 +1601,7 @@ export default function ModelStage({
   flashState,
   decanterState,
   boilerState,
+  compressorState,
   plantState,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
@@ -1950,6 +1954,24 @@ export default function ModelStage({
           shellMode={effectiveShell}
           colorMode={colorMode}
           boilerState={boilerState}
+          overlays={overlays}
+          preview={preview}
+          lowPower={effectiveLowPower}
+          dark={theme.dark}
+          selectedPartId={selectedPartId}
+          highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
+          onPartSelect={preview ? undefined : handlePartSelect}
+          onPartHover={preview ? undefined : handlePartHover}
+        />
+      );
+    }
+    if (model.component === 'gas-compressor') {
+      return (
+        <GasCompressorModel
+          shellMode={effectiveShell}
+          colorMode={colorMode}
+          compressorState={compressorState}
           overlays={overlays}
           preview={preview}
           lowPower={effectiveLowPower}

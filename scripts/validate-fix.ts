@@ -54,8 +54,8 @@ for (const o of LAB_OVERVIEWS) {
   const lab: Lab<AnyInput, unknown> = { set: o.fix, baseline: o.overview.baseline, solve: o.solve, notes: o.parts, partIds: [...o.vocab.partsAt(0).keys()] };
   const { set, baseline, solve, partIds } = lab;
   const well = solve(baseline);
-  /** These two keep their words, with their own number checks, in the lab's own file. */
-  const ownNumbers = o.dataDir === 'boiler' || o.dataDir === 'decanter';
+  /** These keep their words, with their own number checks, in the lab's own file. */
+  const ownNumbers = o.dataDir === 'boiler' || o.dataDir === 'decanter' || o.dataDir === 'compressor';
   console.log(`\n${o.overview.name}: an hour is ${usd(hourUsd(lab))} (${set.hour.tonnes(well).toFixed(1)} t of ${set.hour.of} at $${set.hour.usdPerTonne})`);
   check('the hourly loss is a sensible estimate, and the parts that need opening are real', () => {
     assert.ok(hourUsd(lab) >= 300 && hourUsd(lab) <= 2000);
