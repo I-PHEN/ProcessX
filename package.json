@@ -36,6 +36,8 @@
     "validate:parts": "bun scripts/validate-parts.ts",
     "validate:prove": "bun scripts/validate-prove.ts",
     "validate:fix": "bun scripts/validate-fix.ts",
+    "validate:fluids": "bun scripts/validate-fluids.ts",
+    "validate:engine": "bun scripts/validate-engine.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",

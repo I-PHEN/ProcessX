@@ -179,10 +179,32 @@ export type AnyMachineBlockSpec = MachineBlockSpec<any, any>;
 
 export interface PlantPackUnitNode {
   id: string;
+  /** A lab's block, a plant engine unit (src/lib/plantEngine/units), or both under one slug. */
   blockSlug: string;
   label: string;
   position?: readonly [number, number, number];
+  /** Settings that differ from the machine's own baseline. */
   initialPatch?: Record<string, unknown>;
+}
+
+/** What flows in a pipe, as an author writes it. The plant engine works out the rest. */
+export interface PlantStreamSpec {
+  /** An entry of the fluid registry (src/lib/fluids). */
+  fluid: string;
+  kmolH: Readonly<Record<string, number>>;
+  tempC: number;
+  pressureBar: number;
+  /** Only for a plant that keeps its own account of heat; normally the fluid gives it. */
+  enthalpyKW?: number;
+}
+
+/** Something that enters the plant from outside. */
+export interface PlantPackFeed {
+  id: string;
+  toUnit: string;
+  toPort: string;
+  stream: PlantStreamSpec;
+  streamLabel?: string;
 }
 
 export interface PlantPackConnection {
@@ -202,6 +224,12 @@ export interface PlantPackSpec {
   description: string;
   units: readonly PlantPackUnitNode[];
   connections: readonly PlantPackConnection[];
+  feeds?: readonly PlantPackFeed[];
+  /**
+   * A first guess for one pipe in every loop, by connection id. In a closed loop, where nothing enters
+   * or leaves, the guess also sets how much goes round.
+   */
+  loopStarts?: Readonly<Record<string, PlantStreamSpec>>;
   utilities?: readonly string[];
 }
 
@@ -211,10 +239,10 @@ export interface PlantPackSpec {
  */
 export function validatePlantPackGraph(
   pack: PlantPackSpec,
-  resolveBlock: (slug: string) => AnyMachineBlockSpec | null,
+  resolveBlock: (slug: string) => Pick<AnyMachineBlockSpec, 'slug' | 'ports'> | null,
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
-  const unitMap = new Map<string, { node: PlantPackUnitNode; spec: AnyMachineBlockSpec }>();
+  const unitMap = new Map<string, { node: PlantPackUnitNode; spec: Pick<AnyMachineBlockSpec, 'slug' | 'ports'> }>();
 
   for (const unit of pack.units) {
     if (unitMap.has(unit.id)) {

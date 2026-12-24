@@ -1,5 +1,6 @@
 import { getReactionMixtureProperties } from '@/lib/cstr/properties';
 import { resultToCstr3dState } from '@/lib/cstr/knowledge';
+import type { CstrResult } from '@/lib/cstr/schema';
 import { solveCstrSteadyState } from '@/lib/cstr/solver';
 import { fairCsb20, G_ACCEL } from '@/lib/distillation/hydraulics';
 import { computeBellDelaware, computeTubeSide } from '@/lib/heatExchanger/hydraulics';
@@ -107,7 +108,7 @@ function speciesEnthalpyKW(n: PlantSpeciesMolar, tempC: number, vapour: boolean)
   return kj / 3600;
 }
 
-function makeSpeciesStream(args: {
+export function makeSpeciesStream(args: {
   id: PlantStream['id'];
   label: string;
   phase: PlantStream['phase'];
@@ -346,12 +347,12 @@ function buildHxAxialProfile(args: {
 }
 const dtStartPlaceholder = 0;
 
+/** E-100 rated on the S-2 it is given. */
 function solveCoupledExchanger(
-  input: PlantInput,
+  eIn: PlantInput['e100'],
   s2: PlantStream,
   conversion: number,
 ): PlantExchangerResult {
-  const eIn = input.e100;
   const effectivePasses: 1 | 2 = eIn.flowArrangement === 'co-current' ? 1 : eIn.tubePasses;
   const { tubeOdM, tubeIdM, tubeWallK } = HX_GEOMETRY;
   const rWall = (tubeOdM * Math.log(tubeOdM / tubeIdM)) / (2 * tubeWallK);
@@ -688,8 +689,81 @@ function splitSpeciesOverhead(
   return { overhead, bottoms };
 }
 
-function solveCoupledColumn(
-  input: PlantInput,
+interface TrayProblem {
+  /** The last stage is the partial reboiler. */
+  stages: number;
+  feedIndex: number;
+  alpha: number;
+  feed: number;
+  zLight: number;
+  distillate: number;
+  bottoms: number;
+  vRect: number;
+  lRect: number;
+  vStrip: number;
+  lStrip: number;
+}
+
+/**
+ * Light fraction in the liquid and vapour leaving every stage, top first. Constant relative volatility and
+ * constant molar flows, with a total condenser, so the overhead product is the top tray's vapour.
+ *
+ * All stages are solved together: each one's balance touches only its neighbours, so a Newton step is one
+ * tridiagonal sweep. Marching from the reboiler upward instead loses the answer, because a rounding error
+ * grows several times over on every tray. The balances add up to the whole column's, so nothing is
+ * reconciled afterwards.
+ */
+function solveTrays(p: TrayProblem): { xs: number[]; ys: number[] } {
+  const n = p.stages;
+  const a1 = p.alpha - 1;
+  const equil = (x: number) => (p.alpha * x) / (1 + a1 * x);
+  const slope = (x: number) => p.alpha / (1 + a1 * x) ** 2;
+  // Vapour and liquid leaving stage j. Feed vapour joins above the feed stage's vapour, feed liquid below.
+  const vap = (j: number) => (j <= p.feedIndex ? p.vRect : p.vStrip);
+  const liq = (j: number) => (j < p.feedIndex ? p.lRect : j === n - 1 ? p.bottoms : p.lStrip);
+
+  const xs = new Array<number>(n).fill(p.zLight);
+  const above = new Array<number>(n);
+  const rhs = new Array<number>(n);
+  const settled = 1e-13 * p.feed;
+  /** Light made up by stage j: what enters less what leaves. Zero when solved. */
+  const gap = (j: number) =>
+    (j > 0 ? liq(j - 1) * xs[j - 1] : p.lRect * equil(xs[0])) +
+    (j < n - 1 ? vap(j + 1) * equil(xs[j + 1]) : 0) +
+    (j === p.feedIndex ? p.feed * p.zLight : 0) -
+    liq(j) * xs[j] -
+    vap(j) * equil(xs[j]);
+
+  let residual = Infinity;
+  // Steps in pseudo-time: short at first, so no stage overshoots, then plain Newton.
+  let hold = p.vRect;
+  for (let it = 0; it < 80; it++) {
+    residual = 0;
+    for (let j = 0; j < n; j++) {
+      rhs[j] = gap(j);
+      residual = Math.max(residual, Math.abs(rhs[j]));
+    }
+    if (residual <= settled) break;
+    let up = 0;
+    for (let j = 0; j < n; j++) {
+      const dy = slope(xs[j]);
+      const lower = j > 0 ? -liq(j - 1) : 0;
+      const diag = liq(j) + vap(j) * dy - (j === 0 ? p.lRect * dy : 0) + hold - lower * up;
+      up = j < n - 1 ? (-vap(j + 1) * slope(xs[j + 1])) / diag : 0;
+      above[j] = up;
+      rhs[j] = (rhs[j] - lower * (j > 0 ? rhs[j - 1] : 0)) / diag;
+    }
+    for (let j = n - 2; j >= 0; j--) rhs[j] -= above[j] * rhs[j + 1];
+    // Never past pure: go at most nine tenths of the way.
+    for (let j = 0; j < n; j++) xs[j] = Math.min(xs[j] + 0.9 * (1 - xs[j]), Math.max(0.1 * xs[j], xs[j] + rhs[j]));
+    hold *= 0.1;
+  }
+  return { xs, ys: xs.map(equil) };
+}
+
+/** T-101 on the feed it is given. Returns that feed as it stands on the feed tray (`s3`), and both products. */
+export function solveCoupledColumn(
+  cIn: PlantInput['t101'],
   s3Raw: PlantStream,
   conversion: number,
 ): {
@@ -698,7 +772,6 @@ function solveCoupledColumn(
   s5: PlantStream;
   col: PlantColumnResult;
 } {
-  const cIn = input.t101;
   const fFeed = s3Raw.molarFlowKmolH;
   const feedSp = s3Raw.speciesKmolH;
   const zFeedLight = clamp((feedSp.po + feedSp.meoh) / Math.max(1e-9, fFeed), 0.01, 0.99);
@@ -728,59 +801,23 @@ function solveCoupledColumn(
   let refluxRatio = Lrect / Math.max(1e-9, D);
   let Lstrip = Lrect + qFeed * fFeed;
 
-  const alpha = bubbleInfo.alphaEff;
-  const stageEquilY = (x: number) => (alpha * x) / (1 + (alpha - 1) * x);
-
-  const traceColumn = (xBGuess: number): { xDCalc: number; stageXs: number[]; stageYs: number[] } => {
-    const n = cIn.stages;
-    const xs = new Array<number>(n).fill(xBGuess);
-    const ys = new Array<number>(n).fill(0);
-
-    // Stage n = partial reboiler (last index n-1)
-    xs[n - 1] = xBGuess;
-    ys[n - 1] = stageEquilY(xBGuess);
-
-    // Stripping march from stage N-1 up through feedStage (indices n-2 down to feedStage-1)
-    for (let st = n - 2; st >= cIn.feedStage - 1; st--) {
-      const xFromStrip = (Vstrip * ys[st + 1] + B * xBGuess) / Math.max(1e-9, Lstrip);
-      xs[st] = clamp(xFromStrip, 0.0001, 0.9999);
-      ys[st] = stageEquilY(xs[st]);
-    }
-
-    // Rectifying march above feed stage (indices feedStage-2 down to 0)
-    for (let st = cIn.feedStage - 2; st >= 0; st--) {
-      const xRect =
-        (Vrect * ys[st + 1] + B * xBGuess - fFeed * zFeedLight) / Math.max(1e-9, Lrect);
-      xs[st] = clamp(xRect, 0.0001, 0.9999);
-      ys[st] = stageEquilY(xs[st]);
-    }
-    // Total condenser distillate composition xD === y_1 (vapor leaving stage 1)
-    return { xDCalc: ys[0], stageXs: xs, stageYs: ys };
-  };
-
-  // Bisect xB in [1e-5, zFeedLight] so D * xDCalc(xB) + B * xB === F * zFeedLight
-  let lo = 1e-5;
-  let hi = Math.min(0.95, (fFeed * zFeedLight) / Math.max(1e-9, B));
-  hi = Math.min(hi, zFeedLight);
-  let best = traceColumn(lo);
-  let xB = lo;
-
-  for (let it = 0; it < 44; it++) {
-    const mid = 0.5 * (lo + hi);
-    const run = traceColumn(mid);
-    const err = D * run.xDCalc + B * mid - fFeed * zFeedLight;
-    best = run;
-    xB = mid;
-    if (Math.abs(err) < 1e-9 || hi - lo < 1e-10) break;
-    if (err < 0) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-
-  // Exact overall & component closure via algebraic reconciliation within floating tolerance
-  const xD = clamp((fFeed * zFeedLight - B * xB) / Math.max(1e-9, D), xB, 0.9999);
+  // Asked for more overhead than the boil-up can carry, Vrect sits on its floor and is more than Vstrip and
+  // the feed supply. The light balance still closes on every tray, but such a setting flatters the column.
+  const trays = solveTrays({
+    stages: cIn.stages,
+    feedIndex: cIn.feedStage - 1,
+    alpha: bubbleInfo.alphaEff,
+    feed: fFeed,
+    zLight: zFeedLight,
+    distillate: D,
+    bottoms: B,
+    vRect: Vrect,
+    lRect: Lrect,
+    vStrip: Vstrip,
+    lStrip: Lstrip,
+  });
+  const xD = trays.ys[0];
+  const xB = trays.xs[cIn.stages - 1];
 
   // Two-pass hydraulic update with converged P_top..P_bottom
   const stages: PlantStageState[] = [];
@@ -838,8 +875,8 @@ function solveCoupledColumn(
     stages.length = 0;
     for (let i = 0; i < cIn.stages; i++) {
       const u = i / Math.max(1, cIn.stages - 1);
-      const xSt = best.stageXs[i] ?? xB;
-      const ySt = best.stageYs[i] ?? xD;
+      const xSt = trays.xs[i];
+      const ySt = trays.ys[i];
       const pSt = cIn.topPressureBar + u * columnDeltaPBar;
       const tSt = topBubT + (1 - xSt) * (botBubT - topBubT) + u * 8.0;
       stages.push({
@@ -1012,40 +1049,39 @@ function solveCoupledColumn(
   };
 }
 
-export function solvePlant(rawInput: PlantInput): PlantResult {
-  const input = PlantInputSchema.parse(rawInput);
-  const key = inputCacheKey(input);
-  const cached = SOLVER_CACHE.get(key);
-  if (cached) {
-    return { ...cached, solveTimeMs: 0.01 };
-  }
-
-  const t0 = performance.now();
-
-  // ---- S-1 Feed Stream (exact 4-species synthesis feed) ----
-  const feedProps = getReactionMixtureProperties(input.r100.feedTempC, 0);
-  const mDotS1KgS = feedProps.rhoKgM3 * input.r100.feedFlowM3s;
+/** S-1, the fresh feed R-100's settings ask for (exact 4-species synthesis feed). */
+export function plantFeedStream(r100: PlantInput['r100']): PlantStream {
+  const feedProps = getReactionMixtureProperties(r100.feedTempC, 0);
+  const mDotS1KgS = feedProps.rhoKgM3 * r100.feedFlowM3s;
   const mDotS1KgH = mDotS1KgS * 3600;
-  const fPo1 = input.r100.feedConcMolM3 * input.r100.feedFlowM3s * 3.6;
+  const fPo1 = r100.feedConcMolM3 * r100.feedFlowM3s * 3.6;
   const mSolvKgH = Math.max(0, mDotS1KgH - fPo1 * PLANT_MW.po);
   const fMeoh1 = (0.36 * mSolvKgH) / PLANT_MW.meoh;
   const fH2o1 = (0.64 * mSolvKgH) / PLANT_MW.h2o;
 
-  const hS1KW = mDotS1KgS * 2.95 * (input.r100.feedTempC - 20);
-  const s1 = makeSpeciesStream({
+  const hS1KW = mDotS1KgS * 2.95 * (r100.feedTempC - 20);
+  return makeSpeciesStream({
     id: 'S-1',
     label: 'S-1 · Fresh PO/MeOH/H₂O Feed',
     phase: 'liquid',
-    tempC: input.r100.feedTempC,
+    tempC: r100.feedTempC,
     pressureBar: 2.2,
     speciesKmolH: { po: fPo1, meoh: fMeoh1, h2o: fH2o1, pg: 0 },
     q: 1.0,
     vaporFrac: 0,
     enthalpyKW: hS1KW,
   });
+}
 
-  // ---- Unit 1: R-100 Jacketed CSTR -> S-2 + S-VENT ----
-  const r100Res = solveCstrSteadyState(input.r100);
+/** Unit 1: R-100 jacketed CSTR on S-1 -> S-2 + S-VENT. `r100`'s feed settings must describe `s1`. */
+export function solvePlantReactor(
+  r100: PlantInput['r100'],
+  s1: PlantStream,
+): { r100Res: CstrResult; s2: PlantStream; sVent: PlantStream } {
+  const r100Res = solveCstrSteadyState(r100);
+  const { po: fPo1, meoh: fMeoh1, h2o: fH2o1 } = s1.speciesKmolH;
+  const mDotS1KgS = s1.massFlowKgS;
+  const hS1KW = s1.enthalpyKW;
   const xi = Math.min(r100Res.conversion * fPo1, fPo1, fH2o1);
   const preVent: PlantSpeciesMolar = {
     po: Math.max(0, fPo1 - xi),
@@ -1116,23 +1152,37 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     enthalpyKW: hS2KW,
   });
 
-  // ---- Unit 2: Coupled E-100 Exchanger -> S-3 ----
-  const e100Res = solveCoupledExchanger(input, s2, r100Res.conversion);
-  const hS3KW = hS2KW - e100Res.dutyKW;
+  return { r100Res, s2, sVent };
+}
+
+/** Unit 2: E-100 on S-2 -> S-3. `conversion` only sets the mixture's density, heat capacity and viscosity. */
+export function solvePlantCooler(
+  e100: PlantInput['e100'],
+  s2: PlantStream,
+  conversion: number,
+): { e100Res: PlantExchangerResult; s3Pre: PlantStream } {
+  const e100Res = solveCoupledExchanger(e100, s2, conversion);
+  const hS3KW = s2.enthalpyKW - e100Res.dutyKW;
   const s3Pre = makeSpeciesStream({
     id: 'S-3',
     label: 'S-3 · Conditioned Column Feed',
     phase: 'liquid',
     tempC: e100Res.tHotOutC,
     pressureBar: Math.max(0.5, s2.pressureBar - e100Res.bellDelaware.deltaPShellKPa / 100),
-    speciesKmolH: { ...s2Sp },
+    speciesKmolH: { ...s2.speciesKmolH },
     q: 1.0,
     vaporFrac: 0,
     enthalpyKW: hS3KW,
   });
 
-  // ---- Unit 3: V-102 vacuum flash drum on S-3 -> S-6 vapour + S-7 liquid ----
-  const v102In = input.v102 ?? BASELINE_V102_INPUT;
+  return { e100Res, s3Pre };
+}
+
+/** Unit 3: V-102 vacuum flash drum on S-3 -> S-6 vapour + the liquid that goes on to T-101. */
+export function solvePlantDrum(
+  v102In: PlantFlashInput,
+  s3Pre: PlantStream,
+): { v102Res: FlashResult | null; s6: PlantStream; columnFeedRaw: PlantStream } {
   let v102Res: FlashResult | null = null;
   let columnFeedRaw = s3Pre;
   let s6Sp: PlantSpeciesMolar = { po: 0, meoh: 0, h2o: 0, pg: 0 };
@@ -1191,7 +1241,7 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
       speciesKmolH: s7Sp,
       q: 1.0,
       vaporFrac: 0,
-      enthalpyKW: hS3KW - s6EnthalpyKW,
+      enthalpyKW: s3Pre.enthalpyKW - s6EnthalpyKW,
     });
   }
 
@@ -1207,8 +1257,31 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     enthalpyKW: s6EnthalpyKW,
   });
 
-  // ---- Unit 4: Coupled T-101 Recovery Column -> S-4 + S-5 ----
-  const { s3: columnFeed, s4, s5, col: t101Res } = solveCoupledColumn(input, columnFeedRaw, r100Res.conversion);
+  return { v102Res, s6, columnFeedRaw };
+}
+
+/** What the four units returned, before the plant is judged as a whole. */
+export interface PlantUnitResults {
+  s1: PlantStream;
+  s2: PlantStream;
+  sVent: PlantStream;
+  /** S-3 as E-100 sent it. */
+  s3Pre: PlantStream;
+  s6: PlantStream;
+  /** T-101's feed as it stands on the feed tray. */
+  columnFeed: PlantStream;
+  s4: PlantStream;
+  s5: PlantStream;
+  r100Res: CstrResult;
+  e100Res: PlantExchangerResult;
+  v102Res: FlashResult | null;
+  t101Res: PlantColumnResult;
+}
+
+/** Balances, unit health, warnings and the cascade story, from the four units' own results. */
+export function judgePlant(input: PlantInput, units: PlantUnitResults, t0: number): PlantResult {
+  const { s1, s2, sVent, s3Pre, s6, columnFeed, s4, s5, r100Res, e100Res, v102Res, t101Res } = units;
+  const v102In = input.v102 ?? BASELINE_V102_INPUT;
   const s3: PlantStream = v102In.inService ? s3Pre : columnFeed;
   const s7: PlantStream = v102In.inService
     ? columnFeed
@@ -1379,6 +1452,24 @@ export function solvePlant(rawInput: PlantInput): PlantResult {
     energyBalanceErrRel,
     solveTimeMs: Math.max(0.01, performance.now() - t0),
   };
+  return res;
+}
+
+export function solvePlant(rawInput: PlantInput): PlantResult {
+  const input = PlantInputSchema.parse(rawInput);
+  const key = inputCacheKey(input);
+  const cached = SOLVER_CACHE.get(key);
+  if (cached) {
+    return { ...cached, solveTimeMs: 0.01 };
+  }
+
+  const t0 = performance.now();
+  const s1 = plantFeedStream(input.r100);
+  const { r100Res, s2, sVent } = solvePlantReactor(input.r100, s1);
+  const { e100Res, s3Pre } = solvePlantCooler(input.e100, s2, r100Res.conversion);
+  const { v102Res, s6, columnFeedRaw } = solvePlantDrum(input.v102 ?? BASELINE_V102_INPUT, s3Pre);
+  const { s3: columnFeed, s4, s5, col: t101Res } = solveCoupledColumn(input.t101, columnFeedRaw, r100Res.conversion);
+  const res = judgePlant(input, { s1, s2, sVent, s3Pre, s6, columnFeed, s4, s5, r100Res, e100Res, v102Res, t101Res }, t0);
 
   if (SOLVER_CACHE.size >= MAX_CACHE) {
     const firstKey = SOLVER_CACHE.keys().next().value;

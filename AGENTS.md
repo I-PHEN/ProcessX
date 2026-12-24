@@ -34,6 +34,8 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
   - `boiler/` (B-101 water-tube boiler: IAPWS steam, combustion, furnace, drum, tube metal, trips; `layout.ts` drives the 3D; not part of the plant train)
   - `compressor/` (K-101 gas compressor: `gas.ts` real-gas properties on their own, `map.ts` performance curve, `surge.ts` Greitzer cycle, `solver.ts` steady state; not part of the plant train)
   - `machine/` (`blockSpec.ts`, `acousticChannels.ts`, `gibbsAdapter.ts`, `registry.ts`, `blocks/{pump,cstr,distillation,heatExchanger,flash,decanter,boiler,compressor}Block.ts`) — shared industrial block contract, Break-It failure economics, `PlantPackSpec` graph validator, universal audio channels, and auto-discovered Gibbs adapter (see `docs/adding-a-machine-block.md`)
+  - `fluids/` — shared fluid library: `water` (IAPWS-IF97 water and steam to 800 °C, 1000 bar, refused near the critical point), `po-hydrolysis` (the PG plant's mixture), `benzene-toluene` (the column lab's Peng-Robinson). Every fluid states its range, sources and enthalpy zero, and throws `OutOfRangeError` outside it
+  - `plantEngine/` — solves a plant written as data (`PlantPackSpec`): `stream.ts`, `unit.ts` (what a machine must provide), `graph.ts`, `solve.ts`, `units/` (PG machines, B-101, plain turbine, condenser, pump, mixer...), `packs/` (PG plant, Rankine cycle, boiler house). `/plant` still uses `solvePlant`. Design: `docs/superpowers/plans/2026-12-24-plant-engine.md`
   - `gibbs/engine.ts` — shared Gemini / optional Ollama OpenAI-compatible tool loop, deterministic number checker & catch-and-rewrite verifier
   - `arena/equipmentRegistry.ts` — live lab catalog (`T-101`, `E-100`, `P-100`, `R-100`, `V-102`, `D-101`, `B-101`, `K-101`)
   - `three/` — `cameraGuard.ts` (with `cacheColliderBoxes` + `maxEyeY` + no-snap clamp), `pipingKit.ts`, `flangeGeos.ts`, `colormaps.ts`, `chemicalParticles.ts`, `staticBatcher.ts`, `studioEnvironment.ts`
@@ -44,8 +46,9 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 ## 4. Verification Commands
 Run the relevant checks before every commit:
 - Typecheck & lint: `npm run typecheck`, `npx eslint <changed-files>`
-- Core validators (22 suites in `scripts/validate-*.ts`):
+- Core validators (suites in `scripts/validate-*.ts`):
   - `npm run validate:blocks`, `npm run validate:parts`, `npm run validate:prove`, `npm run validate:fix`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
+  - `npm run validate:fluids`, `npm run validate:engine` (the PG plant from data against `solvePlant`, and steam cycles against textbooks)
   - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`, `npm run validate:decanter`, `npm run validate:boiler`, `npm run validate:compressor`, `npm run validate:overviews`
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`

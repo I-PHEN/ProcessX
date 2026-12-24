@@ -24,6 +24,14 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
    - Add the 3D cutaway model under `src/components/three/models/`.
    - `src/components/decanter/` is the smallest full example.
 
+## Standing in a Plant
+
+A block describes a lab. To join the machine to others, give it a plant unit as well:
+
+1. **Its fluid** must be in `src/lib/fluids/registry.ts`, with a stated range, sources and enthalpy zero, checked against a published table in `scripts/validate-fluids.ts`.
+2. **Its unit** goes in `src/lib/plantEngine/units/<unit>.ts` and gets one line in `units/registry.ts`. Use the block's slug and port names. Wrap the lab's solver; never copy it. Read only the inlet streams and the settings. Return every outlet stream, and every kilowatt through a named port (positive enters). Throw `UnitRefusal` with a plain sentence where the machine cannot run.
+3. **A plant** is a `PlantPackSpec`: units, connections, `feeds`, and one `loopStarts` guess per loop. `solvePack(pack)` returns `solved` only when every loop has settled and mass and energy close. `packs/steam.ts` is the smallest example.
+
 ## Verify
 
 ```powershell
@@ -31,6 +39,8 @@ npm run validate:blocks
 npm run validate:parts
 npm run validate:prove
 npm run validate:fix
+npm run validate:fluids   # when it joins a plant
+npm run validate:engine   # when it joins a plant
 npm run typecheck
 ```
 
