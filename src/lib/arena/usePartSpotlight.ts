@@ -21,6 +21,8 @@ export interface PartSpotlightHost<R> {
   mode: ArenaMode;
   /** A story, a guided chapter or full view is on: no card and no bubble. */
   quiet: boolean;
+  /** The first-visit welcome, while it is up: tapping a part or a mode is an answer to it. */
+  closeWelcome: (() => void) | null;
   activeViewId: string;
   selectedPartId: string | null;
   /** The part Gibbs is pointing at in answer to a question. */
@@ -62,6 +64,7 @@ export function usePartSpotlight<R>(host: PartSpotlightHost<R>) {
 
   const light = useCallback((partId: string, set: readonly string[] | null) => {
     const h = hostRef.current;
+    h.closeWelcome?.();
     h.setInspectorOpen(false);
     h.setOverlays((p) => ({ ...p, ghost: true, isolate: false, pidTags: false }));
     if (h.shellMode === 'assembled' && h.targets.find((t) => t.id === partId)?.category === 'internal') {
@@ -105,6 +108,7 @@ export function usePartSpotlight<R>(host: PartSpotlightHost<R>) {
   /** The whole machine again, closed up and with nothing lit: how every mode and Prove item starts. */
   const bringBack = useCallback(() => {
     const h = hostRef.current;
+    h.closeWelcome?.();
     h.selectView('overview');
     h.setOverlays((p) => ({ ...p, explode: 0 }));
     letGo();

@@ -448,6 +448,7 @@ export function HeatExchangerLabArena() {
     targets: spatialTargets,
     mode,
     quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    closeWelcome: overview.phase === 'invite' ? overview.skipInvite : null,
     activeViewId: activePresetId,
     selectedPartId,
     pointedPartId: overview.lookAtPartId,

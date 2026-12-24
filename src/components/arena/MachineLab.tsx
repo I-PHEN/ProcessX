@@ -388,6 +388,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     targets: spatialTargets,
     mode,
     quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    closeWelcome: overview.phase === 'invite' ? overview.skipInvite : null,
     activeViewId: activePresetId,
     selectedPartId,
     pointedPartId: lookAtPartId,

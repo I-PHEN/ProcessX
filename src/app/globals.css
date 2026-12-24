@@ -974,28 +974,12 @@ html:has(#journey) {
 .dark .px-lab-art-cstr { background-image: url(/hero/lab-cstr-dark.webp); }
 .px-lab-art-flash-drum { background-image: url(/hero/lab-flash-drum-light.webp); }
 .dark .px-lab-art-flash-drum { background-image: url(/hero/lab-flash-drum-dark.webp); }
-.px-lab-art-decanter {
-  /* No captured picture yet: biodiesel over a thin emulsion over glycerol. */
-  background-image: linear-gradient(180deg, #cfd8df 0 22%, #e3ab35 22% 56%, #f5efe0 56% 60%, #7a3414 60% 82%, #b9c4cc 82%);
-}
-.dark .px-lab-art-decanter {
-  background-image: linear-gradient(180deg, #141a22 0 22%, #a87a1e 22% 56%, #cfc6b0 56% 60%, #54230c 60% 82%, #10151c 82%);
-}
-.px-lab-art-compressor {
-  /* No captured picture yet: cool gas in on the left, hot gas out on the right, three brass wheels between. */
-  background-image:
-    radial-gradient(circle at 34% 50%, #d5a052 0 9%, #8f6a30 9.5% 11%, transparent 11.5%),
-    radial-gradient(circle at 50% 50%, #d5a052 0 9%, #8f6a30 9.5% 11%, transparent 11.5%),
-    radial-gradient(circle at 66% 50%, #d5a052 0 9%, #8f6a30 9.5% 11%, transparent 11.5%),
-    linear-gradient(90deg, #38a9f0, #5d86a0 45%, #ff8a3a);
-}
-.dark .px-lab-art-compressor {
-  background-image:
-    radial-gradient(circle at 34% 50%, #b98a43 0 9%, #6b4f22 9.5% 11%, transparent 11.5%),
-    radial-gradient(circle at 50% 50%, #b98a43 0 9%, #6b4f22 9.5% 11%, transparent 11.5%),
-    radial-gradient(circle at 66% 50%, #b98a43 0 9%, #6b4f22 9.5% 11%, transparent 11.5%),
-    linear-gradient(90deg, #14527a, #2a4152 45%, #9a4a1c);
-}
+.px-lab-art-decanter { background-image: url(/hero/lab-decanter-light.webp); }
+.dark .px-lab-art-decanter { background-image: url(/hero/lab-decanter-dark.webp); }
+.px-lab-art-boiler { background-image: url(/hero/lab-boiler-light.webp); }
+.dark .px-lab-art-boiler { background-image: url(/hero/lab-boiler-dark.webp); }
+.px-lab-art-compressor { background-image: url(/hero/lab-compressor-light.webp); }
+.dark .px-lab-art-compressor { background-image: url(/hero/lab-compressor-dark.webp); }
 .px-lab-art {
   background-position: 50% 40% !important;
 }

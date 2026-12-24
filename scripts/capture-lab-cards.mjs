@@ -6,15 +6,16 @@
  *   npm run build && npm run start          # in one terminal (port 3001)
  *   npm run cards:labs                      # in another
  *
- * Set BASE_URL to capture from another server and LABS=pump,cstr for only some labs.
+ * Set BASE_URL to capture from another server, LABS=pump,cstr for only some labs, THEMES=dark for one
+ * theme and GPU=1 to draw on the graphics chip.
  */
 import path from 'node:path';
 import sharp from 'sharp';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3001';
 const OUT_DIR = path.resolve('public/hero');
-const LABS = (process.env.LABS ?? 'distillation,heat-exchanger,pump,cstr,flash-drum').split(',');
-const THEMES = ['dark', 'light'];
+const LABS = (process.env.LABS ?? 'distillation,heat-exchanger,pump,cstr,flash-drum,decanter,boiler,compressor').split(',');
+const THEMES = (process.env.THEMES ?? 'dark,light').split(',');
 
 let chromium;
 try {
@@ -24,7 +25,13 @@ try {
   process.exit(1);
 }
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// GPU=1 draws on the real graphics chip: quicker and lighter, for a computer that has one. The larger
+// models take the software renderer more than half a minute a picture.
+const browser = await chromium.launch(
+  process.env.GPU
+    ? { channel: 'chromium', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] }
+    : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+);
 for (const theme of THEMES) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1.5 });
   await context.addInitScript((t) => {
@@ -33,7 +40,7 @@ for (const theme of THEMES) {
     localStorage.setItem('processx.tour.v1', JSON.stringify({ seen: ['plant', 'lab'] }));
     localStorage.setItem(
       'processx.missions.v1',
-      JSON.stringify({ done: [], seenLabs: ['distillation', 'heat-exchanger', 'pump', 'cstr', 'flash-drum', 'plant'] }),
+      JSON.stringify({ done: [], seenLabs: ['distillation', 'heat-exchanger', 'pump', 'cstr', 'flash-drum', 'decanter', 'boiler', 'compressor', 'plant'] }),
     );
     // Locked labs open for the capture.
     localStorage.setItem('processx.account.v1', JSON.stringify({ name: 'Capture' }));
@@ -52,7 +59,7 @@ for (const theme of THEMES) {
     await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
     await page.waitForTimeout(800);
     const out = path.join(OUT_DIR, `lab-${lab}-${theme}.webp`);
-    await sharp(await page.screenshot()).resize(1080, 810).webp({ quality: 74 }).toFile(out);
+    await sharp(await page.screenshot({ timeout: 90_000 })).resize(1080, 810).webp({ quality: 74 }).toFile(out);
     console.log('wrote', path.relative(process.cwd(), out));
   }
   await context.close();
