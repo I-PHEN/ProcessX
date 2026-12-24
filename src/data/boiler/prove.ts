@@ -1,4 +1,5 @@
 import type { BoilerInput, BoilerResult } from '@/lib/boiler/schema';
+import { B101 } from '@/lib/boiler/solver';
 import type { ProveSet } from '@/lib/prove/types';
 
 const fuel = { label: 'Fuel burned', unit: 'kg/h', decimals: 0, read: (r: BoilerResult) => r.fuelKgH };
@@ -23,13 +24,13 @@ export const BOILER_PROVE: ProveSet<BoilerInput, BoilerResult> = [
     title: 'Would you notice?',
     view: 'burner',
     change: { scaleMm: 1 },
-    scene: ({ to, n }) => `The same ${n(to.scaleMm, 0)} mm of scale. The steel is overheating, but nobody has opened the boiler to look.`,
+    scene: ({ to, n }) => `The same ${n(to.scaleMm, 0)} mm of scale. The steel is running close to its limit, but nobody has opened the boiler to look.`,
     ask: 'What does the fuel meter show?',
     gauge: { ...fuel, range: [400, 800], close: 20 },
     hardlyMoves: true,
     why: ({ was, now, before, after, n }) =>
       `Almost nothing: ${before} becomes ${after}. The steel is ${n(now.tubeMetalC - was.tubeMetalC, 0)} °C hotter and the fuel bill barely knows. You find scale by testing the water, not by waiting for the meter.`,
-    holds: (was, now) => now.fuelKgH / was.fuelKgH < 1.02 && now.tubeMetalC - was.tubeMetalC > 150,
+    holds: (was, now) => now.fuelKgH / was.fuelKgH < 1.02 && now.tubeMetalC - was.tubeMetalC > 150 && now.tubeMetalC < B101.metalLimitC && now.tubeMetalC > B101.metalLimitC - 80,
   },
   {
     kind: 'call',

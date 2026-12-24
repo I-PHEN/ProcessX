@@ -462,8 +462,11 @@ export function HeatExchangerLabArena() {
   const prove = useProve({
     lab: 'heat-exchanger',
     items: HX_PROVE,
-    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
-    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    mode,
+    stageReady,
+    storyOn: overview.holdsScreen,
+    caseId: activeAutopsyId,
+    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_HX_INPUT,
     input,
     result: liveResult,

@@ -433,8 +433,11 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const prove = useProve({
     lab: spec.overview.slug,
     items: spec.prove,
-    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
-    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    mode,
+    stageReady,
+    storyOn: overview.holdsScreen,
+    caseId: activeAutopsyId,
+    closeCase: () => setActiveAutopsyId(null),
     baseline,
     input,
     result: liveResult,

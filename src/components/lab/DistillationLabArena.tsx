@@ -635,8 +635,11 @@ export function DistillationLabArena() {
   const prove = useProve({
     lab: 'distillation',
     items: DISTILLATION_PROVE,
-    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
-    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    mode,
+    stageReady,
+    storyOn: overview.holdsScreen,
+    caseId: activeAutopsyId,
+    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_INPUT,
     input,
     result: displayedResult,

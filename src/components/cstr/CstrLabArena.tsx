@@ -641,8 +641,11 @@ export function CstrLabArena() {
   const prove = useProve({
     lab: 'cstr',
     items: CSTR_PROVE,
-    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
-    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    mode,
+    stageReady,
+    storyOn: overview.holdsScreen,
+    caseId: activeAutopsyId,
+    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_CSTR_INPUT,
     input,
     result: liveResult,

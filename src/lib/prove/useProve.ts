@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ArenaMode } from '@/lib/arena/types';
 import { recordMissedCheck } from '@/lib/gibbs/learnerMemory';
 import { proveAnswers, proveAnswersServer, recordProve, subscribeProve } from './progress';
+import { machineAfterProve, type FoundMachine } from './restore';
 import { counts, goalMet, markCall, onlyMoved, plainNumber, solveCall, withUnit } from './score';
 import type { ProveSet } from './types';
 
@@ -13,10 +15,13 @@ export interface ProveHost<I, R> {
   /** The lab's slug: answers are kept per lab. */
   lab: string;
   items: ProveSet<I, R>;
-  /** In Prove, with no story or welcome over the machine. */
-  active: boolean;
-  /** Put the machine back as it was found, unless something else has set it up since. */
-  mayRestore: boolean;
+  mode: ArenaMode;
+  stageReady: boolean;
+  /** A story or the welcome is over the machine. */
+  storyOn: boolean;
+  /** The fault case open in Fix. */
+  caseId: string | null;
+  closeCase: () => void;
   baseline: I;
   input: I;
   result: R;
@@ -28,7 +33,8 @@ export interface ProveHost<I, R> {
 
 /** One lab's Prove: which item is open, the mark, the run, and the first answer kept. */
 export function useProve<I extends object, R>(host: ProveHost<I, R>) {
-  const { lab, items, active, baseline, input, result, solve } = host;
+  const { lab, items, mode, baseline, input, result, solve } = host;
+  const active = mode === 'quiz' && host.stageReady && !host.storyOn;
   const answers = useSyncExternalStore(subscribeProve, useCallback(() => proveAnswers(lab), [lab]), proveAnswersServer);
   /** Past the end is the summary. */
   const [index, setIndex] = useState(0);
@@ -76,20 +82,31 @@ export function useProve<I extends object, R>(host: ProveHost<I, R>) {
   );
 
   // Coming in opens the first item without an answer; going out leaves the machine as it was.
-  const found = useRef<I | null>(null);
+  const found = useRef<FoundMachine<I> | null>(null);
+  /** The last mode that was not Prove; a direct link to Prove finds a healthy machine, as Explore does. */
+  const cameFrom = useRef<ArenaMode>('lab');
+  useEffect(() => {
+    if (mode !== 'quiz') cameFrom.current = mode;
+  }, [mode]);
   useEffect(() => {
     const h = hostRef.current;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
       if (active) {
-        found.current ??= h.input;
+        found.current ??= { input: h.input, mode: cameFrom.current, caseId: h.caseId };
         const next = h.items.findIndex((i) => !answersRef.current[i.id]);
         open(next < 0 ? h.items.length : next);
       } else {
         stopTimers();
-        if (found.current && h.mayRestore) h.applyInput(found.current);
-        if (h.mayRestore) found.current = null;
+        // A story over Prove comes back to it, so what was found is kept until the mode changes.
+        if (!found.current || h.mode === 'quiz') return;
+        const back = machineAfterProve(found.current, h, h.baseline);
+        found.current = null;
+        if (!back) return;
+        h.applyInput(back);
+        // A healthy machine has no case open on it; the clues found so far are kept.
+        if (h.mode === 'lab' && h.caseId && back === h.baseline) h.closeCase();
       }
     });
     return () => {
