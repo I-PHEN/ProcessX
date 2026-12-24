@@ -135,24 +135,6 @@ export function DistillationLabArena() {
   const directorStopRef = useRef<() => void>(() => {});
   const directorPausedInfoRef = useRef<boolean>(false);
 
-  // Auto-prompt for feedback after exploring the 3D lab for 45s (if not dismissed in this session)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let dismissed = false;
-    try {
-      dismissed = Boolean(window.sessionStorage.getItem('processx_feedback_dismissed'));
-    } catch {
-      // ignore restricted storage
-    }
-    if (dismissed) return;
-
-    const timer = setTimeout(() => {
-      setFeedbackOpen(true);
-    }, 45000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
   const inputRef = useRef(input);
   const modeRef = useRef(mode);
   const isMobileRef = useRef(isMobile);

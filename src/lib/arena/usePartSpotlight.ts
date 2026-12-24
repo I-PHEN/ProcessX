@@ -92,6 +92,7 @@ export function usePartSpotlight<R>(host: PartSpotlightHost<R>) {
   const pickView = useCallback(
     (viewId: string) => {
       const h = hostRef.current;
+      h.closeWelcome?.();
       const partIds = h.views.find((v) => v.id === viewId)?.partIds;
       if (!partIds || h.selectedPartId === partIds[0]) {
         h.selectView(partIds ? 'overview' : viewId);

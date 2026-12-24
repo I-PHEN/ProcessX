@@ -52,14 +52,6 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
     return 'Laptop/Desktop';
   };
 
-  const markDismissed = () => {
-    try {
-      window.sessionStorage.setItem('processx_feedback_dismissed', '1');
-    } catch {
-      // ignore restricted storage
-    }
-  };
-
   const whatsappFallbackUrl = () => {
     const lines = [
       `ProcessX feedback (${equipmentTag})`,
@@ -98,18 +90,12 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error ?? 'Could not send feedback right now.');
       }
-      markDismissed();
       setStatus('sent');
       window.setTimeout(onClose, 2200);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : 'Could not send feedback right now.');
       setStatus('error');
     }
-  };
-
-  const handleDismiss = () => {
-    markDismissed();
-    onClose();
   };
 
   return (
@@ -122,7 +108,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={handleDismiss}
+        onClick={onClose}
         aria-hidden="true"
       />
 
@@ -138,7 +124,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
         {/* Close Button */}
         <button
           type="button"
-          onClick={handleDismiss}
+          onClick={onClose}
           aria-label="Close feedback"
           className="focus-ring hover-band absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors"
           style={{ borderColor: C.glassBorder, color: C.textMuted }}
@@ -334,7 +320,7 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
 
               <button
                 type="button"
-                onClick={handleDismiss}
+                onClick={onClose}
                 className="focus-ring hover-band rounded-full border px-4 py-2.5 text-xs font-medium transition-colors"
                 style={{ borderColor: C.glassBorder, color: C.textSecondary }}
               >
