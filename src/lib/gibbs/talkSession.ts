@@ -29,6 +29,22 @@ export function useTalking(): boolean {
   return useSyncExternalStore(subscribe, isTalking, notTalking);
 }
 
+let panelOpen = false;
+
+/** Gibbs' bar has something open above it: an answer, the notebook or the message line. */
+export function setGibbsPanelOpen(next: boolean): void {
+  if (panelOpen === next) return;
+  panelOpen = next;
+  listeners.forEach((cb) => cb());
+}
+
+const isPanelOpen = () => panelOpen;
+
+/** For the small buttons near his bar, which step aside so they never sit on his answer. */
+export function useGibbsPanelOpen(): boolean {
+  return useSyncExternalStore(subscribe, isPanelOpen, notTalking);
+}
+
 /** Gibbs' own bar registers how a talk begins; the story's microphone button then uses it. */
 export function registerTalkStarter(start: () => void): () => void {
   starter = start;

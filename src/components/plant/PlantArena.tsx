@@ -22,7 +22,7 @@ import { buildPlantStageLabels, formatPlantReadout } from '@/lib/plant/stageRead
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
-import { useTalking } from '@/lib/gibbs/talkSession';
+import { useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import {
   PersistentStageViewport,
   usePersistentStageReady,
@@ -178,6 +178,7 @@ export function PlantArena() {
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
   const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
   const talking = useTalking();
+  const gibbsPanelOpen = useGibbsPanelOpen();
   /** Your turn after the story: predict, watch the cut play out, then the reveal. Null when closed. */
   const [yourTurnPhase, setYourTurnPhase] = useState<YourTurnPhase | null>(null);
   /** The plant before and after the cut, frozen when the follow-up ends. */
@@ -1086,7 +1087,7 @@ export function PlantArena() {
           />
         )}
 
-        {!talking && !walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
+        {!talking && !gibbsPanelOpen && !walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
           <button
             type="button"
             onClick={startWalkthrough}

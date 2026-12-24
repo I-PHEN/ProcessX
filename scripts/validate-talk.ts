@@ -5,6 +5,7 @@
  *   bun scripts/validate-talk.ts
  */
 import assert from 'node:assert/strict';
+import { onlyLooks, pagesFor, withNote } from '../src/lib/gibbs/notebook';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
 
 let passed = 0;
@@ -87,6 +88,36 @@ check('a head start: quiet is counted from the last word, and speaking again res
   assert.ok(ear.quietFor(t) >= HEAD_START_MS && HEAD_START_MS < SPEECH_END.pauseMs);
   play(VOICE, 100);
   assert.ok(ear.quietFor(t) < 100, 'they carried on');
+});
+
+console.log('You and Gibbs');
+const note = (id: string, machine: string, question: string, answer = 'Because.') => ({ id, machine, question, answer, shown: [] });
+check('the machine in front of the student comes first, the others by last asked', () => {
+  const pages = pagesFor([note('4', 'boiler', 'd'), note('3', 'pump', 'c'), note('2', 'cstr', 'b'), note('1', 'pump', 'a')], 'cstr');
+  assert.deepEqual(pages.map((p) => [p.machine, p.notes.length]), [['cstr', 1], ['boiler', 1], ['pump', 2]]);
+  assert.deepEqual(pagesFor([note('1', 'pump', 'a')], 'cstr').map((p) => p.machine), ['pump'], 'no empty page');
+});
+check('asking the same thing again keeps one note, with the new answer', () => {
+  const notes = withNote([note('1', 'pump', 'Why does it rattle?', 'old')], note('2', 'pump', 'why does it rattle? ', 'new'));
+  assert.deepEqual(notes.map((n) => n.answer), ['new']);
+  assert.equal(withNote([note('1', 'cstr', 'Why?')], note('2', 'pump', 'Why?')).length, 2, 'another machine is another question');
+});
+check('the notebook never outgrows the device', () => {
+  let notes: ReturnType<typeof withNote> = [];
+  for (let i = 0; i < 200; i++) notes = withNote(notes, note(String(i), 'pump', `q${i}`, 'x'.repeat(9000)));
+  assert.ok(notes.length <= 80 && notes[0].question === 'q199' && notes[0].answer.length <= 1200);
+});
+check('"Show me again" can look but never change the machine or walk the student away', () => {
+  const kept = onlyLooks([
+    { kind: 'lab_stage', narration: '', partId: 'jacket' },
+    { kind: 'update_sliders', narration: '', nextInput: {} },
+    { kind: 'play_overview_stop', narration: '', stopId: 'x' },
+    { kind: 'pump_view', narration: '', selectPartId: 'impeller', mode: 'quiz', drawerOpen: true },
+  ] as unknown as Array<{ kind: string; narration: string }>);
+  assert.deepEqual(kept, [
+    { kind: 'lab_stage', narration: '', partId: 'jacket' },
+    { kind: 'pump_view', narration: '', selectPartId: 'impeller' },
+  ]);
 });
 
 console.log('One spoken question, one trip');

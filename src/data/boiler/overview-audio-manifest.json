@@ -1,26 +1,26 @@
 {
-  "generatedAt": "2026-12-23T03:08:03.921Z",
+  "generatedAt": "2026-12-24T01:11:40.356Z",
   "voice": "am_puck",
   "model": "paradee-8m-v1.3",
   "beats": {
     "boiler_overview/stop_01_job": {
-      "audioUrl": null,
-      "durationSec": 18.471,
+      "audioUrl": "/audio/am_puck/boiler/boiler_overview/stop_01_job.mp3",
+      "durationSec": 19.391,
       "textHash": "1d9ac8271d37ac9f",
       "narration": "A factory without steam goes quiet. This boiler makes 10,000 kg/h of it, day and night. To do that, it keeps a fire in a steel box, with gas at 1134 °C, an arm's length from the walls. Steel can't live at that heat. So why is this box still standing?",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.598,
+          "endSec": 2.704,
           "lines": [
             "A factory without steam goes quiet."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.598,
-          "endSec": 6.588,
+          "startSec": 2.704,
+          "endSec": 7.429,
           "lines": [
             "This boiler makes 10,000 kg/h of it,",
             "day and night."
@@ -28,8 +28,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.588,
-          "endSec": 11.257,
+          "startSec": 7.429,
+          "endSec": 12.853,
           "lines": [
             "To do that, it keeps a fire",
             "in a steel box, with gas at 1134 °C,"
@@ -37,8 +37,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.257,
-          "endSec": 15.937,
+          "startSec": 12.853,
+          "endSec": 17.579,
           "lines": [
             "an arm's length from the walls.",
             "Steel can't live at that heat."
@@ -46,8 +46,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.937,
-          "endSec": 18.471,
+          "startSec": 17.579,
+          "endSec": 19.391,
           "lines": [
             "So why is this box still standing?"
           ]
@@ -55,15 +55,15 @@
       ]
     },
     "boiler_overview/stop_02_inside": {
-      "audioUrl": null,
-      "durationSec": 17.192,
+      "audioUrl": "/audio/am_puck/boiler/boiler_overview/stop_02_inside.mp3",
+      "durationSec": 14.306,
       "textHash": "989c8b3dc74d12b4",
       "narration": "Pull it apart, and it is mostly plumbing. The burner makes the flame. The lower drum feeds water in. The upper drum lets steam out. And wrapped right round the fire, these tubes. They are not beside the wall. They are the wall.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 5.312,
+          "endSec": 4.594,
           "lines": [
             "Pull it apart, and it is mostly",
             "plumbing. The burner makes the flame."
@@ -71,8 +71,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 5.312,
-          "endSec": 9.927,
+          "startSec": 4.594,
+          "endSec": 8.894,
           "lines": [
             "The lower drum feeds water in.",
             "The upper drum lets steam out."
@@ -80,8 +80,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 9.927,
-          "endSec": 13.415,
+          "startSec": 8.894,
+          "endSec": 11.644,
           "lines": [
             "And wrapped right round",
             "the fire, these tubes."
@@ -89,25 +89,31 @@
         },
         {
           "id": "cue-3",
-          "startSec": 13.415,
-          "endSec": 17.192,
+          "startSec": 11.644,
+          "endSec": 14.306,
           "lines": [
             "They are not beside",
             "the wall. They are the wall."
           ]
         }
+      ],
+      "spotSec": [
+        2.719,
+        4.594,
+        6.869,
+        10.144
       ]
     },
     "boiler_overview/stop_03_tubes": {
-      "audioUrl": null,
-      "durationSec": 18.434,
+      "audioUrl": "/audio/am_puck/boiler/boiler_overview/stop_03_tubes.mp3",
+      "durationSec": 19.608,
       "textHash": "995ce8069f1feb6f",
       "narration": "Every tube is full of boiling water, and that is the secret. Fire outside, water inside. At this pressure the water boils at 184 °C, and it won't get hotter. It carries the heat away as fast as it lands. So the steel facing that fire stays at just 208 °C.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.391,
+          "endSec": 3.97,
           "lines": [
             "Every tube is full of boiling water,",
             "and that is the secret."
@@ -115,16 +121,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.391,
-          "endSec": 6.653,
+          "startSec": 3.97,
+          "endSec": 6.22,
           "lines": [
             "Fire outside, water inside."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 6.653,
-          "endSec": 11.56,
+          "startSec": 6.22,
+          "endSec": 12.445,
           "lines": [
             "At this pressure the water boils",
             "at 184 °C, and it won't get hotter."
@@ -132,8 +138,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.56,
-          "endSec": 14.803,
+          "startSec": 12.445,
+          "endSec": 15.395,
           "lines": [
             "It carries the heat away",
             "as fast as it lands."
@@ -141,8 +147,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 14.803,
-          "endSec": 18.434,
+          "startSec": 15.395,
+          "endSec": 19.608,
           "lines": [
             "So the steel facing that",
             "fire stays at just 208 °C."
@@ -151,23 +157,23 @@
       ]
     },
     "boiler_overview/stop_04_limit": {
-      "audioUrl": null,
-      "durationSec": 18.072,
+      "audioUrl": "/audio/am_puck/boiler/boiler_overview/stop_04_limit.mp3",
+      "durationSec": 19.361,
       "textHash": "43621c98f32e7ab0",
       "narration": "Remember one number: 454 °C. Run this steel hotter than that, and it starts to weaken. Now read the panel. Pressure, 10 bar. Steam, 10,000 kg/h. All good. Did you spot what's missing? Nothing here tells you how hot the steel is.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.326,
+          "endSec": 4.294,
           "lines": [
             "Remember one number: 454 °C."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.326,
-          "endSec": 6.524,
+          "startSec": 4.294,
+          "endSec": 7.794,
           "lines": [
             "Run this steel hotter than that,",
             "and it starts to weaken."
@@ -175,8 +181,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.524,
-          "endSec": 11.761,
+          "startSec": 7.794,
+          "endSec": 14.119,
           "lines": [
             "Now read the panel. Pressure,",
             "10 bar. Steam, 10,000 kg/h."
@@ -184,16 +190,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.761,
-          "endSec": 14.893,
+          "startSec": 14.119,
+          "endSec": 17.244,
           "lines": [
             "All good. Did you spot what's missing?"
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 14.893,
-          "endSec": 18.072,
+          "startSec": 17.244,
+          "endSec": 19.361,
           "lines": [
             "Nothing here tells you",
             "how hot the steel is."
@@ -202,15 +208,15 @@
       ]
     },
     "boiler_overview/stop_05_risk": {
-      "audioUrl": null,
-      "durationSec": 18.546,
+      "audioUrl": "/audio/am_puck/boiler/boiler_overview/stop_05_risk.mp3",
+      "durationSec": 16.374,
       "textHash": "18d0b49cbb57a944",
       "narration": "The fire isn't what kills it. The water is. Water carries minerals, and when it boils away, they stay. Slowly they bake into a crust of stone inside the tubes. We'll grow one thinner than a coin. Would anyone in the control room notice? You call it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.454,
+          "endSec": 3.696,
           "lines": [
             "The fire isn't what",
             "kills it. The water is."
@@ -218,8 +224,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.454,
-          "endSec": 7.896,
+          "startSec": 3.696,
+          "endSec": 7.246,
           "lines": [
             "Water carries minerals,",
             "and when it boils away, they stay."
@@ -227,8 +233,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 7.896,
-          "endSec": 11.849,
+          "startSec": 7.246,
+          "endSec": 10.796,
           "lines": [
             "Slowly they bake into a crust",
             "of stone inside the tubes."
@@ -236,16 +242,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.849,
-          "endSec": 14.447,
+          "startSec": 10.796,
+          "endSec": 12.996,
           "lines": [
             "We'll grow one thinner than a coin."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 14.447,
-          "endSec": 18.546,
+          "startSec": 12.996,
+          "endSec": 16.374,
           "lines": [
             "Would anyone in the control",
             "room notice? You call it."
@@ -254,15 +260,15 @@
       ]
     },
     "boiler_your_turn/beat_01_blanket": {
-      "audioUrl": null,
-      "durationSec": 17.728,
+      "audioUrl": "/audio/am_puck/boiler/boiler_your_turn/beat_01_blanket.mp3",
+      "durationSec": 19.655,
       "textHash": "9a9a57bf80e3239c",
       "narration": "There's the crust. It's thin, but stone is a blanket. The water is as cool as ever, and the steel can no longer reach it. The heat has to push through, and that takes 280 °C. The steel was at 208 °C. Now it's at 488 °C, past its limit.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.279,
+          "endSec": 3.84,
           "lines": [
             "There's the crust. It's thin,",
             "but stone is a blanket."
@@ -270,8 +276,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.279,
-          "endSec": 9.122,
+          "startSec": 3.84,
+          "endSec": 8.04,
           "lines": [
             "The water is as cool as ever,",
             "and the steel can no longer reach it."
@@ -279,8 +285,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 9.122,
-          "endSec": 12.997,
+          "startSec": 8.04,
+          "endSec": 12.865,
           "lines": [
             "The heat has to push through,",
             "and that takes 280 °C."
@@ -288,8 +294,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.997,
-          "endSec": 17.728,
+          "startSec": 12.865,
+          "endSec": 19.655,
           "lines": [
             "The steel was at 208 °C. Now",
             "it's at 488 °C, past its limit."
@@ -298,15 +304,15 @@
       ]
     },
     "boiler_your_turn/beat_02_panel": {
-      "audioUrl": null,
-      "durationSec": 19.264,
+      "audioUrl": "/audio/am_puck/boiler/boiler_your_turn/beat_02_panel.mp3",
+      "durationSec": 19.724,
       "textHash": "8cfb38e68335a19e",
       "narration": "Now walk back to the panel. Pressure, 10 bar. It hasn't moved. Steam, 10,000 kg/h. Not a drop missing. No trip. No alarm bell. The burner just burns a touch more gas and covers it up. The boiler is being ruined, and every needle says it's fine.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.763,
+          "endSec": 3.851,
           "lines": [
             "Now walk back to the panel.",
             "Pressure, 10 bar."
@@ -314,8 +320,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.763,
-          "endSec": 8.756,
+          "startSec": 3.851,
+          "endSec": 10.051,
           "lines": [
             "It hasn't moved. Steam,",
             "10,000 kg/h. Not a drop missing."
@@ -323,16 +329,16 @@
         },
         {
           "id": "cue-2",
-          "startSec": 8.756,
-          "endSec": 10.92,
+          "startSec": 10.051,
+          "endSec": 12.901,
           "lines": [
             "No trip. No alarm bell."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 10.92,
-          "endSec": 14.873,
+          "startSec": 12.901,
+          "endSec": 16.626,
           "lines": [
             "The burner just burns a touch",
             "more gas and covers it up."
@@ -340,8 +346,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 14.873,
-          "endSec": 19.264,
+          "startSec": 16.626,
+          "endSec": 19.724,
           "lines": [
             "The boiler is being ruined,",
             "and every needle says it's fine."
@@ -350,23 +356,23 @@
       ]
     },
     "boiler_your_turn/beat_03_clue": {
-      "audioUrl": null,
-      "durationSec": 18.74,
+      "audioUrl": "/audio/am_puck/boiler/boiler_your_turn/beat_03_clue.mp3",
+      "durationSec": 20.407,
       "textHash": "4dbbc6271ad2d7c0",
       "narration": "But it did leave a clue, up the chimney. Heat the water never got has to go somewhere. The stack crept from 244 °C to 258 °C. Small. Easy to shrug off. Good operators don't. They treat the water, and they watch the stack. Now clean those tubes.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.101,
+          "endSec": 2.423,
           "lines": [
             "But it did leave a clue, up the chimney."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 3.101,
-          "endSec": 6.344,
+          "startSec": 2.423,
+          "endSec": 5.373,
           "lines": [
             "Heat the water never got",
             "has to go somewhere."
@@ -374,8 +380,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.344,
-          "endSec": 9.927,
+          "startSec": 5.373,
+          "endSec": 13.023,
           "lines": [
             "The stack crept from 244 °C",
             "to 258 °C. Small."
@@ -383,16 +389,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 9.927,
-          "endSec": 13.188,
+          "startSec": 13.023,
+          "endSec": 16.573,
           "lines": [
             "Easy to shrug off. Good operators don't."
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 13.188,
-          "endSec": 16.74,
+          "startSec": 16.573,
+          "endSec": 19.223,
           "lines": [
             "They treat the water,",
             "and they watch the stack."
@@ -400,8 +406,8 @@
         },
         {
           "id": "cue-5",
-          "startSec": 16.74,
-          "endSec": 18.74,
+          "startSec": 19.223,
+          "endSec": 20.407,
           "lines": [
             "Now clean those tubes."
           ]

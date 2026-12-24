@@ -32,6 +32,8 @@ export interface LabOverviewHost<TInput> {
   showView: (presetId: string) => void;
   /** The story is watched on the machine itself, so the workbench stays shut. */
   closeWorkbench: () => void;
+  /** Asks the camera to look again: Gibbs has just pointed at a part. */
+  bumpFocus: () => void;
 }
 
 interface Shown {
@@ -39,6 +41,8 @@ interface Shown {
   labels: ReadonlyArray<{ at: string; readout: string }>;
   /** What a person calls the lit part, shown beside it while it is being named. */
   name?: string;
+  /** Gibbs pointed at it in answer to a question, so the camera goes to it. A story has its own views. */
+  goTo?: boolean;
 }
 const NOTHING: Shown = { partId: null, labels: [] };
 
@@ -164,7 +168,9 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     (action: { kind: string }, director: Engine): boolean => {
       const act = action as LabStageAction;
       if (act.kind === 'lab_stage') {
-        setShown({ partId: act.partId, labels: act.labels });
+        const inStory = phaseRef.current !== 'idle';
+        setShown({ partId: act.partId, labels: act.labels, goTo: !inStory });
+        if (!inStory) hostRef.current.bumpFocus();
         hostRef.current.setOverlays((prev) => ({ ...prev, ghost: true, isolate: false }));
         return true;
       }
@@ -216,6 +222,8 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     holdsScreen: phase !== 'idle' || (mayOffer && !walkthroughOffered(ov.slug)),
     outcome,
     highlightedPartId: shown.partId,
+    /** The part the camera should be at, or null when the student's own view stands. */
+    lookAtPartId: shown.goTo ? shown.partId : null,
     /** Clears a part Gibbs pointed at; call it when the student picks a part or a view. */
     clearShown: useCallback(() => setShown(NOTHING), []),
     labelsFor,

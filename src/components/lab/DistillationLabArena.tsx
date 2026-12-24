@@ -234,11 +234,6 @@ export function DistillationLabArena() {
     ],
   );
 
-  const focusedTarget = useMemo(
-    () => (selectedPartId ? spatialTargets.find((t) => t.id === selectedPartId) ?? null : null),
-    [selectedPartId, spatialTargets],
-  );
-
   const calloutTelemetry = useMemo(
     () => formatCalloutTelemetry(selectedRecord),
     [selectedRecord],
@@ -512,7 +507,10 @@ export function DistillationLabArena() {
       setInspectorOpen(false);
     },
     closeWorkbench: () => setDrawerOverride(false),
+    bumpFocus: () => setFocusNonce((n) => n + 1),
   });
+  const cameraPartId = overview.lookAtPartId ?? selectedPartId;
+  const focusedTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const {
     ownsBeat: overviewOwnsBeat,
@@ -973,7 +971,7 @@ export function DistillationLabArena() {
             cameraPresets={cameraPresets}
             activePresetId={activePresetId}
             focusTarget={focusedTarget}
-            useTargetCamera={useTargetCamera}
+            useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
             spatialTargets={spatialTargets}
             calloutTelemetry={calloutTelemetry}
             focusNonce={focusNonce}

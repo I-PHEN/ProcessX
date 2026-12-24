@@ -258,7 +258,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const stageState = useMemo(() => spec.stage(liveResult), [liveResult, spec]);
   const part = useMemo(() => spec.part(selectedPartId, liveResult), [liveResult, selectedPartId, spec]);
   const spatialTargets = useMemo(() => spec.targets(overlays.explode, liveResult), [liveResult, overlays.explode, spec]);
-  const focusTarget = useMemo(() => spatialTargets.find((t) => t.id === selectedPartId) ?? null, [selectedPartId, spatialTargets]);
   const calloutTelemetry = selectedPartId ? spec.callout(selectedPartId, liveResult) : null;
 
   /** Numbers glide to their new value; switches go over half way, all together. */
@@ -318,9 +317,12 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     setOverlays,
     showView,
     closeWorkbench: () => setDrawerOverride(false),
+    bumpFocus,
   });
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
-  const { clearShown, handleGibbsAction: handleOverviewAction, labelsFor } = overview;
+  const { clearShown, handleGibbsAction: handleOverviewAction, labelsFor, lookAtPartId } = overview;
+  const cameraPartId = lookAtPartId ?? selectedPartId;
+  const focusTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
   const stageLabels = useMemo(() => labelsFor(liveResult, spatialTargets), [labelsFor, liveResult, spatialTargets]);
 
   const selectPart = useCallback(
@@ -587,7 +589,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
               highlightedPartId={overview.highlightedPartId}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
-              useTargetCamera={useTargetCamera}
+              useTargetCamera={useTargetCamera || Boolean(lookAtPartId)}
               spatialTargets={spatialTargets}
               calloutTelemetry={calloutTelemetry}
               onPartSelect={selectPart}

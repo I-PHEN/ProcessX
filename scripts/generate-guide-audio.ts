@@ -453,7 +453,7 @@ async function main() {
   const voice = (process.env.GOOGLE_TTS_VOICE ?? DEFAULT_TTS_VOICE).trim() || DEFAULT_TTS_VOICE;
   const apiKey = (process.env.GOOGLE_API_KEY ?? '').trim();
 
-  const storiesOnly = eqArg.startsWith('overview');
+  const storiesOnly = eqArg.startsWith('overview') || eqArg === 'plant';
   if (!manifestOnly && !storiesOnly && !apiKey) {
     throw new Error('GOOGLE_API_KEY is missing in environment / .env.local');
   }
@@ -510,25 +510,43 @@ async function main() {
   }
 
   if (eqArg === 'plant' || eqArg === 'all') {
-    await synthesizeTargetSet<PlantInput, PlantResult>({
-      label: 'PLANT',
-      scripts: PLANT_DIRECTOR_SCRIPTS,
-      baseline: BASELINE_PLANT_INPUT,
-      solve: solvePlant,
-      manifestPath: path.join(process.cwd(), 'src', 'data', 'plant', 'guide-audio-manifest.json'),
-      audioUrlBase: '/audio/guide-plant',
-      diskBaseParts: ['public', 'audio', 'guide-plant'],
+    recordStory({
+      label: 'Plant',
+      urlDir: 'plant',
+      manifestPath: path.resolve('src', 'data', 'plant', 'guide-audio-manifest.json'),
+      steps: PLANT_DIRECTOR_SCRIPTS.flatMap((script) => {
+        // As the engine plays it: each step changes the plant the one before left behind.
+        let input: PlantInput = { ...BASELINE_PLANT_INPUT };
+        let prev: PlantResult | null = null;
+        return script.beats.map((beat) => {
+          input = { ...input, ...beat.inputPatch };
+          const result = solvePlant(input);
+          const narration = beat.buildNarration({ result, prevResult: prev });
+          prev = result;
+          return { key: `${script.id}/${beat.id}`, narration, spotlights: [] };
+        });
+      }),
       manifestOnly,
       force,
-      apiKey,
-      models,
-      voice,
     });
   }
 
   for (const { dataDir, overview } of LAB_OVERVIEWS) {
     if (eqArg !== 'all' && eqArg !== 'overviews' && eqArg !== `overview-${dataDir}`) continue;
-    recordOverview(dataDir, overview, { manifestOnly, force });
+    recordStory({
+      label: overview.tag,
+      urlDir: dataDir,
+      manifestPath: path.resolve('src', 'data', dataDir, 'overview-audio-manifest.json'),
+      steps: [overview.story, overview.followUp].flatMap((script) =>
+        replayOverview(overview, script).map((s) => ({
+          key: `${script.id}/${s.beatId}`,
+          narration: s.narration,
+          spotlights: script.beats.find((b) => b.id === s.beatId)?.spotlights ?? [],
+        })),
+      ),
+      manifestOnly,
+      force,
+    });
   }
 }
 
@@ -561,32 +579,35 @@ function whenSpoken(phrases: string[], words: SpokenClip['words']): number[] {
 }
 
 /**
- * Records one lab's story and follow-up. Only steps whose words changed are spoken again, so a
- * recording can never drift from its caption. Captions are timed to the real clip length.
+ * Records one story. Only steps whose words changed are spoken again, so a recording can never
+ * drift from its caption. Captions are timed to the real clip length.
  */
-function recordOverview(
-  dataDir: string,
-  overview: (typeof LAB_OVERVIEWS)[number]['overview'],
-  opts: { manifestOnly: boolean; force: boolean },
-): void {
-  const manifestPath = path.resolve('src', 'data', dataDir, 'overview-audio-manifest.json');
+function recordStory({
+  label,
+  urlDir,
+  manifestPath,
+  steps: told,
+  ...opts
+}: {
+  label: string;
+  urlDir: string;
+  manifestPath: string;
+  steps: Array<{ key: string; narration: string; spotlights: ReadonlyArray<{ phrase: string }> }>;
+  manifestOnly: boolean;
+  force: boolean;
+}): void {
   const old = fs.existsSync(manifestPath) ? (JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as GuideAudioManifest) : null;
-  const urlBase = `/audio/${STORY_VOICE}/${dataDir}`;
-  const steps = [overview.story, overview.followUp].flatMap((script) =>
-    replayOverview(overview, script).map((s) => {
-      const spoken = toSpoken(s.narration);
-      const url = `${urlBase}/${script.id}/${s.beatId}.mp3`;
-      return {
-        key: `${script.id}/${s.beatId}`,
-        narration: s.narration,
-        spoken,
-        url,
-        file: path.resolve('public', url.slice(1)),
-        spotlights: script.beats.find((b) => b.id === s.beatId)?.spotlights ?? [],
-        textHash: createHash('sha256').update(`${STORY_VOICE}:${spoken}`).digest('hex').slice(0, 16),
-      };
-    }),
-  );
+  const steps = told.map((s) => {
+    const spoken = toSpoken(s.narration);
+    const url = `/audio/${STORY_VOICE}/${urlDir}/${s.key}.mp3`;
+    return {
+      ...s,
+      spoken,
+      url,
+      file: path.resolve('public', url.slice(1)),
+      textHash: createHash('sha256').update(`${STORY_VOICE}:${spoken}`).digest('hex').slice(0, 16),
+    };
+  });
   const kept = (s: (typeof steps)[number]): GuideAudioManifestEntry | null => {
     const e = old?.beats[s.key];
     return !opts.force && e?.textHash === s.textHash && e.audioUrl === s.url && fs.existsSync(s.file) ? e : null;
@@ -634,7 +655,7 @@ function recordOverview(
   const manifest: GuideAudioManifest = { generatedAt: new Date().toISOString(), voice: STORY_VOICE, model: STORY_MODEL, beats };
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const total = Object.values(beats).reduce((n, b) => n + b.durationSec, 0);
-  console.log(`✓ [${overview.tag} story] ${clips.size} recorded, ${steps.length - todo.length} kept, ${total.toFixed(0)} s in all`);
+  console.log(`✓ [${label} story] ${clips.size} recorded, ${steps.length - todo.length} kept, ${total.toFixed(0)} s in all`);
 }
 
 main().catch((err) => {

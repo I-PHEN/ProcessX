@@ -5,7 +5,7 @@ import { scoreOverview, type LabOverview } from '@/lib/arena/labOverview';
 import type { DirectorEngineState } from '@/lib/arena/useDirectorEngine';
 import type { useLabOverview } from '@/lib/arena/useLabOverview';
 import { C } from '@/lib/design/tokens';
-import { askToTalk } from '@/lib/gibbs/talkSession';
+import { askToTalk, useGibbsPanelOpen } from '@/lib/gibbs/talkSession';
 import { StoryPlayer } from './StoryPlayer';
 import { WalkthroughInvite } from './WalkthroughInvite';
 import { YourTurnSheet } from './YourTurnSheet';
@@ -30,6 +30,7 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
   onMutedChange: (muted: boolean) => void;
 }) {
   const { status } = director;
+  const gibbsPanelOpen = useGibbsPanelOpen();
   const { handleDirectorStatus, outcome, phase } = ctl;
   useEffect(() => handleDirectorStatus(status), [handleDirectorStatus, status]);
 
@@ -97,7 +98,7 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
       </>
     );
   }
-  if (phase === 'idle' && canReplay) {
+  if (phase === 'idle' && canReplay && !gibbsPanelOpen) {
     return (
       <button
         type="button"

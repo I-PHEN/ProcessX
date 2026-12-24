@@ -12,15 +12,11 @@
  * - Asking during a story pauses it and leaves a Resume chip.
  */
 
-import { MathText } from '@/components/ui/MathText';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  History,
+  NotebookText,
   Pencil,
   Play,
-  Send,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -50,10 +46,13 @@ import {
   subscribeQuota,
 } from '@/lib/audio/voiceQuota';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd } from '@/lib/audio/speechEnd';
+import { GibbsNotebook } from '@/components/lab/GibbsNotebook';
+import { WriteLine } from '@/components/lab/WriteLine';
+import { clearNotebook, type NotebookNote, onlyLooks, readNotebook, readServerNotebook, subscribeNotebook, writeNote } from '@/lib/gibbs/notebook';
 import { TalkView } from '@/components/lab/TalkView';
 import type { TalkPhase } from '@/components/lab/AmberLine';
 import { C } from '@/lib/design/tokens';
-import { isTalking, registerTalkStarter, setTalking, useTalking } from '@/lib/gibbs/talkSession';
+import { isTalking, registerTalkStarter, setGibbsPanelOpen, setTalking, useTalking } from '@/lib/gibbs/talkSession';
 import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
 import type {
   GibbsClientAction,
@@ -62,13 +61,10 @@ import type {
 import { getProvenanceCatalog } from '@/lib/distillation/knowledge';
 import {
   forgetLearner,
-  hasLearnerMemory,
-  hasLearnerMemoryServer,
   loadLearner,
   recordLabVisit,
   recordMissedCheck,
   recordQuestion,
-  subscribeLearner,
 } from '@/lib/gibbs/learnerMemory';
 
 type GenericStreamEvent<TAction extends CaptionActionSummary> =
@@ -135,7 +131,6 @@ export interface GibbsVoiceBarProps<
   onOpenProvenance: (provenanceId: string) => void;
   provenanceEntries?: Array<{ id: string; label: string }>;
   quickChipsByMode?: Record<ArenaMode, string[]>;
-  placeholder?: string;
   statusText?: string;
   muted?: boolean;
   onMutedChange?: (muted: boolean) => void;
@@ -179,52 +174,6 @@ const getMicSupport = () =>
   typeof MediaRecorder !== 'undefined';
 const getServerMicSupport = () => false;
 
-function normalizeHistoryText(raw: string): string {
-  return raw
-    .replace(/\^\s*\\circ\s*/g, '°')
-    .replace(/\\circ/g, '°')
-    .replace(/\\alpha/g, 'α')
-    .replace(/\\Delta/g, 'Δ')
-    .replace(/\\approx/g, '≈');
-}
-
-function renderInline(text: string): React.ReactNode[] {
-  const cleaned = normalizeHistoryText(text);
-  const tokens = cleaned.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return tokens.map((tok, i) => {
-    if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
-      return (
-        <strong key={i} className="font-semibold" style={{ color: C.textPrimary }}>
-          {tok.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
-      return (
-        <code
-          key={i}
-          className="rounded px-1 py-0.5 font-mono text-[10.5px]"
-          style={{ backgroundColor: C.bgBase, color: C.accentPrimary }}
-        >
-          {tok.slice(1, -1)}
-        </code>
-      );
-    }
-    return <MathText key={i} text={tok} mode="prose" />;
-  });
-}
-
-function HistoryProse({ text }: { text: string }) {
-  const lines = text.split('\n').filter((l) => l.trim().length > 0);
-  return (
-    <div className="space-y-1 text-[11.5px] leading-snug" style={{ color: C.textSecondary }}>
-      {lines.map((line, i) => (
-        <p key={i}>{renderInline(line.trim().replace(/^#{1,4}\s+/, ''))}</p>
-      ))}
-    </div>
-  );
-}
-
 function pickSupportedRecorderMime(): string | undefined {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
     return undefined;
@@ -251,7 +200,6 @@ export function GibbsVoiceBar<
   onOpenProvenance,
   provenanceEntries,
   quickChipsByMode,
-  placeholder,
   statusText,
   muted: controlledMuted,
   onMutedChange,
@@ -263,7 +211,7 @@ export function GibbsVoiceBar<
 }: GibbsVoiceBarProps<TContext, TAction>) {
   const micSupported = useSyncExternalStore(subscribeNoop, getMicSupport, getServerMicSupport);
   const quota = useSyncExternalStore(subscribeQuota, getQuotaSnapshot, getServerQuotaSnapshot);
-  const remembered = useSyncExternalStore(subscribeLearner, hasLearnerMemory, hasLearnerMemoryServer);
+  const notes = useSyncExternalStore(subscribeNotebook, readNotebook, readServerNotebook);
 
   useEffect(() => {
     recordLabVisit(equipment);
@@ -289,7 +237,6 @@ export function GibbsVoiceBar<
   const [hasLiveAudio, setHasLiveAudio] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [draft, setDraft] = useState('');
   const [micNotice, setMicNotice] = useState<string | null>(null);
   const [capNotice, setCapNotice] = useState<string | null>(null);
 
@@ -315,7 +262,6 @@ export function GibbsVoiceBar<
   /** Voice failed for this answer: subtitles run on their own clock. */
   const voiceLostRef = useRef(false);
 
-  const inputRef = useRef<HTMLInputElement>(null);
   const handledNonceRef = useRef<number>(0);
   const startListeningRef = useRef<() => void>(() => {});
   /** Where each spoken clip sits on the subtitles' own clock, so his words and theirs stay together. */
@@ -557,6 +503,7 @@ export function GibbsVoiceBar<
       let clipCounter = 0;
       let clipsLeft = 0;
       let streamDone = false;
+      const didThis: TAction[] = [];
 
       /** He has said everything: in a talk, listen again. */
       const finishIfSaid = () => {
@@ -666,6 +613,7 @@ export function GibbsVoiceBar<
               setStatusLabel(ev.text);
             } else if (ev.type === 'action') {
               onExecuteActionRef.current(ev.action);
+              didThis.push(ev.action);
               setTurns((prev) =>
                 prev.map((t) =>
                   t.id === turnId ? { ...t, actions: [...t.actions, ev.action] } : t,
@@ -720,6 +668,7 @@ export function GibbsVoiceBar<
 
         if (!ctrl.signal.aborted && !turnFailed && replyBuffer.trim()) {
           recordQuestion(userText);
+          writeNote({ id: turnId, machine: equipment, question: userText, answer: replyBuffer.trim(), shown: onlyLooks(didThis) });
         }
 
         if (!ctrl.signal.aborted) {
@@ -748,7 +697,7 @@ export function GibbsVoiceBar<
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [buildAsk, endTalk, interruptAll, statusText],
+    [buildAsk, endTalk, equipment, interruptAll, statusText],
   );
 
   /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
@@ -767,7 +716,6 @@ export function GibbsVoiceBar<
       endTalk();
       setMicNotice(notice);
       setKeyboardOpen(true);
-      setTimeout(() => inputRef.current?.focus(), 40);
     };
     if (snap.voiceRemaining <= 0) {
       writeInstead(NO_VOICE_LEFT);
@@ -917,7 +865,41 @@ export function GibbsVoiceBar<
 
   useEffect(() => registerTalkStarter(beginTalk), [beginTalk]);
 
+  const panelOpen = keyboardOpen || historyOpen || Boolean(captionOpen && activeTurn);
+  useEffect(() => {
+    setGibbsPanelOpen(panelOpen);
+    return () => setGibbsPanelOpen(false);
+  }, [panelOpen]);
+
   const getLevel = useCallback(() => (recorderRef.current ? micLevelRef.current : gibbsVoice.amplitude()), []);
+
+  /** Plays a note back: he points at the same things and says the same words. No new question. */
+  const showAgain = (note: NotebookNote) => {
+    interruptAll();
+    setHistoryOpen(false);
+    setKeyboardOpen(false);
+    note.shown.forEach((a) => onExecuteAction(a as unknown as TAction));
+    const id = `again_${Date.now()}`;
+    setTurns((prev) => [...prev, { id, userText: note.question, assistantText: note.answer, actions: [] }]);
+    setExpandedFullText(false);
+    setLiveCueIdx(0);
+    setCaptionOpen(true);
+    silentStartMsRef.current = performance.now();
+    clipSpanRef.current = { [`${id}:c1`]: { startSec: 0, lengthSec: cueSeconds(note.answer) } };
+    voiceLostRef.current = muted;
+    if (muted) return;
+    setSpeaking(true);
+    setHasLiveAudio(true);
+    gibbsVoice.enqueueLiveText(note.answer, `${id}:c1`, {
+      onAudioUnavailable: () => {
+        voiceLostRef.current = true;
+        silentStartMsRef.current = performance.now();
+        setHasLiveAudio(false);
+        setSpeaking(false);
+      },
+      onEnd: () => setSpeaking(false),
+    });
+  };
 
   const toggleMuted = () => {
     const next = !muted;
@@ -975,6 +957,10 @@ export function GibbsVoiceBar<
     }
     return ['Show me the inlet valve', 'Flood the column and explain what breaks', 'Raise reflux to 3.8'];
   }, [context.mode, quickChipsByMode]);
+
+  // Two at most, and not one they have already asked here.
+  const asked = new Set(notes.filter((n) => n.machine === equipment).map((n) => n.question.toLowerCase()));
+  const suggestions = quickChips.filter((c) => !asked.has(c.toLowerCase())).slice(0, 2);
 
   const voiceCapped = quota.voiceRemaining <= 0 || quota.tutorRemaining <= 0;
   const activeLiveCue = liveCueIdx < 0 ? null : (liveCues[liveCueIdx] ?? liveCues[0] ?? null);
@@ -1048,84 +1034,20 @@ export function GibbsVoiceBar<
         </div>
       )}
 
-      {/* Optional Past Turns Log Popover */}
-      {historyOpen && (turns.length > 0 || remembered) && (
-        <div
-          className="glass-strong pointer-events-auto max-h-[210px] w-full space-y-2 overflow-y-auto rounded-[18px] p-3"
-          aria-label="Gibbs voice transcript history"
-        >
-          <div
-            className="flex items-center justify-between font-mono text-[10px] font-bold tracking-wider"
-            style={{ color: C.textMuted }}
-          >
-            <span>Conversation ({turns.length})</span>
-            <span className="flex items-center gap-1.5">
-              {remembered && (
-                <button
-                  type="button"
-                  onClick={() => forgetLearner()}
-                  className="focus-ring rounded-full border px-2 py-0.5 font-sans text-[11px] font-medium tracking-normal"
-                  style={{ borderColor: C.glassBorder, color: C.textSecondary }}
-                  title="Erase what Gibbs remembers about you on this device"
-                >
-                  Forget me
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(false)}
-                className="focus-ring rounded p-0.5"
-                aria-label="Close voice history"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </span>
-          </div>
-          {remembered && (
-            <p className="text-[11px] leading-snug" style={{ color: C.textMuted }}>
-              Gibbs remembers your recent questions on this device so it can pick up where you
-              left off. Nothing is stored on our server.
-            </p>
-          )}
-          {turns.map((t) => (
-            <div
-              key={t.id}
-              className="space-y-1 border-t pt-1.5 first:border-t-0 first:pt-0"
-              style={{ borderColor: C.glassBorder }}
-            >
-              <div className="text-[11px] font-semibold" style={{ color: C.accentPrimary }}>
-                You: {t.userText}
-              </div>
-              {t.assistantText && <HistoryProse text={t.assistantText} />}
-              {t.grounding && t.grounding.checkedNumbers > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium"
-                    style={{
-                      borderColor: t.grounding.verified ? 'rgba(34,197,94,0.35)' : 'rgba(245,158,11,0.4)',
-                      color: t.grounding.verified ? C.statusSuccess : C.statusWarning,
-                    }}
-                  >
-                    {t.grounding.verified
-                      ? `✓ Verified (${t.grounding.checkedNumbers} checked)`
-                      : `${t.grounding.unmatched.length} unverified`}
-                  </span>
-                  {t.grounding.caughtAndRewritten && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium"
-                      style={{
-                        borderColor: 'rgba(245,158,11,0.45)',
-                        color: C.statusWarning,
-                      }}
-                    >
-                      Caught &amp; corrected ({t.grounding.caughtAndRewritten.caughtNumbers.join(', ')})
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+      {historyOpen && notes.length > 0 && (
+        <GibbsNotebook
+          notes={notes}
+          here={equipment}
+          onShowAgain={showAgain}
+          onForget={() => {
+            clearNotebook();
+            forgetLearner();
+            setTurns([]);
+            setCaptionOpen(false);
+            setHistoryOpen(false);
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
       )}
 
       {/* Live Netflix-Style Streaming Caption Overlay */}
@@ -1160,84 +1082,6 @@ export function GibbsVoiceBar<
         />
       )}
 
-      {/* Secondary Optional Keyboard Input Popover (collapsed by default — Voice First!) */}
-      {keyboardOpen && (
-        <div
-          className="glass-strong pointer-events-auto w-full space-y-1.5 rounded-[18px] p-2.5"
-          aria-label="Gibbs text input"
-        >
-          <div className="flex flex-wrap gap-1">
-            {quickChips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                disabled={thinking || quota.tutorRemaining <= 0}
-                onClick={() => {
-                  setKeyboardOpen(false);
-                  void sendTurn(chip);
-                }}
-                className="focus-ring hover-band rounded-full border px-2 py-0.5 text-[10px] font-medium disabled:opacity-50"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase, color: C.textSecondary }}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          {micNotice && (
-            <p className="px-1 text-[10.5px]" style={{ color: C.statusWarning }}>
-              {micNotice}
-            </p>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!draft.trim() || thinking || quota.tutorRemaining <= 0) return;
-              const q = draft;
-              setDraft('');
-              setKeyboardOpen(false);
-              void sendTurn(q);
-            }}
-            className="flex items-center gap-1.5"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                placeholder ?? `Ask about ${UNIT_NAME[equipment]}`
-              }
-              className="focus-ring h-8 min-w-0 flex-1 rounded-full border px-3 text-[12px]"
-              style={{
-                borderColor: C.glassBorder,
-                backgroundColor: C.bgElevated,
-                color: C.textPrimary,
-              }}
-            />
-            <button
-              type="button"
-              onClick={toggleMuted}
-              aria-pressed={muted}
-              aria-label={muted ? 'Turn his voice on' : 'Turn his voice off'}
-              title={muted ? 'His voice is off' : 'His voice is on'}
-              className="focus-ring hover-band flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-              style={{ color: C.textSecondary }}
-            >
-              {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
-            </button>
-            <button
-              type="submit"
-              disabled={!draft.trim() || thinking}
-              aria-label="Send prompt to Gibbs"
-              className="focus-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-full border disabled:opacity-45"
-              style={{ borderColor: C.ctaBorder, backgroundColor: C.ctaBg, color: C.ctaText }}
-            >
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-      )}
-
       {capNotice && (
         <div
           className="glass-strong pointer-events-auto flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[10.5px] font-medium shadow-sm"
@@ -1257,6 +1101,21 @@ export function GibbsVoiceBar<
         </div>
       )}
 
+      {keyboardOpen ? (
+        <WriteLine
+          about={UNIT_NAME[equipment]}
+          suggestions={captionOpen ? [] : suggestions}
+          notice={micNotice}
+          busy={thinking || quota.tutorRemaining <= 0}
+          muted={muted}
+          onToggleMuted={toggleMuted}
+          onSend={(text) => void sendTurn(text)}
+          onClose={() => {
+            setKeyboardOpen(false);
+            setMicNotice(null);
+          }}
+        />
+      ) : (
       <div
         className="glass-strong pointer-events-auto flex items-center gap-0.5 rounded-full p-1 shadow-sm"
         role="region"
@@ -1282,41 +1141,37 @@ export function GibbsVoiceBar<
         <button
           type="button"
           onClick={() => {
-            const next = !keyboardOpen;
-            if (next) {
-              onBargeInRef.current?.();
-              gibbsVoice.warmUp();
-            }
-            setKeyboardOpen(next);
+            onBargeInRef.current?.();
+            gibbsVoice.warmUp();
             setHistoryOpen(false);
-            if (next) setTimeout(() => inputRef.current?.focus(), 40);
+            setKeyboardOpen(true);
           }}
-          aria-pressed={keyboardOpen}
           aria-label="Write to Gibbs"
           title="Write instead"
           className="focus-ring hover-band flex h-10 w-10 items-center justify-center rounded-full"
-          style={{ color: keyboardOpen ? C.accentPrimary : C.textSecondary }}
+          style={{ color: C.textSecondary }}
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        {(turns.length > 0 || remembered) && (
+        {notes.length > 0 && (
           <button
             type="button"
             onClick={() => {
               setHistoryOpen((v) => !v);
-              setKeyboardOpen(false);
+              setCaptionOpen(false);
             }}
             aria-pressed={historyOpen}
-            aria-label="Our conversation"
-            title="Our conversation"
+            aria-label="You and Gibbs, what you asked before"
+            title="You and Gibbs"
             className="focus-ring hover-band flex h-10 w-10 items-center justify-center rounded-full"
             style={{ color: historyOpen ? C.accentPrimary : C.textSecondary }}
           >
-            <History className="h-4 w-4" aria-hidden="true" />
+            <NotebookText className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }

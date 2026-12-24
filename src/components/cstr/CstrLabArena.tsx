@@ -431,10 +431,6 @@ export function CstrLabArena() {
       }),
     [overlays.explode, activeInput.bafflesInstalled, shellMode],
   );
-  const focusTarget = useMemo(
-    () => (selectedPartId ? spatialTargets.find((t) => t.id === selectedPartId) ?? null : null),
-    [selectedPartId, spatialTargets],
-  );
   const calloutTelemetry = useMemo(() => {
     if (!selectedPartId) return null;
     const rows = formatCstrCalloutTelemetry(selectedPartId, liveResult);
@@ -519,7 +515,10 @@ export function CstrLabArena() {
       setInspectorOpen(false);
     },
     closeWorkbench: () => setDrawerOverride(false),
+    bumpFocus: () => setFocusNonce((n) => n + 1),
   });
+  const cameraPartId = overview.lookAtPartId ?? selectedPartId;
+  const focusTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const {
     ownsBeat: overviewOwnsBeat,
@@ -1060,7 +1059,7 @@ export function CstrLabArena() {
               highlightedPartId={overview.highlightedPartId}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
-              useTargetCamera={useTargetCamera}
+              useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
               spatialTargets={spatialTargets}
               calloutTelemetry={calloutTelemetry}
               onPartSelect={handleSelectPart}

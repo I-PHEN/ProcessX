@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-23T03:03:33.577Z",
+  "generatedAt": "2026-12-24T01:10:24.207Z",
   "voice": "am_puck",
   "model": "paradee-8m-v1.3",
   "beats": {
     "decanter_overview/stop_01_job": {
-      "audioUrl": null,
-      "durationSec": 21.291,
+      "audioUrl": "/audio/am_puck/decanter/decanter_overview/stop_01_job.mp3",
+      "durationSec": 20.078,
       "textHash": "ae42a13f6a2e9b0b",
       "narration": "Two liquids arrive, shaken up like salad dressing. One is fuel. The other is glycerol, and it clogs engines. Now look around. Nothing in this tank spins. Nothing heats. Nothing filters. Yet the fuel leaves with just 0.1 % glycerol in it. So what is doing the work?",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.746,
+          "endSec": 3.496,
           "lines": [
             "Two liquids arrive,",
             "shaken up like salad dressing."
@@ -20,16 +20,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.746,
-          "endSec": 5.746,
+          "startSec": 3.496,
+          "endSec": 4.921,
           "lines": [
             "One is fuel."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.746,
-          "endSec": 9.105,
+          "startSec": 4.921,
+          "endSec": 7.846,
           "lines": [
             "The other is glycerol,",
             "and it clogs engines."
@@ -37,8 +37,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 9.105,
-          "endSec": 12.623,
+          "startSec": 7.846,
+          "endSec": 11.446,
           "lines": [
             "Now look around. Nothing",
             "in this tank spins."
@@ -46,16 +46,16 @@
         },
         {
           "id": "cue-4",
-          "startSec": 12.623,
-          "endSec": 15.303,
+          "startSec": 11.446,
+          "endSec": 14.646,
           "lines": [
             "Nothing heats. Nothing filters."
           ]
         },
         {
           "id": "cue-5",
-          "startSec": 15.303,
-          "endSec": 19.274,
+          "startSec": 14.646,
+          "endSec": 18.996,
           "lines": [
             "Yet the fuel leaves with just",
             "0.1 % glycerol in it."
@@ -63,8 +63,8 @@
         },
         {
           "id": "cue-6",
-          "startSec": 19.274,
-          "endSec": 21.291,
+          "startSec": 18.996,
+          "endSec": 20.078,
           "lines": [
             "So what is doing the work?"
           ]
@@ -72,15 +72,15 @@
       ]
     },
     "decanter_overview/stop_02_inside": {
-      "audioUrl": null,
-      "durationSec": 16.095,
+      "audioUrl": "/audio/am_puck/decanter/decanter_overview/stop_02_inside.mp3",
+      "durationSec": 14.434,
       "textHash": "0c34359184f192ef",
       "narration": "Lift the lid, and there is hardly anything here. The diverter calms the feed. The plates catch falling drops. The weir lets only the top layer out. And the real machine? Gravity, and patience. 32 minutes of it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.617,
+          "endSec": 3.024,
           "lines": [
             "Lift the lid, and there",
             "is hardly anything here."
@@ -88,8 +88,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.617,
-          "endSec": 8.168,
+          "startSec": 3.024,
+          "endSec": 7.099,
           "lines": [
             "The diverter calms the feed.",
             "The plates catch falling drops."
@@ -97,8 +97,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 8.168,
-          "endSec": 12.654,
+          "startSec": 7.099,
+          "endSec": 11.299,
           "lines": [
             "The weir lets only the top layer",
             "out. And the real machine?"
@@ -106,24 +106,29 @@
         },
         {
           "id": "cue-3",
-          "startSec": 12.654,
-          "endSec": 16.095,
+          "startSec": 11.299,
+          "endSec": 14.434,
           "lines": [
             "Gravity, and patience. 32 minutes of it."
           ]
         }
+      ],
+      "spotSec": [
+        3.024,
+        4.924,
+        7.099
       ]
     },
     "decanter_overview/stop_03_plates": {
-      "audioUrl": null,
-      "durationSec": 19.534,
+      "audioUrl": "/audio/am_puck/decanter/decanter_overview/stop_03_plates.mp3",
+      "durationSec": 16.925,
       "textHash": "beceea4ab132c22c",
       "narration": "Glycerol is heavier, so its drops sink. Slowly. The finest ones would never reach the bottom in time. So the plates bring the bottom to them. A drop falls a few centimetres, lands, joins the others and slides away. Block these plates, and the fuel fails its limit.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.892,
+          "endSec": 3.914,
           "lines": [
             "Glycerol is heavier,",
             "so its drops sink. Slowly."
@@ -131,8 +136,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.892,
-          "endSec": 7.652,
+          "startSec": 3.914,
+          "endSec": 7.364,
           "lines": [
             "The finest ones would never",
             "reach the bottom in time."
@@ -140,16 +145,16 @@
         },
         {
           "id": "cue-2",
-          "startSec": 7.652,
-          "endSec": 10.508,
+          "startSec": 7.364,
+          "endSec": 9.739,
           "lines": [
             "So the plates bring the bottom to them."
           ]
         },
         {
           "id": "cue-3",
-          "startSec": 10.508,
-          "endSec": 15.853,
+          "startSec": 9.739,
+          "endSec": 14.614,
           "lines": [
             "A drop falls a few centimetres, lands,",
             "joins the others and slides away."
@@ -157,8 +162,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 15.853,
-          "endSec": 19.534,
+          "startSec": 14.614,
+          "endSec": 16.925,
           "lines": [
             "Block these plates,",
             "and the fuel fails its limit."
@@ -167,31 +172,31 @@
       ]
     },
     "decanter_overview/stop_04_line": {
-      "audioUrl": null,
-      "durationSec": 18.323,
-      "textHash": "7963a6fabce07994",
+      "audioUrl": "/audio/am_puck/decanter/decanter_overview/stop_04_line.mp3",
+      "durationSec": 18.844,
+      "textHash": "8a0bfaadb5a98a91",
       "narration": "Fuel on top. Glycerol below. A gauge watches the line between them, and one valve holds it at 35 % of the height. Now look closer. See that cloudy strip? Those drops have landed, but they haven't merged. It is 2.3 cm thick. Remember it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.486,
+          "endSec": 3.165,
           "lines": [
             "Fuel on top. Glycerol below."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.486,
-          "endSec": 5.118,
+          "startSec": 3.165,
+          "endSec": 5.24,
           "lines": [
             "A gauge watches the line between them,"
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.118,
-          "endSec": 8.361,
+          "startSec": 5.24,
+          "endSec": 9.14,
           "lines": [
             "and one valve holds it",
             "at 35 % of the height."
@@ -199,16 +204,16 @@
         },
         {
           "id": "cue-3",
-          "startSec": 8.361,
-          "endSec": 11.557,
+          "startSec": 9.14,
+          "endSec": 12.515,
           "lines": [
             "Now look closer. See that cloudy strip?"
           ]
         },
         {
           "id": "cue-4",
-          "startSec": 11.557,
-          "endSec": 15.239,
+          "startSec": 12.515,
+          "endSec": 15.39,
           "lines": [
             "Those drops have landed,",
             "but they haven't merged."
@@ -216,8 +221,8 @@
         },
         {
           "id": "cue-5",
-          "startSec": 15.239,
-          "endSec": 18.323,
+          "startSec": 15.39,
+          "endSec": 18.844,
           "lines": [
             "It is 2.3 cm thick. Remember it."
           ]
@@ -225,15 +230,15 @@
       ]
     },
     "decanter_overview/stop_05_risk": {
-      "audioUrl": null,
-      "durationSec": 21.85,
-      "textHash": "0a31259203202828",
+      "audioUrl": "/audio/am_puck/decanter/decanter_overview/stop_05_risk.mp3",
+      "durationSec": 19.989,
+      "textHash": "a69fbb23fdd23540",
       "narration": "So how do you beat a tank with no moving parts? With soap. A little water in the oil upstream is enough to make it. Soap wraps each drop, and wrapped drops won't merge. The cloudy strip has 56 cm to go before it reaches this weir. The gauge is on watch. Let the soap in. You call it.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 3.372,
+          "endSec": 2.958,
           "lines": [
             "So how do you beat a tank",
             "with no moving parts?"
@@ -241,16 +246,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 3.372,
-          "endSec": 5.372,
+          "startSec": 2.958,
+          "endSec": 4.283,
           "lines": [
             "With soap."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 5.372,
-          "endSec": 9.325,
+          "startSec": 4.283,
+          "endSec": 7.808,
           "lines": [
             "A little water in the oil",
             "upstream is enough to make it."
@@ -258,8 +263,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 9.325,
-          "endSec": 13.2,
+          "startSec": 7.808,
+          "endSec": 10.933,
           "lines": [
             "Soap wraps each drop,",
             "and wrapped drops won't merge."
@@ -267,8 +272,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 13.2,
-          "endSec": 17.475,
+          "startSec": 10.933,
+          "endSec": 15.933,
           "lines": [
             "The cloudy strip has 56 cm to go",
             "before it reaches this weir."
@@ -276,8 +281,8 @@
         },
         {
           "id": "cue-5",
-          "startSec": 17.475,
-          "endSec": 21.85,
+          "startSec": 15.933,
+          "endSec": 19.989,
           "lines": [
             "The gauge is on watch. Let",
             "the soap in. You call it."
@@ -286,23 +291,23 @@
       ]
     },
     "decanter_your_turn/beat_01_cloud": {
-      "audioUrl": null,
-      "durationSec": 14.53,
-      "textHash": "b45af2edaa46bfbe",
+      "audioUrl": "/audio/am_puck/decanter/decanter_your_turn/beat_01_cloud.mp3",
+      "durationSec": 16.458,
+      "textHash": "e8b415dd56be2505",
       "narration": "The soap is in. Watch the strip. Drops land on top of drops, and they hardly merge at all. It was 2.3 cm thick. Now it is 62 cm. And the gauge? 35 %. Exactly what it said before.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 2.745,
+          "endSec": 2.988,
           "lines": [
             "The soap is in. Watch the strip."
           ]
         },
         {
           "id": "cue-1",
-          "startSec": 2.745,
-          "endSec": 6.942,
+          "startSec": 2.988,
+          "endSec": 6.713,
           "lines": [
             "Drops land on top of drops,",
             "and they hardly merge at all."
@@ -310,8 +315,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 6.942,
-          "endSec": 11.657,
+          "startSec": 6.713,
+          "endSec": 13.163,
           "lines": [
             "It was 2.3 cm thick. Now it",
             "is 62 cm. And the gauge?"
@@ -319,8 +324,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 11.657,
-          "endSec": 14.53,
+          "startSec": 13.163,
+          "endSec": 16.458,
           "lines": [
             "35 %. Exactly what it said before."
           ]
@@ -328,15 +333,15 @@
       ]
     },
     "decanter_your_turn/beat_02_over": {
-      "audioUrl": null,
-      "durationSec": 16.515,
+      "audioUrl": "/audio/am_puck/decanter/decanter_your_turn/beat_02_over.mp3",
+      "durationSec": 16.871,
       "textHash": "29f4a25e177df5ac",
       "narration": "The cloud reaches the weir, and the weir can't tell fuel from cloud. Over it goes. Glycerol in the fuel jumps from 0.1 % to 3.8 %. And it keeps flowing, 3.66 m³/h of it, straight into the product tank.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 4.907,
+          "endSec": 4.215,
           "lines": [
             "The cloud reaches the weir,",
             "and the weir can't tell fuel from cloud."
@@ -344,16 +349,16 @@
         },
         {
           "id": "cue-1",
-          "startSec": 4.907,
-          "endSec": 6.907,
+          "startSec": 4.215,
+          "endSec": 5.765,
           "lines": [
             "Over it goes."
           ]
         },
         {
           "id": "cue-2",
-          "startSec": 6.907,
-          "endSec": 10.959,
+          "startSec": 5.765,
+          "endSec": 10.99,
           "lines": [
             "Glycerol in the fuel jumps",
             "from 0.1 % to 3.8 %."
@@ -361,8 +366,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 10.959,
-          "endSec": 16.515,
+          "startSec": 10.99,
+          "endSec": 16.871,
           "lines": [
             "And it keeps flowing, 3.66 m³/h of it,",
             "straight into the product tank."
@@ -371,15 +376,15 @@
       ]
     },
     "decanter_your_turn/beat_03_dial": {
-      "audioUrl": null,
-      "durationSec": 20.679,
+      "audioUrl": "/audio/am_puck/decanter/decanter_your_turn/beat_03_dial.mp3",
+      "durationSec": 18.155,
       "textHash": "9c695f48f260a55e",
       "narration": "Here is the twist. The feed is steady. The temperature is steady. The gauge is steady, and it isn't even wrong. It shows where the liquids meet, not how badly they are parting. The dials said fine while the fuel was ruined. So take a sample, and look at it. Now put it back.",
       "cues": [
         {
           "id": "cue-0",
           "startSec": 0,
-          "endSec": 5.214,
+          "endSec": 5.204,
           "lines": [
             "Here is the twist. The feed",
             "is steady. The temperature is steady."
@@ -387,8 +392,8 @@
         },
         {
           "id": "cue-1",
-          "startSec": 5.214,
-          "endSec": 8.637,
+          "startSec": 5.204,
+          "endSec": 8.129,
           "lines": [
             "The gauge is steady,",
             "and it isn't even wrong."
@@ -396,8 +401,8 @@
         },
         {
           "id": "cue-2",
-          "startSec": 8.637,
-          "endSec": 13.286,
+          "startSec": 8.129,
+          "endSec": 12.054,
           "lines": [
             "It shows where the liquids meet,",
             "not how badly they are parting."
@@ -405,8 +410,8 @@
         },
         {
           "id": "cue-3",
-          "startSec": 13.286,
-          "endSec": 16.594,
+          "startSec": 12.054,
+          "endSec": 15.054,
           "lines": [
             "The dials said fine while",
             "the fuel was ruined."
@@ -414,8 +419,8 @@
         },
         {
           "id": "cue-4",
-          "startSec": 16.594,
-          "endSec": 20.679,
+          "startSec": 15.054,
+          "endSec": 18.155,
           "lines": [
             "So take a sample,",
             "and look at it. Now put it back."

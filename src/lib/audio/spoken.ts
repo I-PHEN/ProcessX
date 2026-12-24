@@ -76,6 +76,8 @@ export function toSpoken(input: string): string {
     .replace(/(\d) K\b/g, '$1 degrees')
     .replace(/(\d) m³\/h/g, '$1 cubic meters per hour')
     .replace(/(\d) m(?=[\s.,;:!?]|$)/g, '$1 meters')
+    .replace(/(\d) cm\b/g, '$1 centimeters')
+    .replace(/(\d) mm\b/g, '$1 millimeters')
     .replace(/\\%|%/g, ' percent')
     .replace(/\bMW\b/g, ' megawatts')
     .replace(/\bbar\b/gi, ' bar')

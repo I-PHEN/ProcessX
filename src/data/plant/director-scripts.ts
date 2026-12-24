@@ -77,11 +77,11 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       chemicals: { streams: ['s1', 'r100', 's2', 's3', 'v102_liquid', 's7', 't101_bottom'] },
       inputPatch: coolingWaterAt(1),
       buildNarration: ({ result }) =>
-        `This plant makes propylene glycol: ${say('t101.pgKgH', result)} of it, from one reaction. Propylene oxide plus water gives glycol. Let's follow one propylene oxide molecule from the feed to the product, and see why each unit has to be there.`,
+        `Somewhere in this pipe there's a molecule of propylene oxide. Before long it could be propylene glycol, the stuff in cough syrup. This plant makes ${say('t101.pgKgH', result)} of it, from one reaction. Let's follow that molecule in, and meet every machine that stands in its way.`,
     },
     {
       id: 'stop_02_r100',
-      title: 'R-100: the reaction',
+      title: 'The meeting',
       audioKey: `${STORY}/stop_02_r100`,
       cameraPreset: 'r100',
       shellMode: 'cutaway',
@@ -93,11 +93,11 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s1', 'r100', 's2'] },
       buildNarration: ({ result }) =>
-        `R-100 is where the reaction happens, and it needs time and mixing. On average the liquid spends ${say('r100.residenceTimeS', result)} in the tank, long enough to convert ${say('r100.conversion', result)} of the propylene oxide. The stirrer keeps every corner alike, so the whole tank reacts at one temperature.`,
+        `First, the reactor. Our molecule has to bump into water, and that takes time. It wanders around in here for ${say('r100.residenceTimeS', result)} on average, while the stirrer keeps every corner alike. Most of them find their match: ${say('r100.conversion', result)} react.`,
     },
     {
       id: 'stop_03_heat',
-      title: 'R-100: the heat',
+      title: 'The heat',
       audioKey: `${STORY}/stop_03_heat`,
       cameraPreset: 'r100',
       shellMode: 'cutaway',
@@ -110,11 +110,11 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s1', 'r100'] },
       buildNarration: ({ result }) =>
-        `The reaction gives off ${say('r100.heatReleasedKW', result)} of heat. With no cooling at all, it could heat the incoming feed by up to ${say('r100.adiabaticRiseK', result)}. Instead, ${say('r100.feedHeatKW', result)} warms the cold incoming feed and the jacket removes ${say('r100.jacketHeatKW', result)}, holding R-100 at ${say('r100.tempC', result)}. Cold feed is part of the cooling.`,
+        `But every one that reacts lets go of a little heat. Add them up: ${say('r100.heatReleasedKW', result)}. Left alone, that could heat the incoming liquid by ${say('r100.adiabaticRiseK', result)}. Two things hold the tank at ${say('r100.tempC', result)}: the cold feed soaks up ${say('r100.feedHeatKW', result)}, and the cooling jacket carries away ${say('r100.jacketHeatKW', result)}.`,
     },
     {
       id: 'stop_04_e100',
-      title: 'E-100: cool it',
+      title: 'Cool it down',
       audioKey: `${STORY}/stop_04_e100`,
       cameraPreset: 'e100',
       shellMode: 'cutaway',
@@ -126,11 +126,11 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s2', 's3'] },
       buildNarration: ({ result }) =>
-        `The liquid leaves R-100 at ${say('e100.hotInC', result)}, too hot for the next step, a vacuum drum. E-100 uses cooling water to bring it down to ${say('e100.hotOutC', result)}, so only a small, controlled part boils off when the pressure drops in V-102.`,
+        `Next comes a vacuum. Go in at ${say('e100.hotInC', result)}, straight from the reactor, and more than twice as much would boil away. So the heat exchanger runs it past cooling water first, down to ${say('e100.hotOutC', result)}. Now only a little boils, and only where we want it to.`,
     },
     {
       id: 'stop_05_v102',
-      title: 'V-102: catch leftover PO',
+      title: 'Catch the runaways',
       audioKey: `${STORY}/stop_05_v102`,
       cameraPreset: 'v102',
       shellMode: 'cutaway',
@@ -142,11 +142,11 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
-        `${say('r100.poLeftPct', result)} of the propylene oxide did not react. In V-102 the pressure drops to a vacuum and light material flashes off: ${say('v102.vapourPct', result)} of the liquid. It is mostly methanol, simply because there's more of it, and it carries ${say('v102.poToVapourPct', result)} of the leftover propylene oxide. A cheap first cut before the column.`,
+        `Remember the ones that never found a match? ${say('r100.poLeftPct', result)} of the propylene oxide. The flash drum drops the pressure, and ${say('v102.vapourPct', result)} of the liquid flashes into vapour. It's mostly methanol, because there's far more of it, but it takes ${say('v102.poToVapourPct', result)} of our runaways along. A cheap first cut.`,
     },
     {
       id: 'stop_06_t101',
-      title: 'T-101: separate the product',
+      title: 'Pull it apart',
       audioKey: `${STORY}/stop_06_t101`,
       cameraPreset: 't101',
       shellMode: 'cutaway',
@@ -157,7 +157,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
       buildNarration: ({ result }) =>
-        `T-101 finishes the job. Light material, the methanol and the last propylene oxide, rises and leaves the top at ${say('t101.topPurity', result)} purity. Glycol and water fall to the bottom, and that bottom stream is the product: ${say('t101.pgKgH', result)} of propylene glycol.`,
+        `The rest goes to the column, and here the crowd splits. The light ones, methanol and the last propylene oxide, climb out of the top at ${say('t101.topPurity', result)} purity. The heavy ones sink. And there, at the bottom with the water, is our molecule: ${say('t101.pgKgH', result)} of propylene glycol.`,
     },
     {
       id: 'stop_07_your_turn',
@@ -170,7 +170,7 @@ export const PLANT_WALKTHROUGH: PlantDirectorScript = {
         { at: 'e100', readout: 'e100.hotOutC' },
       ],
       buildNarration: ({ result }) =>
-        `Every unit is linked, and two of them share one cooling water supply: the R-100 jacket, removing ${say('r100.jacketHeatKW', result)}, and E-100. Your turn. If that water is cut to half, what happens downstream? Make your predictions before you look.`,
+        `Four machines, and every one leans on the one before. Two of them even share the same cooling water: the reactor's jacket, taking away ${say('r100.jacketHeatKW', result)}, and the heat exchanger. So, your turn. Cut that water in half. Who feels it? Call it before you look.`,
     },
   ],
 };
@@ -190,7 +190,7 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
   beats: [
     {
       id: 'beat_01_r100',
-      title: 'R-100 runs hotter',
+      title: 'The reactor runs hotter',
       audioKey: `${FOLLOW_UP}/beat_01_r100`,
       cameraPreset: 'r100',
       shellMode: 'cutaway',
@@ -205,11 +205,11 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       inputPatch: coolingWaterAt(0.5),
       workbenchTab: 'operate',
       buildNarration: ({ result }) =>
-        `You cut the cooling water to half. R-100 feels it first: less heat leaves through the jacket, so the reactor climbs from ${say('r100.tempC', baselineResult())} to ${say('r100.tempC', result)}, past its ${PLANT_LIMIT_TEXT.r100MaxTempC} limit. Hotter means a faster reaction, so more of the propylene oxide reacts: ${say('r100.conversion', baselineResult())} becomes ${say('r100.conversion', result)}. More reaction releases more heat, ${say('r100.heatReleasedKW', result)} instead of ${say('r100.heatReleasedKW', baselineResult())}.`,
+        `The water is at half, and the reactor feels it first. Less heat gets out, so it climbs from ${say('r100.tempC', baselineResult())} to ${say('r100.tempC', result)}, past its ${PLANT_LIMIT_TEXT.r100MaxTempC} limit. And here's the trap. Hotter means faster: ${say('r100.conversion', baselineResult())} reacted becomes ${say('r100.conversion', result)}, and the heat goes from ${say('r100.heatReleasedKW', baselineResult())} to ${say('r100.heatReleasedKW', result)}.`,
     },
     {
       id: 'beat_02_e100',
-      title: 'E-100 cannot keep up',
+      title: 'The exchanger cannot keep up',
       audioKey: `${FOLLOW_UP}/beat_02_e100`,
       cameraPreset: 'e100',
       shellMode: 'cutaway',
@@ -220,11 +220,11 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       ],
       chemicals: { streams: ['s2', 's3'] },
       buildNarration: ({ result }) =>
-        `E-100 now gets hotter liquid and half the water. Its outlet rises from ${say('e100.hotOutC', baselineResult())} to ${say('e100.hotOutC', result)}, above its ${PLANT_LIMIT_TEXT.e100MaxOutletTempC} target.`,
+        `Now the heat exchanger gets hotter liquid, and half the water to fight it with. It used to send it on at ${say('e100.hotOutC', baselineResult())}. Now it's ${say('e100.hotOutC', result)}, over its ${PLANT_LIMIT_TEXT.e100MaxOutletTempC} target.`,
     },
     {
       id: 'beat_03_v102',
-      title: 'V-102 boils off more',
+      title: 'The drum boils off more',
       audioKey: `${FOLLOW_UP}/beat_03_v102`,
       cameraPreset: 'v102',
       shellMode: 'cutaway',
@@ -232,11 +232,11 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       labels: [{ at: 'v102', readout: 'v102.vapourPct' }],
       chemicals: { streams: ['s3', 'v102_vapour', 'v102_liquid', 's6'] },
       buildNarration: ({ result }) =>
-        `That hotter liquid boils harder in V-102. Vapour goes from ${say('v102.vapourPct', baselineResult())} to ${say('v102.vapourPct', result)} of what enters the drum, and it takes much more of the methanol with it.`,
+        `So it reaches the flash drum too hot, and it boils harder. Vapour goes from ${say('v102.vapourPct', baselineResult())} to ${say('v102.vapourPct', result)} of what comes in, and it takes a lot more of the methanol with it.`,
     },
     {
       id: 'beat_04_t101',
-      title: 'T-101 goes off spec',
+      title: 'The column goes off spec',
       audioKey: `${FOLLOW_UP}/beat_04_t101`,
       cameraPreset: 't101',
       shellMode: 'cutaway',
@@ -244,11 +244,11 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
       labels: [{ at: 't101:condenser', readout: 't101.topPurity' }],
       chemicals: { streams: ['s7', 't101_top', 't101_bottom'] },
       buildNarration: ({ result }) =>
-        `So less methanol reaches T-101, but the column still draws the same share of its feed off the top. There isn't enough light material to fill that draw, so water fills the gap: top purity falls from ${say('t101.topPurity', baselineResult())} to ${say('t101.topPurity', result)}, below the ${PLANT_LIMIT_TEXT.t101MinXd} specification.`,
+        `And the column was counting on that methanol. It still draws the same share off the top, so water fills the gap. The top falls from ${say('t101.topPurity', baselineResult())} to ${say('t101.topPurity', result)} purity. The limit is ${PLANT_LIMIT_TEXT.t101MinXd}.`,
     },
     {
       id: 'beat_05_back',
-      title: 'Put it back',
+      title: 'Nobody fails alone',
       audioKey: `${FOLLOW_UP}/beat_05_back`,
       cameraPreset: 'overview',
       colorMode: 'temperature',
@@ -258,7 +258,7 @@ export const PLANT_COOLING_FOLLOW_UP: PlantDirectorScript = {
         { at: 't101', readout: 't101.topPurity' },
       ],
       buildNarration: () =>
-        'One supply, three units off target: the reactor is over its limit even though it makes more glycol, the cooler is over its target, and the top of the column is off specification. Now put the cooling water back and watch the plant recover.',
+        "One tap turned down, and three machines are off target. The reactor even makes more glycol, and it's still in trouble. That's a plant for you: nobody fails alone. Now give the water back, and watch them all recover.",
     },
   ],
 };
