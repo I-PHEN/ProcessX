@@ -9,9 +9,11 @@
  *   if they carry on; a written one goes to /api/tutor. Both stream back his words with his voice
  *   attached. The browser's own speech APIs are never used.
  * - Written questions are answered in CinematicCaptionOverlay.
- * - Asking during a story pauses it and leaves a Resume chip.
+ * - Asking during a story pauses it. After each answer he offers to go back, and "yes", "I'm fine", silence
+ *   or the button all return to it (backToStory).
  */
 
+import { STORY_MORE, STORY_OFFER, storyWish } from '@/lib/gibbs/backToStory';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   NotebookText,
@@ -264,6 +266,13 @@ export function GibbsVoiceBar<
   const micTurnRef = useRef(0);
   /** The recording sent for this turn, perhaps before the student has quite finished. */
   const askedRef = useRef<Asked | null>(null);
+  /** The story waiting behind this talk, if one is, and how to go back to it. */
+  const storyRef = useRef<(() => void) | null>(null);
+  /** He has asked "Shall we go back to the story?", so a bare yes or no answers that. */
+  const [offered, setOffered] = useState(false);
+  const offeredRef = useRef(false);
+  /** Goes up whenever he is cut off, so his own recorded line never opens the microphone late. */
+  const ownLineRef = useRef(0);
   /** Voice failed for this answer: subtitles run on their own clock. */
   const voiceLostRef = useRef(false);
 
@@ -280,6 +289,7 @@ export function GibbsVoiceBar<
     mutedRef.current = muted;
     onExecuteActionRef.current = onExecuteAction;
     onBargeInRef.current = onBargeIn;
+    storyRef.current = pausedDirectorInfo && onResumeDirector ? onResumeDirector : null;
   });
 
   const provenanceById = useMemo(() => {
@@ -401,6 +411,7 @@ export function GibbsVoiceBar<
   }, []);
 
   const interruptAll = useCallback(() => {
+    ownLineRef.current += 1;
     if (listenAgainTimerRef.current) clearTimeout(listenAgainTimerRef.current);
     listenAgainTimerRef.current = null;
     stopListening(true);
@@ -421,10 +432,44 @@ export function GibbsVoiceBar<
       talkCtxRef.current = null;
       setTalking(false);
       setCaptionOpen(false);
+      offeredRef.current = false;
+      setOffered(false);
       if (notice) setCapNotice(notice);
     },
     [interruptAll],
   );
+
+  /** The talk is over and the story picks up where it stopped. False when no story is waiting. */
+  const backToStory = useCallback((): boolean => {
+    const resume = storyRef.current;
+    if (!resume) return false;
+    endTalk();
+    resume();
+    return true;
+  }, [endTalk]);
+
+  /** One of his own recorded lines, then the microphone again. */
+  const sayThenListen = useCallback((url: string) => {
+    const mine = ++ownLineRef.current;
+    let done = false;
+    const listen = () => {
+      if (done) return;
+      done = true;
+      if (ownLineRef.current !== mine || !isTalking()) return;
+      setSpeaking(false);
+      startListeningRef.current();
+    };
+    setSpeaking(true);
+    gibbsVoice.playStaticUrl(url, { segmentId: `own_${mine}`, onEnd: listen, onAudioUnavailable: listen });
+  }, []);
+
+  /** They want more from him before going back. */
+  const askWhatElse = useCallback(() => {
+    interruptAll();
+    offeredRef.current = false;
+    setOffered(false);
+    if (isTalking()) sayThenListen(STORY_MORE.url);
+  }, [interruptAll, sayThenListen]);
 
   const awaitingSignInRef = useRef<string | null>(null);
 
@@ -442,6 +487,7 @@ export function GibbsVoiceBar<
       context: resolveContextRef.current ? resolveContextRef.current(contextRef.current) : contextRef.current,
       learner: loadLearner() ?? undefined,
       talking: isTalking(),
+      story: storyRef.current ? (offeredRef.current ? ('offered' as const) : ('paused' as const)) : undefined,
       speak: !mutedRef.current && getQuotaSnapshot().hdRemaining > 0,
     }),
     [equipment],
@@ -467,6 +513,14 @@ export function GibbsVoiceBar<
       const userText = rawText.trim();
       if (!userText) return;
       const isVoice = Boolean(asked);
+      // Written or tapped: "I'm fine, carry on" is an answer, not a question.
+      const wish = !asked && storyRef.current ? storyWish(userText, offeredRef.current) : null;
+      if (wish === 'back') {
+        backToStory();
+        return;
+      }
+      offeredRef.current = false;
+      setOffered(false);
 
       const snap = getQuotaSnapshot();
       gibbsVoice.warmUp();
@@ -521,12 +575,18 @@ export function GibbsVoiceBar<
           setSpeaking(false);
           return;
         }
+        // His words stay up while they read them.
+        if (silent && leftMs > 0) setSpeaking(true);
         listenAgainTimerRef.current = setTimeout(() => {
           setSpeaking(false);
           const left = getQuotaSnapshot();
           if (left.tutorRemaining <= 0) endTalk(NO_QUESTIONS_LEFT);
           else if (left.voiceRemaining <= 0) endTalk(NO_VOICE_LEFT);
-          else startListeningRef.current();
+          else if (storyRef.current) {
+            offeredRef.current = true;
+            setOffered(true);
+            sayThenListen(STORY_OFFER.url);
+          } else startListeningRef.current();
         }, leftMs + 350);
       };
 
@@ -702,7 +762,7 @@ export function GibbsVoiceBar<
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [buildAsk, endTalk, equipment, interruptAll, statusText],
+    [backToStory, buildAsk, endTalk, equipment, interruptAll, sayThenListen, statusText],
   );
 
   /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
@@ -748,6 +808,13 @@ export function GibbsVoiceBar<
         const res = await asked.res;
         if (!mine()) return;
         const words = decodeURIComponent(res.headers.get('X-Gibbs-Heard') ?? '');
+        const wish = res.headers.get('X-Gibbs-Story');
+        if (wish) {
+          askedRef.current = null;
+          setTranscribing(false);
+          if (wish !== 'back' || !backToStory()) askWhatElse();
+          return;
+        }
         if (words) {
           askedRef.current = null;
           void sendTurn(words, asked);
@@ -841,6 +908,8 @@ export function GibbsVoiceBar<
           } else if (state === 'finished') {
             stopListening(false);
           } else if (state === 'nothing') {
+            // Nothing more to ask: the story they stopped carries on by itself.
+            if (backToStory()) return;
             stopListening(true);
             setMicNotice('I did not hear anything, so I closed the microphone.');
           }
@@ -851,7 +920,7 @@ export function GibbsVoiceBar<
         if (mine()) writeInstead('I cannot use the microphone. Allow it in the browser, or write to me instead.');
       }
     })();
-  }, [cleanupRecordingHandles, endTalk, interruptAll, micSupported, sendRecording, sendTurn, stopListening]);
+  }, [askWhatElse, backToStory, cleanupRecordingHandles, endTalk, interruptAll, micSupported, sendRecording, sendTurn, stopListening]);
 
   /** Runs inside the tap, which is what lets the browser open sound and the microphone. */
   const beginTalk = useCallback(() => {
@@ -1016,7 +1085,11 @@ export function GibbsVoiceBar<
         onSelectQuizOption={(id) => turn && chooseQuizOption(turn.id, id)}
         getLevel={getLevel}
         onTap={() => (listening ? stopListening(false) : startListening())}
-        onLeave={() => endTalk()}
+        offer={offered ? STORY_OFFER.text : null}
+        onBackToStory={pausedDirectorInfo && onResumeDirector ? backToStory : undefined}
+        onLeave={() => {
+          if (!backToStory()) endTalk();
+        }}
       />
     );
   }

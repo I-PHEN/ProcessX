@@ -91,6 +91,8 @@ export interface GibbsAsk {
   context?: unknown;
   learner?: unknown;
   talking?: unknown;
+  /** A story waits behind this talk; 'offered' once Gibbs has asked whether to go back to it. */
+  story?: 'paused' | 'offered';
   /** Send his voice with the words. */
   speak?: unknown;
 }

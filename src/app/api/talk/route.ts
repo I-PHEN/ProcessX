@@ -3,6 +3,7 @@
  * The browser may send it early, on a short pause, and hang up if the student carries on; a
  * question is only counted once it has been heard and the student is still waiting.
  */
+import { storyWish } from '@/lib/gibbs/backToStory';
 import { countQuestion, type GibbsAsk, streamAnswer } from '@/lib/server/gibbsAnswer';
 import { gibbsGate } from '@/lib/server/gibbsGate';
 import { warmGibbsVoice } from '@/lib/server/gibbsVoice';
@@ -48,6 +49,10 @@ export async function POST(req: Request) {
   if (!heard.ok) return heard.busy ? fail(429, heard.error, 'VOICE_BUSY') : fail(503, heard.error, 'NOT_HEARD');
   if (!heard.transcript) return fail(422, 'I did not catch that. Try once more.', 'NOT_HEARD');
   const question = { 'X-Gibbs-Heard': encodeURIComponent(heard.transcript.slice(0, 1500)) };
+
+  // A story is waiting and they only answered "shall we go back?": no question, so no AI and none used up.
+  const wish = ask.story ? storyWish(heard.transcript, ask.story === 'offered') : null;
+  if (wish) return new Response(null, { status: 204, headers: { ...question, 'X-Gibbs-Story': wish } });
 
   const gate = await gibbsGate(req);
   const refused = gate.ok ? await countQuestion(gate.quotaKey) : gate.response;

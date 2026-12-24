@@ -5,8 +5,10 @@
  *   bun scripts/validate-talk.ts
  */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { voiceSecret } from '../src/lib/server/gibbsVoice';
 import { onlyLooks, pagesFor, withNote } from '../src/lib/gibbs/notebook';
+import { STORY_MORE, STORY_OFFER, storyWish } from '../src/lib/gibbs/backToStory';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
 
 let passed = 0;
@@ -123,6 +125,26 @@ check('"Show me again" can look but never change the machine or walk the student
 
 console.log('One spoken question, one trip');
 process.env.GOOGLE_API_KEY = 'test';
+check('a story waits: "I am fine", "no more questions" or "continue" goes back to it, asked or not', () => {
+  for (const said of [
+    "Okay, now I'm fine, it can go back to the walkthrough now.", "I'm good, you can continue.", "That's all, thank you.", 'No more questions.',
+    "I don't have any questions.", "Let's go back to the story.", 'Can we go back to the walkthrough please?', 'Continue with the story.', 'Okay, got it.', "No, I'm fine.", 'Never mind.', 'I understand now, thanks.', "Sure, let's go.",
+  ]) for (const offered of [true, false]) assert.equal(storyWish(said, offered), 'back', said);
+});
+check('a bare yes or no only answers him once he has asked', () => {
+  for (const said of ['Yes', 'Yh', 'Yeah sure.', 'Okay.']) assert.deepEqual([storyWish(said, true), storyWish(said, false)], ['back', null], said);
+  assert.deepEqual([storyWish('No.', true), storyWish('No.', false)], ['more', null]);
+  for (const said of ['Not yet.', 'Wait.', 'I have another question.', 'Hold on, one more question.']) assert.equal(storyWish(said, true), 'more', said);
+});
+check('a real question is never taken for an answer', () => {
+  for (const said of [
+    'Okay, but why is it hot?', 'Go back to the reactor.', 'Continue explaining the valve.', 'I see steam coming out.', 'Yes, and how hot does it get?',
+    'So the pressure is fine now?', 'No, I mean the other valve.', 'What is the story behind this machine?', 'Is it fine to shut the valve?', '',
+  ]) for (const offered of [true, false]) assert.equal(storyWish(said, offered), null, said);
+});
+check('his own two lines are recorded', () => {
+  for (const line of [STORY_OFFER, STORY_MORE]) assert.ok(existsSync(`public${line.url}`), line.url);
+});
 const { BASELINE_CSTR_INPUT } = await import('../src/lib/cstr/schema');
 const talk = await import('../src/app/api/talk/route');
 const realFetch = globalThis.fetch;
@@ -132,7 +154,7 @@ const context = {
   overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 }, activePresetId: 'overview', selectedPartId: null,
 };
 
-async function ask(who: string, replies: Array<{ text: string; finishReason?: string }>, signal?: AbortSignal) {
+async function ask(who: string, replies: Array<{ text: string; finishReason?: string }>, signal?: AbortSignal, extra: object = {}) {
   const models: string[] = [];
   globalThis.fetch = (async (url: string) => {
     models.push(String(url).split('/models/')[1].split(':')[0]);
@@ -141,7 +163,7 @@ async function ask(who: string, replies: Array<{ text: string; finishReason?: st
   }) as unknown as typeof fetch;
   const form = new FormData();
   form.append('audio', new Blob([new Uint8Array(900)], { type: 'audio/webm;codecs=opus' }), 'question');
-  form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context, talking: true, speak: true }));
+  form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context, talking: true, speak: true, ...extra }));
   const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, signal, headers: { 'x-forwarded-for': who } }));
   const body = await res.text();
   globalThis.fetch = realFetch;
@@ -191,6 +213,14 @@ await checkAsync('out of allowance: he says so at once, and it is not a question
   const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, headers: { 'x-forwarded-for': '10.0.0.5' } }));
   globalThis.fetch = realFetch;
   assert.deepEqual([res.status, (await res.json()).code], [429, 'VOICE_BUSY']);
+});
+await checkAsync('"I am fine, go back" while a story waits: one listen, no answer from the AI, no question used up', async () => {
+  for (let i = 0; i < 25; i++) {
+    const { res, models } = await ask('10.0.0.6', [{ text: "I'm fine now, go back to the story." }], undefined, { story: 'paused' });
+    assert.deepEqual([res.status, res.headers.get('X-Gibbs-Story'), models.length], [204, 'back', 1]);
+  }
+  const { res } = await ask('10.0.0.6', [{ text: 'Yes, but why does it bang?' }, { text: 'Because the gas runs back.' }], undefined, { story: 'offered' });
+  assert.deepEqual([res.status, res.headers.get('X-Gibbs-Story')], [200, null], 'a question still gets its answer');
 });
 await checkAsync('carrying on after a pause does not use up a question', async () => {
   for (let i = 0; i < 25; i++) {

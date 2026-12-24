@@ -5,7 +5,7 @@
  * Tapping the line always does the next obvious thing: send, interrupt him, or start again.
  */
 import { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 import type {
   CaptionActionSummary,
   CaptionSocraticCard,
@@ -39,6 +39,10 @@ export interface TalkViewProps {
   onSelectQuizOption: (id: 'a' | 'b' | 'c') => void;
   getLevel: () => number;
   onTap: () => void;
+  /** What he has just asked about the waiting story; stays up while he listens for the answer. */
+  offer?: string | null;
+  /** A story is waiting behind this talk. */
+  onBackToStory?: () => void;
   onLeave: () => void;
 }
 
@@ -55,6 +59,8 @@ export function TalkView({
   onSelectQuizOption,
   getLevel,
   onTap,
+  offer = null,
+  onBackToStory,
   onLeave,
 }: TalkViewProps) {
   const lineRef = useRef<HTMLButtonElement>(null);
@@ -88,7 +94,9 @@ export function TalkView({
       : phase === 'listening'
         ? heard
           ? 'Tap the line to send now'
-          : 'Listening'
+          : offer
+            ? 'Say yes, or ask me something else'
+            : 'Listening'
         : phase === 'sending'
           ? 'Got it'
           : phase === 'thinking'
@@ -111,12 +119,17 @@ export function TalkView({
           {changes.map((d) => `${d.label} ${d.from} → ${d.to}`).join('  ·  ')}
         </p>
       )}
-      {hisTurn && userText && (
+      {hisTurn && userText && !offer && (
         <p data-testid="talk-user" className="m-0 line-clamp-2 max-w-[34rem] text-[13px] font-medium leading-snug text-white/75">
           {userText}
         </p>
       )}
-      {hisTurn && cue && (
+      {offer && phase !== 'sending' && (
+        <p data-testid="talk-offer" aria-live="polite" className="m-0 animate-in fade-in text-[17px] font-semibold leading-snug duration-150 sm:text-[21px]">
+          {offer}
+        </p>
+      )}
+      {hisTurn && cue && !offer && (
         <div
           key={cue.id}
           data-testid="talk-subtitle"
@@ -169,6 +182,20 @@ export function TalkView({
         </p>
       )}
 
+      {onBackToStory && phase !== 'sending' && (
+        <button
+          type="button"
+          onClick={onBackToStory}
+          className={`focus-ring pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14px] font-semibold ${
+            offer ? 'bg-amber-400 text-black hover:bg-amber-300' : 'bg-black/60 text-white hover:bg-black/80'
+          }`}
+          style={{ textShadow: 'none' }}
+        >
+          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to the story
+        </button>
+      )}
+
       <div className="pointer-events-auto grid w-full max-w-[34rem] grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2">
         <span aria-hidden="true" />
         <button
@@ -184,7 +211,7 @@ export function TalkView({
         <button
           type="button"
           onClick={onLeave}
-          aria-label="End the talk"
+          aria-label={onBackToStory ? 'End the talk and go back to the story' : 'End the talk'}
           title="End the talk"
           className="focus-ring flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/70"
         >

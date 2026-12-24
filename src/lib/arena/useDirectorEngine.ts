@@ -448,6 +448,18 @@ export function useDirectorEngine<TInput extends object, TResult, V extends Stag
     setStatus('playing');
     setPausedByBargeIn(false);
 
+    const beat = curScript.beats[beatIndexRef.current];
+    if (pausedByBargeInRef.current && beat && runningInputRef.current) {
+      // Gibbs may have turned the camera to answer: the step's own picture comes back with its voice.
+      onApplyBeatRef.current({
+        beat,
+        resolvedInput: runningInputRef.current,
+        beatIndex: beatIndexRef.current,
+        totalBeats: curScript.beats.length,
+      });
+      spotIndexRef.current = -1;
+    }
+
     if (!mutedRef.current && usingAudioRef.current && gibbsVoice.isPaused()) {
       void gibbsVoice.resume();
     } else if (pausedByBargeInRef.current) {

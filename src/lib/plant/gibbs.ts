@@ -478,7 +478,7 @@ export function buildPlantGibbsSystemPrompt(
     sections.push(
       `## WALKTHROUGH PAUSED
 The student paused the guided walkthrough "Follow one molecule" at step ${s.index} of ${s.total}, "${s.title}", to ask you something. What you had just said: "${s.narration}"
-Answer their question in at most three short sentences, tied to what they are looking at, then stop. Do not change any plant controls. The walkthrough resumes when they tap Resume.`,
+Answer their question in at most three short sentences, tied to what they are looking at, then stop. Do not change any plant controls, and do not end with a question or an offer: the app itself then asks whether to go back to the story.`,
     );
   }
 

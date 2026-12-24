@@ -162,7 +162,7 @@ export function labGibbsRules(step?: WalkthroughStep | null, hasStageTools = tru
 
 ## WALKTHROUGH PAUSED
 The student paused at step ${step.index} of ${step.total}, "${step.title}", to ask you something. You had just said: "${step.narration}"
-Answer in at most three short sentences about what they are looking at, then stop. Change nothing. The story resumes when they tap Resume.`;
+Answer in at most three short sentences about what they are looking at, then stop. Change nothing, and do not end with a question or an offer: the app itself then asks whether to go back to the story.`;
 }
 
 /** A short natural line for the chat while a tool runs. Null shows nothing. */
