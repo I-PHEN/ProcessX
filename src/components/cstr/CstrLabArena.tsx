@@ -1,6 +1,8 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { PartCard } from '@/components/arena/PartCard';
+import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { CSTR_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
 import { CSTR_PROBE_VOLUME, sampleCstrProbe } from '@/lib/cstr/probe';
@@ -27,6 +29,7 @@ import {
 import guideAudioManifestJson from '@/data/cstr/guide-audio-manifest.json';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
 import overviewAudioManifestJson from '@/data/cstr/overview-audio-manifest.json';
+import { CSTR_PARTS } from '@/data/cstr/partNotes';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
@@ -35,7 +38,6 @@ import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { CSTR_SPEC_MAX_TEMP, CSTR_SPEC_MIN_CONV, CSTR_SPEC_MIN_TEMP } from '@/lib/cstr/compare';
 import type { CstrGibbsClientAction, CstrGibbsUiContext } from '@/lib/cstr/gibbs';
 import {
-  formatCstrCalloutTelemetry,
   getCstrComponentRecord,
   resultToCstr3dState,
 } from '@/lib/cstr/knowledge';
@@ -431,11 +433,6 @@ export function CstrLabArena() {
       }),
     [overlays.explode, activeInput.bafflesInstalled, shellMode],
   );
-  const calloutTelemetry = useMemo(() => {
-    if (!selectedPartId) return null;
-    const rows = formatCstrCalloutTelemetry(selectedPartId, liveResult);
-    return rows.map((r) => `${r.label} ${r.value}`).join(' · ');
-  }, [selectedPartId, liveResult]);
 
   const animateInputsTo = useCallback((target: CstrInput) => {
     if (animRafRef.current !== null) cancelAnimationFrame(animRafRef.current);
@@ -497,7 +494,7 @@ export function CstrLabArena() {
 
   const overview = useLabOverview(CSTR_OVERVIEW, {
     inputRef,
-    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: !activeAutopsyId,
     stageReady,
     applyInput: (next) => {
       setDynamicMode(false);
@@ -516,6 +513,7 @@ export function CstrLabArena() {
     },
     closeWorkbench: () => setDrawerOverride(false),
     bumpFocus: () => setFocusNonce((n) => n + 1),
+    enterLab: () => setMode('lab'),
   });
   const cameraPartId = overview.lookAtPartId ?? selectedPartId;
   const focusTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
@@ -608,9 +606,6 @@ export function CstrLabArena() {
     setUseTargetCamera(false);
     setActivePresetId(presetId);
     setFocusNonce((n) => n + 1);
-    if (presetId === 'internals' || presetId === 'jacket') {
-      setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
-    }
     setSelectedPartId(null);
     setInspectorOpen(false);
     setOverlays((prev) => ({
@@ -620,6 +615,27 @@ export function CstrLabArena() {
       pidTags: false,
     }));
   }, [clearOverviewShown]);
+
+  const spot = usePartSpotlight({
+    parts: CSTR_PARTS,
+    result: liveResult,
+    views: cameraPresets,
+    targets: spatialTargets,
+    mode,
+    quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    activeViewId: activePresetId,
+    selectedPartId,
+    pointedPartId: overview.lookAtPartId,
+    inspectorOpen,
+    shellMode,
+    selectPart: handleSelectPart,
+    selectView: handleSelectCameraPreset,
+    setSelectedPartId,
+    setInspectorOpen,
+    setShellMode,
+    setOverlays,
+    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+  });
 
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
@@ -675,7 +691,6 @@ export function CstrLabArena() {
       setViewingBaseline(false);
     }, []);
   const missions = useMissions({
-    lab: 'cstr',
     missions: CSTR_MISSIONS,
     baseline: BASELINE_CSTR_INPUT,
     input,
@@ -1005,7 +1020,7 @@ export function CstrLabArena() {
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -1015,7 +1030,7 @@ export function CstrLabArena() {
                 total: missions.total,
                 open: missions.open,
                 onToggle: missions.toggle,
-                afterTour: missions.afterTour,
+                onStart: missions.show,
                 panel: (
                   <MissionPanel ctl={missions} result={liveResult} onAskGibbs={handleAskGibbs} />
                 ),
@@ -1057,19 +1072,14 @@ export function CstrLabArena() {
               selectedPartId={selectedPartId}
               storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
+              litPartIds={spot.litPartIds}
+              askPart={spot.askPart}
+              partCardOpen={Boolean(spot.card)}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
               spatialTargets={spatialTargets}
-              calloutTelemetry={calloutTelemetry}
-              onPartSelect={handleSelectPart}
-              onToggleGhost={() =>
-                setOverlays((p) => ({ ...p, ghost: !p.ghost, isolate: p.ghost ? p.isolate : false }))
-              }
-              onToggleIsolate={() =>
-                setOverlays((p) => ({ ...p, isolate: !p.isolate, ghost: p.isolate ? p.ghost : false }))
-              }
-              onAskGibbs={handleAskGibbs}
+              onPartSelect={spot.pickPart}
               drawerOffsetPx={drawerOpen ? 372 : 0}
               inspectorOpen={inspectorOpen}
               frameContentAspect={1.0}
@@ -1119,7 +1129,7 @@ export function CstrLabArena() {
           onToggleViewingBaseline: () => setViewingBaseline((v) => !v),
           spatialTargets,
           selectedPartId,
-          onSelectPart: handleSelectPart,
+          onSelectPart: spot.pickPart,
         }}
         workbenchSlot={
           <CstrWorkbench
@@ -1219,7 +1229,7 @@ export function CstrLabArena() {
           <CstrInspector
             record={selectedRecord}
             open={inspectorOpen}
-            onClose={() => setInspectorOpen(false)}
+            onClose={spot.closeInspector}
             onFocusCamera={handleSelectCameraPreset}
             onOpenProvenance={(pid) => {
               setCinemaMode(false);
@@ -1271,9 +1281,10 @@ export function CstrLabArena() {
             onLiveCaptionVisibilityChange={setLiveCaptionVisible}
           />
         }
+        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
         cameraPresets={cameraPresets}
-        activePresetId={activePresetId}
-        onSelectPreset={handleSelectCameraPreset}
+        activePresetId={spot.pressedViewId}
+        onSelectPreset={spot.pickView}
       />
 
       <FeedbackModal

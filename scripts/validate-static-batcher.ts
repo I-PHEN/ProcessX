@@ -98,6 +98,20 @@ check('one batch per material, shadow setting and attribute layout', () => {
   assert.equal(batcher.stats().batches, 3);
 });
 
+check('ghosted parts merge, though they are see-through: one flat colour looks the same in any order', () => {
+  const ghost = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.2, depthWrite: false });
+  ghost.userData.flatGhost = true;
+  const mat = steel();
+  const parts = [0, 2, 4].map((x) => box(mat, x));
+  const { root, batcher } = setup(parts);
+  for (const p of parts) p.material = ghost;
+  tick(batcher, root, 5000);
+  assert.ok(parts.every(drawn), 'drawn as themselves at once');
+  tick(batcher, root, 5000 + SETTLED + 300);
+  assert.equal(batcher.stats().batches, 1);
+  assert.equal((batcher.output.children[0] as THREE.Mesh).material, ghost);
+});
+
 check('transparent, shader, instanced and multi-material meshes are never batched', () => {
   const glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.4 });
   const shader = new THREE.ShaderMaterial();

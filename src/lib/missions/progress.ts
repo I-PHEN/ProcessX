@@ -44,14 +44,6 @@ export function markMissionDone(id: string): void {
   write({ ...cur, done: [...cur.done, id] });
 }
 
-/** True the first time a student opens this lab, so the mission list can greet them once. */
-export function firstVisitToLab(lab: string): boolean {
-  const cur = read();
-  if (cur.seenLabs.includes(lab)) return false;
-  write({ ...cur, seenLabs: [...cur.seenLabs, lab] });
-  return true;
-}
-
 export function subscribeMissions(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);

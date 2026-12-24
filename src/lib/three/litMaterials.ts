@@ -12,7 +12,7 @@ export class LitMaterials {
   private readonly copies = new Map<THREE.Material, THREE.Material>();
 
   of(material: THREE.Material): THREE.Material {
-    if (!(material instanceof THREE.MeshStandardMaterial)) return material;
+    if (!(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial)) return material;
     const known = this.copies.get(material);
     if (known) return known;
     const lit = material.clone();

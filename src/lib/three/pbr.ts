@@ -868,33 +868,34 @@ export function createIndustrialMaterialSet(dark: boolean): IndustrialMaterialSe
   });
 
   // Pre-allocated map-free transparent ghost materials (zero runtime shader recompiles)
-  const ghostCladding = new THREE.MeshStandardMaterial({
+  // Ghosts are barely seen but cover most of the screen, layer on layer. Plain lighting keeps 60 frames
+  // a second where full metal lighting drops to 54.
+  // Typed as the metal they stand in for, so a ghost set fits wherever a material set does.
+  const ghost = (look: THREE.MeshLambertMaterialParameters) =>
+    new THREE.MeshLambertMaterial(look) as unknown as THREE.MeshStandardMaterial;
+  const ghostCladding = ghost({
     color: dark ? '#475569' : '#64748b',
     transparent: true,
     opacity: dark ? 0.14 : 0.16,
-    roughness: 0.35,
-    metalness: 0.25,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
 
-  const ghostSteel = new THREE.MeshStandardMaterial({
+  const ghostSteel = ghost({
     color: dark ? '#64748b' : '#94a3b8',
     transparent: true,
     opacity: 0.2,
-    roughness: 0.4,
-    metalness: 0.35,
     depthWrite: false,
   });
 
-  const ghostAccent = new THREE.MeshStandardMaterial({
+  const ghostAccent = ghost({
     color: dark ? '#94a3b8' : '#64748b',
     transparent: true,
     opacity: 0.22,
-    roughness: 0.35,
-    metalness: 0.2,
     depthWrite: false,
   });
+
+  for (const m of [ghostCladding, ghostSteel, ghostAccent]) m.userData.flatGhost = true;
 
   const mats: THREE.Material[] = [
     vesselCladding,

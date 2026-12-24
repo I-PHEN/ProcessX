@@ -16,35 +16,35 @@
   "distillation": {
     "peakCalls": 88,
     "peakTriangles": 70891,
-    "programs": 25,
+    "programs": 28,
     "geometries": 286,
     "textures": 19
   },
   "heat-exchanger": {
     "peakCalls": 31,
     "peakTriangles": 25556,
-    "programs": 17,
+    "programs": 20,
     "geometries": 71,
     "textures": 15
   },
   "cstr": {
     "peakCalls": 81,
     "peakTriangles": 58802,
-    "programs": 21,
+    "programs": 24,
     "geometries": 263,
     "textures": 19
   },
   "pump": {
     "peakCalls": 76,
     "peakTriangles": 49300,
-    "programs": 14,
+    "programs": 17,
     "geometries": 236,
     "textures": 19
   },
   "flash-drum": {
     "peakCalls": 64,
     "peakTriangles": 48317,
-    "programs": 18,
+    "programs": 21,
     "geometries": 151,
     "textures": 19
   },

@@ -4,8 +4,8 @@ import { Play } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
 
 /**
- * The first thing a new visitor sees on the plant or in a lab: one idea, one button. The tap also
- * unlocks audio, which browsers block until the visitor touches the page.
+ * The one welcome a new visitor gets on the plant or in a lab: be walked through it, or explore. The
+ * tap also unlocks audio, which browsers block until the visitor touches the page.
  */
 export function WalkthroughInvite({
   kicker,
@@ -28,7 +28,7 @@ export function WalkthroughInvite({
   return (
     <div
       role="dialog"
-      aria-label="Start with Gibbs"
+      aria-label="Welcome"
       className={`pointer-events-auto absolute inset-x-3 bottom-24 z-40 mx-auto max-w-sm rounded-3xl border p-5 sm:bottom-28 ${
         drawerOpen ? 'md:right-[368px] xl:right-[388px]' : ''
       }`}
@@ -48,15 +48,15 @@ export function WalkthroughInvite({
         style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
       >
         <Play className="h-4 w-4" aria-hidden="true" />
-        Start with Gibbs · {minutes} min
+        Walk me through · {minutes} min
       </button>
       <button
         type="button"
         onClick={onSkip}
-        className="mt-3 w-full text-center text-[13px] underline underline-offset-4"
-        style={{ color: C.textSecondary }}
+        className="mt-2 w-full rounded-full border py-3 text-sm font-bold"
+        style={{ borderColor: C.glassBorder, color: C.textPrimary }}
       >
-        Skip, let me explore
+        Let me explore
       </button>
     </div>
   );

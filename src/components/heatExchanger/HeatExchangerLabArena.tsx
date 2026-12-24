@@ -1,6 +1,8 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { PartCard } from '@/components/arena/PartCard';
+import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { HX_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
 import { sampleHeatExchangerProbe } from '@/lib/heatExchanger/probe';
@@ -10,6 +12,7 @@ import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
+import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
 import {
@@ -24,15 +27,18 @@ import {
   type HxDirectorBeat,
 } from '@/data/heat-exchanger/director-scripts';
 import guideAudioManifestJson from '@/data/heat-exchanger/guide-audio-manifest.json';
+import { HEAT_EXCHANGER_OVERVIEW } from '@/data/heat-exchanger/overview';
+import overviewAudioManifestJson from '@/data/heat-exchanger/overview-audio-manifest.json';
+import { HX_PARTS } from '@/data/heat-exchanger/partNotes';
 import provenanceCatalogJson from '@/data/heat-exchanger/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
+import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { C } from '@/lib/design/tokens';
 import { HX_SPEC_MAX_SHELL_DP, HX_SPEC_MAX_TH_OUT, HX_SPEC_MAX_TUBE_DP } from '@/lib/heatExchanger/compare';
 import type { HxGibbsClientAction, HxGibbsUiContext } from '@/lib/heatExchanger/gibbs';
 import {
-  formatHxCalloutTelemetry,
   getHxComponentRecord,
   resultToHx3dState,
 } from '@/lib/heatExchanger/knowledge';
@@ -60,7 +66,10 @@ import {
 import { HeatExchangerInspector } from './HeatExchangerInspector';
 import { HeatExchangerWorkbench, type HxWorkbenchTab } from './HeatExchangerWorkbench';
 
-const guideAudioManifest = guideAudioManifestJson as GuideAudioManifest;
+const guideAudioManifest: GuideAudioManifest = {
+  ...(guideAudioManifestJson as GuideAudioManifest),
+  beats: { ...(guideAudioManifestJson as GuideAudioManifest).beats, ...(overviewAudioManifestJson as GuideAudioManifest).beats },
+};
 const autopsyCatalog = autopsyCatalogJson as HxAutopsyCasesCatalog;
 const provenanceCatalog = provenanceCatalogJson as HxProvenanceCatalog;
 
@@ -249,15 +258,6 @@ export function HeatExchangerLabArena() {
       }),
     [activeInput.baffleCount, liveResult.tubeSide.effectivePasses, overlays.explode],
   );
-  const focusTarget = useMemo(
-    () => (selectedPartId ? spatialTargets.find((t) => t.id === selectedPartId) ?? null : null),
-    [selectedPartId, spatialTargets],
-  );
-  const calloutTelemetry = useMemo(() => {
-    if (!selectedPartId) return null;
-    const rows = formatHxCalloutTelemetry(selectedPartId, liveResult);
-    return rows.map((r) => `${r.label} ${r.value}`).join(' · ');
-  }, [selectedPartId, liveResult]);
 
   const animateInputsTo = useCallback((target: HeatExchangerInput) => {
     if (animRafRef.current !== null) cancelAnimationFrame(animRafRef.current);
@@ -310,8 +310,47 @@ export function HeatExchangerLabArena() {
     animRafRef.current = requestAnimationFrame(step);
   }, []);
 
+  const overview = useLabOverview(HEAT_EXCHANGER_OVERVIEW, {
+    inputRef,
+    mayOffer: !activeAutopsyId,
+    stageReady,
+    applyInput: (next) => {
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    setShellMode,
+    setColorMode,
+    setOverlays,
+    showView: (presetId) => {
+      setUseTargetCamera(false);
+      setActivePresetId(presetId);
+      setFocusNonce((n) => n + 1);
+      setSelectedPartId(null);
+      setInspectorOpen(false);
+    },
+    closeWorkbench: () => setDrawerOverride(false),
+    bumpFocus: () => setFocusNonce((n) => n + 1),
+    enterLab: () => setMode('lab'),
+  });
+  // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
+  const {
+    ownsBeat: overviewOwnsBeat,
+    applyBeat: applyOverviewBeat,
+    clearShown: clearOverviewShown,
+    end: endOverview,
+    handleGibbsAction: handleOverviewAction,
+    labelsFor: overviewLabelsFor,
+  } = overview;
+  const cameraPartId = overview.lookAtPartId ?? selectedPartId;
+  const focusTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
+  const stageLabels = useMemo(() => overviewLabelsFor(liveResult, spatialTargets), [liveResult, overviewLabelsFor, spatialTargets]);
+
   const applyDirectorBeat = useCallback(
     ({ beat, resolvedInput }: { beat: HxDirectorBeat; resolvedInput: HeatExchangerInput }) => {
+      if (overviewOwnsBeat(beat)) {
+        applyOverviewBeat({ beat, resolvedInput });
+        return;
+      }
       setViewingBaseline(false);
       animateInputsTo(resolvedInput);
       if (beat.shellMode) setShellMode(beat.shellMode);
@@ -354,7 +393,7 @@ export function HeatExchangerLabArena() {
         setFocusNonce((n) => n + 1);
       }
     },
-    [animateInputsTo],
+    [animateInputsTo, applyOverviewBeat, overviewOwnsBeat],
   );
 
   const director = useDirectorEngine<HeatExchangerInput, HeatExchangerResult>({
@@ -363,9 +402,12 @@ export function HeatExchangerLabArena() {
     getCurrentInput: () => inputRef.current,
     onApplyBeat: applyDirectorBeat,
     muted: voiceMuted,
+    onComplete: overview.handleComplete,
+    onSpotlight: overview.handleSpotlight,
   });
 
   const handleSelectPart = useCallback((partId: string | null) => {
+    clearOverviewShown();
     setSelectedPartId(partId);
     if (partId) {
       setCinemaMode(false);
@@ -376,61 +418,49 @@ export function HeatExchangerLabArena() {
       setInspectorOpen(false);
       setOverlays((prev) => (prev.ghost || prev.isolate ? { ...prev, ghost: false, isolate: false } : prev));
     }
-  }, []);
+  }, [clearOverviewShown]);
 
   const handleSelectCameraPreset = useCallback((presetId: string) => {
+    clearOverviewShown();
     setUseTargetCamera(false);
     setActivePresetId(presetId);
     setFocusNonce((n) => n + 1);
 
-    if (presetId === 'bundle' || presetId === 'baffles' || presetId === 'bonnet') {
-      setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
-      setSelectedPartId(presetId);
-      setInspectorOpen(false);
-      setOverlays((prev) => ({
-        ...prev,
-        explode: 0,
-        flowPath: presetId === 'baffles' ? true : prev.flowPath,
-        ghost: false,
-        isolate: false,
-        pidTags: false,
-      }));
-    } else if (presetId === 'nozzles') {
-      setSelectedPartId(null);
-      setInspectorOpen(false);
-      setOverlays((prev) => ({
-        ...prev,
-        explode: 0,
-        pidTags: true,
-        ghost: false,
-        isolate: false,
-      }));
-    } else if (presetId === 'teardown') {
-      setSelectedPartId(null);
-      setInspectorOpen(false);
-      setOverlays((prev) => ({
-        ...prev,
-        explode: 0.85,
-        ghost: false,
-        isolate: false,
-        pidTags: false,
-      }));
-    } else {
-      // 'overview' (or fallback)
-      setSelectedPartId(null);
-      setInspectorOpen(false);
-      setOverlays((prev) => ({
-        ...prev,
-        explode: 0,
-        ghost: false,
-        isolate: false,
-        pidTags: false,
-      }));
-    }
-  }, []);
+    setSelectedPartId(null);
+    setInspectorOpen(false);
+    setOverlays((prev) => ({
+      ...prev,
+      explode: presetId === 'teardown' ? 0.85 : 0,
+      ghost: false,
+      isolate: false,
+      pidTags: false,
+    }));
+  }, [clearOverviewShown]);
+
+  const spot = usePartSpotlight({
+    parts: HX_PARTS,
+    result: liveResult,
+    views: cameraPresets,
+    targets: spatialTargets,
+    mode,
+    quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    activeViewId: activePresetId,
+    selectedPartId,
+    pointedPartId: overview.lookAtPartId,
+    inspectorOpen,
+    shellMode,
+    selectPart: handleSelectPart,
+    selectView: handleSelectCameraPreset,
+    setSelectedPartId,
+    setInspectorOpen,
+    setShellMode,
+    setOverlays,
+    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+  });
 
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
+      endOverview();
       director.stop();
       setCinemaMode(false);
       setMode(nextMode);
@@ -458,6 +488,7 @@ export function HeatExchangerLabArena() {
 
   const handlePlayGuidedLab = useCallback(
     (chapter: HxGuideChapter, startBeatIdx = 0) => {
+      endOverview();
       const idx = Math.max(0, chapter.number - 1);
       setChapterIndex(idx);
       setMode('guide');
@@ -480,18 +511,18 @@ export function HeatExchangerLabArena() {
 
   const handleMissionStart = useCallback(() => setViewingBaseline(false), []);
   const missions = useMissions({
-    lab: 'heat-exchanger',
     missions: HX_MISSIONS,
     baseline: BASELINE_HX_INPUT,
     input,
     solve: solveHeatExchanger,
     applyInput: animateInputsTo,
-    enabled: mode === 'lab' && !cinemaMode,
+    enabled: mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: handleMissionStart,
   });
 
   const handleExecuteGibbsAction = useCallback(
     (act: HxGibbsClientAction) => {
+      if (handleOverviewAction(act, director)) return;
       if (act.kind === 'update_sliders') {
         if (act.pinBaselineFirst && !baselineInput) {
           setBaselineInput(act.prevInput);
@@ -566,9 +597,10 @@ export function HeatExchangerLabArena() {
         director.playScript(script, 0);
       }
     },
-    [animateInputsTo, baselineInput, director],
+    [animateInputsTo, baselineInput, director, handleOverviewAction],
   );
 
+  const walkthroughStep = walkthroughStepOf(director);
   const gibbsContext: HxGibbsUiContext = useMemo(
     () => ({
       mode,
@@ -607,6 +639,7 @@ export function HeatExchangerLabArena() {
             }
           : null,
       cinemaMode,
+      walkthroughStep,
     }),
     [
       probe.gibbsProbes,
@@ -632,6 +665,7 @@ export function HeatExchangerLabArena() {
       selectedPartId,
       shellMode,
       viewingBaseline,
+      walkthroughStep,
       workbenchTab,
     ],
   );
@@ -696,6 +730,20 @@ export function HeatExchangerLabArena() {
   return (
     <>
       <EquipmentArenaShell
+        holdTour={overview.holdsScreen}
+        storyPlaying={overview.playing}
+        storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
+        overviewSlot={
+          <LabOverviewLayer
+            overview={HEAT_EXCHANGER_OVERVIEW}
+            ctl={overview}
+            director={director}
+            drawerOpen={drawerOpen}
+            muted={voiceMuted}
+            onMutedChange={setVoiceMuted}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
+          />
+        }
         missions={
           mode === 'lab'
             ? {
@@ -703,7 +751,7 @@ export function HeatExchangerLabArena() {
                 total: missions.total,
                 open: missions.open,
                 onToggle: missions.toggle,
-                afterTour: missions.afterTour,
+                onStart: missions.show,
                 panel: (
                   <MissionPanel ctl={missions} result={liveResult} onAskGibbs={handleAskGibbs} />
                 ),
@@ -743,17 +791,15 @@ export function HeatExchangerLabArena() {
               focusNonce={focusNonce}
               selectedPartId={selectedPartId}
               focusTarget={focusTarget}
-              useTargetCamera={useTargetCamera}
+              storyFrame={overview.watching}
+              highlightedPartId={overview.highlightedPartId}
+              stageLabels={stageLabels}
+              litPartIds={spot.litPartIds}
+              askPart={spot.askPart}
+              partCardOpen={Boolean(spot.card)}
+              useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
               spatialTargets={spatialTargets}
-              calloutTelemetry={calloutTelemetry}
-              onPartSelect={handleSelectPart}
-              onToggleGhost={() =>
-                setOverlays((p) => ({ ...p, ghost: !p.ghost, isolate: p.ghost ? p.isolate : false }))
-              }
-              onToggleIsolate={() =>
-                setOverlays((p) => ({ ...p, isolate: !p.isolate, ghost: p.isolate ? p.ghost : false }))
-              }
-              onAskGibbs={handleAskGibbs}
+              onPartSelect={spot.pickPart}
               drawerOffsetPx={drawerOpen ? 360 : 0}
               inspectorOpen={inspectorOpen}
               frameContentAspect={2.0}
@@ -798,7 +844,7 @@ export function HeatExchangerLabArena() {
           onToggleViewingBaseline: () => setViewingBaseline((v) => !v),
           spatialTargets,
           selectedPartId,
-          onSelectPart: handleSelectPart,
+          onSelectPart: spot.pickPart,
         }}
         workbenchSlot={
           <HeatExchangerWorkbench
@@ -892,7 +938,7 @@ export function HeatExchangerLabArena() {
           <HeatExchangerInspector
             record={selectedRecord}
             open={inspectorOpen}
-            onClose={() => setInspectorOpen(false)}
+            onClose={spot.closeInspector}
             onFocusCamera={handleSelectCameraPreset}
             onOpenProvenance={(pid) => {
               setCinemaMode(false);
@@ -916,7 +962,7 @@ export function HeatExchangerLabArena() {
           setCinemaMode(false);
           setInspectorOpen(true);
         }}
-        captionSlot={captionSlot}
+        captionSlot={overview.playing ? undefined : captionSlot}
         phaseLegendSlot={phaseLegendSlot}
         copilotSlot={
           <GibbsVoiceBar<HxGibbsUiContext, HxGibbsClientAction>
@@ -944,9 +990,10 @@ export function HeatExchangerLabArena() {
             onLiveCaptionVisibilityChange={setLiveCaptionVisible}
           />
         }
+        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
         cameraPresets={cameraPresets}
-        activePresetId={activePresetId}
-        onSelectPreset={handleSelectCameraPreset}
+        activePresetId={spot.pressedViewId}
+        onSelectPreset={spot.pickView}
       />
 
       <FeedbackModal

@@ -2,6 +2,9 @@ import type { ColorMode3D } from '@/lib/three/types';
 
 export type ArenaMode = 'guide' | 'lab' | 'autopsy' | 'quiz';
 
+/** A part's live values by name, as each lab's knowledge file gives them. */
+export type LiveValues = Readonly<Record<string, string | number | boolean>>;
+
 export interface ArenaColorOption {
   id: ColorMode3D;
   label: string;

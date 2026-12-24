@@ -1,6 +1,6 @@
 # The four modes, the parts bar and "ask about this part"
 
-Written 2026-12-24 from the code and the live site at `b692336` (`main` = `guided-stage-labs`). It is a plan to argue with, not a spec to obey. Items marked **Decide** are Michael's to settle before they are built.
+Written 2026-12-24 from the code and the live site at `b692336` (`main` = `guided-stage-labs`). **Piece A is built** (branch `claude/modes-and-parts-d5efbe`), with the exchanger's story wired in early from piece E, because without it that lab would have had no welcome. It is a plan to argue with, not a spec to obey. Items marked **Decide** are Michael's to settle before they are built.
 
 ## Where we are
 

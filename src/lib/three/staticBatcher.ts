@@ -15,6 +15,8 @@
  *   rebuilt after the scene settles. Parts that keep changing (impellers, valve stems) stay out
  *   of the batch.
  * - Custom shaders (which read local positions), transparent and instanced meshes are never batched.
+ *   Ghosted parts are (`material.userData.flatGhost`): one flat colour without depth looks the same
+ *   in any order, and a ghosted machine is a hundred of them.
  * - `userData.noBatch` on a mesh, or on a group (for everything under it), keeps it out: use it for
  *   parts known to move all the time, such as an agitator shaft, so they are never batched first
  *   and handed back a moment later.
@@ -98,7 +100,7 @@ export function isBatchable(mesh: THREE.Mesh): boolean {
   const m = mesh.material;
   if (!m || Array.isArray(m)) return false;
   if ((m as THREE.ShaderMaterial).isShaderMaterial) return false;
-  if (m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false;
+  if ((m.transparent && !m.userData.flatGhost) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false;
   const geo = mesh.geometry;
   if (!geo || !geo.attributes.position) return false;
   if ((geo as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) return false;

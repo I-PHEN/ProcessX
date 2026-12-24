@@ -3,9 +3,10 @@
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
 import overviewAudioManifestJson from '@/data/decanter/overview-audio-manifest.json';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
+import { DECANTER_PARTS } from '@/data/decanter/partNotes';
 import { DECANTER_QUIZ } from '@/data/decanter/quiz';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
-import { DECANTER_PROVENANCE, decanterCalloutTelemetry, getDecanterComponentRecord, resultToDecanter3dState } from '@/lib/decanter/knowledge';
+import { DECANTER_PROVENANCE, getDecanterComponentRecord, resultToDecanter3dState } from '@/lib/decanter/knowledge';
 import { getDecanterPresets } from '@/lib/decanter/presets';
 import { sampleDecanterProbe } from '@/lib/decanter/probe';
 import { BASELINE_DECANTER_INPUT, type DecanterRegime } from '@/lib/decanter/schema';
@@ -70,7 +71,7 @@ const DECANTER_LAB = defineMachineLab({
     title: 'Gravity decanter',
     hint: 'Tap the plate pack, the cloudy strip between the layers, the weir or the gauge to see what each one does and what it reads now.',
   },
-  callout: decanterCalloutTelemetry,
+  notes: DECANTER_PARTS,
   probe: { sample: sampleDecanterProbe, hint: 'Click anywhere on the decanter to drop a probe: either liquid, the plates, the weir or the outlets.' },
   sound: (r) => universalChannelsToPhysicsAudio(DECANTER_MACHINE_BLOCK.toAcousticChannels(r)),
   strip: (r) => ({

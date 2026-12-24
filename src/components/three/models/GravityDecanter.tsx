@@ -49,6 +49,7 @@ import { BASELINE_DECANTER_INPUT } from '@/lib/decanter/schema';
 import { D101, solveDecanter } from '@/lib/decanter/solver';
 import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { createGhostMaterialSet, createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
 import { controlValveLength, gateValveLength, getPipingMaterials } from '@/lib/three/pipingKit';
@@ -232,6 +233,9 @@ function buildMats() {
     biodiesel: layerMaterial('#e8a820', 0.42),
     emulsion: layerMaterial('#efe6d2', 0.9, true),
     glycerol: layerMaterial('#6a3213', 0.93, true),
+    // Looking at the band: it is centimetres thin, so it goes solid amber and the liquids beside it fade.
+    bandLit: layerMaterial('#f5a524', 1, true),
+    layerFaint: layerMaterial('#8b7a5c', 0.12),
     // Colour view: flat, strong tones so the split reads at a glance.
     biodieselBold: layerMaterial('#fbbf24', 0.78),
     emulsionBold: layerMaterial('#f8fafc', 0.96, true),
@@ -319,6 +323,8 @@ export interface GravityDecanterModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
 }
@@ -333,6 +339,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
 }: GravityDecanterModelProps) {
@@ -351,10 +358,10 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
   const showInterior = cut || glass;
   const bold = colorMode === 'composition';
 
-  const focusId = highlightedPartId ?? selectedPartId;
-  const ghosted = (id: string) => Boolean(overlays.ghost && focusId && id !== focusId);
-  const isLit = (id: string) => Boolean(overlays.ghost && id === focusId);
-  const visibleFor = (id: string) => !overlays.isolate || !focusId || id === focusId;
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const ghosted = (id: string) => Boolean(overlays.ghost && focus.id && !focus.has(id));
+  const isLit = (id: string) => Boolean(overlays.ghost && focus.has(id));
+  const visibleFor = (id: string) => !overlays.isolate || !focus.id || focus.has(id);
   const pick = (id: string, m: THREE.Material): THREE.Material =>
     ghosted(id) ? ghostMats.flangeSteel : isLit(id) ? lit.of(m) : m;
   /** For the shared pipe and valve kits: one material for every part, or their own. */
@@ -468,8 +475,8 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
   });
 
   const layerMat = (kind: 'biodiesel' | 'emulsion' | 'glycerol') => {
-    const m = bold ? dm[`${kind}Bold`] : dm[kind];
-    return kind === 'emulsion' && isLit('emulsion_band') ? lit.of(m) : m;
+    if (isLit('emulsion_band')) return kind === 'emulsion' ? dm.bandLit : dm.layerFaint;
+    return bold ? dm[`${kind}Bold`] : dm[kind];
   };
   const readLv = useMemo(() => () => s.valveOpeningPct, [s.valveOpeningPct]);
   const gate = (pos: V, dir: V) => <HandwheelValve position={pos} flowDir={dir} pipeRadius={GLYCEROL_R} mats={ghosted('lv101') ? ghostMats : mats} />;
@@ -539,7 +546,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
           </group>
           <mesh geometry={layers.biodiesel} material={layerMat('biodiesel')} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
           <group visible={visibleFor('biodiesel_outlet')}>
-            <mesh geometry={layers.box} material={dm.boxLiquid} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
+            <mesh geometry={layers.box} material={isLit('emulsion_band') ? dm.layerFaint : dm.boxLiquid} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
             <mesh
               ref={sheetRef}
               position={[WEIR_X + 0.035, FLOOR_Y + (D101.weirM + BOX_LEVEL_M) / 2, 0]}
@@ -622,7 +629,7 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
           spec={{ points: FEED_POINTS, radius: FEED_R, service: 'flammable', label: 'CRUDE FEED  3"', labelSide: [0, 0, 1] }}
           mats={mats}
           dark={dark}
-          ghost={overlays.ghost && focusId ? ghostMats.flangeSteel : undefined}
+          ghost={overlays.ghost && focus.id ? ghostMats.flangeSteel : undefined}
         />
       </group>
     </group>

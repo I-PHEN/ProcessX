@@ -5,11 +5,12 @@ import autopsyCatalogJson from '@/data/pump/autopsy-cases.json';
 import { PUMP_GUIDE } from '@/data/pump/guide';
 import overviewAudioManifestJson from '@/data/pump/overview-audio-manifest.json';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
+import { PUMP_PARTS } from '@/data/pump/partNotes';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { pumpResultToAudioParams } from '@/lib/audio/physicsAudioParams';
 import { pumpInSpec, PUMP_SPEC_MIN_FLOW, PUMP_SPEC_MIN_NPSH_RATIO } from '@/lib/pump/compare';
-import { formatPumpCalloutTelemetry, getPumpComponentRecord, resultToPump3dState } from '@/lib/pump/knowledge';
+import { getPumpComponentRecord, resultToPump3dState } from '@/lib/pump/knowledge';
 import { PUMP_TELEMETRY_LABELS } from '@/lib/pump/partLabels';
 import { getPumpPresets } from '@/lib/pump/presets';
 import { samplePumpProbe } from '@/lib/pump/probe';
@@ -49,7 +50,6 @@ const PUMP_LAB = defineMachineLab({
   stage: (r) => ({ pumpState: resultToPump3dState(r) }),
   frameAspect: 1.9,
   views: getPumpPresets(),
-  opensMachine: ['impeller'],
   targets: (explode) => buildPumpSpatialTargets({ explode }),
   colors: [
     { id: 'realistic', label: 'Real' },
@@ -86,10 +86,7 @@ const PUMP_LAB = defineMachineLab({
     title: 'Feed pump',
     hint: 'Tap the volute, the impeller, the strainer, a valve or a gauge to see what each one does and what it reads now.',
   },
-  callout: (id, r) =>
-    formatPumpCalloutTelemetry(id, r)
-      .map((v) => `${v.label} ${v.value}`)
-      .join(' · '),
+  notes: PUMP_PARTS,
   probe: { sample: samplePumpProbe, hint: 'Click anywhere on the pump to drop a probe: the tank, the suction line, the impeller, the valves.' },
   sound: pumpResultToAudioParams,
   strip: (r) => ({

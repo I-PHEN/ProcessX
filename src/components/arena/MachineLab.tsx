@@ -13,6 +13,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { PartCard } from '@/components/arena/PartCard';
 import { PartInspector, type InspectedPart } from '@/components/arena/PartInspector';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type GibbsVoiceBarProps, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
@@ -23,9 +24,11 @@ import { StageLoader } from '@/components/three/StageLoader';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { LabGuideCatalog } from '@/lib/arena/labGuide';
 import type { LabOverview } from '@/lib/arena/labOverview';
+import type { PartNotes } from '@/lib/arena/partNotes';
 import type { ArenaColorOption, ArenaMode, ArenaTeardownConfig } from '@/lib/arena/types';
 import { useLabGuideQuiz } from '@/lib/arena/useLabGuideQuiz';
 import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
+import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
 import type { MissionDef } from '@/lib/missions/types';
@@ -106,8 +109,6 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
   stage: (result: R) => Partial<ModelStageProps>;
   frameAspect: number;
   views: CameraPreset[];
-  /** Views that open a closed machine, so the student sees what the view is about. */
-  opensMachine?: readonly string[];
   /** A view that takes the machine apart, and how far. */
   takesApart?: { view: string; explode: number };
   targets: (explode: number, result: R) => SpatialTarget[];
@@ -117,7 +118,8 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
 
   part: (partId: string | null, result: R) => InspectedPart | null;
   noPart: { title: string; hint: ReactNode };
-  callout: (partId: string, result: R) => string;
+  /** Each part in plain words with one live reading, for the card over the parts bar and for Gibbs. */
+  notes: PartNotes<R>;
   probe?: { sample: ProbeSampler<R>; hint: string };
   sound: (result: R) => Parameters<typeof usePhysicsAudio>[0];
   /** The header's live readings, and whether all is well. */
@@ -258,7 +260,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const stageState = useMemo(() => spec.stage(liveResult), [liveResult, spec]);
   const part = useMemo(() => spec.part(selectedPartId, liveResult), [liveResult, selectedPartId, spec]);
   const spatialTargets = useMemo(() => spec.targets(overlays.explode, liveResult), [liveResult, overlays.explode, spec]);
-  const calloutTelemetry = selectedPartId ? spec.callout(selectedPartId, liveResult) : null;
 
   /** Numbers glide to their new value; switches go over half way, all together. */
   const animateInputsTo = useCallback(
@@ -306,7 +307,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
 
   const overview = useLabOverview(spec.overview, {
     inputRef,
-    mayOffer: mode === 'lab' && !activeAutopsyId && !askedMode,
+    mayOffer: !activeAutopsyId,
     stageReady,
     applyInput: (next) => {
       setViewingBaseline(false);
@@ -318,6 +319,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     showView,
     closeWorkbench: () => setDrawerOverride(false),
     bumpFocus,
+    enterLab: () => setMode('lab'),
   });
   // The callbacks are stable; the object is not, so memos depend on these and never on `overview`.
   const { clearShown, handleGibbsAction: handleOverviewAction, labelsFor, lookAtPartId } = overview;
@@ -340,17 +342,16 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     },
     [clearShown],
   );
-  const { opensMachine, takesApart } = spec;
+  const { takesApart } = spec;
   const selectView = useCallback(
     (presetId: string) => {
       clearShown();
       const wasApart = takesApart && activePresetRef.current === takesApart.view;
       showView(presetId);
-      if (opensMachine?.includes(presetId)) setShellMode((m) => (m === 'assembled' ? 'cutaway' : m));
       const explode = presetId === takesApart?.view ? takesApart.explode : wasApart ? 0 : null;
       setOverlays((p) => ({ ...p, ghost: false, isolate: false, pidTags: false, explode: explode ?? p.explode }));
     },
-    [clearShown, opensMachine, showView, takesApart],
+    [clearShown, showView, takesApart],
   );
 
   const { tabs } = spec;
@@ -402,6 +403,26 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     if (on) setInspectorOpen(false);
   }, []);
   const askGibbs = useCallback((prompt: string) => setPendingPrompt({ nonce: Date.now(), text: prompt }), []);
+  const spot = usePartSpotlight({
+    parts: spec.notes,
+    result: liveResult,
+    views: spec.views,
+    targets: spatialTargets,
+    mode,
+    quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    activeViewId: activePresetId,
+    selectedPartId,
+    pointedPartId: lookAtPartId,
+    inspectorOpen,
+    shellMode,
+    selectPart,
+    selectView,
+    setSelectedPartId,
+    setInspectorOpen,
+    setShellMode,
+    setOverlays,
+    say: (question, words) => setPendingPrompt({ nonce: Date.now(), text: question, answer: words }),
+  });
   const openSource = useCallback((id: string) => {
     setCinemaMode(false);
     setFocusedProvenanceId(id);
@@ -411,7 +432,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
 
   const onMissionStart = useCallback(() => setViewingBaseline(false), []);
   const missions = useMissions({
-    lab: spec.equipment,
     missions: spec.missions ?? NO_MISSIONS,
     baseline,
     input,
@@ -541,7 +561,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -551,7 +571,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
                 total: missions.total,
                 open: missions.open,
                 onToggle: missions.toggle,
-                afterTour: missions.afterTour,
+                onStart: missions.show,
                 panel: <MissionPanel ctl={missions} result={liveResult} onAskGibbs={askGibbs} />,
               }
             : undefined
@@ -587,15 +607,14 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
               selectedPartId={selectedPartId}
               storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
+              litPartIds={spot.litPartIds}
+              askPart={spot.askPart}
+              partCardOpen={Boolean(spot.card)}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera || Boolean(lookAtPartId)}
               spatialTargets={spatialTargets}
-              calloutTelemetry={calloutTelemetry}
-              onPartSelect={selectPart}
-              onToggleGhost={toggleGhost}
-              onToggleIsolate={toggleIsolate}
-              onAskGibbs={askGibbs}
+              onPartSelect={spot.pickPart}
               drawerOffsetPx={drawerOpen ? 372 : 0}
               inspectorOpen={inspectorOpen}
               frameContentAspect={spec.frameAspect}
@@ -652,7 +671,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
           onToggleViewingBaseline: () => setViewingBaseline((v) => !v),
           spatialTargets,
           selectedPartId,
-          onSelectPart: selectPart,
+          onSelectPart: spot.pickPart,
         }}
         workbenchSlot={
           <Workbench
@@ -729,7 +748,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             empty={spec.noPart}
             machine={spec.overview.name}
             open={inspectorOpen}
-            onClose={() => setInspectorOpen(false)}
+            onClose={spot.closeInspector}
             onFocusCamera={selectView}
             onOpenProvenance={openSource}
             ghostActive={Boolean(overlays.ghost)}
@@ -761,9 +780,10 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             {...guide.gibbsDirectorProps}
           />
         }
+        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
         cameraPresets={spec.views}
-        activePresetId={activePresetId}
-        onSelectPreset={selectView}
+        activePresetId={spot.pressedViewId}
+        onSelectPreset={spot.pickView}
       />
       <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} equipmentTag={spec.tag} />
     </>

@@ -40,6 +40,7 @@ import {
   getDistillationSubsystem,
 } from '@/lib/three/spatialRegistry';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import {
   BoltedFlangeRing,
@@ -1443,6 +1444,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   dark = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
   onAssembliesReady,
@@ -1457,6 +1459,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   dark?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
   onAssembliesReady?: () => void;
@@ -1974,7 +1978,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     return out;
   }, [weepPerTray]);
 
-  const activeHighlight = highlightedPartId ?? selectedPartId;
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const activeHighlight = focus.id;
   const frothH = hydraulicVis.frothH;
   const isolating = Boolean(overlays.isolate && activeHighlight);
   const ghosting = Boolean(overlays.ghost && !isolating && activeHighlight);
@@ -2848,11 +2853,11 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   const matsFor = (partIds: string[], vesselParentIds?: string[]) => {
     if (!ghosting && !isolating) return mats;
     if (ghosting) {
-      return activeHighlight && partIds.includes(activeHighlight) ? litMats : ghostMats;
+      return partIds.some(focus.has) ? litMats : ghostMats;
     }
     if (
       activeHighlight &&
-      (partIds.includes(activeHighlight) ||
+      (partIds.some(focus.has) ||
         (vesselParentIds && vesselParentIds.includes(activeHighlight)))
     ) {
       return mats;

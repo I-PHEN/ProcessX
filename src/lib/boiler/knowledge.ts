@@ -63,7 +63,3 @@ export function getBoilerComponent(id: string | null, r: BoilerResult): BoilerLi
   const rec = id ? RECORDS.get(id) : undefined;
   return rec ? { ...rec, live: PART_VALUES[rec.id].map((k) => V[k](r)) } : null;
 }
-
-export function boilerCalloutTelemetry(id: string, r: BoilerResult): string {
-  return (PART_VALUES[id] ?? []).slice(0, 3).map((k) => V[k](r)).map((v) => `${v.label} ${v.value}`).join(' · ');
-}

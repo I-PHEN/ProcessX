@@ -1,10 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { recordMissedCheck, recordMissionDone } from '@/lib/gibbs/learnerMemory';
-import { LAB_TOUR_ID, tourSeen } from '@/lib/tour/progress';
 import {
-  firstVisitToLab,
   markMissionDone,
   missionsDone,
   missionsDoneServer,
@@ -23,7 +21,6 @@ export interface ActiveMission<I, R> {
 }
 
 interface UseMissionsOptions<I, R> {
-  lab: string;
   missions: Array<MissionDef<I, R>>;
   baseline: I;
   input: I;
@@ -37,7 +34,6 @@ interface UseMissionsOptions<I, R> {
 }
 
 export function useMissions<I, R>({
-  lab,
   missions,
   baseline,
   input,
@@ -49,24 +45,6 @@ export function useMissions<I, R>({
   const doneIds = useSyncExternalStore(subscribeMissions, missionsDone, missionsDoneServer);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<ActiveMission<I, R> | null>(null);
-
-  // Greet a first-time visitor with the mission list once. A visitor who hasn't had the
-  // guided tour gets the tour instead, and the tour hands over through `afterTour`.
-  useEffect(() => {
-    if (!enabled) return;
-    const t = window.setTimeout(() => {
-      if (tourSeen(LAB_TOUR_ID) && firstVisitToLab(lab)) setOpen(true);
-    }, 1200);
-    return () => window.clearTimeout(t);
-  }, [enabled, lab]);
-
-  const afterTour = useCallback(
-    (openList: boolean) => {
-      firstVisitToLab(lab);
-      if (openList) setOpen(true);
-    },
-    [lab],
-  );
 
   const start = useCallback(
     (id: string) => {
@@ -112,6 +90,7 @@ export function useMissions<I, R>({
   }, [active, doneIds, missions, start]);
 
   const toggle = useCallback(() => setOpen((o) => !o), []);
+  const show = useCallback(() => setOpen(true), []);
 
   const runDone = active ? active.def.run.isDone(input) : false;
   const doneCount = useMemo(
@@ -123,7 +102,7 @@ export function useMissions<I, R>({
     open: open && enabled,
     setOpen,
     toggle,
-    afterTour,
+    show,
     active: enabled ? active : null,
     doneIds,
     doneCount,

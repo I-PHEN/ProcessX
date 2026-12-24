@@ -90,6 +90,7 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { ControlValve, PipeLine } from './Piping';
 import { getEndSuctionPumpGeos } from './TankFarm';
@@ -732,6 +733,8 @@ export interface FlashDrumModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
   /** 'plant': V-102 in the connected plant (no lab feed line, P-101 or LV-105 of its own). */
@@ -752,6 +755,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
   variant = 'lab',
@@ -778,13 +782,18 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   const showInterior = cut || glass;
 
   /* ------------------------------------------------------------ selection helpers */
-  const activeFocusId = highlightedPartId ?? selectedPartId;
-  const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
-  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && partId === activeFocusId ? lit.of(m) : m);
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const ghosted = (partId: string) => Boolean(overlays.ghost && focus.id && !focus.has(partId));
+  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && focus.has(partId) ? lit.of(m) : m);
   // The pool has no part of its own; it stands on the vortex breaker, so it glows with it.
   const liquidMat = litIf('vortex_breaker', dm.liquid);
-  const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
+  const visibleFor = (partId: string) => !overlays.isolate || !focus.id || focus.has(partId);
   const pick = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? ghostMats.ghostSteel : litIf(partId, m));
+  const litMats = useMemo(() => lit.setOf(mats), [lit, mats]);
+  const setFor = (partId: string) => (ghosted(partId) ? ghostMats : overlays.ghost && focus.has(partId) ? litMats : mats);
+  /** Pipes, platform and block valves are not parts of their own: they fade behind whichever part is lit. */
+  const beside = overlays.ghost && focus.id ? ghostMats : mats;
+  const besideGhost = beside === ghostMats ? ghostMats.ghostSteel : undefined;
   const partBind = (id: string, label: string) => {
     if (preview) return {};
     return {
@@ -986,7 +995,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
   const readLv = useMemo(() => () => s.lv105OpeningPct, [s.lv105OpeningPct]);
   const readFv = useMemo(() => () => s.fv300OpeningPct, [s.fv300OpeningPct]);
   const gate = (r: number) => (pos: [number, number, number], dir: [number, number, number]) => (
-    <HandwheelValve position={pos} flowDir={dir} pipeRadius={r} mats={mats} />
+    <HandwheelValve position={pos} flowDir={dir} pipeRadius={r} mats={beside} />
   );
   const tornMesh = s.demister === 'damaged';
   const noMesh = s.demister === 'none';
@@ -1000,7 +1009,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
       <group position={[origin[0], origin[1], origin[2]]}>
         {/* Pedestal, skirt and base ring */}
         <group visible={visibleFor('skirt')} {...partBind('skirt', 'V-102 Skirt (fire-proofed)')}>
-          <mesh geometry={geos.pad} material={kit.concrete} receiveShadow />
+          <mesh geometry={geos.pad} material={pick('skirt', kit.concrete)} receiveShadow />
           <mesh geometry={geos.skirt} material={pick('skirt', dm.fireproof)} castShadow receiveShadow />
           <mesh geometry={geos.baseRing} material={pick('skirt', kit.structure)} />
         </group>
@@ -1010,11 +1019,11 @@ export const FlashDrumModel = memo(function FlashDrumModel({
           <mesh geometry={cut ? geos.shellCut : geos.shell} material={shellMat} castShadow={!glass} receiveShadow userData={{ keepShadow: true }} />
           <mesh geometry={cut ? geos.bottomHeadCut : geos.bottomHead} material={shellMat} castShadow={!glass} />
           {/* Mounted even when whole, so the home page can ready its shader before the tour opens the drum. */}
-          <mesh geometry={geos.shellInner} material={dm.inner} visible={cut} raycast={NO_RAYCAST} userData={{ precompile: true }} />
+          <mesh geometry={geos.shellInner} material={pick('shell', dm.inner)} visible={cut} raycast={NO_RAYCAST} userData={{ precompile: true }} />
           <mesh geometry={geos.nozzles} material={pick('shell', dm.paint)} castShadow />
           <mesh geometry={geos.flanges} material={pick('shell', mats.flangeSteel)} />
           <mesh geometry={geos.bolts} material={pick('shell', mats.boltSteel)} raycast={NO_RAYCAST} />
-          {stencil && !glass && <mesh geometry={stencilGeometry()} material={stencil} raycast={NO_RAYCAST} />}
+          {stencil && !glass && !ghosted('shell') && <mesh geometry={stencilGeometry()} material={stencil} raycast={NO_RAYCAST} />}
         </group>
 
         {/* Top head with its nozzles, PSV-105 and PT-105: lifts off in the teardown */}
@@ -1034,14 +1043,14 @@ export const FlashDrumModel = memo(function FlashDrumModel({
 
         {/* Platform and ladder */}
         <group visible={visibleFor('platform')}>
-          <mesh geometry={geos.platform} material={mats.gratingMat} raycast={NO_RAYCAST} />
-          <mesh geometry={geos.ladder} material={mats.safetyYellow} raycast={NO_RAYCAST} />
+          <mesh geometry={geos.platform} material={beside.gratingMat} raycast={NO_RAYCAST} />
+          <mesh geometry={geos.ladder} material={beside.safetyYellow} raycast={NO_RAYCAST} />
         </group>
 
         {/* Level bridle LT-105 and gauge LG-105 */}
         <group visible={visibleFor('lt105')} {...partBind('lt105', 'LT-105 / LG-105 · Level Bridle')}>
           <mesh geometry={geos.bridle} material={pick('lt105', mats.stainlessShell)} />
-          <mesh geometry={geos.flagBack} material={dm.flagOff} />
+          <mesh geometry={geos.flagBack} material={pick('lt105', dm.flagOff)} />
           <mesh
             ref={flagRef}
             geometry={geos.flagUnit}
@@ -1062,7 +1071,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
             unit="bar a"
             fraction={piFrac}
             radius={0.07}
-            mats={mats}
+            ghosted={ghosted('pi105')}
+            mats={setFor('pi105')}
           />
         </group>
         <group visible={visibleFor('ti105')} {...partBind('ti105', 'TI-105 · Drum Temperature')}>
@@ -1073,7 +1083,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
             unit="°C"
             fraction={tiFrac}
             radius={0.07}
-            mats={mats}
+            ghosted={ghosted('ti105')}
+            mats={setFor('ti105')}
           />
         </group>
 
@@ -1108,16 +1119,16 @@ export const FlashDrumModel = memo(function FlashDrumModel({
 
         {/* E-106 vacuum condenser and VP-106 liquid-ring pump */}
         <group visible={visibleFor('e106')} {...partBind('e106', 'E-106 / VP-106 · Vacuum Package')}>
-          <mesh geometry={pkg.skid} material={kit.structure} receiveShadow />
+          <mesh geometry={pkg.skid} material={pick('e106', kit.structure)} receiveShadow />
           <mesh geometry={pkg.condenser} material={pick('e106', dm.paint)} castShadow />
           <mesh geometry={pkg.condenserFlanges} material={pick('e106', mats.flangeSteel)} />
           <mesh geometry={pkg.cwStubs} material={pick('e106', mats.cwBlue)} />
           <mesh geometry={pkg.separator} material={pick('e106', dm.paint)} />
           <group position={[PKG_X + 0.62, 0.05, 0.22]}>
-            <mesh geometry={pumpGeos.base} material={kit.structure} scale={[0.75, 0.75, 0.75]} />
+            <mesh geometry={pumpGeos.base} material={pick('e106', kit.structure)} scale={[0.75, 0.75, 0.75]} />
             <mesh geometry={pumpGeos.casing} material={pick('e106', mats.castIron)} scale={[0.75, 0.75, 0.75]} />
             <mesh geometry={pumpGeos.motor} material={pick('e106', mats.cwBlue)} scale={[0.75, 0.75, 0.75]} />
-            <mesh geometry={pumpGeos.guard} material={mats.safetyYellow} scale={[0.75, 0.75, 0.75]} />
+            <mesh geometry={pumpGeos.guard} material={pick('e106', mats.safetyYellow)} scale={[0.75, 0.75, 0.75]} />
           </group>
         </group>
 
@@ -1127,7 +1138,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
             <group visible={visibleFor('fv300')}>
               <PipeLine
                 spec={{ points: LAB_S3_POINTS, radius: S3_R, service: 'flammable', label: 'S-3  3"-P-1003', labelSide: [0, 0, 1], flangeStart: false }}
-                mats={mats}
+                mats={beside}
+                ghost={besideGhost}
                 dark={dark}
                 xray={glass}
                 inline={[
@@ -1137,7 +1149,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
                     length: controlValveLength(S3_R),
                     render: (pos, dir) => (
                       <group {...partBind('fv300', 'FV-300 · Feed Let-down Valve')}>
-                        <ControlValve position={pos} flowDir={dir} pipeRadius={S3_R} openingPct={s.fv300OpeningPct} readOpening={readFv} strokeTau={0.15} mats={mats} dark={dark} />
+                        <ControlValve position={pos} flowDir={dir} pipeRadius={S3_R} openingPct={s.fv300OpeningPct} readOpening={readFv} strokeTau={0.15} mats={setFor('fv300')} ghost={ghosted('fv300') ? ghostMats.ghostSteel : undefined} dark={dark} />
                       </group>
                     ),
                   },
@@ -1146,20 +1158,21 @@ export const FlashDrumModel = memo(function FlashDrumModel({
               />
             </group>
             <group visible={visibleFor('p101')}>
-              <PipeLine spec={{ points: LAB_S7_POINTS, radius: LIQUID_R, service: 'flammable', label: 'S-7  3"-P-1007', labelSide: [0, 0, 1] }} mats={mats} dark={dark} xray={glass} />
+              <PipeLine spec={{ points: LAB_S7_POINTS, radius: LIQUID_R, service: 'flammable', label: 'S-7  3"-P-1007', labelSide: [0, 0, 1] }} mats={beside} ghost={besideGhost} dark={dark} xray={glass} />
               <group position={[LAB_P101_ORIGIN[0], 0, LAB_P101_ORIGIN[2]]} {...partBind('p101', 'P-101 · Column Feed Pump')}>
                 <mesh geometry={pumpGeos.concrete} material={kit.concrete} receiveShadow />
-                <mesh geometry={pumpGeos.base} material={kit.structure} />
+                <mesh geometry={pumpGeos.base} material={pick('p101', kit.structure)} />
                 <mesh geometry={pumpGeos.casing} material={pick('p101', mats.castIron)} castShadow />
-                <mesh geometry={pumpGeos.flanges} material={mats.flangeSteel} />
+                <mesh geometry={pumpGeos.flanges} material={pick('p101', mats.flangeSteel)} />
                 <mesh geometry={pumpGeos.motor} material={pick('p101', mats.cwBlue)} castShadow />
-                <mesh geometry={pumpGeos.guard} material={mats.safetyYellow} />
+                <mesh geometry={pumpGeos.guard} material={pick('p101', mats.safetyYellow)} />
               </group>
             </group>
             <group visible={visibleFor('lv105')}>
               <PipeLine
                 spec={{ points: LAB_S7D_POINTS, radius: LAB_S7D_R, service: 'flammable', label: 'S-7  2"-P-1008', labelSide: [0, 0, 1], flangeEnd: false }}
-                mats={mats}
+                mats={beside}
+                ghost={besideGhost}
                 dark={dark}
                 xray={glass}
                 inline={[
@@ -1169,7 +1182,7 @@ export const FlashDrumModel = memo(function FlashDrumModel({
                     length: controlValveLength(LAB_S7D_R),
                     render: (pos, dir) => (
                       <group {...partBind('lv105', 'LV-105 · Level Control Valve')}>
-                        <ControlValve position={pos} flowDir={dir} pipeRadius={LAB_S7D_R} openingPct={s.lv105OpeningPct} readOpening={readLv} strokeTau={0.15} mats={mats} dark={dark} />
+                        <ControlValve position={pos} flowDir={dir} pipeRadius={LAB_S7D_R} openingPct={s.lv105OpeningPct} readOpening={readLv} strokeTau={0.15} mats={setFor('lv105')} ghost={ghosted('lv105') ? ghostMats.ghostSteel : undefined} dark={dark} />
                       </group>
                     ),
                   },
@@ -1190,7 +1203,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
       <group visible={showS6 && visibleFor('pv105')}>
         <PipeLine
           spec={s6Spec(origin)}
-          mats={mats}
+          mats={beside}
+          ghost={besideGhost}
           dark={dark}
           xray={glass}
           inline={[
@@ -1207,7 +1221,8 @@ export const FlashDrumModel = memo(function FlashDrumModel({
                     openingPct={s.pv105OpeningPct}
                     readOpening={readPv}
                     strokeTau={0.15}
-                    mats={mats}
+                    mats={setFor('pv105')}
+                    ghost={ghosted('pv105') ? ghostMats.ghostSteel : undefined}
                     dark={dark}
                   />
                 </group>

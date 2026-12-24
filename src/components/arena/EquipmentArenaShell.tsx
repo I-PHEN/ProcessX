@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Box, Crosshair, Flag, Laptop, X } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
 import { useTalking } from '@/lib/gibbs/talkSession';
 import type { ProbePin } from '@/lib/three/probe';
 import type { CameraPreset } from '@/lib/three/types';
 import { ArenaBottomDock } from './ArenaBottomDock';
-import { LAB_TOUR_ID, markTourSeen, tourSeen } from '@/lib/tour/progress';
+import { LAB_TOUR_ID, markTourSeen } from '@/lib/tour/progress';
 import { ArenaHeader, type ArenaHeaderProps } from './ArenaHeader';
 import { GuidedTour, type TourStep } from './GuidedTour';
 import { ProbeReadingsPanel } from './ProbeReadingsPanel';
@@ -39,7 +39,7 @@ const LAB_TOUR_STEPS: TourStep[] = [
   {
     target: 'inspector',
     title: 'Tap any part to see what it is',
-    body: 'Inspector names each part and what it does. Pick one, then press Ghost others to fade the steel around it.',
+    body: 'Tap the machine, or a name on the bar at the bottom. The part lights up and the rest fades. Tap again to bring it all back.',
   },
   {
     target: 'probe',
@@ -80,6 +80,8 @@ export interface EquipmentArenaShellProps {
   captionSlot?: ReactNode;
   phaseLegendSlot?: ReactNode;
   copilotSlot?: ReactNode;
+  /** Names the part being looked at; on a phone it is then the only box on the screen. */
+  partCard?: ReactNode;
   cameraPresets: CameraPreset[];
   activePresetId: string;
   onSelectPreset: (presetId: string) => void;
@@ -102,10 +104,10 @@ export interface EquipmentArenaShellProps {
     open: boolean;
     onToggle: () => void;
     panel: ReactNode;
-    /** Called once the first-visit tour closes; `openList` asks for the mission list. */
-    afterTour?: (openList: boolean) => void;
+    /** The tour ends on "Start a mission". */
+    onStart?: () => void;
   };
-  /** "Start with Gibbs" holds the screen: the generic tour waits for a later visit. */
+  /** "Start with Gibbs" holds the screen: no tour over it. */
   holdTour?: boolean;
   /** From the first stop to the reveal: no Probe or Missions buttons on the 3D. */
   storyPlaying?: boolean;
@@ -130,6 +132,7 @@ export function EquipmentArenaShell({
   captionSlot,
   phaseLegendSlot,
   copilotSlot,
+  partCard,
   cameraPresets,
   activePresetId,
   onSelectPreset,
@@ -146,28 +149,15 @@ export function EquipmentArenaShell({
     () => true,
   );
 
-  // First visit to any lab: walk through the four controls once, then hand over to missions.
+  // The tour opens only from the "?" button: a first visit gets one welcome, "Start with Gibbs".
   const [tourOpen, setTourOpen] = useState(false);
-  const hasMissions = Boolean(missions);
-  const heldRef = useRef(false);
-  useEffect(() => {
-    if (holdTour) heldRef.current = true;
-    if (!hasMissions || heldRef.current) return;
-    const t = window.setTimeout(() => {
-      if (!tourSeen(LAB_TOUR_ID)) setTourOpen(true);
-    }, 1400);
-    return () => window.clearTimeout(t);
-  }, [hasMissions, holdTour]);
 
-  const afterTour = missions?.afterTour;
   const closeTour = useCallback(
     () => {
       setTourOpen(false);
       markTourSeen(LAB_TOUR_ID);
-      // Counts as this lab's first visit, so the mission list doesn't pop up later on its own.
-      afterTour?.(false);
     },
-    [afterTour],
+    [],
   );
   const openTour = useCallback(() => setTourOpen(true), []);
   const talking = useTalking();
@@ -248,15 +238,17 @@ export function EquipmentArenaShell({
                     </button>
                   )}
                 </div>
-                {missions?.open && missions.panel}
-                {probe && (
-                  <ProbeReadingsPanel
-                    pins={probe.pins}
-                    onRemove={probe.onRemove}
-                    onAsk={probe.onAsk}
-                    compact={Boolean(missions?.open)}
-                  />
-                )}
+                <div className={partCard ? 'hidden md:contents' : 'contents'}>
+                  {missions?.open && missions.panel}
+                  {probe && (
+                    <ProbeReadingsPanel
+                      pins={probe.pins}
+                      onRemove={probe.onRemove}
+                      onAsk={probe.onAsk}
+                      compact={Boolean(missions?.open)}
+                    />
+                  )}
+                </div>
               </div>
             ) : undefined
           }
@@ -294,6 +286,7 @@ export function EquipmentArenaShell({
           captionSlot={captionSlot}
           phaseLegendSlot={storyMode ? undefined : phaseLegendSlot}
           copilotSlot={copilotSlot}
+          partCard={partCard}
           cameraPresets={storyMode ? NO_PRESETS : cameraPresets}
           activePresetId={activePresetId}
           onSelectPreset={onSelectPreset}
@@ -306,8 +299,8 @@ export function EquipmentArenaShell({
           steps={LAB_TOUR_STEPS}
           onClose={closeTour}
           finalAction={
-            afterTour
-              ? { label: 'Start a mission', onClick: () => afterTour(true) }
+            missions?.onStart
+              ? { label: 'Start a mission', onClick: missions.onStart }
               : undefined
           }
         />

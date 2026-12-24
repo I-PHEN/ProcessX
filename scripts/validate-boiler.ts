@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import componentsJson from '../src/data/boiler/components.json';
 import provenanceJson from '../src/data/boiler/provenance.json';
 import { burn, flueEnthalpyKW } from '../src/lib/boiler/combustion';
-import { boilerCalloutTelemetry, getBoilerComponent } from '../src/lib/boiler/knowledge';
+import { getBoilerComponent } from '../src/lib/boiler/knowledge';
 import { getBoilerPresets } from '../src/lib/boiler/presets';
 import { BASELINE_BOILER_INPUT, BOILER_INPUT_LIMITS, type BoilerInput, type BoilerResult } from '../src/lib/boiler/schema';
 import { B101, reliefCapacityKgH, solveBoiler } from '../src/lib/boiler/solver';
@@ -213,7 +213,7 @@ check('every part has a record with a real view, real sources and live values', 
   for (const c of componentsJson.components) {
     assert.ok(views.has(c.cameraPreset), `${c.id}: ${c.cameraPreset}`);
     assert.ok(c.provenanceIds.length > 0 && c.provenanceIds.every((p) => sources.has(p)), `${c.id}: sources`);
-    assert.ok(getBoilerComponent(c.id, base)!.live.length > 0 && boilerCalloutTelemetry(c.id, base), `${c.id}: live values`);
+    assert.ok(getBoilerComponent(c.id, base)!.live.length > 0, `${c.id}: live values`);
   }
 });
 check('Gibbs can point at boiler parts, play its stops, and holds still while the story is paused', () => {

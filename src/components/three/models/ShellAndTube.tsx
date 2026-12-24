@@ -36,6 +36,7 @@ import {
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 
 const NO_RAYCAST: THREE.Object3D['raycast'] = () => null;
@@ -458,6 +459,8 @@ export interface ShellAndTubeModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
 }
@@ -473,6 +476,7 @@ export function ShellAndTubeModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
 }: ShellAndTubeModelProps) {
@@ -880,8 +884,8 @@ export function ShellAndTubeModel({
     };
   }, []);
 
-  const ghostFocusId = highlightedPartId ?? selectedPartId;
-  const ghostBundle = Boolean(overlays.ghost && ghostFocusId && ghostFocusId !== 'bundle');
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const ghostBundle = Boolean(overlays.ghost && focus.id && !focus.has('bundle'));
   useLayoutEffect(() => {
     if (!axialTexRef.current) {
       const initData = new Uint8Array(64 * 4);
@@ -1063,7 +1067,7 @@ export function ShellAndTubeModel({
     }
   }, [hxState, spots, scratchObj]);
 
-  const activeHighlight = highlightedPartId ?? selectedPartId;
+  const activeHighlight = focus.id;
 
   const foulActive = hxState.foulingFactor > 0.00022;
   const plugActive = hxState.pluggedTubePct > 1.5;
@@ -1231,14 +1235,13 @@ export function ShellAndTubeModel({
   });
 
   // Contextual soft ghosting & solo isolation helpers
-  const activeFocusId = highlightedPartId ?? selectedPartId;
   const isPartGhosted = (partId: string): boolean => {
-    if (!overlays.ghost || !activeFocusId) return false;
-    return partId !== activeFocusId;
+    if (!overlays.ghost || !focus.id) return false;
+    return !focus.has(partId);
   };
   const isPartVisible = (partId: string): boolean => {
-    if (!overlays.isolate || !activeFocusId) return true;
-    return partId === activeFocusId;
+    if (!overlays.isolate || !focus.id) return true;
+    return focus.has(partId);
   };
   const pickMat = <
     K extends keyof Omit<
@@ -1251,7 +1254,7 @@ export function ShellAndTubeModel({
   ): ReturnType<typeof createIndustrialMaterialSet>[K] =>
     (isPartGhosted(partId)
       ? ghostMats[key]
-      : overlays.ghost && partId === activeFocusId
+      : overlays.ghost && focus.has(partId)
         ? lit.of(mats[key])
         : mats[key]) as ReturnType<
       typeof createIndustrialMaterialSet
@@ -1549,7 +1552,9 @@ export function ShellAndTubeModel({
         >
           <instancedMesh
             ref={baffleRef}
-            args={[baffleGeo, pickMat('baffles', 'flangeSteel'), MAX_BAFFLES]}
+            // The material must stay out of args: a new one there rebuilds the mesh and loses every position.
+            args={[baffleGeo, undefined, MAX_BAFFLES]}
+            material={pickMat('baffles', 'flangeSteel')}
             frustumCulled={false}
             castShadow
             receiveShadow
@@ -1601,7 +1606,7 @@ export function ShellAndTubeModel({
         >
           <instancedMesh
             ref={rearBoltRef}
-            args={[boltGeo, pickMat('bolts', 'boltSteel'), BOLT_N]}
+            args={[boltGeo, undefined, BOLT_N]} material={pickMat('bolts', 'boltSteel')}
             frustumCulled={false}
             castShadow
           />
@@ -1742,7 +1747,7 @@ export function ShellAndTubeModel({
       >
         <instancedMesh
           ref={frontBoltRef}
-          args={[boltGeo, pickMat('bolts', 'boltSteel'), BOLT_N]}
+          args={[boltGeo, undefined, BOLT_N]} material={pickMat('bolts', 'boltSteel')}
           frustumCulled={false}
           castShadow
         />

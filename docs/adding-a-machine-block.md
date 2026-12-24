@@ -14,7 +14,9 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
 3. **Register it** in `src/lib/machine/registry.ts` inside `MACHINE_BLOCK_REGISTRY`.
    - `/api/tutor` automatically discovers the registered block via `getUniversalGibbsHandler(slug)` — **no route edits needed**.
    - Add the lab's guided story (`src/data/<unit>/overview.ts`) to `STORY_BY_SLUG` there, so Gibbs can point at parts, play a stop, and leave a paused story alone. The shared lab screen tells him which stop is paused.
-   - Add the story, camera presets and spatial targets to `src/data/labOverviews.ts`. `validate:blocks` fails on any `cameraPresets` or `partIds` entry the lab does not have.
+   - Write each part's plain note in `src/data/<unit>/partNotes.ts`: the name a person would use, one sentence without numbers, and which live value to read. The parts bar, the card and Gibbs all use it.
+   - Give every camera preset except `overview` and `teardown` its `partIds`: the parts its button lights, the one it is named after first. `npm run validate:parts` fails on a missing part, one out of view, a tag or abbreviation in a name, or a reading that breaks in a failure.
+   - Add the story, camera presets, notes and spatial targets to `src/data/labOverviews.ts`. `validate:blocks` fails on any `cameraPresets` or `partIds` entry the lab does not have.
 4. **Describe the lab** in `src/components/<unit>/<Unit>LabArena.tsx` with `defineMachineLab({...})` and render `<MachineLab spec={...} />` (`src/components/arena/MachineLab.tsx`). About 100 lines gives the whole screen: controls, camera, story, Gibbs, probe, sound, missions, fault cases, quiz and part inspector. Never copy another lab's screen.
    - Write the workbench (sliders and charts) and render `<FailureConsequencePanel />` in its Operate tab inside `mode === 'lab'`, importing only that unit's own `<unit>Block.ts` to keep per-route bundles lean.
    - Add the 3D cutaway model under `src/components/three/models/`.
@@ -24,6 +26,7 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
 
 ```powershell
 npm run validate:blocks
+npm run validate:parts
 npm run typecheck
 ```
 

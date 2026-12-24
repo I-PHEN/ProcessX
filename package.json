@@ -32,6 +32,7 @@
     "validate:talk": "bun scripts/validate-talk.ts",
     "validate:overviews": "bun scripts/validate-overviews.ts",
     "validate:boiler": "bun scripts/validate-boiler.ts",
+    "validate:parts": "bun scripts/validate-parts.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",

@@ -24,9 +24,6 @@ export function getDistillationPresets(
     : Math.max(1, Math.min(trayCount, Math.round(trayCount / 2)));
   const focusTrayY = trayElevation(focusTrayIdx - 1, trayCount);
 
-  const feedFocusMidY = (0.35 + feedY) / 2;
-  const feedFocusDist = Math.max(4.8, (feedY + 0.7) * 1.45);
-
   return [
     {
       id: 'overview',
@@ -37,28 +34,32 @@ export function getDistillationPresets(
     },
     {
       id: 'trays',
-      label: trayMatch ? `Tray ${focusTrayIdx}` : 'Tray Stack',
+      label: `Tray ${focusTrayIdx}`,
+      partIds: [`tray_${String(focusTrayIdx).padStart(2, '0')}`],
       position: [0.42, focusTrayY + 0.12, 2.35],
       target: [0, focusTrayY, 0.12],
       fov: 32,
     },
     {
       id: 'feed',
-      label: 'Feed Stage',
-      position: [-1.65, feedFocusMidY + 0.4, feedFocusDist],
-      target: [-0.95, feedFocusMidY, 0],
+      label: 'Feed inlet',
+      partIds: ['feed_nozzle'],
+      position: [-1.6, feedY + 0.35, 4.2],
+      target: [-0.7, feedY - 0.35, 0],
       fov: 36,
     },
     {
       id: 'condenser',
-      label: 'Condenser & Reflux',
-      position: [2.25, 4.15, 3.55],
-      target: [1.35, 3.85, 0],
+      label: 'Condenser',
+      partIds: ['condenser'],
+      position: [2.35, 4.6, 3.9],
+      target: [1.5, 4.25, 0],
       fov: 34,
     },
     {
       id: 'reboiler',
-      label: 'Kettle Reboiler',
+      label: 'Reboiler',
+      partIds: ['reboiler'],
       position: [1.62, 1.05, 2.95],
       target: [1.38, 0.72, 0],
       fov: 33,

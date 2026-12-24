@@ -37,6 +37,7 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import {
   AXIS_Y,
@@ -175,6 +176,8 @@ export interface CentrifugalPumpModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
   /** 'plant': the skid inside the connected plant, without T-100, VFD-100 or its own FV-100 rack. */
@@ -191,6 +194,7 @@ export function CentrifugalPumpModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
   variant = 'lab',
@@ -702,10 +706,10 @@ export function CentrifugalPumpModel({
 
   /* ---------------------------------------------------------------- selection helpers */
 
-  const activeFocusId = highlightedPartId ?? selectedPartId;
-  const ghosted = (partId: string) => Boolean(overlays.ghost && activeFocusId && partId !== activeFocusId);
-  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && partId === activeFocusId ? lit.of(m) : m);
-  const visibleFor = (partId: string) => !overlays.isolate || !activeFocusId || partId === activeFocusId;
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const ghosted = (partId: string) => Boolean(overlays.ghost && focus.id && !focus.has(partId));
+  const litIf = (partId: string, m: THREE.Material): THREE.Material => (overlays.ghost && focus.has(partId) ? lit.of(m) : m);
+  const visibleFor = (partId: string) => !overlays.isolate || !focus.id || focus.has(partId);
   type MatKey = Exclude<keyof typeof mats, 'dispose' | 'flowStreakTex'>;
   const pickMat = (partId: string, key: MatKey): THREE.Material => (ghosted(partId) ? ghostMats[key] : litIf(partId, mats[key]));
   const pickOwn = (partId: string, m: THREE.Material): THREE.Material => (ghosted(partId) ? mats.ghostSteel : litIf(partId, m));
@@ -715,8 +719,10 @@ export function CentrifugalPumpModel({
     glass ? (ghosted(partId) ? mats.ghostAccent : mats.glassShell) : pickOwn(partId, m);
   // With the flow view on, the lines turn x-ray (as in the plant) so the water inside shows.
   const flowView = Boolean(overlays.flowPath);
-  const suctionPipeMat = (partId: string) =>
-    glass || flowView ? mats.xrayPipeGlass : pickOwn(partId, own.pipeSuction);
+  // A pipe the student is looking at turns solid and glows; the water shows in the others.
+  const pipeMat = (partId: string, own: THREE.Material, seeThrough: boolean): THREE.Material =>
+    seeThrough && !(overlays.ghost && focus.has(partId)) ? (ghosted(partId) ? ghostMats : mats).xrayPipeGlass : pickOwn(partId, own);
+  const suctionPipeMat = (partId: string) => pipeMat(partId, own.pipeSuction, glass || flowView);
 
   const partBind = (id: string, label: string) => {
     if (preview) return {};
@@ -788,7 +794,7 @@ export function CentrifugalPumpModel({
     [],
   );
   const targets = useMemo(() => buildPumpSpatialTargets({ explode: overlays.explode }), [overlays.explode]);
-  const activeHighlight = highlightedPartId ?? selectedPartId;
+  const activeHighlight = focus.id;
   // Inside the plant the skid is a small neighbour: no shadows, so its still parts merge into a few
   // draw calls and add nothing to the shadow pass.
   const rootRef = useRef<THREE.Group>(null);
@@ -1491,8 +1497,8 @@ export function CentrifugalPumpModel({
     );
   };
 
-  const dischargeMat = (pid: string) => (flowView ? mats.xrayPipeGlass : pickOwn(pid, own.pipeDischarge));
-  const downstreamMat = (pid: string) => (flowView ? mats.xrayPipeGlass : pickOwn(pid, own.pipeDownstream));
+  const dischargeMat = (pid: string) => pipeMat(pid, own.pipeDischarge, flowView);
+  const downstreamMat = (pid: string) => pipeMat(pid, own.pipeDownstream, flowView);
   const fill = clamp01((s.tankLevelM + 4) / 12) * 0.92 + 0.04;
 
   return (

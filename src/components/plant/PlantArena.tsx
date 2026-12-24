@@ -816,7 +816,6 @@ export function PlantArena() {
             frameAxisMaxDeg={38}
             cinemaMode={cinemaMode}
             onPlantFocusUnit={handleFocusUnit}
-            onAskGibbs={handleAskGibbs}
           />
           {!stageReady && <StageLoader visible label="Warming Connected PG Plant 3D Bay..." />}
         </div>

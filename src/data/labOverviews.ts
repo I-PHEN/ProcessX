@@ -3,13 +3,21 @@
  * the audio generator read this list; a lab page imports only its own overview, to keep bundles lean.
  */
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
+import { BOILER_PARTS } from '@/data/boiler/partNotes';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
+import { CSTR_PARTS } from '@/data/cstr/partNotes';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
+import { DECANTER_PARTS } from '@/data/decanter/partNotes';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
+import { DISTILLATION_PARTS } from '@/data/distillation/partNotes';
 import { FLASH_OVERVIEW } from '@/data/flash/overview';
+import { FLASH_PARTS } from '@/data/flash/partNotes';
 import { HEAT_EXCHANGER_OVERVIEW } from '@/data/heat-exchanger/overview';
+import { HX_PARTS } from '@/data/heat-exchanger/partNotes';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
+import { PUMP_PARTS } from '@/data/pump/partNotes';
 import type { LabOverview, OverviewVocabulary } from '@/lib/arena/labOverview';
+import type { PartNotes } from '@/lib/arena/partNotes';
 import { getBoilerPresets } from '@/lib/boiler/presets';
 import { getCstrPresets } from '@/lib/cstr/presets';
 import { getDecanterPresets } from '@/lib/decanter/presets';
@@ -37,6 +45,9 @@ export interface LabOverviewEntry {
   dataDir: string;
   overview: LabOverview<AnyInput, unknown, string>;
   vocab: OverviewVocabulary<AnyInput>;
+  /** The parts bar, and the plain note behind every part. */
+  presets: readonly CameraPreset[];
+  parts: PartNotes<unknown>;
 }
 
 type Parts = ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>;
@@ -46,6 +57,7 @@ function entry<TInput extends object, TResult, K extends string>(
   overview: LabOverview<TInput, TResult, K>,
   partsAt: (explode: number) => Parts,
   views: readonly CameraPreset[],
+  parts: PartNotes<TResult>,
 ): LabOverviewEntry {
   const block = Object.values(MACHINE_BLOCK_REGISTRY).find((b) => b.slug === overview.slug);
   if (!block) throw new Error(`${overview.slug} has no machine block`);
@@ -57,6 +69,8 @@ function entry<TInput extends object, TResult, K extends string>(
       views: new Map(views.map((v) => [v.id, { position: v.position, target: v.target, fov: v.fov ?? 40 }])),
       inputOk: (i) => block.inputSchema.safeParse(i).success,
     },
+    presets: views,
+    parts: parts as PartNotes<unknown>,
   };
 }
 
@@ -64,21 +78,23 @@ const col = DISTILLATION_OVERVIEW.baseline;
 const hx = HEAT_EXCHANGER_OVERVIEW.baseline;
 
 export const LAB_OVERVIEWS: LabOverviewEntry[] = [
-  entry('cstr', CSTR_OVERVIEW, (explode) => buildCstrSpatialTargets({ explode }), getCstrPresets()),
+  entry('cstr', CSTR_OVERVIEW, (explode) => buildCstrSpatialTargets({ explode }), getCstrPresets(), CSTR_PARTS),
   entry(
     'distillation',
     DISTILLATION_OVERVIEW,
     (explode) => buildDistillationSpatialTargets({ explode, stages: col.stages, feedStage: col.feedStage }),
     getDistillationPresets(col.feedStage, col.stages),
+    DISTILLATION_PARTS,
   ),
   entry(
     'heat-exchanger',
     HEAT_EXCHANGER_OVERVIEW,
     (explode) => buildHeatExchangerSpatialTargets({ explode, baffleCount: hx.baffleCount, tubePasses: hx.tubePasses }),
     getHeatExchangerPresets(),
+    HX_PARTS,
   ),
-  entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets()),
-  entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets()),
-  entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets()),
-  entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets()),
+  entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets(), PUMP_PARTS),
+  entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets(), FLASH_PARTS),
+  entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets(), DECANTER_PARTS),
+  entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets(), BOILER_PARTS),
 ];

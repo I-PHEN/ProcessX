@@ -52,7 +52,7 @@ import { clearNotebook, type NotebookNote, onlyLooks, readNotebook, readServerNo
 import { TalkView } from '@/components/lab/TalkView';
 import type { TalkPhase } from '@/components/lab/AmberLine';
 import { C } from '@/lib/design/tokens';
-import { isTalking, registerTalkStarter, setGibbsPanelOpen, setTalking, useTalking } from '@/lib/gibbs/talkSession';
+import { isTalking, registerPanelCloser, registerTalkStarter, setGibbsPanelOpen, setTalking, useTalking } from '@/lib/gibbs/talkSession';
 import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
 import type {
   GibbsClientAction,
@@ -101,11 +101,15 @@ interface VoiceTurn<TAction extends CaptionActionSummary> {
     caughtAndRewritten?: CaughtAndRewritten;
   };
   error?: string;
+  /** What he knows by heart: the note about a part. */
+  byHeart?: boolean;
 }
 
 export interface PendingGibbsPrompt {
   nonce: number;
   text: string;
+  /** Checked words he says as they are: no AI, no question used up. */
+  answer?: string;
 }
 
 export interface PausedDirectorSummary {
@@ -873,24 +877,23 @@ export function GibbsVoiceBar<
 
   const getLevel = useCallback(() => (recorderRef.current ? micLevelRef.current : gibbsVoice.amplitude()), []);
 
-  /** Plays a note back: he points at the same things and says the same words. No new question. */
-  const showAgain = (note: NotebookNote) => {
+  /** Says finished words in his own voice. No AI and no question used up. */
+  const sayWords = useCallback((question: string, answer: string, byHeart = false) => {
     interruptAll();
     setHistoryOpen(false);
     setKeyboardOpen(false);
-    note.shown.forEach((a) => onExecuteAction(a as unknown as TAction));
-    const id = `again_${Date.now()}`;
-    setTurns((prev) => [...prev, { id, userText: note.question, assistantText: note.answer, actions: [] }]);
+    const id = `said_${Date.now()}`;
+    setTurns((prev) => [...prev, { id, userText: question, assistantText: answer, actions: [], byHeart }]);
     setExpandedFullText(false);
     setLiveCueIdx(0);
     setCaptionOpen(true);
     silentStartMsRef.current = performance.now();
-    clipSpanRef.current = { [`${id}:c1`]: { startSec: 0, lengthSec: cueSeconds(note.answer) } };
-    voiceLostRef.current = muted;
-    if (muted) return;
+    clipSpanRef.current = { [`${id}:c1`]: { startSec: 0, lengthSec: cueSeconds(answer) } };
+    voiceLostRef.current = mutedRef.current;
+    if (mutedRef.current) return;
     setSpeaking(true);
     setHasLiveAudio(true);
-    gibbsVoice.enqueueLiveText(note.answer, `${id}:c1`, {
+    gibbsVoice.enqueueLiveText(answer, `${id}:c1`, {
       onAudioUnavailable: () => {
         voiceLostRef.current = true;
         silentStartMsRef.current = performance.now();
@@ -899,7 +902,26 @@ export function GibbsVoiceBar<
       },
       onEnd: () => setSpeaking(false),
     });
+  }, [interruptAll]);
+
+  /** Plays a note back: he points at the same things and says the same words. */
+  const showAgain = (note: NotebookNote) => {
+    note.shown.forEach((a) => onExecuteAction(a as unknown as TAction));
+    sayWords(note.question, note.answer);
   };
+
+  // The student moved on to another part: an answer still under way is left alone.
+  const byHeart = Boolean(activeTurn?.byHeart);
+  useEffect(
+    () =>
+      registerPanelCloser(() => {
+        if (thinking || (speaking && !byHeart)) return;
+        if (byHeart) interruptAll();
+        setCaptionOpen(false);
+        setHistoryOpen(false);
+      }),
+    [byHeart, interruptAll, speaking, thinking],
+  );
 
   const toggleMuted = () => {
     const next = !muted;
@@ -934,9 +956,10 @@ export function GibbsVoiceBar<
   useEffect(() => {
     if (pendingPrompt && pendingPrompt.nonce !== handledNonceRef.current) {
       handledNonceRef.current = pendingPrompt.nonce;
-      void sendTurn(pendingPrompt.text);
+      const { text, answer } = pendingPrompt;
+      queueMicrotask(() => (answer ? sayWords(text, answer, true) : void sendTurn(text)));
     }
-  }, [pendingPrompt, sendTurn]);
+  }, [pendingPrompt, sayWords, sendTurn]);
 
   useEffect(() => {
     return () => {
@@ -1132,7 +1155,7 @@ export function GibbsVoiceBar<
           <svg width="22" height="10" viewBox="0 0 22 10" fill="none" aria-hidden="true">
             <path d="M1 5c2.5 0 2.5-3 5-3s2.5 6 5 6 2.5-6 5-6 2.5 3 5 3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          {quota.voiceRemaining <= 0 ? 'Voice is used up for today' : 'Talk to Gibbs'}
+          {quota.voiceRemaining <= 0 ? 'Voice is used up for today' : captionOpen && byHeart ? 'Ask him more' : 'Talk to Gibbs'}
           {quota.voiceRemaining > 0 && quota.voiceRemaining <= 3 && (
             <span className="text-[12px] font-medium tabular-nums opacity-75">{quota.voiceRemaining} left</span>
           )}

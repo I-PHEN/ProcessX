@@ -17,6 +17,7 @@ import {
 import { baselineBoiler3dState, type Boiler3dState } from '@/lib/boiler/state3d';
 import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { createGhostMaterialSet, createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
 import { controlValveLength, gateValveLength, getPipingMaterials, lineDistanceAt, type V3 } from '@/lib/three/pipingKit';
@@ -360,6 +361,8 @@ export interface SteamBoilerModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
 }
@@ -374,6 +377,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
 }: SteamBoilerModelProps) {
@@ -393,10 +397,10 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   const inside = cut || glass;
 
   /* ------------------------------------------------------------ selection */
-  const focus = highlightedPartId ?? selectedPartId;
-  const ghosted = (id: string) => Boolean(overlays.ghost && focus && id !== focus);
-  const isLit = (id: string) => Boolean(overlays.ghost && id === focus);
-  const shown = (id: string) => !overlays.isolate || !focus || id === focus;
+  const focus = partFocus(highlightedPartId, selectedPartId, litPartIds);
+  const ghosted = (id: string) => Boolean(overlays.ghost && focus.id && !focus.has(id));
+  const isLit = (id: string) => Boolean(overlays.ghost && focus.has(id));
+  const shown = (id: string) => !overlays.isolate || !focus.id || focus.has(id);
   const pick = (id: string, mat: THREE.Material): THREE.Material => (ghosted(id) ? ghostMats.ghostSteel : isLit(id) ? lit.of(mat) : mat);
   /** The kit's valves and gauges take a whole material set. */
   const litSet = useMemo(() => lit.setOf(mats), [lit, mats]);

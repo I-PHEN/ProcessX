@@ -236,62 +236,6 @@ function buildStaticTelemetry(
   }
 }
 
-export function formatCalloutTelemetry(record: ComponentRecord | null): string | null {
-  if (!record) return null;
-  const lv = record.liveValues;
-  if (!lv || Object.keys(lv).length === 0) return null;
-
-  if (record.id.startsWith('tray_')) {
-    const x = lv.liquidBenzenePct;
-    const t = lv.tempC;
-    const floodPct = lv.sectionFloodPct;
-    const eaPct = lv.stageEfficiencyPct;
-    return floodPct !== undefined && eaPct !== undefined
-      ? `x ${x}% C₆H₆ · ${t} °C · ${floodPct}% fld (Ea ${eaPct}%)`
-      : `x ${x}% C₆H₆ · ${t} °C`;
-  }
-
-  switch (record.id) {
-    case 'tower_shell':
-      return `${lv.stages} stages · ${lv.maxFloodPct ?? '--'}% flood · ΔP ${lv.columnDeltaPBar ?? '--'} bar`;
-    case 'feed_pump':
-      return `${lv.feedFlowKmolH} kmol/h · ${lv.dischargePressureBar} bar`;
-    case 'pi_102':
-      return `${lv.dischargePressureBar} bar · ΔP ${lv.columnDeltaPBar} bar`;
-    case 'feed_preheater':
-    case 'feed_valve':
-    case 'feed_nozzle':
-      return `${lv.feedFlowKmolH} kmol/h · ${lv.feedTempC} °C · q ${lv.feedQualityQ}`;
-    case 'ti_101':
-      return `${lv.feedTempC} °C · q ${lv.feedQualityQ}`;
-    case 'pi_101':
-      return `${lv.topPressureBar} bar · Dew ${lv.overheadDewTempC} °C`;
-    case 'condenser':
-    case 'cw_valve_in':
-    case 'cw_valve_out':
-      return `Qc ${lv.condenserDutyMW} MW · $${lv.cwCostPerHrUsd}/h`;
-    case 'reflux_drum':
-    case 'lg_101':
-    case 'reflux_valve':
-      return `R ${lv.refluxRatio} · L ${lv.refluxKmolH} kmol/h`;
-    case 'reflux_pump':
-      return `L ${lv.refluxKmolH} kmol/h · ${lv.topLiquidTempC} °C`;
-    case 'distillate_valve':
-    case 'fi_101':
-      return `D ${lv.distillateKmolH} kmol/h · xD ${lv.distillateBenzenePct}%`;
-    case 'reboiler':
-    case 'steam_valve':
-      return `Qr ${lv.reboilerDutyMW} MW · $${lv.steamCostPerHrUsd}/h`;
-    case 'lg_102':
-      return `V̄/B ${lv.boilupRatio} · ${lv.reboilerTempC} °C`;
-    case 'bottoms_valve':
-    case 'fi_102':
-      return `B ${lv.bottomsKmolH} kmol/h · xB ${lv.bottomsBenzenePct}%`;
-    default:
-      return null;
-  }
-}
-
 export function getComponentRecord(
   rawId: string,
   solved?: DistillationResult,

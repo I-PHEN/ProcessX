@@ -45,6 +45,21 @@ export function useGibbsPanelOpen(): boolean {
   return useSyncExternalStore(subscribe, isPanelOpen, notTalking);
 }
 
+let closer: (() => void) | null = null;
+
+/** Gibbs' own bar registers how a finished answer is put away. */
+export function registerPanelCloser(close: () => void): () => void {
+  closer = close;
+  return () => {
+    if (closer === close) closer = null;
+  };
+}
+
+/** The student has moved on to a part: puts away what Gibbs has finished saying, never an answer under way. */
+export function closeGibbsPanel(): void {
+  closer?.();
+}
+
 /** Gibbs' own bar registers how a talk begins; the story's microphone button then uses it. */
 export function registerTalkStarter(start: () => void): () => void {
   starter = start;

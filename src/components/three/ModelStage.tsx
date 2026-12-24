@@ -31,6 +31,7 @@ import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import { createSoftShadowTexture, createStudioFloorMaps } from '@/lib/three/pbr';
 import { loadBakedStudioEnvironment, studioEnvironmentFor } from '@/lib/three/studioEnvironment';
+import { wholePartPull } from '@/lib/three/partFit';
 import {
   computeCameraPoseFromTarget,
   getDistillationPrimaryTags,
@@ -72,7 +73,7 @@ import { ProbePins } from './ProbePins';
 import { ChemicalParticles } from './ChemicalParticles';
 import { StageLabels } from './StageLabels';
 import type { ChemicalTrack } from '@/lib/three/chemicalParticles';
-import { PidTagsOverlay, SpatialCallout } from './SpatialCallout';
+import { type AskPartBubble, PartMarker, PidTagsOverlay } from './PartMarker';
 import { StageLoader } from './StageLoader';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -488,6 +489,7 @@ function arenaFrameInsets(
   drawerOffsetPx: number,
   inspectorOpen = false,
   storyFrame = false,
+  partCardOpen = false,
 ): FrameInsets {
   // A story hides every bar; only the subtitles need room.
   if (storyFrame) return { top: 28, right: 0, bottom: 110, left: 0 };
@@ -499,13 +501,13 @@ function arenaFrameInsets(
       right: 0,
       bottom: sheetOpen
         ? Math.round(height * 0.55)
-        : inspectorOpen
+        : inspectorOpen || partCardOpen
           ? Math.round(height * 0.34)
           : 104,
       left: 0,
     };
   }
-  return { top: 104, right: drawerOffsetPx > 0 ? drawerOffsetPx + 12 : 0, bottom: 88, left: 0 };
+  return { top: 104, right: drawerOffsetPx > 0 ? drawerOffsetPx + 12 : 0, bottom: partCardOpen ? 200 : 88, left: 0 };
 }
 
 /**
@@ -760,7 +762,11 @@ function CameraRig({
     }
     appliedFitRef.current = fit;
 
-    const { camera } = get();
+    const { camera, size } = get();
+    if (focusTargetRef.current && size.width < 768) {
+      const pull = wholePartPull(toPos, toTarget, toFov, size.width / size.height, focusTargetRef.current);
+      toPos = toTarget.clone().add(toPos.clone().sub(toTarget).multiplyScalar(pull));
+    }
     const ctrl = controlsRef.current;
     const reduced =
       typeof window !== 'undefined' &&
@@ -1004,6 +1010,7 @@ function FramedCamera({
   drawerOffsetPx,
   storyFrame = false,
   inspectorOpen = false,
+  partCardOpen = false,
   frameContentAspect,
   frameLongAxis,
   frameAxisMaxDeg = 20,
@@ -1014,6 +1021,7 @@ function FramedCamera({
   drawerOffsetPx: number;
   storyFrame?: boolean;
   inspectorOpen?: boolean;
+  partCardOpen?: boolean;
   frameContentAspect?: number;
   frameLongAxis?: 'x' | 'z';
   presets?: CameraPreset[];
@@ -1032,8 +1040,8 @@ function FramedCamera({
   const height = useThree((s) => s.size.height);
   const framed = Boolean(frameContentAspect) && !preview;
   const insets = useMemo(
-    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen, storyFrame) : null),
-    [framed, width, height, drawerOffsetPx, inspectorOpen, storyFrame],
+    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen, storyFrame, partCardOpen) : null),
+    [framed, width, height, drawerOffsetPx, inspectorOpen, partCardOpen, storyFrame],
   );
   const freeAspect = insets
     ? (width - insets.left - insets.right) / Math.max(1, height - insets.top - insets.bottom)
@@ -1287,6 +1295,24 @@ function IdleShaderPrecompile() {
   return null;
 }
 
+/** Never drawn: readies the ghosts and the part's dot above, so a first tap on a part does not stall. */
+function TapShaders() {
+  return (
+    <>
+      {[THREE.FrontSide, THREE.DoubleSide].map((side) => (
+        <mesh key={side} visible={false} userData={{ precompile: true }}>
+          <boxGeometry args={[0.01, 0.01, 0.01]} />
+          <meshLambertMaterial transparent opacity={0.2} depthWrite={false} side={side} />
+        </mesh>
+      ))}
+      <mesh visible={false} userData={{ precompile: true }}>
+        <sphereGeometry args={[0.01, 10, 8]} />
+        <meshBasicMaterial depthTest={false} />
+      </mesh>
+    </>
+  );
+}
+
 /** A frame that took longer than this missed a 60 Hz refresh. */
 const MISSED_REFRESH_S = 0.021;
 /** Judge the cadence over windows this long, starting this long after the first frame. */
@@ -1419,6 +1445,8 @@ export interface ModelStageProps {
   focusNonce?: number;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together, while its part is selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null) => void;
   /** Spatial probe: clicks drop pins instead of selecting parts. */
   probeMode?: boolean;
@@ -1434,10 +1462,10 @@ export interface ModelStageProps {
   focusTarget?: SpatialTarget | null;
   useTargetCamera?: boolean;
   spatialTargets?: SpatialTarget[];
-  calloutTelemetry?: string | null;
-  onToggleGhost?: () => void;
-  onToggleIsolate?: () => void;
-  onAskGibbs?: (prompt: string) => void;
+  /** "Ask Gibbs about this part", floating at the part in view. */
+  askPart?: AskPartBubble | null;
+  /** The part card stands above the bar, so the machine is framed higher. */
+  partCardOpen?: boolean;
   /** initial turntable — defaults false when presets are active */
   spin?: boolean;
   /** Desktop side drawer width in px to optically center camera in free viewport */
@@ -1578,6 +1606,7 @@ export default function ModelStage({
   focusNonce = 0,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   probeMode = false,
   probePins,
@@ -1589,10 +1618,8 @@ export default function ModelStage({
   focusTarget = null,
   useTargetCamera = false,
   spatialTargets,
-  calloutTelemetry = null,
-  onToggleGhost,
-  onToggleIsolate,
-  onAskGibbs,
+  askPart = null,
+  partCardOpen = false,
   spin = false,
   drawerOffsetPx = 0,
   storyFrame = false,
@@ -1816,6 +1843,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1833,6 +1861,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1850,6 +1879,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1867,6 +1897,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1884,6 +1915,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1901,6 +1933,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -1918,6 +1951,7 @@ export default function ModelStage({
           dark={theme.dark}
           selectedPartId={selectedPartId}
           highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
         />
@@ -2032,19 +2066,7 @@ export default function ModelStage({
             <StaticBatching rootRef={equipmentRef} />
 
             {!preview && focusTarget && (
-              <SpatialCallout
-                target={focusTarget}
-                telemetryText={calloutTelemetry}
-                dark={theme.dark}
-                lowPower={effectiveLowPower}
-                ghostActive={Boolean(overlays.ghost)}
-                isolateActive={Boolean(overlays.isolate)}
-                shellMode={effectiveShell}
-                onToggleGhost={onToggleGhost}
-                onToggleIsolate={onToggleIsolate}
-                onAskGibbs={onAskGibbs}
-                onClose={() => handlePartSelect(null)}
-              />
+              <PartMarker target={focusTarget} ask={askPart} dark={theme.dark} drawerPx={drawerOffsetPx} />
             )}
 
             {!preview && probePins && probePins.length > 0 && (
@@ -2089,6 +2111,7 @@ export default function ModelStage({
               preview={preview}
               drawerOffsetPx={drawerOffsetPx}
               inspectorOpen={inspectorOpen}
+              partCardOpen={partCardOpen}
               storyFrame={storyFrame}
               frameContentAspect={frameContentAspect}
               frameLongAxis={frameLongAxis}
@@ -2117,6 +2140,7 @@ export default function ModelStage({
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
+            {!preview && !isPlantBay && <TapShaders />}
             {shadersWarm && <IdleShaderPrecompile key={warmKey} />}
             {shadersWarm && isConstrained && (
               <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} onLowRes={onLowRes} />

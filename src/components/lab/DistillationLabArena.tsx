@@ -1,6 +1,8 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { PartCard } from '@/components/arena/PartCard';
+import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { DISTILLATION_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
 import { DISTILLATION_PROBE_VOLUME, sampleDistillationProbe } from '@/lib/distillation/probe';
@@ -34,6 +36,7 @@ import {
 import guideAudioManifestJson from '@/data/distillation/guide-audio-manifest.json';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
 import overviewAudioManifestJson from '@/data/distillation/overview-audio-manifest.json';
+import { DISTILLATION_PARTS } from '@/data/distillation/partNotes';
 import guideCatalogJson from '@/data/distillation/guide-chapters.json';
 import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
@@ -42,7 +45,6 @@ import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import type { GibbsClientAction, GibbsUiContext } from '@/lib/distillation/gibbs';
 import {
-  formatCalloutTelemetry,
   getComponentRecord,
   resultTo3dState,
 } from '@/lib/distillation/knowledge';
@@ -232,11 +234,6 @@ export function DistillationLabArena() {
       trayExtractEnabled,
       shellMode,
     ],
-  );
-
-  const calloutTelemetry = useMemo(
-    () => formatCalloutTelemetry(selectedRecord),
-    [selectedRecord],
   );
 
   /** A chapter, case or question sets its own conditions: stop any slider still gliding elsewhere. */
@@ -493,7 +490,7 @@ export function DistillationLabArena() {
   const stageReady = usePersistentStageReady();
   const overview = useLabOverview(DISTILLATION_OVERVIEW, {
     inputRef,
-    mayOffer: mode === 'lab' && !activeAutopsyId && !searchParams.get('mode'),
+    mayOffer: !activeAutopsyId,
     stageReady,
     applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
     setShellMode,
@@ -508,6 +505,7 @@ export function DistillationLabArena() {
     },
     closeWorkbench: () => setDrawerOverride(false),
     bumpFocus: () => setFocusNonce((n) => n + 1),
+    enterLab: () => setMode('lab'),
   });
   const cameraPartId = overview.lookAtPartId ?? selectedPartId;
   const focusedTarget = useMemo(() => spatialTargets.find((t) => t.id === cameraPartId) ?? null, [cameraPartId, spatialTargets]);
@@ -617,6 +615,37 @@ export function DistillationLabArena() {
     );
   });
 
+  const handleSelectCameraPreset = useCallback((presetId: string) => {
+    clearOverviewShown();
+    setUseTargetCamera(false);
+    setActivePresetId(presetId);
+    setFocusNonce((n) => n + 1);
+    setSelectedPartId(null);
+    setInspectorOpen(false);
+    setOverlays((prev) => ({ ...prev, ghost: false, isolate: false, pidTags: false }));
+  }, [clearOverviewShown]);
+
+  const spot = usePartSpotlight({
+    parts: DISTILLATION_PARTS,
+    result: displayedResult,
+    views: cameraPresets,
+    targets: spatialTargets,
+    mode,
+    quiet: overview.phase !== 'idle' || director.status !== 'idle' || cinemaMode,
+    activeViewId: activePresetId,
+    selectedPartId,
+    pointedPartId: overview.lookAtPartId,
+    inspectorOpen,
+    shellMode,
+    selectPart: handleSelectPart,
+    selectView: handleSelectCameraPreset,
+    setSelectedPartId,
+    setInspectorOpen,
+    setShellMode,
+    setOverlays,
+    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+  });
+
   const handlePlayGuidedLab = useCallback(
     (chapter: GuideChapter, startBeatIdx = 0) => {
       const script = getDirectorScriptForChapter(chapter.id);
@@ -642,7 +671,6 @@ export function DistillationLabArena() {
   );
   const handleMissionStart = useCallback(() => setViewingBaseline(false), []);
   const missions = useMissions({
-    lab: 'distillation',
     missions: DISTILLATION_MISSIONS,
     baseline: BASELINE_INPUT,
     input,
@@ -918,7 +946,7 @@ export function DistillationLabArena() {
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode}
+            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -928,7 +956,7 @@ export function DistillationLabArena() {
                 total: missions.total,
                 open: missions.open,
                 onToggle: missions.toggle,
-                afterTour: missions.afterTour,
+                onStart: missions.show,
                 panel: (
                   <MissionPanel ctl={missions} result={displayedResult} onAskGibbs={handleAskGibbs} />
                 ),
@@ -973,16 +1001,15 @@ export function DistillationLabArena() {
             focusTarget={focusedTarget}
             useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
             spatialTargets={spatialTargets}
-            calloutTelemetry={calloutTelemetry}
             focusNonce={focusNonce}
             selectedPartId={selectedPartId}
             storyFrame={overview.watching}
-              highlightedPartId={overview.highlightedPartId}
+            highlightedPartId={overview.highlightedPartId}
+            litPartIds={spot.litPartIds}
+            askPart={spot.askPart}
+            partCardOpen={Boolean(spot.card)}
             stageLabels={stageLabels}
-            onPartSelect={handleSelectPart}
-            onToggleGhost={handleToggleGhostFromCallout}
-            onToggleIsolate={handleToggleIsolateFromCallout}
-            onAskGibbs={handleAskGibbs}
+            onPartSelect={spot.pickPart}
           />
           <StageLoader visible={!stageReady} label="Initializing 3D Column..." />
         </div>
@@ -1028,7 +1055,7 @@ export function DistillationLabArena() {
         onToggleViewingBaseline: () => setViewingBaseline((v) => !v),
         spatialTargets,
         selectedPartId,
-        onSelectPart: (pid) => handleSelectPart(pid),
+        onSelectPart: spot.pickPart,
       }}
       workbenchSlot={
         <WorkbenchDrawer
@@ -1099,10 +1126,7 @@ export function DistillationLabArena() {
         <ComponentInspector
           record={selectedRecord}
           open={inspectorOpen}
-          onClose={() => {
-            if (selectedPartId) handleSelectPart(null);
-            else setInspectorOpen(false);
-          }}
+          onClose={spot.closeInspector}
           onFocusCamera={(presetId) => {
             setUseTargetCamera(true);
             setActivePresetId(presetId);
@@ -1245,13 +1269,9 @@ export function DistillationLabArena() {
         />
       }
       cameraPresets={cameraPresets}
-      activePresetId={activePresetId}
-      onSelectPreset={(presetId) => {
-        clearOverviewShown();
-        setUseTargetCamera(false);
-        setActivePresetId(presetId);
-        setFocusNonce((n) => n + 1);
-      }}
+      activePresetId={spot.pressedViewId}
+      onSelectPreset={spot.pickView}
+      partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
     />
     <FeedbackModal
       isOpen={feedbackOpen}

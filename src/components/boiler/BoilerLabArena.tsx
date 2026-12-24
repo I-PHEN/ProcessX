@@ -3,9 +3,10 @@
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
 import overviewAudioManifestJson from '@/data/boiler/overview-audio-manifest.json';
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
+import { BOILER_PARTS } from '@/data/boiler/partNotes';
 import provenanceJson from '@/data/boiler/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
-import { boilerCalloutTelemetry, getBoilerComponent } from '@/lib/boiler/knowledge';
+import { getBoilerComponent } from '@/lib/boiler/knowledge';
 import { getBoilerPresets } from '@/lib/boiler/presets';
 import { BASELINE_BOILER_INPUT } from '@/lib/boiler/schema';
 import { solveBoiler } from '@/lib/boiler/solver';
@@ -63,7 +64,7 @@ const BOILER_LAB = defineMachineLab({
     title: 'Steam boiler',
     hint: 'Tap a drum, the tube wall, the burner, the gauge glass or the relief valve to see what each one does and what it reads now.',
   },
-  callout: boilerCalloutTelemetry,
+  notes: BOILER_PARTS,
   sound: (r) => universalChannelsToPhysicsAudio(BOILER_MACHINE_BLOCK.toAcousticChannels(r)),
   strip: (r) => {
     const { severity } = BOILER_MACHINE_BLOCK.evaluateFailures(r);

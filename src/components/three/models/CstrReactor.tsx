@@ -57,6 +57,7 @@ import {
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
 import { LitMaterials } from '@/lib/three/litMaterials';
+import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
 import { ControlValve, PipeLine, controlValveLength } from './Piping';
@@ -776,6 +777,8 @@ export interface CstrReactorModelProps {
   preview?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
+  /** The set a bar button lights together; counts while its part is the one selected. */
+  litPartIds?: readonly string[] | null;
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
   /** Cooling-water routes (model coordinates); the plant runs them up to the rack headers. */
@@ -793,6 +796,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   preview = false,
   selectedPartId = null,
   highlightedPartId = null,
+  litPartIds = null,
   onPartSelect,
   onPartHover,
   utilityRoutes = LAB_UTILITY_ROUTES,
@@ -1407,31 +1411,32 @@ export const CstrReactorModel = memo(function CstrReactorModel({
   }, []);
 
   // Interaction helpers (ghost/isolate/selection)
-  const activeHighlight = highlightedPartId ?? selectedPartId ?? null;
+  const focus = useMemo(() => partFocus(highlightedPartId, selectedPartId, litPartIds), [highlightedPartId, litPartIds, selectedPartId]);
+  const activeHighlight = focus.id;
   const useGhosting =
     !preview && Boolean((overlays.ghost || overlays.isolate) && activeHighlight);
 
   const isPartVisible = useCallback(
     (partId: string) => {
-      if (!overlays.isolate || !activeHighlight || preview) return true;
-      return activeHighlight === partId;
+      if (!overlays.isolate || !focus.id || preview) return true;
+      return focus.has(partId);
     },
-    [overlays.isolate, activeHighlight, preview],
+    [overlays.isolate, focus, preview],
   );
 
   const pickMat = useCallback(
     <K extends keyof typeof mats>(partId: string, key: K): THREE.Material => {
-      if (useGhosting && activeHighlight !== partId) {
+      if (useGhosting && !focus.has(partId)) {
         return ghostMats[key] as unknown as THREE.Material;
       }
       const own = mats[key] as unknown as THREE.Material;
       return useGhosting && overlays.ghost ? lit.of(own) : own;
     },
-    [useGhosting, activeHighlight, ghostMats, lit, mats, overlays.ghost],
+    [useGhosting, focus, ghostMats, lit, mats, overlays.ghost],
   );
 
   const ghostFor = (partId: string): THREE.Material | undefined =>
-    useGhosting && activeHighlight !== partId ? ghostMats.ghostSteel : undefined;
+    useGhosting && !focus.has(partId) ? ghostMats.ghostSteel : undefined;
 
   const cwSupplySpec = useMemo<PipeLineSpec>(
     () => ({ ...CW_SUPPLY_BASE, points: utilityRoutes.cwSupply, flangeStart: !utilityRoutes.headerTieIn }),
@@ -1448,12 +1453,12 @@ export const CstrReactorModel = memo(function CstrReactorModel({
 
   const pickCustomMat = useCallback(
     (partId: string, regular: THREE.Material): THREE.Material => {
-      if (useGhosting && activeHighlight !== partId) {
+      if (useGhosting && !focus.has(partId)) {
         return ghostMats.vesselCladding;
       }
       return useGhosting && overlays.ghost ? lit.of(regular) : regular;
     },
-    [useGhosting, activeHighlight, ghostMats, lit, overlays.ghost],
+    [useGhosting, focus, ghostMats, lit, overlays.ghost],
   );
 
   const partBind = useCallback(
@@ -2165,7 +2170,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
         >
           <instancedMesh
             ref={mainBoltsRef}
-            args={[geos.boltGeo, pickMat('vessel_shell', 'boltSteel'), MAIN_BOLT_COUNT]}
+            args={[geos.boltGeo, undefined, MAIN_BOLT_COUNT]} material={pickMat('vessel_shell', 'boltSteel')}
             frustumCulled={false}
             raycast={NO_RAYCAST}
           />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { scoreOverview, type LabOverview } from '@/lib/arena/labOverview';
 import type { DirectorEngineState } from '@/lib/arena/useDirectorEngine';
 import type { useLabOverview } from '@/lib/arena/useLabOverview';
@@ -31,6 +31,13 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
 }) {
   const { status } = director;
   const gibbsPanelOpen = useGibbsPanelOpen();
+  /** They chose to explore: one line, for a few seconds, says where the story went. */
+  const [pointAtStory, setPointAtStory] = useState(false);
+  useEffect(() => {
+    if (!pointAtStory) return;
+    const t = window.setTimeout(() => setPointAtStory(false), 8000);
+    return () => window.clearTimeout(t);
+  }, [pointAtStory]);
   const { handleDirectorStatus, outcome, phase } = ctl;
   useEffect(() => handleDirectorStatus(status), [handleDirectorStatus, status]);
 
@@ -48,7 +55,10 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
         minutes={2}
         drawerOpen={drawerOpen}
         onStart={() => ctl.start(director)}
-        onSkip={ctl.skipInvite}
+        onSkip={() => {
+          ctl.skipInvite();
+          setPointAtStory(true);
+        }}
       />
     );
   }
@@ -100,14 +110,21 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
   }
   if (phase === 'idle' && canReplay && !gibbsPanelOpen) {
     return (
-      <button
-        type="button"
-        onClick={() => ctl.start(director)}
-        className="glass pointer-events-auto absolute bottom-24 left-3 z-30 rounded-full px-3 py-1.5 text-[12px] font-bold sm:left-5"
-        style={{ color: C.textPrimary }}
-      >
-        ▶ Start with Gibbs
-      </button>
+      <div className="pointer-events-none absolute bottom-24 left-3 z-30 flex flex-col items-start gap-1.5 sm:left-5">
+        {pointAtStory && (
+          <p role="status" className="glass rounded-2xl px-3 py-1.5 text-[12.5px]" style={{ color: C.textSecondary }}>
+            The story waits here, whenever you want it.
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => ctl.start(director)}
+          className="glass pointer-events-auto rounded-full px-3 py-1.5 text-[12px] font-bold"
+          style={{ color: C.textPrimary }}
+        >
+          ▶ Start with Gibbs
+        </button>
+      </div>
     );
   }
   return null;

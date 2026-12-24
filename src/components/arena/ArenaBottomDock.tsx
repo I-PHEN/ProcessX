@@ -13,7 +13,10 @@ export interface ArenaBottomDockProps {
   captionSlot?: ReactNode;
   phaseLegendSlot?: ReactNode;
   copilotSlot?: ReactNode;
+  /** Names the part being looked at. It takes the legend's place. */
+  partCard?: ReactNode;
   cameraPresets: CameraPreset[];
+  /** The button to show as pressed; none when it matches no view. */
   activePresetId: string;
   onSelectPreset: (presetId: string) => void;
 }
@@ -29,6 +32,7 @@ export function ArenaBottomDock({
   captionSlot,
   phaseLegendSlot,
   copilotSlot,
+  partCard,
   cameraPresets,
   activePresetId,
   onSelectPreset,
@@ -49,7 +53,7 @@ export function ArenaBottomDock({
         />
       )}
       {!talking && captionSlot}
-      {!talking && phaseLegendSlot}
+      {!talking && (partCard ?? phaseLegendSlot)}
       {copilotSlot}
 
       {!talking && cameraPresets.length > 0 && (
@@ -62,7 +66,11 @@ export function ArenaBottomDock({
             <button
               key={p.id}
               type="button"
-              onClick={() => onSelectPreset(p.id)}
+              onClick={(e) => {
+                onSelectPreset(p.id);
+                // On a phone the bar is wider than the screen: keep the next parts in reach.
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+              }}
               aria-pressed={activePresetId === p.id}
               className={`focus-ring shrink-0 whitespace-nowrap px-3 py-1.5 transition-colors sm:px-3.5 ${idx > 0 ? 'border-l' : ''}`}
               style={{

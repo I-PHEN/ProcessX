@@ -56,7 +56,3 @@ export function getDecanterComponentRecord(id: string | null, r: DecanterResult)
   const found = COMPONENTS.find((c) => c.id === id);
   return found ? { ...found, liveValues: liveValues(found.id, r) } : null;
 }
-
-export function decanterCalloutTelemetry(id: string, r: DecanterResult): string {
-  return Object.entries(liveValues(id, r)).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(' · ');
-}

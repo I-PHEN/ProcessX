@@ -84,9 +84,11 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.cameraProgressRef !== b.cameraProgressRef ||
     a.selectedPartId !== b.selectedPartId ||
     a.highlightedPartId !== b.highlightedPartId ||
+    a.litPartIds !== b.litPartIds ||
+    a.askPart !== b.askPart ||
+    Boolean(a.partCardOpen) !== Boolean(b.partCardOpen) ||
     a.useTargetCamera !== b.useTargetCamera ||
     a.spatialTargets !== b.spatialTargets ||
-    a.calloutTelemetry !== b.calloutTelemetry ||
     !areSpatialTargetsEqual(a.focusTarget, b.focusTarget) ||
     a.spin !== b.spin ||
     a.drawerOffsetPx !== b.drawerOffsetPx ||
@@ -127,9 +129,6 @@ export function PersistentStageProvider({ children }: { children: ReactNode }) {
   const activeSlotIdRef = useRef<string | null>(null);
   const onReadyCallbackRef = useRef<(() => void) | undefined>(undefined);
   const onPartSelectCallbackRef = useRef<((partId: string | null) => void) | undefined>(undefined);
-  const onToggleGhostCallbackRef = useRef<(() => void) | undefined>(undefined);
-  const onToggleIsolateCallbackRef = useRef<(() => void) | undefined>(undefined);
-  const onAskGibbsCallbackRef = useRef<((prompt: string) => void) | undefined>(undefined);
   const onPlantFocusUnitCallbackRef = useRef<
     ((unit: 'overview' | 'r100' | 'e100' | 't101') => void) | undefined
   >(undefined);
@@ -156,9 +155,6 @@ export function PersistentStageProvider({ children }: { children: ReactNode }) {
   const syncCallbacks = (props: ModelStageProps) => {
     onReadyCallbackRef.current = props.onReady;
     onPartSelectCallbackRef.current = props.onPartSelect;
-    onToggleGhostCallbackRef.current = props.onToggleGhost;
-    onToggleIsolateCallbackRef.current = props.onToggleIsolate;
-    onAskGibbsCallbackRef.current = props.onAskGibbs;
     onPlantFocusUnitCallbackRef.current = props.onPlantFocusUnit;
     onProbeEventCallbackRef.current = props.onProbeEvent;
   };
@@ -227,18 +223,6 @@ export function PersistentStageProvider({ children }: { children: ReactNode }) {
     onPartSelectCallbackRef.current?.(partId);
   }, []);
 
-  const handleToggleGhost = useCallback(() => {
-    onToggleGhostCallbackRef.current?.();
-  }, []);
-
-  const handleToggleIsolate = useCallback(() => {
-    onToggleIsolateCallbackRef.current?.();
-  }, []);
-
-  const handleAskGibbs = useCallback((prompt: string) => {
-    onAskGibbsCallbackRef.current?.(prompt);
-  }, []);
-
   const handlePlantFocusUnit = useCallback(
     (unit: 'overview' | 'r100' | 'e100' | 't101') => {
       onPlantFocusUnitCallbackRef.current?.(unit);
@@ -280,9 +264,6 @@ export function PersistentStageProvider({ children }: { children: ReactNode }) {
             paused={isParked || Boolean(activeProps.paused)}
             onReady={handleStageReady}
             onPartSelect={handlePartSelect}
-            onToggleGhost={handleToggleGhost}
-            onToggleIsolate={handleToggleIsolate}
-            onAskGibbs={handleAskGibbs}
             onPlantFocusUnit={handlePlantFocusUnit}
             onProbeEvent={handleProbeEvent}
           />,
@@ -304,26 +285,17 @@ export function PersistentStageViewport(props: ModelStageProps) {
   const lastSentPropsRef = useRef<ModelStageProps | null>(null);
   const onReadyRef = useRef(props.onReady);
   const onPartSelectRef = useRef(props.onPartSelect);
-  const onToggleGhostRef = useRef(props.onToggleGhost);
-  const onToggleIsolateRef = useRef(props.onToggleIsolate);
-  const onAskGibbsRef = useRef(props.onAskGibbs);
   const onPlantFocusUnitRef = useRef(props.onPlantFocusUnit);
   const onProbeEventRef = useRef(props.onProbeEvent);
 
   useEffect(() => {
     onReadyRef.current = props.onReady;
     onPartSelectRef.current = props.onPartSelect;
-    onToggleGhostRef.current = props.onToggleGhost;
-    onToggleIsolateRef.current = props.onToggleIsolate;
-    onAskGibbsRef.current = props.onAskGibbs;
     onPlantFocusUnitRef.current = props.onPlantFocusUnit;
     onProbeEventRef.current = props.onProbeEvent;
   }, [
     props.onReady,
     props.onPartSelect,
-    props.onToggleGhost,
-    props.onToggleIsolate,
-    props.onAskGibbs,
     props.onPlantFocusUnit,
     props.onProbeEvent,
   ]);
@@ -334,18 +306,6 @@ export function PersistentStageViewport(props: ModelStageProps) {
 
   const stableOnPartSelect = useCallback((partId: string | null) => {
     onPartSelectRef.current?.(partId);
-  }, []);
-
-  const stableOnToggleGhost = useCallback(() => {
-    onToggleGhostRef.current?.();
-  }, []);
-
-  const stableOnToggleIsolate = useCallback(() => {
-    onToggleIsolateRef.current?.();
-  }, []);
-
-  const stableOnAskGibbs = useCallback((prompt: string) => {
-    onAskGibbsRef.current?.(prompt);
   }, []);
 
   const stableOnPlantFocusUnit = useCallback(
@@ -366,9 +326,6 @@ export function PersistentStageViewport(props: ModelStageProps) {
       ...propsRef.current,
       onReady: stableOnReady,
       onPartSelect: stableOnPartSelect,
-      onToggleGhost: stableOnToggleGhost,
-      onToggleIsolate: stableOnToggleIsolate,
-      onAskGibbs: stableOnAskGibbs,
       onPlantFocusUnit: stableOnPlantFocusUnit,
       onProbeEvent: stableOnProbeEvent,
     };
@@ -383,9 +340,6 @@ export function PersistentStageViewport(props: ModelStageProps) {
     slotId,
     stableOnReady,
     stableOnPartSelect,
-    stableOnToggleGhost,
-    stableOnToggleIsolate,
-    stableOnAskGibbs,
     stableOnPlantFocusUnit,
     stableOnProbeEvent,
   ]);
@@ -397,9 +351,6 @@ export function PersistentStageViewport(props: ModelStageProps) {
       ...props,
       onReady: stableOnReady,
       onPartSelect: stableOnPartSelect,
-      onToggleGhost: stableOnToggleGhost,
-      onToggleIsolate: stableOnToggleIsolate,
-      onAskGibbs: stableOnAskGibbs,
       onPlantFocusUnit: stableOnPlantFocusUnit,
       onProbeEvent: stableOnProbeEvent,
     };

@@ -26,6 +26,8 @@ export interface CameraPreset {
   position: [number, number, number];
   target: [number, number, number];
   fov?: number;
+  /** The parts this view's button lights, the one it is named after first. None for the whole machine. */
+  partIds?: readonly string[];
   /**
    * On tall screens the stage swings the camera toward the scene's long axis (`frameLongAxis`).
    * False keeps this preset's own angle there, for views aimed between other units.

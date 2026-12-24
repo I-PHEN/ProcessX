@@ -21,7 +21,7 @@ export type OverviewPhase = 'idle' | 'invite' | 'story' | 'predict' | 'watching'
 
 export interface LabOverviewHost<TInput> {
   inputRef: MutableRefObject<TInput>;
-  /** Lab mode, no autopsy, no deep link: the only time the offer may appear. */
+  /** False while a fault case is open: the offer would cover it. */
   mayOffer: boolean;
   stageReady: boolean;
   applyInput: (next: TInput) => void;
@@ -34,6 +34,8 @@ export interface LabOverviewHost<TInput> {
   closeWorkbench: () => void;
   /** Asks the camera to look again: Gibbs has just pointed at a part. */
   bumpFocus: () => void;
+  /** The story is told in Lab mode, wherever the student was when they asked for it. */
+  enterLab: () => void;
 }
 
 interface Shown {
@@ -113,6 +115,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
       track('walkthrough_start', { plant: ov.slug });
       inputBeforeRef.current ??= { ...hostRef.current.inputRef.current };
       gibbsVoice.warmUp();
+      hostRef.current.enterLab();
       go('story');
       director.playScript(ov.story, Math.max(0, idx));
     },

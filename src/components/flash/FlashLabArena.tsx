@@ -5,10 +5,11 @@ import autopsyCatalogJson from '@/data/flash/autopsy-cases.json';
 import { FLASH_GUIDE } from '@/data/flash/guide';
 import overviewAudioManifestJson from '@/data/flash/overview-audio-manifest.json';
 import { FLASH_OVERVIEW } from '@/data/flash/overview';
+import { FLASH_PARTS } from '@/data/flash/partNotes';
 import provenanceCatalogJson from '@/data/flash/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { flashStatusBadge, FLASH_SPEC } from '@/lib/flash/compare';
-import { formatFlashCalloutTelemetry, getFlashComponentRecord, resultToFlash3dState } from '@/lib/flash/knowledge';
+import { getFlashComponentRecord, resultToFlash3dState } from '@/lib/flash/knowledge';
 import { FLASH_TELEMETRY_LABELS } from '@/lib/flash/partLabels';
 import { getFlashPresets } from '@/lib/flash/presets';
 import { sampleFlashProbe } from '@/lib/flash/probe';
@@ -42,7 +43,6 @@ const FLASH_LAB = defineMachineLab({
   stage: (r) => ({ flashState: resultToFlash3dState(r) }),
   frameAspect: 1.05,
   views: getFlashPresets(),
-  opensMachine: ['mesh', 'inlet'],
   targets: (explode) => buildFlashSpatialTargets({ explode }),
   colors: [
     { id: 'realistic', label: 'Real' },
@@ -76,10 +76,7 @@ const FLASH_LAB = defineMachineLab({
     title: 'Vacuum flash drum',
     hint: 'Tap the drum, the mesh pad, the vane inlet, a valve or the level gauge to see what each one does and what it reads now.',
   },
-  callout: (id, r) =>
-    formatFlashCalloutTelemetry(id, r)
-      .map((v) => `${v.label} ${v.value}`)
-      .join(' · '),
+  notes: FLASH_PARTS,
   probe: { sample: sampleFlashProbe, hint: 'Click anywhere on the drum to drop a probe: the liquid, the vapour space, the mesh pad, the skirt, the valves.' },
   sound: (r) => universalChannelsToPhysicsAudio(FLASH_MACHINE_BLOCK.toAcousticChannels(r)),
   strip: (r) => ({
