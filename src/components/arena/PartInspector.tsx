@@ -1,22 +1,39 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronUp, Eye, Layers, Maximize2, Sparkles, X } from 'lucide-react';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { C } from '@/lib/design/tokens';
-import type { DecanterComponentRecord } from '@/lib/decanter/schema';
 
-const TIER: Record<DecanterComponentRecord['tier'], { label: string; bg: string; text: string }> = {
-  core: { label: 'VESSEL & INTERNALS', bg: 'rgba(245, 158, 11, 0.14)', text: C.accentPrimary },
-  hydraulic: { label: 'OUTLETS & SUPPORTS', bg: 'rgba(14, 165, 233, 0.14)', text: '#38bdf8' },
-  instrumentation: { label: 'INSTRUMENTS', bg: 'rgba(22, 163, 74, 0.14)', text: C.statusSuccess },
+export interface InspectedPart {
+  id: string;
+  tag: string;
+  title: string;
+  /** What kind of part it is, in this machine's words, and which of the three colours it wears. */
+  kind: string;
+  tier: 'core' | 'hydraulic' | 'instrumentation';
+  summary: string;
+  detail: string;
+  equation: string;
+  cameraPreset: string;
+  provenanceIds: readonly string[];
+  live: ReadonlyArray<{ label: string; value: string }>;
+}
+
+const TIER: Record<InspectedPart['tier'], { bg: string; text: string }> = {
+  core: { bg: 'rgba(245, 158, 11, 0.14)', text: C.accentPrimary },
+  hydraulic: { bg: 'rgba(14, 165, 233, 0.14)', text: '#38bdf8' },
+  instrumentation: { bg: 'rgba(22, 163, 74, 0.14)', text: C.statusSuccess },
 };
 
 const PILL = 'focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[9.5px] font-bold';
 const ASIDE = 'glass-strong cstr-inspector-aside absolute inset-x-2 bottom-2 top-auto z-40 rounded-[20px] md:inset-x-auto md:bottom-auto md:left-3 md:z-20';
 
-export function DecanterInspector({
-  record,
+/** What a tapped part is, what it does and what it reads now. A short sheet on phones, a card on desktop. */
+export function PartInspector({
+  part: record,
+  empty,
+  machine,
   open,
   onClose,
   onFocusCamera,
@@ -27,7 +44,11 @@ export function DecanterInspector({
   onToggleIsolate,
   onAskGibbs,
 }: {
-  record: DecanterComponentRecord | null;
+  part: InspectedPart | null;
+  /** Shown while no part is selected. */
+  empty: { title: string; hint: ReactNode };
+  /** What a person calls the machine, e.g. "pump". */
+  machine: string;
   open: boolean;
   onClose: () => void;
   onFocusCamera: (presetId: string) => void;
@@ -55,16 +76,15 @@ export function DecanterInspector({
 
   if (!record) {
     return (
-      <aside className={`${ASIDE} p-3.5 md:w-[280px] md:p-4`} aria-label="Decanter parts overview">
+      <aside className={`${ASIDE} p-3.5 md:w-[280px] md:p-4`} aria-label={`Parts of the ${machine}`}>
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-[14.5px] font-bold" style={{ color: C.textPrimary }}>
-            Gravity decanter D-101
+            {empty.title}
           </h2>
           {close}
         </div>
         <p className="mt-2 text-[12px] leading-relaxed" style={{ color: C.textSecondary }}>
-          Tap the plate pack, the cloudy strip between the layers, the weir or the gauge to see what each one does and its
-          live values.
+          {empty.hint}
         </p>
       </aside>
     );
@@ -87,7 +107,7 @@ export function DecanterInspector({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-full border px-2 py-0.5 text-[10px] font-medium" style={{ borderColor: C.glassBorder, backgroundColor: tier.bg, color: tier.text }}>
-              {tier.label}
+              {record.kind}
             </span>
             <span className="font-mono text-[10px] font-bold" style={{ color: C.textMuted }}>
               {record.tag}
@@ -121,13 +141,15 @@ export function DecanterInspector({
       <EquationBlock equation={record.equation} label="Governing Model" compact className={`mt-2.5 ${expanded ? 'block' : 'hidden md:block'}`} />
 
       <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] md:mt-2.5">
-        {Object.entries(record.liveValues).map(([label, value], i) => (
+        {record.live.slice(0, 6).map(({ label, value }, i) => (
           <div
             key={label}
             className={`rounded-lg border px-2 py-1 ${!expanded && i >= 2 ? 'hidden md:block' : ''}`}
             style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}
           >
-            <div style={{ color: C.textMuted }}>{label}</div>
+            <div className="truncate" style={{ color: C.textMuted }}>
+              <MathText text={label} />
+            </div>
             <strong className="font-mono" style={{ color: C.textPrimary }}>
               {value}
             </strong>
@@ -150,7 +172,7 @@ export function DecanterInspector({
         </button>
         <button
           type="button"
-          onClick={() => onAskGibbs(`Explain the ${record.title} and what it is doing in the decanter right now.`)}
+          onClick={() => onAskGibbs(`Explain the ${record.title} and what it is doing in the ${machine} right now.`)}
           className={PILL}
           style={{ borderColor: C.ctaBorder, backgroundColor: C.ctaBg, color: C.ctaText }}
         >

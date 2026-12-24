@@ -13,12 +13,12 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
    - `toAcousticChannels(result)` mapping physical state into `UniversalAcousticChannels` (fed automatically into `PhysicsAudioEngine`)
 3. **Register it** in `src/lib/machine/registry.ts` inside `MACHINE_BLOCK_REGISTRY`.
    - `/api/tutor` automatically discovers the registered block via `getUniversalGibbsHandler(slug)` — **no route edits needed**.
-   - Add the lab's guided story (`src/data/<unit>/overview.ts`) to `STORY_BY_SLUG` there, so Gibbs can point at parts, play a stop, and leave a paused story alone. The page sends `walkthroughStep: walkthroughStepOf(director)` in its Gibbs context.
+   - Add the lab's guided story (`src/data/<unit>/overview.ts`) to `STORY_BY_SLUG` there, so Gibbs can point at parts, play a stop, and leave a paused story alone. The shared lab screen tells him which stop is paused.
    - Add the story, camera presets and spatial targets to `src/data/labOverviews.ts`. `validate:blocks` fails on any `cameraPresets` or `partIds` entry the lab does not have.
-4. **Mount the live UI**:
-   - Render `<FailureConsequencePanel />` (`src/components/arena/FailureConsequencePanel.tsx`) in the unit's Operate tab inside `mode === 'lab'`, importing only that unit's own `<unit>Block.ts` to keep per-route bundles lean.
+4. **Describe the lab** in `src/components/<unit>/<Unit>LabArena.tsx` with `defineMachineLab({...})` and render `<MachineLab spec={...} />` (`src/components/arena/MachineLab.tsx`). About 100 lines gives the whole screen: controls, camera, story, Gibbs, probe, sound, missions, fault cases, quiz and part inspector. Never copy another lab's screen.
+   - Write the workbench (sliders and charts) and render `<FailureConsequencePanel />` in its Operate tab inside `mode === 'lab'`, importing only that unit's own `<unit>Block.ts` to keep per-route bundles lean.
    - Add the 3D cutaway model under `src/components/three/models/`.
-   - `src/components/decanter/` is the smallest full example: its controls, sound, failure costs and Gibbs all come from the block.
+   - `src/components/decanter/` is the smallest full example.
 
 ## Verify
 

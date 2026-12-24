@@ -200,6 +200,10 @@ for (const tool of ['set_pump_view', 'set_flash_view']) {
   const paused = { allowTry: true, paused: true };
   expect(`${tool}: looking around is free in a paused story, leaving it is not`, refuseLabTool(tool, { explode: 0.5 }, paused) === null && refuseLabTool(tool, { mode: 'quiz' }, paused) !== null);
 }
+{
+  const shared = fs.readFileSync('src/components/arena/MachineLab.tsx', 'utf8');
+  expect('the shared lab screen sends the paused step and handles his stage actions', shared.includes('walkthroughStep: walkthroughStepOf(director)') && shared.includes('if (handleOverviewAction(act, director)) return;'));
+}
 for (const [arena, schema, input] of [
   ['pump/PumpLabArena', PumpGibbsUiContextSchema, BASELINE_PUMP_INPUT],
   ['flash/FlashLabArena', FlashGibbsUiContextSchema, BASELINE_FLASH_INPUT],
@@ -211,8 +215,7 @@ for (const [arena, schema, input] of [
     activePresetId: 'overview', selectedPartId: null, walkthroughStep: step,
   });
   expect(`${arena}: the paused step reaches Gibbs`, (parsed as { walkthroughStep?: { index: number } }).walkthroughStep?.index === 2);
-  const src = fs.readFileSync(`src/components/${arena}.tsx`, 'utf8');
-  expect(`${arena}: the lab sends it, and handles his stage actions`, /const walkthroughStep = walkthroughStepOf\(/.test(src) && /\n\s+walkthroughStep,\n/.test(src) && src.includes('if (handleOverviewAction(act, director)) return;'));
+  expect(`${arena}: runs on the shared lab screen`, fs.readFileSync(`src/components/${arena}.tsx`, 'utf8').includes('<MachineLab spec='));
 }
 for (const [file, exec] of [
   ['cstr', 'executeCstrToolCall'],
