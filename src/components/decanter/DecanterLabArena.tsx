@@ -1,11 +1,12 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
+import { DECANTER_CASES } from '@/data/decanter/autopsyCases';
+import { DECANTER_GUIDE } from '@/data/decanter/guide';
 import overviewAudioManifestJson from '@/data/decanter/overview-audio-manifest.json';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
 import { DECANTER_PARTS } from '@/data/decanter/partNotes';
 import { DECANTER_PROVE } from '@/data/decanter/prove';
-import { DECANTER_QUIZ } from '@/data/decanter/quiz';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { DECANTER_PROVENANCE, getDecanterComponentRecord, resultToDecanter3dState } from '@/lib/decanter/knowledge';
 import { getDecanterPresets } from '@/lib/decanter/presets';
@@ -14,6 +15,7 @@ import { BASELINE_DECANTER_INPUT, type DecanterRegime } from '@/lib/decanter/sch
 import { solveDecanter } from '@/lib/decanter/solver';
 import { universalChannelsToPhysicsAudio } from '@/lib/machine/acousticChannels';
 import { DECANTER_MACHINE_BLOCK } from '@/lib/machine/blocks/decanterBlock';
+import { DECANTER_MISSIONS } from '@/lib/missions/decanter';
 import { buildDecanterSpatialTargets } from '@/lib/three/decanterSpatial';
 import { DECANTER_MODEL_ENTRY } from '@/lib/three/types';
 import { DecanterWorkbench, type DecanterWorkbenchTab } from './DecanterWorkbench';
@@ -38,7 +40,9 @@ const DECANTER_LAB = defineMachineLab({
   solve: solveDecanter,
   overview: DECANTER_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
-  catalog: DECANTER_QUIZ,
+  catalog: DECANTER_GUIDE,
+  faultCases: DECANTER_CASES,
+  missions: DECANTER_MISSIONS,
   model: DECANTER_MODEL_ENTRY,
   stage: (r) => ({ decanterState: resultToDecanter3dState(r) }),
   frameAspect: 2,
@@ -101,7 +105,12 @@ const DECANTER_LAB = defineMachineLab({
   tabs: TABS,
   Workbench: DecanterWorkbench,
   sources: DECANTER_PROVENANCE.entries,
-  chips: { guide: CHIPS, lab: CHIPS, autopsy: CHIPS, quiz: ['Give me a hint without the answer', 'Show me the part this is about'] },
+  chips: {
+    guide: ['Why do small drops fall so slowly?', 'What do the plates do?', 'Pause and explain this step'],
+    lab: CHIPS,
+    autopsy: ['Give me a hint without spoiling it', 'Which reading should I check first?', 'What does a good day look like?'],
+    quiz: ['Give me a hint without the answer', 'Show me the part this is about'],
+  },
 });
 
 export function DecanterLabArena() {

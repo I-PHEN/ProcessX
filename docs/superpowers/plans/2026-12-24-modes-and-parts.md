@@ -54,7 +54,7 @@ Learn it, play with it, fix it, prove it. Same four in every lab, same order, wi
 
 **Decided 2026-12-24:** the names are Learn / Explore / Fix / Prove (built; the ids in code and links stay guide / lab / autopsy / quiz, names in `src/lib/arena/modes.ts`; "autopsy" stays the word for a single case).
 
-**Decided 2026-12-24:** Prove replaces multiple choice. Built for all seven labs: five calls and one job each (`src/data/*/prove.ts`, `src/lib/prove/`, `ProveCard.tsx`). The first answer is kept in the browser, not yet in the account. Leaving Prove puts the machine back. Still to delete when the boiler and decanter branches are merged: `LabQuizItem`, `quiz` in `labGuide.ts`, `src/data/decanter/quiz.ts` and the two branches' multiple-choice items.
+**Decided 2026-12-24:** Prove replaces multiple choice. Built for all seven labs: five calls and one job each (`src/data/*/prove.ts`, `src/lib/prove/`, `ProveCard.tsx`). The first answer is kept in the browser, not yet in the account. Leaving Prove puts the machine back. The decanter lessons are merged. Still to delete once the boiler lessons are: `LabQuizItem` and `quiz` in `labGuide.ts`. Then swap the Prove items that repeat a mission, a case or an episode.
 
 **Decide:** (c) whether Fix shows money running out.
 

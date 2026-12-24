@@ -1,16 +1,19 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { AlertTriangle, GitCompareArrows, Pin, PinOff, RotateCcw, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
+import type { WorkbenchControls } from '@/components/arena/MachineLab';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
-import type { ArenaMode } from '@/lib/arena/types';
+import { DECANTER_CASES, panelAlerts, type DecanterFaultCase } from '@/data/decanter/autopsyCases';
 import { DECANTER_PROVENANCE } from '@/lib/decanter/knowledge';
 import type { DecanterInput, DecanterResult, LevelValveState } from '@/lib/decanter/schema';
 import { D101, DECANTER_SPEC, lognormalUndersize } from '@/lib/decanter/solver';
 import { C } from '@/lib/design/tokens';
 import { DECANTER_MACHINE_BLOCK as BLOCK } from '@/lib/machine/blocks/decanterBlock';
+import { DecanterFaultPanel } from './DecanterFaultPanel';
+import { restoresMachine } from './leavingMode';
 
 export type DecanterWorkbenchTab = 'operate' | 'separation' | 'provenance';
 const TABS: ReadonlyArray<readonly [DecanterWorkbenchTab, string]> = [
@@ -124,31 +127,44 @@ export function DecanterWorkbench({
   onOpenProvenance,
   onAskGibbs,
   modeSlot,
-}: {
-  open: boolean;
-  onClose: () => void;
-  mode: ArenaMode;
-  tab: DecanterWorkbenchTab;
-  onTabChange: (tab: DecanterWorkbenchTab) => void;
-  input: DecanterInput;
-  onInputChange: (next: DecanterInput) => void;
-  /** Controls Gibbs or a story has just changed. */
-  highlighted: ReadonlySet<string>;
-  onResetToBaseline: () => void;
-  result: DecanterResult;
-  baselineResult: DecanterResult | null;
-  onPinBaseline: () => void;
-  onClearBaseline: () => void;
-  focusedProvenanceId: string | null;
-  onOpenProvenance: (id: string) => void;
-  onAskGibbs: (prompt: string) => void;
-  modeSlot?: ReactNode;
-}) {
+  faults,
+}: WorkbenchControls<DecanterInput, DecanterResult, DecanterWorkbenchTab, DecanterFaultCase>) {
+  const activeCase = faults.activeAutopsyId ? (DECANTER_CASES.find((c) => c.id === faults.activeAutopsyId) ?? null) : null;
+  const diagnosed = Boolean(activeCase?.suspects.find((x) => x.id === faults.suspectPicks[activeCase.id])?.correct);
+  /** The case is open and the student has not named the culprit: the panel must not name it for them. */
+  const hideCause = mode === 'autopsy' && Boolean(activeCase) && !diagnosed;
+
+  const leaveCase = () => {
+    faults.onClearAutopsyCase();
+    onClearBaseline();
+    onResetToBaseline();
+  };
+  // `highlighted` is a new set each time something moves the controls, so a change of mode that brings
+  // a new one has already set the machine.
+  const last = useRef({ mode, highlighted });
+  useEffect(() => {
+    const was = last.current;
+    last.current = { mode, highlighted };
+    if (was.mode === mode) return;
+    if (was.mode === 'autopsy' && faults.activeAutopsyId) {
+      faults.onClearAutopsyCase();
+      onClearBaseline();
+    }
+    if (restoresMachine(was.mode, mode, was.highlighted !== highlighted)) onResetToBaseline();
+  });
+
+  // What a new mode, case or tab has to say is at the top.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [mode, tab, faults.activeAutopsyId]);
+
   const report = useMemo(() => BLOCK.evaluateFailures(result), [result]);
   if (!open) return null;
 
   const spec = DECANTER_SPEC;
-  const critical = result.warnings.some((w) => w.severity === 'critical');
+  const alerts = panelAlerts(result, hideCause);
+  const critical = alerts.some((w) => w.severity === 'critical');
   const sliders = (group: 'operating' | 'fault') =>
     BLOCK.controls
       .filter((c) => c.kind === 'number' && c.group === group)
@@ -207,10 +223,21 @@ export function DecanterWorkbench({
         <Kpi label="Emulsion" value={`${(result.bandM * 100).toFixed(1)} cm`} ok={result.bandM <= 0.2} />
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      {/* On a phone the dock and the part sheet cover the bottom, so the last control must scroll clear of them. */}
+      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 pb-[36dvh] md:pb-3">
         {tab === 'operate' && (
           <>
             {modeSlot}
+            {mode === 'autopsy' && (
+              <DecanterFaultPanel
+                active={activeCase}
+                diagnosed={diagnosed}
+                result={result}
+                faults={faults}
+                onLeaveCase={leaveCase}
+                onFix={(c) => onInputChange({ ...input, ...c.fixInput })}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -265,39 +292,43 @@ export function DecanterWorkbench({
 
             <SectionTitle>Run it</SectionTitle>
             <div className="space-y-2.5">{sliders('operating')}</div>
-            <SectionTitle>Upset it</SectionTitle>
-            <div className="space-y-2.5">{sliders('fault')}</div>
-            <div>
-              <div className="mb-1 text-[11.5px]" style={{ color: C.textSecondary }}>
-                {valve.label}
-              </div>
-              <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={valve.label}>
-                {valve.options!.map((o) => {
-                  const on = input.levelValve === o.value;
-                  const tone = o.value === 'auto' ? C.accentPrimary : C.statusError;
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => onInputChange({ ...input, levelValve: o.value as LevelValveState })}
-                      className="focus-ring rounded-full border py-1 text-[11px] font-medium"
-                      style={{
-                        borderColor: on ? tone : C.glassBorder,
-                        backgroundColor: on ? C.chipBg : C.bgElevated,
-                        color: on ? tone : C.textPrimary,
-                        outline: on && highlighted.has('levelValve') ? `2px solid ${C.accentPrimary}` : undefined,
-                      }}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {!hideCause && (
+              <>
+                <SectionTitle>{activeCase ? 'Put it right' : 'Upset it'}</SectionTitle>
+                <div className="space-y-2.5">{sliders('fault')}</div>
+                <div>
+                  <div className="mb-1 text-[11.5px]" style={{ color: C.textSecondary }}>
+                    {valve.label}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={valve.label}>
+                    {valve.options!.map((o) => {
+                      const on = input.levelValve === o.value;
+                      const tone = o.value === 'auto' ? C.accentPrimary : C.statusError;
+                      return (
+                        <button
+                          key={o.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => onInputChange({ ...input, levelValve: o.value as LevelValveState })}
+                          className="focus-ring rounded-full border py-1 text-[11px] font-medium"
+                          style={{
+                            borderColor: on ? tone : C.glassBorder,
+                            backgroundColor: on ? C.chipBg : C.bgElevated,
+                            color: on ? tone : C.textPrimary,
+                            outline: on && highlighted.has('levelValve') ? `2px solid ${C.accentPrimary}` : undefined,
+                          }}
+                        >
+                          {o.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
 
-            {result.warnings.length > 0 && (
+            {alerts.length > 0 && (
               <div
                 className="rounded-2xl border p-2.5"
                 role="alert"
@@ -305,10 +336,10 @@ export function DecanterWorkbench({
               >
                 <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: C.textPrimary }}>
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" style={{ color: critical ? C.statusError : C.statusWarning }} aria-hidden="true" />
-                  Alerts ({result.warnings.length})
+                  Alerts ({alerts.length})
                 </div>
                 <ul className="mt-1.5 space-y-1 text-[11px] leading-snug" style={{ color: C.textPrimary }}>
-                  {result.warnings.map((w) => (
+                  {alerts.map((w) => (
                     <li key={w.code}>
                       <span className="sr-only">{w.severity}: </span>
                       {w.message}
@@ -327,8 +358,8 @@ export function DecanterWorkbench({
               <StatTile label="Time to settle" value={result.residenceLightMin.toFixed(0)} unit="min" note={`${result.clearLightVolM3.toFixed(2)} m³ of clear biodiesel`} bad={result.residenceLightMin < 15} />
               <StatTile label="Median drop falls" value={result.medianSettleMmS.toFixed(2)} unit="mm/s" note={`${input.dropletMicron.toFixed(0)} µm wide`} />
               <StatTile label="Emulsion band" value={(result.bandM * 100).toFixed(1)} unit="cm" note={`${(result.clearLightM * 100).toFixed(0)} cm of room to the weir`} bad={result.bandM > 0.2} />
-              <StatTile label="LV-101" value={result.valveOpeningPct.toFixed(0)} unit="% open" note={`passes ${D101.valveMaxM3h.toFixed(1)} m³/h wide open`} />
-              <StatTile label="If LV-101 shut now" value={result.minutesToWeir.toFixed(0)} unit="min" note="until glycerol reaches the weir" bad={result.minutesToWeir < 60} />
+              <StatTile label="Glycerol valve" value={result.valveOpeningPct.toFixed(0)} unit="% open" note={`passes ${D101.valveMaxM3h.toFixed(1)} m³/h wide open`} />
+              <StatTile label="If that valve shut now" value={result.minutesToWeir.toFixed(0)} unit="min" note="until glycerol reaches the weir" bad={result.minutesToWeir < 60} />
               <StatTile label="Valve-free leg" value={result.heavyLegM.toFixed(2)} unit="m" note="open pipe height that holds this interface" />
             </div>
             <div className="rounded-xl border p-2.5" style={cardStyle}>

@@ -132,6 +132,7 @@ check('Explore gets back its own machine, never a broken one; an open case gets 
   assert.equal(machineAfterProve({ ...broken, mode: 'lab' }, to('autopsy', 'c1'), 'healthy'), 'broken', 'by way of Explore');
   assert.equal(machineAfterProve(lab, to('autopsy'), 'healthy'), 'healthy');
   assert.equal(machineAfterProve(broken, to('autopsy', 'c2'), 'healthy'), null, 'a new case has set the machine itself');
+  assert.equal(machineAfterProve(broken, to('autopsy'), 'healthy'), 'healthy', 'the case was closed on the way in');
   assert.equal(machineAfterProve(lab, to('guide'), 'healthy'), null);
   assert.equal(machineAfterProve(lab, to('lab', null, true), 'healthy'), null, 'a story has set it');
 });

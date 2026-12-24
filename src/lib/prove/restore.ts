@@ -17,7 +17,7 @@ export function machineAfterProve<I>(found: FoundMachine<I>, to: { mode: ArenaMo
   // A story, a chapter or a newly opened case has just set the machine itself.
   if (to.storyOn || to.mode === 'guide' || to.mode === 'quiz') return null;
   if (to.mode === 'autopsy') {
-    if (to.caseId !== found.caseId) return null;
+    if (to.caseId && to.caseId !== found.caseId) return null;
     return to.caseId ? found.input : baseline;
   }
   return found.mode === 'lab' ? found.input : baseline;
