@@ -15,7 +15,6 @@ import { MODE_NAME } from '@/lib/arena/modes';
 import { C } from '@/lib/design/tokens';
 import { DISTILLATION_MACHINE_BLOCK } from '@/lib/machine/blocks/distillationBlock';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
-import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import { compareDistillationRuns } from '@/lib/distillation/compare';
 import type { DirectorPlaybackStatus } from '@/lib/arena/directorTypes';
 import type {
@@ -24,8 +23,6 @@ import type {
   DistillationInput,
   DistillationResult,
   GuideChapter,
-  QuizItem,
-  QuizItemsCatalog,
 } from '@/lib/distillation/schema';
 import { AutopsyPanel } from './AutopsyPanel';
 import { GuidePanel } from './GuidePanel';
@@ -33,7 +30,6 @@ import { HydraulicWindowChart } from './HydraulicWindowChart';
 import { McCabeThieleChart } from './McCabeThieleChart';
 import { OperateSlider } from './OperateSlider';
 import { ProvenanceDrawer } from './ProvenanceDrawer';
-import { QuizPanel } from './QuizPanel';
 import { formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import type { LabMode, WorkbenchTab } from './LabTypes';
@@ -55,7 +51,6 @@ const DISTILL_WARNING_LABELS: Record<string, string> = {
 };
 
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
-const quizCatalog = quizCatalogJson as QuizItemsCatalog;
 
 export interface WorkbenchDrawerProps {
   open: boolean;
@@ -96,11 +91,6 @@ export interface WorkbenchDrawerProps {
   onRevealAutopsyClue: (caseId: string, nextCount: number) => void;
   autopsySolvedIds: string[];
   onMarkAutopsySolved: (caseId: string) => void;
-  activeQuizId: string | null;
-  onLoadQuizItem: (q: QuizItem) => void;
-  onClearQuizItem: () => void;
-  quizCompletedIds: string[];
-  onMarkQuizCompleted: (quizId: string) => void;
 }
 
 export function WorkbenchDrawer({
@@ -142,11 +132,6 @@ export function WorkbenchDrawer({
   onRevealAutopsyClue,
   autopsySolvedIds,
   onMarkAutopsySolved,
-  activeQuizId,
-  onLoadQuizItem,
-  onClearQuizItem,
-  quizCompletedIds,
-  onMarkQuizCompleted,
 }: WorkbenchDrawerProps) {
   const isClient = useSyncExternalStore(
     () => () => {},
@@ -172,7 +157,7 @@ export function WorkbenchDrawer({
         <div className="flex min-w-0 items-center gap-0.5 text-[12px] font-medium">
           {(
             [
-              ['operate', mode === 'lab' ? 'Operate' : MODE_NAME[mode]],
+              ['operate', mode === 'lab' || mode === 'quiz' ? 'Operate' : MODE_NAME[mode]],
               ['mccabe', 'McCabe–Thiele'],
               ['hydraulics', 'Hydraulics'],
               ['provenance', 'Sources'],
@@ -283,26 +268,7 @@ export function WorkbenchDrawer({
           />
         )}
 
-        {tab === 'operate' && mode === 'quiz' && (
-          <QuizPanel
-            items={quizCatalog.items}
-            activeQuizId={activeQuizId}
-            onLoadQuiz={onLoadQuizItem}
-            onClearQuiz={onClearQuizItem}
-            input={input}
-            onInputChange={onInputChange}
-            onAnimateInput={onAnimateInput}
-            result={result}
-            selectedPartId={selectedPartId}
-            completedIds={quizCompletedIds}
-            onMarkCompleted={onMarkQuizCompleted}
-            onOpenProvenance={onOpenProvenance}
-            onAskGibbs={onAskGibbs}
-            aiHighlightedFields={aiHighlightedFields}
-          />
-        )}
-
-        {tab === 'operate' && mode === 'lab' && (
+        {tab === 'operate' && (mode === 'lab' || mode === 'quiz') && (
           <div className="space-y-4">
             {/* Actions row */}
             <div className="flex flex-wrap items-center justify-between gap-2">

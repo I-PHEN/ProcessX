@@ -82,6 +82,8 @@ export interface EquipmentArenaShellProps {
   copilotSlot?: ReactNode;
   /** Names the part being looked at; on a phone it is then the only box on the screen. */
   partCard?: ReactNode;
+  /** A job is being done with the controls: a phone keeps its goals above them and hides the bars. */
+  handsOn?: boolean;
   cameraPresets: CameraPreset[];
   activePresetId: string;
   onSelectPreset: (presetId: string) => void;
@@ -133,6 +135,7 @@ export function EquipmentArenaShell({
   phaseLegendSlot,
   copilotSlot,
   partCard,
+  handsOn = false,
   cameraPresets,
   activePresetId,
   onSelectPreset,
@@ -274,7 +277,7 @@ export function EquipmentArenaShell({
         )}
 
         {/* A phone has no room for a sheet and a talk; a desktop keeps its controls within reach. */}
-        <div className={talking ? 'hidden md:contents' : 'contents'}>
+        <div className={`${talking ? 'hidden md:contents' : 'contents'} ${handsOn ? 'max-md:[&>aside]:!top-auto max-md:[&>aside]:!h-[46dvh]' : ''} ${headerProps.mode === 'quiz' ? '[&_[data-break-it]]:hidden' : ''}`}>
           {workbenchSlot}
           {inspectorSlot}
         </div>
@@ -287,6 +290,7 @@ export function EquipmentArenaShell({
           phaseLegendSlot={storyMode ? undefined : phaseLegendSlot}
           copilotSlot={copilotSlot}
           partCard={partCard}
+          handsOn={handsOn}
           cameraPresets={storyMode ? NO_PRESETS : cameraPresets}
           activePresetId={activePresetId}
           onSelectPreset={onSelectPreset}

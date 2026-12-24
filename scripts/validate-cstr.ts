@@ -8,7 +8,6 @@ import {
 import guideAudioManifestJson from '../src/data/cstr/guide-audio-manifest.json';
 import guideCatalogJson from '../src/data/cstr/guide-chapters.json';
 import provenanceCatalogJson from '../src/data/cstr/provenance.json';
-import quizCatalogJson from '../src/data/cstr/quiz-items.json';
 import { checkCstrAutopsyRecovery } from '../src/components/cstr/CstrWorkbench';
 import type { GuideAudioManifest } from '../src/lib/arena/directorTypes';
 import {
@@ -28,7 +27,6 @@ import {
   type CstrGuideChaptersCatalog,
   type CstrInput,
   type CstrProvenanceCatalog,
-  type CstrQuizItemsCatalog,
 } from '../src/lib/cstr/schema';
 import {
   buildResultFromDynamicState,
@@ -48,7 +46,6 @@ const componentsCatalog = componentsCatalogJson as CstrComponentsCatalog;
 const provenanceCatalog = provenanceCatalogJson as CstrProvenanceCatalog;
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as CstrQuizItemsCatalog;
 const manifest = guideAudioManifestJson as GuideAudioManifest;
 
 function header(msg: string) {
@@ -275,7 +272,6 @@ header('Suite 6: Spatial Registry, Director Scripts, RAG & Gibbs Tools');
     components: componentsCatalog,
     autopsy: autopsyCatalog,
     guide: guideCatalog,
-    quiz: quizCatalog,
   });
 
   const targets = buildCstrSpatialTargets({ explode: 0, bafflesInstalled: true, shellMode: 'cutaway' });
@@ -343,7 +339,6 @@ header('Suite 6: Spatial Registry, Director Scripts, RAG & Gibbs Tools');
     activeAutopsyId: null,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const sysPrompt = buildCstrGibbsSystemPrompt(
     ctx,

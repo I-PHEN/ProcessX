@@ -2,6 +2,9 @@
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { ProveCard } from '@/components/arena/ProveCard';
+import { HX_PROVE } from '@/data/heat-exchanger/prove';
+import { useProve } from '@/lib/prove/useProve';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { HX_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
@@ -51,7 +54,6 @@ import {
   type HxAutopsyCasesCatalog,
   type HxGuideChapter,
   type HxProvenanceCatalog,
-  type HxQuizItem,
 } from '@/lib/heatExchanger/schema';
 import { solveHeatExchanger } from '@/lib/heatExchanger/solver';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
@@ -200,8 +202,6 @@ export function HeatExchangerLabArena() {
   const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
   const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
   const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
-  const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
-  const [quizCompletedIds, setQuizCompletedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof HeatExchangerInput>>(
@@ -437,6 +437,8 @@ export function HeatExchangerLabArena() {
     }));
   }, [clearOverviewShown]);
 
+  /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
+  const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
     parts: HX_PARTS,
     result: liveResult,
@@ -455,7 +457,28 @@ export function HeatExchangerLabArena() {
     setInspectorOpen,
     setShellMode,
     setOverlays,
-    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+    say: sayByHeart,
+  });
+  const prove = useProve({
+    lab: 'heat-exchanger',
+    items: HX_PROVE,
+    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
+    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    baseline: BASELINE_HX_INPUT,
+    input,
+    result: liveResult,
+    solve: solveHeatExchanger,
+    applyInput: (next) => {
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    showView: (viewId) => {
+      spot.bringBack();
+      setUseTargetCamera(false);
+      setActivePresetId(viewId);
+      setFocusNonce((n) => n + 1);
+    },
+    setWorkbenchOpen: setDrawerOverride,
   });
 
   const handleModeChange = useCallback(
@@ -623,11 +646,11 @@ export function HeatExchangerLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
+      prove: prove.forGibbs,
       chapterIndex,
       activeAutopsyId,
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
-      activeQuizId,
       activeDirectorBeat:
         director.script && director.activeBeat && director.status !== 'idle'
           ? {
@@ -643,9 +666,9 @@ export function HeatExchangerLabArena() {
     }),
     [
       probe.gibbsProbes,
+      prove.forGibbs,
       activeAutopsyId,
       activePresetId,
-      activeQuizId,
       autopsySolvedIds,
       baselineInput,
       chapterIndex,
@@ -796,7 +819,7 @@ export function HeatExchangerLabArena() {
               stageLabels={stageLabels}
               litPartIds={spot.litPartIds}
               askPart={spot.askPart}
-              partCardOpen={Boolean(spot.card)}
+              dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
               spatialTargets={spatialTargets}
               onPartSelect={spot.pickPart}
@@ -922,16 +945,6 @@ export function HeatExchangerLabArena() {
             onMarkAutopsySolved={(cid) =>
               setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))
             }
-            activeQuizId={activeQuizId}
-            onLoadQuizItem={(q: HxQuizItem) => {
-              setActiveQuizId(q.id);
-              animateInputsTo({ ...BASELINE_HX_INPUT, ...q.setupInput });
-              handleSelectPart(q.focusPartId);
-            }}
-            quizCompletedIds={quizCompletedIds}
-            onMarkQuizCompleted={(qid) =>
-              setQuizCompletedIds((p) => (p.includes(qid) ? p : [...p, qid]))
-            }
           />
         }
         inspectorSlot={
@@ -990,7 +1003,14 @@ export function HeatExchangerLabArena() {
             onLiveCaptionVisibilityChange={setLiveCaptionVisible}
           />
         }
-        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
+        handsOn={prove.onJob && drawerOpen}
+        partCard={
+          spot.card ? (
+            <PartCard spot={spot} alone={overlays.isolate} />
+          ) : prove.active ? (
+            <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : null
+        }
         cameraPresets={cameraPresets}
         activePresetId={spot.pressedViewId}
         onSelectPreset={spot.pickView}

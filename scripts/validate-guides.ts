@@ -1,9 +1,9 @@
 /**
- * Checks the code-written guides and quizzes (P-100, V-102):
+ * Checks the code-written guides (P-100, V-102):
  * - every chapter has its narrated tour, and every tour step points at a real part, camera view
  *   and source;
  * - every narration builds from the solved plant with no NaN, undefined or empty text;
- * - every quiz answer is true of the solver at that question's set-up.
+ * - what each set-up is said to do is what the solver does.
  *
  *   bun scripts/validate-guides.ts
  */
@@ -78,23 +78,9 @@ function checkCatalog<TInput extends object, TResult>(
       }
     }
   });
-
-  check(`${label}: quiz items are well formed`, () => {
-    assert.ok(catalog.quiz.length >= 6, 'a quiz needs at least six questions');
-    for (const q of catalog.quiz) {
-      assert.equal(q.options.length, 4, `${q.id} needs four options`);
-      assert.ok(q.options.some((o) => o.id === q.correctOptionId), `${q.id}: correct option missing`);
-      assert.equal(new Set(q.options.map((o) => o.id)).size, 4, `${q.id}: duplicate option ids`);
-      part(q.focusPartId, q.id);
-      sources(q.provenanceIds, q.id);
-    }
-    assert.equal(new Set(catalog.quiz.map((q) => q.id)).size, catalog.quiz.length, 'duplicate quiz id');
-    // Answers should not all be the same letter.
-    assert.ok(new Set(catalog.quiz.map((q) => q.correctOptionId)).size >= 3, 'answers are too predictable');
-  });
 }
 
-console.log('guides and quizzes');
+console.log('guides');
 
 const pumpParts = new Set((pumpComponents as { components: Array<{ id: string }> }).components.map((c) => c.id));
 checkCatalog(
@@ -124,7 +110,7 @@ const P = (patch: Partial<PumpInput> = {}) => solvePump({ ...BASELINE_PUMP_INPUT
 const pBase = P();
 const PS = PUMP_GUIDE_SETUPS;
 
-check('P-100 quiz: throttling to 30 % drops below minimum flow and shakes the pump', () => {
+check('P-100 set-up: throttling to 30 % drops below minimum flow and shakes the pump', () => {
   const r = P(PS.throttled);
   assert.ok(r.flowM3h < r.mcsfM3h, `flow ${r.flowM3h} is not below MCSF ${r.mcsfM3h}`);
   assert.ok(r.vibrationMmS > pBase.vibrationMmS * 2, 'vibration did not rise');
@@ -132,14 +118,14 @@ check('P-100 quiz: throttling to 30 % drops below minimum flow and shakes the pu
   assert.ok(r.cavitation === 'none', 'should not cavitate');
 });
 
-check('P-100 quiz: 95 °C feed cuts NPSHa from ~12 m to ~4 m', () => {
+check('P-100 set-up: 95 °C feed cuts NPSHa from ~12 m to ~4 m', () => {
   const r = P(PS.hotFeed);
   assert.ok(pBase.npshaM > 11 && pBase.npshaM < 14, `baseline NPSHa ${pBase.npshaM}`);
   assert.ok(r.npshaM > 3 && r.npshaM < 5.5, `hot NPSHa ${r.npshaM}`);
   assert.ok(r.muPaS < pBase.muPaS, 'hot water should be thinner');
 });
 
-check('P-100 quiz: the cavitation set-up cavitates, and only raising the tank cures it', () => {
+check('P-100 set-up: the cavitation set-up cavitates, and only raising the tank cures it', () => {
   const sick = P(PS.cavitating);
   assert.ok(sick.cavitation === 'cavitating' || sick.cavitation === 'breakdown', `not cavitating: ${sick.cavitation}`);
   const fixed = P(PS.cavitatingFixed);
@@ -151,7 +137,7 @@ check('P-100 quiz: the cavitation set-up cavitates, and only raising the tank cu
   assert.ok(suctionThrottled.npshaM <= sick.npshaM + 1e-9, 'throttling the suction should not help');
 });
 
-check('P-100 quiz: slowing the VFD holds the flow for about half the power', () => {
+check('P-100 set-up: slowing the VFD holds the flow for about half the power', () => {
   const vfd = P(PS.vfdSameFlow);
   assert.ok(Math.abs(vfd.flowM3h - pBase.flowM3h) < 0.5, `VFD flow ${vfd.flowM3h} vs ${pBase.flowM3h}`);
   assert.ok(vfd.electricalPowerKW < pBase.electricalPowerKW * 0.6, `VFD ${vfd.electricalPowerKW} kW vs ${pBase.electricalPowerKW} kW`);
@@ -159,7 +145,7 @@ check('P-100 quiz: slowing the VFD holds the flow for about half the power', () 
   assert.ok(both.electricalPowerKW > pBase.electricalPowerKW, 'two throttled pumps should draw more');
 });
 
-check('P-100 quiz: half speed cannot beat the static head', () => {
+check('P-100 set-up: half speed cannot beat the static head', () => {
   const r = P(PS.halfSpeed);
   assert.ok(r.flowM3h < 0.05, `flow ${r.flowM3h}`);
   assert.ok(Math.abs(r.shutoffHeadM - pBase.shutoffHeadM / 4) < 1, `shut-off ${r.shutoffHeadM} vs ${pBase.shutoffHeadM}/4`);
@@ -167,7 +153,7 @@ check('P-100 quiz: half speed cannot beat the static head', () => {
   assert.ok(Math.abs(r.staticHeadM - 21) < 1.5, `static head ${r.staticHeadM} m, the answer says about 21 m`);
 });
 
-check('P-100 quiz: a second pump against the throttled valve barely adds flow', () => {
+check('P-100 set-up: a second pump against the throttled valve barely adds flow', () => {
   const r = P(PS.parallelThrottled);
   assert.ok(r.flowM3h < pBase.flowM3h * 1.1, `flow ${r.flowM3h}`);
   assert.ok(r.bepRatio < 0.5, `per-pump BEP ratio ${r.bepRatio}`);
@@ -175,7 +161,7 @@ check('P-100 quiz: a second pump against the throttled valve barely adds flow', 
   assert.ok(open.flowM3h > pBase.flowM3h * 2, `open parallel flow ${open.flowM3h}`);
 });
 
-check('P-100 quiz: a reversed motor still pumps, but about half', () => {
+check('P-100 set-up: a reversed motor still pumps, but about half', () => {
   const r = P(PS.reverse);
   assert.ok(r.flowM3h > 4 && r.flowM3h < pBase.flowM3h * 0.65, `flow ${r.flowM3h}`);
   assert.ok(r.headM < pBase.headM * 0.7, `head ${r.headM}`);
@@ -188,44 +174,44 @@ const F = (patch: Partial<FlashInput> = {}) => solveFlash({ ...BASELINE_FLASH_IN
 const fBase = F();
 const FS = FLASH_GUIDE_SETUPS;
 
-check('V-102 quiz: 0.30 bar almost stops the flash and the PO slips', () => {
+check('V-102 set-up: 0.30 bar almost stops the flash and the PO slips', () => {
   const r = F(FS.weakVacuum);
   assert.ok(r.poRecoveryPct < 2, `PO recovery ${r.poRecoveryPct}`);
   assert.ok(r.poToColumnKgH > fBase.poToColumnKgH * 1.2, 'PO to column should rise');
   assert.ok(Math.abs(fBase.poRecoveryPct - 27) < 3, `baseline recovery ${fBase.poRecoveryPct}, the answer says 27 %`);
 });
 
-check('V-102 quiz: the flash cools the feed by about 14 °C with no duty', () => {
+check('V-102 set-up: the flash cools the feed by about 14 °C with no duty', () => {
   assert.ok(Math.abs(fBase.flashCoolingC - 14) < 1.5, `cooling ${fBase.flashCoolingC}`);
   assert.ok(Math.abs(fBase.core.tempC - 38) < 1.5, `drum ${fBase.core.tempC} °C`);
 });
 
-check('V-102 quiz: without the mesh pad liquid goes overhead and v_max falls', () => {
+check('V-102 set-up: without the mesh pad liquid goes overhead and v_max falls', () => {
   const r = F(FS.noMesh);
   assert.ok(r.carryOverKgH > 0.2 && fBase.carryOverKgH < 0.05, `carry-over ${r.carryOverKgH} vs ${fBase.carryOverKgH}`);
   assert.ok(r.vMaxMs < fBase.vMaxMs, 'v_max should fall');
   assert.equal(r.vapourMolPct, fBase.vapourMolPct, 'the flash itself should not change');
 });
 
-check('V-102 quiz: a bare nozzle has a far lower momentum limit and entrains much more', () => {
+check('V-102 set-up: a bare nozzle has a far lower momentum limit and entrains much more', () => {
   const r = F(FS.noVane);
   assert.ok(r.inletMomentumLimitPa < fBase.inletMomentumLimitPa / 3, 'limit should fall');
   assert.ok(r.inletMomentumPa > r.inletMomentumLimitPa && fBase.inletMomentumPa < fBase.inletMomentumLimitPa, 'jet should pass only the bare limit');
   assert.ok(r.entrainedKgH > fBase.entrainedKgH * 10, `entrainment ${r.entrainedKgH} vs ${fBase.entrainedKgH}`);
 });
 
-check('V-102 quiz: a low level costs surge time and P-101 NPSH margin', () => {
+check('V-102 set-up: a low level costs surge time and P-101 NPSH margin', () => {
   const r = F(FS.lowLevel);
   assert.ok(r.residenceMin < fBase.residenceMin * 0.6, `residence ${r.residenceMin}`);
   assert.ok(r.npshaM < fBase.npshaM && r.npshaM > r.npshrM, `NPSHa ${r.npshaM} / NPSHr ${r.npshrM}`);
   assert.ok(Math.abs(r.poRecoveryPct - fBase.poRecoveryPct) < 1e-6, 'PO recovery should not change');
 });
 
-check('V-102 quiz: hotter feed recovers more PO but passes the vane limit', () => {
+check('V-102 set-up: hotter feed recovers more PO but passes the vane limit', () => {
   const r = F(FS.hotterFeed);
   assert.ok(r.poRecoveryPct > fBase.poRecoveryPct + 10, `recovery ${r.poRecoveryPct}`);
   assert.ok(r.inletMomentumPa > r.inletMomentumLimitPa, 'momentum should pass the limit');
   assert.ok(r.meohToVapourPct > fBase.meohToVapourPct * 1.5, 'more methanol should go overhead');
 });
 
-console.log(`\n${passed} guide and quiz checks passed`);
+console.log(`\n${passed} guide checks passed`);

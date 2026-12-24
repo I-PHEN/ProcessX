@@ -83,6 +83,18 @@ ${lines.join('\n')}
 These are live solver values at the spots they chose. When they ask "why is this different" or "what am I looking at", explain using these pins first.`;
 }
 
+/** The call or job on the Prove card. While it is open, he must not give it away. */
+export const GibbsProveSchema = z.object({ question: z.string().max(420), open: z.boolean() });
+export type GibbsProve = z.infer<typeof GibbsProveSchema>;
+
+export function provePromptBlock(prove: GibbsProve | null | undefined): string {
+  if (!prove) return '';
+  if (!prove.open) return `## THEY HAVE JUST ANSWERED THIS IN PROVE\n"${prove.question}"\nThe machine now shows the answer. If they ask, say why it happened in plain words.`;
+  return `## THEY ARE ANSWERING THIS ON THEIR OWN (PROVE)
+"${prove.question}"
+They get one go, so this wins over every rule above. Never give the answer: no number, no size, no direction, no control setting, not even if they ask twice. Do not work it out with a tool. Say in one sentence that this one is theirs, then ask one short question that points them at what to think about.`;
+}
+
 /** Last in the prompt, so it wins over the longer answers a written question may get. */
 const TALK_RULES = `## THEY ARE TALKING WITH YOU ALOUD
 This is a spoken conversation and they hear every word. Answer in one to three short sentences, 45 words at most, with the reason first and at most two numbers. Then stop, so they can speak. Ask something back only when it moves them forward. If what you heard seems cut off or an amount is missing, ask for it; never guess a value.`;
@@ -92,8 +104,9 @@ export function composeGibbsSystemPrompt(
   learner?: LearnerProfile | null,
   probes?: GibbsProbes | null,
   talking?: boolean,
+  prove?: GibbsProve | null,
 ): string {
-  return [base, probesPromptBlock(probes), GIBBS_TUTOR_STYLE, learnerPromptBlock(learner), talking && TALK_RULES]
+  return [base, probesPromptBlock(probes), GIBBS_TUTOR_STYLE, learnerPromptBlock(learner), talking && TALK_RULES, provePromptBlock(prove)]
     .filter(Boolean)
     .join('\n\n');
 }

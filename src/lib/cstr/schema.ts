@@ -340,20 +340,3 @@ export interface CstrGuideChapter {
 export interface CstrGuideChaptersCatalog {
   chapters: CstrGuideChapter[];
 }
-
-export interface CstrQuizItem {
-  id: string;
-  topic: string;
-  question: string;
-  setupLabel: string;
-  setupInput: Partial<CstrInput>;
-  options: Array<{ id: 'a' | 'b' | 'c' | 'd'; label: string }>;
-  correctOptionId: 'a' | 'b' | 'c' | 'd';
-  explanation: string;
-  provenanceIds: string[];
-  focusPartId: string;
-}
-
-export interface CstrQuizItemsCatalog {
-  items: CstrQuizItem[];
-}

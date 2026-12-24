@@ -7,7 +7,6 @@ import {
   type DistillationResult,
   type GuideChaptersCatalog,
   type ProvenanceCatalog,
-  type QuizItemsCatalog,
 } from './schema';
 
 function fail(msg: string): never {
@@ -136,7 +135,6 @@ export function assertCatalogIntegrity(catalogs: {
   components: ComponentsCatalog;
   autopsy: AutopsyCasesCatalog;
   guide: GuideChaptersCatalog;
-  quiz: QuizItemsCatalog;
 }): void {
   const provIds = new Set(catalogs.provenance.entries.map((e) => e.id));
   if (provIds.size === 0) fail('Provenance catalog must contain entries');
@@ -184,23 +182,6 @@ export function assertCatalogIntegrity(catalogs: {
       const merged = { ...BASELINE_INPUT, ...ch.specOverride };
       if (!DistillationInputSchema.safeParse(merged).success) {
         fail(`[guide:${ch.id}] specOverride failed DistillationInputSchema`);
-      }
-    }
-  }
-
-  for (const q of catalogs.quiz.items) {
-    checkProv(q.provenanceIds, `quiz:${q.id}`);
-    if (!DistillationInputSchema.safeParse(q.setupInput).success) {
-      fail(`[quiz:${q.id}] Invalid setupInput`);
-    }
-    if (q.testInput && !DistillationInputSchema.safeParse(q.testInput).success) {
-      fail(`[quiz:${q.id}] Invalid testInput`);
-    }
-    if (q.acceptedPartIds) {
-      for (const pid of q.acceptedPartIds) {
-        if (!getComponentRecord(pid)) {
-          fail(`[quiz:${q.id}] Unknown acceptedPartId "${pid}"`);
-        }
       }
     }
   }

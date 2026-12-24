@@ -15,6 +15,8 @@ export interface ArenaBottomDockProps {
   copilotSlot?: ReactNode;
   /** Names the part being looked at. It takes the legend's place. */
   partCard?: ReactNode;
+  /** Hides the bars on a phone, so the controls have the room. */
+  handsOn?: boolean;
   cameraPresets: CameraPreset[];
   /** The button to show as pressed; none when it matches no view. */
   activePresetId: string;
@@ -33,6 +35,7 @@ export function ArenaBottomDock({
   phaseLegendSlot,
   copilotSlot,
   partCard,
+  handsOn = false,
   cameraPresets,
   activePresetId,
   onSelectPreset,
@@ -54,11 +57,11 @@ export function ArenaBottomDock({
       )}
       {!talking && captionSlot}
       {!talking && (partCard ?? phaseLegendSlot)}
-      {copilotSlot}
+      <div className={handsOn && !talking ? 'hidden md:contents' : 'contents'}>{copilotSlot}</div>
 
       {!talking && cameraPresets.length > 0 && (
         <div
-          className="glass no-scrollbar pointer-events-auto flex max-w-[calc(100vw-24px)] items-center overflow-x-auto rounded-full text-[12.5px] font-medium max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
+          className={`glass no-scrollbar pointer-events-auto max-w-[calc(100vw-24px)] items-center overflow-x-auto rounded-full text-[12.5px] font-medium max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] ${handsOn ? 'hidden md:flex' : 'flex'}`}
           role="group"
           aria-label="Camera presets"
         >

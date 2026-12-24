@@ -86,7 +86,7 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.highlightedPartId !== b.highlightedPartId ||
     a.litPartIds !== b.litPartIds ||
     a.askPart !== b.askPart ||
-    Boolean(a.partCardOpen) !== Boolean(b.partCardOpen) ||
+    (a.dockCard ?? null) !== (b.dockCard ?? null) ||
     a.useTargetCamera !== b.useTargetCamera ||
     a.spatialTargets !== b.spatialTargets ||
     !areSpatialTargetsEqual(a.focusTarget, b.focusTarget) ||

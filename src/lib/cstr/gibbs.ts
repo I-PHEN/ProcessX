@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import autopsyCatalogJson from '@/data/cstr/autopsy-cases.json';
 import guideCatalogJson from '@/data/cstr/guide-chapters.json';
-import quizCatalogJson from '@/data/cstr/quiz-items.json';
 import {
   emitTextProgressively,
   type GeminiContent,
@@ -14,7 +13,7 @@ import {
 } from '@/lib/gibbs/engine';
 import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
-import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { composeGibbsSystemPrompt, GibbsProbesSchema, GibbsProveSchema } from '@/lib/gibbs/learner';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
 import {
   labGibbsRules,
@@ -51,7 +50,6 @@ import {
   type CstrGuideChaptersCatalog,
   type CstrInput,
   CstrInputSchema,
-  type CstrQuizItemsCatalog,
   type CstrResult,
 } from './schema';
 import { solveCstrSteadyState } from './solver';
@@ -59,7 +57,6 @@ import { COLOR_MODES_3D } from '@/lib/three/types';
 
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as CstrQuizItemsCatalog;
 
 const CSTR_PART_IDS = new Set(buildCstrSpatialTargets().map((t) => t.id));
 
@@ -102,11 +99,11 @@ export const CstrGibbsUiContextSchema = z.object({
   activePresetId: z.string(),
   selectedPartId: z.string().nullable(),
   probes: GibbsProbesSchema.optional(),
+  prove: GibbsProveSchema.nullish(),
   chapterIndex: z.number().int().min(0).max(10).default(0),
   activeAutopsyId: z.string().nullable().default(null),
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsySolved: z.boolean().default(false),
-  activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: CstrGibbsDirectorBeatContextSchema.nullable().optional(),
   walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
@@ -189,7 +186,6 @@ export type CstrGibbsClientAction =
       mode: 'guide' | 'lab' | 'autopsy' | 'quiz';
       chapterIndex?: number;
       autopsyCaseId?: string;
-      quizItemId?: string;
       resetToBaseline?: boolean;
     }
   | {
@@ -355,9 +351,6 @@ export function buildCstrGibbsSystemPrompt(
   const activeAutopsy = ctx.activeAutopsyId
     ? autopsyCatalog.cases.find((c) => c.id === ctx.activeAutopsyId) ?? null
     : null;
-  const activeQuiz = ctx.activeQuizId
-    ? quizCatalog.items.find((q) => q.id === ctx.activeQuizId) ?? null
-    : null;
 
   const ragResult = retrieveCstrContext({
     query: userQuery,
@@ -381,7 +374,7 @@ export function buildCstrGibbsSystemPrompt(
 
 ## HARDWARE IDS & BOUNDS
 - P&ID IDs: ${buildCompactCstrHardwareIndex()}.
-- Modes: guide (6 chapters), lab, autopsy (6 cases), quiz (8 checks) | Tabs: operate, van_heerden, trends, provenance
+- Modes: guide (6 chapters), lab, autopsy (6 cases), quiz (one call at a time, then a job) | Tabs: operate, van_heerden, trends, provenance
 - Bounds: feedFlowM3s 0.0015–0.0080 (1.5–8.0 L/s), feedConcMolM3 1500–5500, feedTempC 10–45°C, coolantFlowKgS 0.05–12.0 kg/s, coolantInletTempC 5–38°C, agitatorRpm 0–240, jacketFouling 0–0.0020, bafflesInstalled bool, controlMode manual|auto_pid, tempSetpointC 45–95°C, pidKc 0.02–1.8, pidTauISec 8–300 s, branchPreference ignited|extinguished.`,
 
     `## LIVE REACTOR SNAPSHOT
@@ -431,10 +424,6 @@ ${formatGibbsEnvironmentPrompt({
         `## AUTOPSY (ACTIVE — ANTI-SPOILER GUARD)\n${activeAutopsy.caseNumber}: "${activeAutopsy.title}". Symptom: ${activeAutopsy.symptomHeadline}. Clues seen: ${ctx.revealedClueCount}/${activeAutopsy.clues.length}. Guide via telemetry (van Heerden roots, resistance breakdown, blend time, vortex depth, pressure/PSV lift) WITHOUT revealing root fault or exact fix.`,
       );
     }
-  } else if (ctx.mode === 'quiz' && activeQuiz) {
-    sections.push(
-      `## QUIZ (ACTIVE — DO NOT REVEAL ANSWER LETTER)\n${activeQuiz.topic}: ${activeQuiz.question}`,
-    );
   }
 
   if (ragResult.formatted) {
@@ -591,7 +580,6 @@ const CSTR_FUNCTION_DECLARATIONS = [
         mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         chapterIndex: { type: 'INTEGER' },
         autopsyCaseId: { type: 'STRING' },
-        quizItemId: { type: 'STRING' },
         resetToBaseline: { type: 'BOOLEAN' },
       },
       required: ['narration', 'mode'],
@@ -969,7 +957,6 @@ export function executeCstrToolCall(
           ? { chapterIndex: clamp(Math.round(rawArgs.chapterIndex), 0, guideCatalog.chapters.length - 1) }
           : {}),
         ...(typeof rawArgs.autopsyCaseId === 'string' ? { autopsyCaseId: rawArgs.autopsyCaseId } : {}),
-        ...(typeof rawArgs.quizItemId === 'string' ? { quizItemId: rawArgs.quizItemId } : {}),
         ...(rawArgs.resetToBaseline ? { resetToBaseline: true } : {}),
       },
     });
@@ -1047,6 +1034,7 @@ export async function streamCstrGibbsTurn(
     extras.learner,
     req.context.probes,
     extras.talking,
+    req.context.prove,
   );
   const contents = toGeminiConversation(trimmed);
 
@@ -1060,6 +1048,7 @@ export async function streamCstrGibbsTurn(
   const gate = {
     allowTry: canRunTryTool(trimmed, Boolean(req.context.walkthroughStep)),
     paused: Boolean(req.context.walkthroughStep),
+    proving: Boolean(req.context.prove?.open),
   };
 
   const turn = await runGibbsTurn({

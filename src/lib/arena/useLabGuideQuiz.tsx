@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Guide and Quiz modes for a lab whose catalogue is written in code (see `labGuide.ts`).
+ * Learn (guide) mode for a lab whose catalogue is written in code (see `labGuide.ts`).
  *
- * Owns the chapter and quiz state and the narrated-tour director, and turns each tour step into
+ * Owns the chapter state and the narrated-tour director, and turns each tour step into
  * the lab's own setters (inputs, camera, view, overlays, workbench tab). The lab keeps its own 3D
  * and workbench; it only renders the cards and the caption this hook hands back.
  */
@@ -11,7 +11,7 @@
 import { useCallback, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
 import type { DirectorBeat, GuideAudioManifest } from '@/lib/arena/directorTypes';
-import { scriptForChapter, type LabGuideCatalog, type LabGuideChapter, type LabQuizItem } from '@/lib/arena/labGuide';
+import { scriptForChapter, type LabGuideCatalog, type LabGuideChapter } from '@/lib/arena/labGuide';
 import type { ArenaMode } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import type { ColorMode3D, ShellMode, StageOverlays3D } from '@/lib/three/types';
@@ -57,8 +57,6 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
 ) {
   const { end: endOverview, ownsBeat: overviewOwnsBeat, applyBeat: applyOverviewBeat } = overview;
   const [chapterIndex, setChapterIndex] = useState(0);
-  const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
-  const [quizCompletedIds, setQuizCompletedIds] = useState<string[]>([]);
   const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
 
@@ -176,32 +174,11 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
     [catalog, director, endOverview, isMobileRef, setDrawerOverride, setInspectorOpen, setMode],
   );
 
-  const loadQuiz = useCallback(
-    (q: LabQuizItem<TInput>) => {
-      setActiveQuizId(q.id);
-      setViewingBaseline(false);
-      animateInputsTo({ ...baseline, ...q.setupInput });
-      selectPart(q.focusPartId);
-    },
-    [animateInputsTo, baseline, selectPart, setViewingBaseline],
-  );
-
-  const markQuizCompleted = useCallback((id: string) => {
-    setQuizCompletedIds((p) => (p.includes(id) ? p : [...p, id]));
-  }, []);
-
-  /** Entering a mode: Quiz loads its first question so the plant matches what is asked. */
-  const onEnterMode = useCallback(
-    (next: ArenaMode) => {
-      endOverview();
-      director.stop();
-      if (next === 'quiz') {
-        const first = catalog.quiz.find((q) => q.id === activeQuizId) ?? catalog.quiz[0];
-        if (first) loadQuiz(first);
-      }
-    },
-    [activeQuizId, catalog.quiz, director, endOverview, loadQuiz],
-  );
+  /** Another mode ends whatever was playing. */
+  const onEnterMode = useCallback(() => {
+    endOverview();
+    director.stop();
+  }, [director, endOverview]);
 
   const directorOverlayVisible =
     director.status !== 'idle' && Boolean(director.script && director.activeBeat) && !liveCaptionVisible;
@@ -249,12 +226,8 @@ export function useLabGuideQuiz<TInput extends object, TResult, TTab extends str
   return {
     director,
     chapterIndex,
-    activeQuizId,
-    quizCompletedIds,
     selectChapter,
     playChapter,
-    loadQuiz,
-    markQuizCompleted,
     onEnterMode,
     captionSlot,
     gibbsDirectorProps,

@@ -5,7 +5,6 @@ import {
   type CstrComponentsCatalog,
   type CstrGuideChaptersCatalog,
   type CstrProvenanceCatalog,
-  type CstrQuizItemsCatalog,
   type CstrResult,
 } from './schema';
 
@@ -103,7 +102,6 @@ export function assertCstrCatalogIntegrity(catalogs: {
   components: CstrComponentsCatalog;
   autopsy: CstrAutopsyCasesCatalog;
   guide: CstrGuideChaptersCatalog;
-  quiz: CstrQuizItemsCatalog;
 }): void {
   const validProvIds = new Set(catalogs.provenance.entries.map((e) => e.id));
   assert(validProvIds.size >= 8, 'R-100 provenance catalog must include >= 8 entries');
@@ -130,16 +128,6 @@ export function assertCstrCatalogIntegrity(catalogs: {
     assert(ch.keyTakeaways.length >= 2, `Guide chapter ${ch.id} needs >= 2 takeaways`);
     for (const pid of ch.provenanceIds) {
       assert(validProvIds.has(pid), `Guide chapter ${ch.id} references unknown provenanceId "${pid}"`);
-    }
-  }
-
-  for (const q of catalogs.quiz.items) {
-    assert(
-      q.options.some((o) => o.id === q.correctOptionId),
-      `Quiz ${q.id} missing matching correctOptionId`,
-    );
-    for (const pid of q.provenanceIds) {
-      assert(validProvIds.has(pid), `Quiz ${q.id} references unknown provenanceId "${pid}"`);
     }
   }
 }

@@ -51,6 +51,7 @@ export interface LabGuideCatalog<TInput, TResult, TTab extends string = string> 
   tag: string;
   chapters: Array<LabGuideChapter<TInput, TTab>>;
   scripts: Array<DirectorScript<TInput, TResult>>;
+  /** Multiple choice, no longer shown: Prove (`src/lib/prove`) took its place. */
   quiz: Array<LabQuizItem<TInput>>;
 }
 

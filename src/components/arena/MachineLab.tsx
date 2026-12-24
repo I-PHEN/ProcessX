@@ -14,10 +14,11 @@ import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { ProveCard } from '@/components/arena/ProveCard';
 import { PartInspector, type InspectedPart } from '@/components/arena/PartInspector';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type GibbsVoiceBarProps, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
-import { LabGuideCard, LabQuizCard } from '@/components/lab/LabGuideQuizCards';
+import { LabGuideCard } from '@/components/lab/LabGuideQuizCards';
 import type { ModelStageProps } from '@/components/three/ModelStage';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
@@ -33,6 +34,8 @@ import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
 import type { MissionDef } from '@/lib/missions/types';
+import type { ProveSet } from '@/lib/prove/types';
+import { useProve } from '@/lib/prove/useProve';
 import { useMissions } from '@/lib/missions/useMissions';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
@@ -121,6 +124,8 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
   noPart: { title: string; hint: ReactNode };
   /** Each part in plain words with one live reading, for the card over the parts bar and for Gibbs. */
   notes: PartNotes<R>;
+  /** Five calls and a job, for Prove. */
+  prove: ProveSet<I, R>;
   probe?: { sample: ProbeSampler<R>; hint: string };
   sound: (result: R) => Parameters<typeof usePhysicsAudio>[0];
   /** The header's live readings, and whether all is well. */
@@ -184,10 +189,10 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
       guide: catalog.chapters.length > 0,
       lab: true,
       autopsy: Boolean(faultCases?.length),
-      quiz: catalog.quiz.length > 0,
+      quiz: spec.prove.length > 0,
     };
     return ARENA_MODES.filter((m) => has[m.id]);
-  }, [catalog, faultCases]);
+  }, [catalog, faultCases, spec.prove]);
   const askedMode = searchParams.get('mode');
   const [mode, setMode] = useState<ArenaMode>(() => modes.find((m) => m.id === askedMode)?.id ?? 'lab');
   const [drawerOverride, setDrawerOverride] = useState<boolean | null>(null);
@@ -393,7 +398,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
       setDrawerOverride(true);
       setViewingBaseline(false);
       setWorkbenchTab(tabs[0]);
-      onEnterMode(target);
+      onEnterMode();
     },
     [modes, onEnterMode, tabs],
   );
@@ -403,6 +408,8 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     if (on) setInspectorOpen(false);
   }, []);
   const askGibbs = useCallback((prompt: string) => setPendingPrompt({ nonce: Date.now(), text: prompt }), []);
+  /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
+  const sayByHeart = useCallback((question: string, words: string) => setPendingPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
     parts: spec.notes,
     result: liveResult,
@@ -421,7 +428,26 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     setInspectorOpen,
     setShellMode,
     setOverlays,
-    say: (question, words) => setPendingPrompt({ nonce: Date.now(), text: question, answer: words }),
+    say: sayByHeart,
+  });
+  const prove = useProve({
+    lab: spec.overview.slug,
+    items: spec.prove,
+    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
+    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    baseline,
+    input,
+    result: liveResult,
+    solve,
+    applyInput: (next) => {
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    showView: (viewId) => {
+      spot.bringBack();
+      showView(viewId);
+    },
+    setWorkbenchOpen: setDrawerOverride,
   });
   const openSource = useCallback((id: string) => {
     setCinemaMode(false);
@@ -531,6 +557,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     activePresetId,
     selectedPartId,
     probes: probe.gibbsProbes,
+    prove: prove.forGibbs,
     ...(faultCases && {
       activeAutopsyId,
       revealedClueCount,
@@ -609,7 +636,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
               highlightedPartId={overview.highlightedPartId}
               litPartIds={spot.litPartIds}
               askPart={spot.askPart}
-              partCardOpen={Boolean(spot.card)}
+              dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera || Boolean(lookAtPartId)}
@@ -728,16 +755,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
                   onPause={() => director.pause(false)}
                   onResume={director.resume}
                 />
-              ) : mode === 'quiz' ? (
-                <LabQuizCard
-                  tag={catalog.tag}
-                  items={catalog.quiz}
-                  activeQuizId={guide.activeQuizId}
-                  onLoadQuizItem={guide.loadQuiz}
-                  completedIds={guide.quizCompletedIds}
-                  onMarkCompleted={guide.markQuizCompleted}
-                  onAskGibbs={askGibbs}
-                />
               ) : null
             }
           />
@@ -780,7 +797,14 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             {...guide.gibbsDirectorProps}
           />
         }
-        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
+        handsOn={prove.onJob && drawerOpen}
+        partCard={
+          spot.card ? (
+            <PartCard spot={spot} alone={overlays.isolate} />
+          ) : prove.active ? (
+            <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : null
+        }
         cameraPresets={spec.views}
         activePresetId={spot.pressedViewId}
         onSelectPreset={spot.pickView}

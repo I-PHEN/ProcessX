@@ -4,18 +4,25 @@
  */
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { BOILER_PARTS } from '@/data/boiler/partNotes';
+import { BOILER_PROVE } from '@/data/boiler/prove';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
 import { CSTR_PARTS } from '@/data/cstr/partNotes';
+import { CSTR_PROVE } from '@/data/cstr/prove';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
 import { DECANTER_PARTS } from '@/data/decanter/partNotes';
+import { DECANTER_PROVE } from '@/data/decanter/prove';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
 import { DISTILLATION_PARTS } from '@/data/distillation/partNotes';
+import { DISTILLATION_PROVE } from '@/data/distillation/prove';
 import { FLASH_OVERVIEW } from '@/data/flash/overview';
 import { FLASH_PARTS } from '@/data/flash/partNotes';
+import { FLASH_PROVE } from '@/data/flash/prove';
 import { HEAT_EXCHANGER_OVERVIEW } from '@/data/heat-exchanger/overview';
 import { HX_PARTS } from '@/data/heat-exchanger/partNotes';
+import { HX_PROVE } from '@/data/heat-exchanger/prove';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import { PUMP_PARTS } from '@/data/pump/partNotes';
+import { PUMP_PROVE } from '@/data/pump/prove';
 import type { LabOverview, OverviewVocabulary } from '@/lib/arena/labOverview';
 import type { PartNotes } from '@/lib/arena/partNotes';
 import { getBoilerPresets } from '@/lib/boiler/presets';
@@ -25,6 +32,7 @@ import { getDistillationPresets } from '@/lib/distillation/presets';
 import { getFlashPresets } from '@/lib/flash/presets';
 import { getHeatExchangerPresets } from '@/lib/heatExchanger/presets';
 import { MACHINE_BLOCK_REGISTRY } from '@/lib/machine/registry';
+import type { ProveSet } from '@/lib/prove/types';
 import { getPumpPresets } from '@/lib/pump/presets';
 import { buildDecanterSpatialTargets } from '@/lib/three/decanterSpatial';
 import { buildBoilerSpatialTargets } from '@/lib/three/boilerSpatial';
@@ -48,6 +56,8 @@ export interface LabOverviewEntry {
   /** The parts bar, and the plain note behind every part. */
   presets: readonly CameraPreset[];
   parts: PartNotes<unknown>;
+  prove: ProveSet<AnyInput, unknown>;
+  solve: (input: AnyInput) => unknown;
 }
 
 type Parts = ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>;
@@ -58,6 +68,7 @@ function entry<TInput extends object, TResult, K extends string>(
   partsAt: (explode: number) => Parts,
   views: readonly CameraPreset[],
   parts: PartNotes<TResult>,
+  prove: ProveSet<TInput, TResult>,
 ): LabOverviewEntry {
   const block = Object.values(MACHINE_BLOCK_REGISTRY).find((b) => b.slug === overview.slug);
   if (!block) throw new Error(`${overview.slug} has no machine block`);
@@ -71,6 +82,8 @@ function entry<TInput extends object, TResult, K extends string>(
     },
     presets: views,
     parts: parts as PartNotes<unknown>,
+    prove: prove as unknown as LabOverviewEntry['prove'],
+    solve: (input) => block.solve(input as never),
   };
 }
 
@@ -78,23 +91,23 @@ const col = DISTILLATION_OVERVIEW.baseline;
 const hx = HEAT_EXCHANGER_OVERVIEW.baseline;
 
 export const LAB_OVERVIEWS: LabOverviewEntry[] = [
-  entry('cstr', CSTR_OVERVIEW, (explode) => buildCstrSpatialTargets({ explode }), getCstrPresets(), CSTR_PARTS),
+  entry('cstr', CSTR_OVERVIEW, (explode) => buildCstrSpatialTargets({ explode }), getCstrPresets(), CSTR_PARTS, CSTR_PROVE),
   entry(
     'distillation',
     DISTILLATION_OVERVIEW,
     (explode) => buildDistillationSpatialTargets({ explode, stages: col.stages, feedStage: col.feedStage }),
     getDistillationPresets(col.feedStage, col.stages),
-    DISTILLATION_PARTS,
+    DISTILLATION_PARTS, DISTILLATION_PROVE,
   ),
   entry(
     'heat-exchanger',
     HEAT_EXCHANGER_OVERVIEW,
     (explode) => buildHeatExchangerSpatialTargets({ explode, baffleCount: hx.baffleCount, tubePasses: hx.tubePasses }),
     getHeatExchangerPresets(),
-    HX_PARTS,
+    HX_PARTS, HX_PROVE,
   ),
-  entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets(), PUMP_PARTS),
-  entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets(), FLASH_PARTS),
-  entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets(), DECANTER_PARTS),
-  entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets(), BOILER_PARTS),
+  entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets(), PUMP_PARTS, PUMP_PROVE),
+  entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets(), FLASH_PARTS, FLASH_PROVE),
+  entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets(), DECANTER_PARTS, DECANTER_PROVE),
+  entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets(), BOILER_PARTS, BOILER_PROVE),
 ];

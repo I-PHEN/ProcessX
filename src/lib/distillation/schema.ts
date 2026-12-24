@@ -422,35 +422,3 @@ export interface GuideChapter {
 export interface GuideChaptersCatalog {
   chapters: GuideChapter[];
 }
-
-export type QuizQuestionType = 'click_3d' | 'predict_then_test' | 'dial_solver' | 'concept_boundary';
-
-export interface QuizItem {
-  id: string;
-  type: QuizQuestionType;
-  title: string;
-  prompt: string;
-  setupInput: DistillationInput;
-  cameraPreset?: string;
-  shellMode?: 'assembled' | 'cutaway' | 'glass';
-  hintPrompt: string;
-  explanation: string;
-  provenanceIds: string[];
-  /** click_3d */
-  acceptedPartIds?: string[];
-  /** predict_then_test & concept_boundary */
-  options?: Array<{ id: string; label: string }>;
-  correctOptionId?: string;
-  testInput?: DistillationInput;
-  /** dial_solver */
-  targetCheck?: {
-    kind: 'optimal_feed_stage' | 'spec_recovery' | 'min_reflux_margin';
-    minXD?: number;
-    maxXB?: number;
-    toleranceStages?: number;
-  };
-}
-
-export interface QuizItemsCatalog {
-  items: QuizItem[];
-}

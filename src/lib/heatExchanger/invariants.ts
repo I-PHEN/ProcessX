@@ -5,7 +5,6 @@ import type {
   HxComponentsCatalog,
   HxGuideChaptersCatalog,
   HxProvenanceCatalog,
-  HxQuizItemsCatalog,
 } from './schema';
 
 export function assertHeatExchangerResultInvariants(
@@ -95,7 +94,6 @@ export function assertHxCatalogIntegrity(catalogs: {
   components: HxComponentsCatalog;
   autopsy: HxAutopsyCasesCatalog;
   guide: HxGuideChaptersCatalog;
-  quiz: HxQuizItemsCatalog;
 }): void {
   const validProvIds = new Set(catalogs.provenance.entries.map((e) => e.id));
   assert(validProvIds.size >= 5, 'E-100 provenance catalog must include >= 5 entries');
@@ -119,13 +117,6 @@ export function assertHxCatalogIntegrity(catalogs: {
     assert(ch.keyTakeaways.length >= 2, `Guide chapter ${ch.id} needs >= 2 takeaways`);
     for (const pid of ch.provenanceIds) {
       assert(validProvIds.has(pid), `Guide chapter ${ch.id} references unknown provenanceId "${pid}"`);
-    }
-  }
-
-  for (const q of catalogs.quiz.items) {
-    assert(q.options.some((o) => o.id === q.correctOptionId), `Quiz ${q.id} missing matching correctOptionId`);
-    for (const pid of q.provenanceIds) {
-      assert(validProvIds.has(pid), `Quiz ${q.id} references unknown provenanceId "${pid}"`);
     }
   }
 }

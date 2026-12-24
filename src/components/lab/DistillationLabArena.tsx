@@ -2,6 +2,9 @@
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { ProveCard } from '@/components/arena/ProveCard';
+import { DISTILLATION_PROVE } from '@/data/distillation/prove';
+import { useProve } from '@/lib/prove/useProve';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { DISTILLATION_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
@@ -38,7 +41,6 @@ import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
 import overviewAudioManifestJson from '@/data/distillation/overview-audio-manifest.json';
 import { DISTILLATION_PARTS } from '@/data/distillation/partNotes';
 import guideCatalogJson from '@/data/distillation/guide-chapters.json';
-import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
@@ -63,8 +65,6 @@ import {
   type DistillationResult,
   type GuideChapter,
   type GuideChaptersCatalog,
-  type QuizItem,
-  type QuizItemsCatalog,
 } from '@/lib/distillation/schema';
 
 const guideAudioManifest: GuideAudioManifest = {
@@ -82,7 +82,6 @@ import {
 
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as QuizItemsCatalog;
 
 function parseInitialMode(raw: string | null): LabMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -123,8 +122,6 @@ export function DistillationLabArena() {
   const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
   const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
   const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
-  const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
-  const [quizCompletedIds, setQuizCompletedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof DistillationInput>>(
@@ -363,18 +360,6 @@ export function DistillationLabArena() {
     setSelectedPartId(ac.clues[0]?.focusPart ?? null);
     setUseTargetCamera(false);
     setActivePresetId(ac.clues[0]?.presetId ?? 'overview');
-    setFocusNonce((n) => n + 1);
-  }, []);
-
-  const handleLoadQuizItem = useCallback((q: QuizItem) => {
-    setActiveQuizId(q.id);
-    setBaselineInput(null);
-    setViewingBaseline(false);
-    setInput(q.setupInput);
-    setOverlays(DEFAULT_OVERLAYS_3D);
-    setShellMode(q.shellMode ?? 'cutaway');
-    setUseTargetCamera(false);
-    setActivePresetId(q.cameraPreset ?? 'overview');
     setFocusNonce((n) => n + 1);
   }, []);
 
@@ -625,6 +610,8 @@ export function DistillationLabArena() {
     setOverlays((prev) => ({ ...prev, ghost: false, isolate: false, pidTags: false }));
   }, [clearOverviewShown]);
 
+  /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
+  const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
     parts: DISTILLATION_PARTS,
     result: displayedResult,
@@ -643,7 +630,27 @@ export function DistillationLabArena() {
     setInspectorOpen,
     setShellMode,
     setOverlays,
-    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+    say: sayByHeart,
+  });
+  const prove = useProve({
+    lab: 'distillation',
+    items: DISTILLATION_PROVE,
+    active: mode === 'quiz' && stageReady && !overview.holdsScreen,
+    mayRestore: !overview.holdsScreen && mode !== 'guide' && !activeAutopsyId,
+    baseline: BASELINE_INPUT,
+    input,
+    result: displayedResult,
+    solve: solveDistillation,
+    applyInput: (next) => {
+      animateInputTransition(next, { keepMode: true, preserveTab: true });
+    },
+    showView: (viewId) => {
+      spot.bringBack();
+      setUseTargetCamera(false);
+      setActivePresetId(viewId);
+      setFocusNonce((n) => n + 1);
+    },
+    setWorkbenchOpen: setDrawerOverride,
   });
 
   const handlePlayGuidedLab = useCallback(
@@ -809,13 +816,6 @@ export function DistillationLabArena() {
           }
         } else if (action.mode === 'quiz') {
           setMode('quiz');
-          setDrawerOverride(true);
-          if (isMobileRef.current) setInspectorOpen(false);
-          setWorkbenchTab('operate');
-          if (action.quizItemId) {
-            const qi = quizCatalog.items.find((q) => q.id === action.quizItemId);
-            if (qi) handleLoadQuizItem(qi);
-          }
         } else {
           handleModeChange('lab');
           if (action.nextInput) {
@@ -832,7 +832,6 @@ export function DistillationLabArena() {
       chapterIndex,
       director,
       handleLoadAutopsyCase,
-      handleLoadQuizItem,
       handleModeChange,
       handleOverviewAction,
       cancelInputGlide,
@@ -860,11 +859,11 @@ export function DistillationLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
+      prove: prove.forGibbs,
       chapterIndex,
       activeAutopsyId,
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
-      activeQuizId,
       activeDirectorBeat:
         director.script && director.status !== 'idle' && director.activeBeat
           ? {
@@ -885,6 +884,7 @@ export function DistillationLabArena() {
     }),
     [
       probe.gibbsProbes,
+      prove.forGibbs,
       mode,
       workbenchTab,
       drawerOpen,
@@ -903,7 +903,6 @@ export function DistillationLabArena() {
       activeAutopsyId,
       revealedCluesByCase,
       autopsySolvedIds,
-      activeQuizId,
       director.script,
       director.status,
       director.activeBeat,
@@ -1007,7 +1006,7 @@ export function DistillationLabArena() {
             highlightedPartId={overview.highlightedPartId}
             litPartIds={spot.litPartIds}
             askPart={spot.askPart}
-            partCardOpen={Boolean(spot.card)}
+            dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
             stageLabels={stageLabels}
             onPartSelect={spot.pickPart}
           />
@@ -1112,13 +1111,6 @@ export function DistillationLabArena() {
           autopsySolvedIds={autopsySolvedIds}
           onMarkAutopsySolved={(cid) =>
             setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]))
-          }
-          activeQuizId={activeQuizId}
-          onLoadQuizItem={handleLoadQuizItem}
-          onClearQuizItem={() => setActiveQuizId(null)}
-          quizCompletedIds={quizCompletedIds}
-          onMarkQuizCompleted={(qid) =>
-            setQuizCompletedIds((prev) => (prev.includes(qid) ? prev : [...prev, qid]))
           }
         />
       }
@@ -1271,7 +1263,14 @@ export function DistillationLabArena() {
       cameraPresets={cameraPresets}
       activePresetId={spot.pressedViewId}
       onSelectPreset={spot.pickView}
-      partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
+      handsOn={prove.onJob && drawerOpen}
+      partCard={
+        spot.card ? (
+          <PartCard spot={spot} alone={overlays.isolate} />
+        ) : prove.active ? (
+          <ProveCard prove={prove} result={displayedResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+        ) : null
+      }
     />
     <FeedbackModal
       isOpen={feedbackOpen}

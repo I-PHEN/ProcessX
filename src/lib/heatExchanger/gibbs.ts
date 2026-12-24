@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import autopsyCatalogJson from '@/data/heat-exchanger/autopsy-cases.json';
 import guideCatalogJson from '@/data/heat-exchanger/guide-chapters.json';
-import quizCatalogJson from '@/data/heat-exchanger/quiz-items.json';
 import {
   emitTextProgressively,
   type GeminiContent,
@@ -14,7 +13,7 @@ import {
 } from '@/lib/gibbs/engine';
 import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
-import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { composeGibbsSystemPrompt, GibbsProbesSchema, GibbsProveSchema } from '@/lib/gibbs/learner';
 import { labGibbsRules, labStatusLabel, refuseLabTool, WalkthroughStepSchema } from '@/lib/gibbs/labStage';
 import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
@@ -32,14 +31,12 @@ import {
   type HeatExchangerResult,
   type HxAutopsyCasesCatalog,
   type HxGuideChaptersCatalog,
-  type HxQuizItemsCatalog,
 } from './schema';
 import { solveHeatExchanger } from './solver';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 
 const autopsyCatalog = autopsyCatalogJson as HxAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as HxGuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as HxQuizItemsCatalog;
 
 export const HX_GIBBS_MODELS = selectGibbsModels();
 
@@ -77,11 +74,11 @@ export const HxGibbsUiContextSchema = z.object({
   activePresetId: z.string(),
   selectedPartId: z.string().nullable(),
   probes: GibbsProbesSchema.optional(),
+  prove: GibbsProveSchema.nullish(),
   chapterIndex: z.number().int().min(0).max(10).default(0),
   activeAutopsyId: z.string().nullable().default(null),
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsySolved: z.boolean().default(false),
-  activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: HxGibbsDirectorBeatContextSchema.nullable().optional(),
   walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
@@ -153,7 +150,6 @@ export type HxGibbsClientAction =
       mode: 'guide' | 'lab' | 'autopsy' | 'quiz';
       chapterIndex?: number;
       autopsyCaseId?: string;
-      quizItemId?: string;
       resetToBaseline?: boolean;
       nextInput?: HeatExchangerInput;
     }
@@ -258,9 +254,6 @@ export function buildHxGibbsSystemPrompt(
   const activeAutopsy = ctx.activeAutopsyId
     ? autopsyCatalog.cases.find((c) => c.id === ctx.activeAutopsyId) ?? null
     : null;
-  const activeQuiz = ctx.activeQuizId
-    ? quizCatalog.items.find((q) => q.id === ctx.activeQuizId) ?? null
-    : null;
 
   const ragResult = retrieveHxContext({
     query: userQuery,
@@ -284,7 +277,7 @@ export function buildHxGibbsSystemPrompt(
 
 ## HARDWARE IDS & BOUNDS
 - P&ID IDs: ${buildCompactHxHardwareIndex()}.
-- Modes: guide (4 chapters), lab, autopsy (4 cases), quiz (5 checks) | Tabs: operate, profile, hydraulics, provenance | Bounds: mHot 2–20, tHotIn 80–160°C, mCold 3–25, tColdIn 10–40°C, Rf 0–0.0020, baffles 3–14, cut 15–45%, plugged 0–60%, arrangement counter-current|co-current, passes 1|2.`,
+- Modes: guide (4 chapters), lab, autopsy (4 cases), quiz (one call at a time, then a job) | Tabs: operate, profile, hydraulics, provenance | Bounds: mHot 2–20, tHotIn 80–160°C, mCold 3–25, tColdIn 10–40°C, Rf 0–0.0020, baffles 3–14, cut 15–45%, plugged 0–60%, arrangement counter-current|co-current, passes 1|2.`,
 
     `## LIVE EXCHANGER SNAPSHOT
 ${formatGibbsEnvironmentPrompt({
@@ -333,10 +326,6 @@ ${formatGibbsEnvironmentPrompt({
         `## AUTOPSY (ACTIVE — ANTI-SPOILER GUARD)\n${activeAutopsy.caseNumber}: "${activeAutopsy.title}". Symptom: ${activeAutopsy.symptomHeadline}. Clues seen: ${ctx.revealedClueCount}/${activeAutopsy.clues.length}. Guide via telemetry (resistance pie, Bell–Delaware Jb/Jc, ΔPs vs ΔPt, Ft) WITHOUT revealing root fault or exact fix.`,
       );
     }
-  } else if (ctx.mode === 'quiz' && activeQuiz) {
-    sections.push(
-      `## QUIZ (ACTIVE — DO NOT REVEAL ANSWER LETTER)\n${activeQuiz.topic}: ${activeQuiz.question}`,
-    );
   }
 
   if (ragResult.formatted) {
@@ -472,7 +461,6 @@ const HX_FUNCTION_DECLARATIONS = [
         mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         chapterIndex: { type: 'INTEGER' },
         autopsyCaseId: { type: 'STRING' },
-        quizItemId: { type: 'STRING' },
         resetToBaseline: { type: 'BOOLEAN' },
       },
       required: ['narration', 'mode'],
@@ -816,7 +804,6 @@ export function executeHxToolCall(
           ? { chapterIndex: clamp(Math.round(rawArgs.chapterIndex), 0, guideCatalog.chapters.length - 1) }
           : {}),
         ...(typeof rawArgs.autopsyCaseId === 'string' ? { autopsyCaseId: rawArgs.autopsyCaseId } : {}),
-        ...(typeof rawArgs.quizItemId === 'string' ? { quizItemId: rawArgs.quizItemId } : {}),
         ...(rawArgs.resetToBaseline ? { resetToBaseline: true } : {}),
       },
     });
@@ -905,6 +892,7 @@ export async function streamHxGibbsTurn(
     extras.learner,
     req.context.probes,
     extras.talking,
+    req.context.prove,
   );
   const contents = toGeminiConversation(trimmed);
 
@@ -916,7 +904,7 @@ export async function streamHxGibbsTurn(
   };
 
   const paused = Boolean(req.context.walkthroughStep);
-  const gate = { allowTry: canRunTryTool(trimmed, paused), paused };
+  const gate = { allowTry: canRunTryTool(trimmed, paused), paused, proving: Boolean(req.context.prove?.open) };
 
   const turn = await runGibbsTurn({
     apiKey,

@@ -15,7 +15,6 @@ import provenanceJson from '../src/data/distillation/provenance.json';
 import componentsJson from '../src/data/distillation/components.json';
 import autopsyJson from '../src/data/distillation/autopsy-cases.json';
 import guideJson from '../src/data/distillation/guide-chapters.json';
-import quizJson from '../src/data/distillation/quiz-items.json';
 import type { GuideAudioManifest } from '../src/lib/arena/directorTypes';
 import {
   retrieveDistillationContext,
@@ -30,7 +29,6 @@ import {
   type DistillationInput,
   type GuideChaptersCatalog,
   type ProvenanceCatalog,
-  type QuizItemsCatalog,
 } from '../src/lib/distillation/schema';
 import { solveDistillation } from '../src/lib/distillation/solver';
 import { compareDistillationRuns } from '../src/lib/distillation/compare';
@@ -60,10 +58,9 @@ const provenance = provenanceJson as ProvenanceCatalog;
 const components = componentsJson as ComponentsCatalog;
 const autopsy = autopsyJson as AutopsyCasesCatalog;
 const guide = guideJson as GuideChaptersCatalog;
-const quiz = quizJson as QuizItemsCatalog;
 
 // 1. Validate JSON catalog schemas & cross-references
-assertCatalogIntegrity({ provenance, components, autopsy, guide, quiz });
+assertCatalogIntegrity({ provenance, components, autopsy, guide });
 console.log('✓ Data catalogs & provenance cross-references verified');
 
 // 2. Validate Baseline Design Point
@@ -348,17 +345,6 @@ for (const ac of autopsy.cases) {
 }
 console.log(`✓ All ${autopsy.cases.length} Column Autopsy fault + recovery scenarios verified`);
 
-// 6. Verify Quiz setup/test simulations
-for (const qItem of quiz.items) {
-  const setupRes = solveDistillation(qItem.setupInput);
-  assertDistillationResultInvariants(setupRes, `quiz:${qItem.id}:setup`);
-  if (qItem.testInput) {
-    const testRes = solveDistillation(qItem.testInput);
-    assertDistillationResultInvariants(testRes, `quiz:${qItem.id}:test`);
-  }
-}
-console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
-
 // 7. Verify Gibbs Tooling, Grounding Inventory & Anti-Spoiler Prompt
 {
   const defaultCtx: GibbsUiContext = {
@@ -379,7 +365,6 @@ console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
     activeAutopsyId: autopsy.cases[0].id,
     revealedClueCount: 1,
     autopsySolved: false,
-    activeQuizId: null,
   };
 
   const faultSolved = solveDistillation(defaultCtx.input);
@@ -429,7 +414,7 @@ console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
   );
   executeGibbsToolCall(
     'navigateLabMode',
-    { narration: 'Jumping to Quiz 1', mode: 'quiz', quizItemId: 'q_01_click_reboiler' },
+    { narration: 'Opening Prove', mode: 'quiz' },
     toolState,
     (ev) => emitted.push(ev),
   );
@@ -569,7 +554,6 @@ console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
     activeAutopsyId: null,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const phase1ToolState = {
     workingInput: { ...BASELINE_INPUT },
@@ -647,7 +631,6 @@ console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
     activeAutopsyId: null,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const toolState = {
     workingInput: { ...BASELINE_INPUT },
@@ -826,7 +809,6 @@ console.log(`✓ All ${quiz.items.length} interactive Quiz scenarios verified`);
     activeAutopsyId: null,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const leanPrompt = buildGibbsSystemPrompt(
     labCtx,

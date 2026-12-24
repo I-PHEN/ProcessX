@@ -12,7 +12,7 @@ import {
 } from '@/lib/gibbs/engine';
 import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
-import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { composeGibbsSystemPrompt, GibbsProbesSchema, GibbsProveSchema } from '@/lib/gibbs/learner';
 import {
   labGibbsRules,
   type LabStageAction,
@@ -104,6 +104,7 @@ export const FlashGibbsUiContextSchema = z.object({
   activePresetId: z.string().max(40),
   selectedPartId: z.string().max(40).nullable(),
   probes: GibbsProbesSchema.optional(),
+  prove: GibbsProveSchema.nullish(),
   activeAutopsyId: z.string().max(60).nullable().default(null),
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsyDiagnosed: z.boolean().default(false),
@@ -531,6 +532,7 @@ export async function streamFlashGibbsTurn(
     extras.learner,
     req.context.probes,
     extras.talking,
+    req.context.prove,
   );
 
   const contents: GeminiContent[] = recent.map((m) => ({
@@ -539,7 +541,7 @@ export async function streamFlashGibbsTurn(
   }));
 
   const paused = Boolean(req.context.walkthroughStep);
-  const gate = { allowTry: canRunTryTool(recent, paused), paused };
+  const gate = { allowTry: canRunTryTool(recent, paused), paused, proving: Boolean(req.context.prove?.open) };
   const partIds = new Set<string>(FLASH_PART_IDS);
 
   const turn = await runGibbsTurn({
