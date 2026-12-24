@@ -10,11 +10,22 @@ import { getPlantPresets } from '../src/lib/plant/presets';
 import { retrievePlantContext } from '../src/lib/plant/rag';
 import {
   BASELINE_PLANT_INPUT,
+  BASELINE_V102_INPUT,
   type PlantAutopsyCase,
   type PlantAutopsyCasesCatalog,
+  type PlantInput,
   type PlantResult,
 } from '../src/lib/plant/schema';
-import { resultToPlant3dStates, solvePlant } from '../src/lib/plant/solver';
+import {
+  plantFeedStream,
+  resultToPlant3dStates,
+  solveCoupledColumn,
+  solvePlant,
+  solvePlantCooler,
+  solvePlantDrum,
+  solvePlantReactor,
+} from '../src/lib/plant/solver';
+import { namedPgCases, randomPgCases } from './lib/pgCases';
 
 function matchesRecoveryCriteria(ac: PlantAutopsyCase, res: PlantResult): boolean {
   const c = ac.recoveryCriteria;
@@ -164,6 +175,55 @@ console.log(
 console.log(
   `✓ Cascades verified: Rf=0.0026 flood=${(fouledRes.t101.rectFloodFrac * 100).toFixed(1)}%, washout PO slip=${washout.t101.poSlipOverheadKgH.toFixed(0)} kg/h, runaway vent=${runaway.streams.sVent.massFlowKgH.toFixed(0)} kg/h -> flood=${(runaway.t101.rectFloodFrac * 100).toFixed(1)}%`,
 );
+
+// ── Suite 2h: T-101's trays agree with its products, at every slider setting ──────────────────
+console.log('\n━━ Suite 2h: T-101 Trays Close Everywhere ━━');
+const t101With = (patch: Partial<PlantInput['t101']>) => solvePlant({ ...BASELINE_PLANT_INPUT, t101: { ...BASELINE_PLANT_INPUT.t101, ...patch } });
+function assertTraysClose(r: PlantResult, label: string): void {
+  const c = r.t101;
+  const near = (a: number, b: number, tol: number, what: string) => assert(Math.abs(a - b) <= tol, `${label}: ${what}: ${a} vs ${b}`);
+  near(c.stageProfiles[0].yLight, c.xD, 1e-9, 'top tray vapour is the overhead product');
+  near(c.stageProfiles[c.stages - 1].xLight, c.xB, 1e-9, 'bottom stage liquid is the bottoms product');
+  near(c.D * c.xD + c.B * c.xB, c.feedFlowKmolH * c.zFeedLight, 1e-7, 'light in = light out');
+  c.stageProfiles.forEach((st, i) => {
+    assert(st.xLight > 0 && st.xLight < 1 && st.yLight > st.xLight && st.yLight < 1, `${label}: stage ${i + 1} composition out of range`);
+    if (i > 0) assert(st.xLight <= c.stageProfiles[i - 1].xLight + 1e-9, `${label}: stage ${i + 1} is lighter than the one above`);
+  });
+}
+const sweeps: Array<[string, number[], (v: number) => Partial<PlantInput['t101']>]> = [
+  ['overhead share', Array.from({ length: 87 }, (_, i) => 0.12 + i * 0.005), (distillateFrac) => ({ distillateFrac })],
+  ['boil-up', Array.from({ length: 77 }, (_, i) => 140 + i * 5), (boilupKmolH) => ({ boilupKmolH })],
+  ['stages', Array.from({ length: 11 }, (_, i) => 8 + i), (stages) => ({ stages })],
+];
+for (const [name, values, patch] of sweeps) {
+  for (const v of values) {
+    const r = t101With(patch(v));
+    assertTraysClose(r, `${name} ${v}`);
+  }
+}
+// More overhead can only bring heavier material with it: hotter top, less pure.
+let prevTop = -Infinity;
+let prevXd = Infinity;
+for (const v of sweeps[0][1]) {
+  const r = t101With({ distillateFrac: v });
+  assert(r.streams.s4.tempC >= prevTop - 1e-6 && r.t101.xD <= prevXd + 1e-9, `overhead share ${v}: top temperature or purity turned back`);
+  prevTop = r.streams.s4.tempC;
+  prevXd = r.t101.xD;
+}
+let worstNudge = 0;
+const spread = [...namedPgCases(), ...randomPgCases(400)];
+for (const c of spread) {
+  const s1 = plantFeedStream(c.input.r100);
+  const { r100Res, s2 } = solvePlantReactor(c.input.r100, s1);
+  const { s3Pre } = solvePlantCooler(c.input.e100, s2, r100Res.conversion);
+  const { columnFeedRaw } = solvePlantDrum(c.input.v102 ?? BASELINE_V102_INPUT, s3Pre);
+  const a = solveCoupledColumn(c.input.t101, columnFeedRaw, r100Res.conversion);
+  const b = solveCoupledColumn({ ...c.input.t101, boilupKmolH: c.input.t101.boilupKmolH * (1 + 1e-9) }, columnFeedRaw, r100Res.conversion);
+  assertTraysClose(solvePlant(c.input), c.name);
+  worstNudge = Math.max(worstNudge, Math.abs(a.s4.tempC - b.s4.tempC), Math.abs(a.col.qrKW - b.col.qrKW));
+}
+assert(worstNudge < 1e-3, `a one-in-a-billion nudge moves the column by ${worstNudge}`);
+console.log(`✓ Trays close at ${sweeps.reduce((n, s) => n + s[1].length, 0)} slider positions and ${spread.length} plants; a one-in-a-billion nudge moves nothing by more than ${worstNudge.toExponential(1)} °C or kW`);
 
 // ── Suite 3: All 4 Cross-Unit Plant Autopsy Cases ────────────────────────────
 console.log('\n━━ Suite 3: All 4 Cross-Unit Plant Autopsy Cases ━━');

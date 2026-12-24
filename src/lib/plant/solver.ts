@@ -689,6 +689,78 @@ function splitSpeciesOverhead(
   return { overhead, bottoms };
 }
 
+interface TrayProblem {
+  /** The last stage is the partial reboiler. */
+  stages: number;
+  feedIndex: number;
+  alpha: number;
+  feed: number;
+  zLight: number;
+  distillate: number;
+  bottoms: number;
+  vRect: number;
+  lRect: number;
+  vStrip: number;
+  lStrip: number;
+}
+
+/**
+ * Light fraction in the liquid and vapour leaving every stage, top first. Constant relative volatility and
+ * constant molar flows, with a total condenser, so the overhead product is the top tray's vapour.
+ *
+ * All stages are solved together: each one's balance touches only its neighbours, so a Newton step is one
+ * tridiagonal sweep. Marching from the reboiler upward instead loses the answer, because a rounding error
+ * grows several times over on every tray. The balances add up to the whole column's, so nothing is
+ * reconciled afterwards.
+ */
+function solveTrays(p: TrayProblem): { xs: number[]; ys: number[] } {
+  const n = p.stages;
+  const a1 = p.alpha - 1;
+  const equil = (x: number) => (p.alpha * x) / (1 + a1 * x);
+  const slope = (x: number) => p.alpha / (1 + a1 * x) ** 2;
+  // Vapour and liquid leaving stage j. Feed vapour joins above the feed stage's vapour, feed liquid below.
+  const vap = (j: number) => (j <= p.feedIndex ? p.vRect : p.vStrip);
+  const liq = (j: number) => (j < p.feedIndex ? p.lRect : j === n - 1 ? p.bottoms : p.lStrip);
+
+  const xs = new Array<number>(n).fill(p.zLight);
+  const above = new Array<number>(n);
+  const rhs = new Array<number>(n);
+  const settled = 1e-13 * p.feed;
+  /** Light made up by stage j: what enters less what leaves. Zero when solved. */
+  const gap = (j: number) =>
+    (j > 0 ? liq(j - 1) * xs[j - 1] : p.lRect * equil(xs[0])) +
+    (j < n - 1 ? vap(j + 1) * equil(xs[j + 1]) : 0) +
+    (j === p.feedIndex ? p.feed * p.zLight : 0) -
+    liq(j) * xs[j] -
+    vap(j) * equil(xs[j]);
+
+  let residual = Infinity;
+  // Steps in pseudo-time: short at first, so no stage overshoots, then plain Newton.
+  let hold = p.vRect;
+  for (let it = 0; it < 80; it++) {
+    residual = 0;
+    for (let j = 0; j < n; j++) {
+      rhs[j] = gap(j);
+      residual = Math.max(residual, Math.abs(rhs[j]));
+    }
+    if (residual <= settled) break;
+    let up = 0;
+    for (let j = 0; j < n; j++) {
+      const dy = slope(xs[j]);
+      const lower = j > 0 ? -liq(j - 1) : 0;
+      const diag = liq(j) + vap(j) * dy - (j === 0 ? p.lRect * dy : 0) + hold - lower * up;
+      up = j < n - 1 ? (-vap(j + 1) * slope(xs[j + 1])) / diag : 0;
+      above[j] = up;
+      rhs[j] = (rhs[j] - lower * (j > 0 ? rhs[j - 1] : 0)) / diag;
+    }
+    for (let j = n - 2; j >= 0; j--) rhs[j] -= above[j] * rhs[j + 1];
+    // Never past pure: go at most nine tenths of the way.
+    for (let j = 0; j < n; j++) xs[j] = Math.min(xs[j] + 0.9 * (1 - xs[j]), Math.max(0.1 * xs[j], xs[j] + rhs[j]));
+    hold *= 0.1;
+  }
+  return { xs, ys: xs.map(equil) };
+}
+
 /** T-101 on the feed it is given. Returns that feed as it stands on the feed tray (`s3`), and both products. */
 export function solveCoupledColumn(
   cIn: PlantInput['t101'],
@@ -729,59 +801,23 @@ export function solveCoupledColumn(
   let refluxRatio = Lrect / Math.max(1e-9, D);
   let Lstrip = Lrect + qFeed * fFeed;
 
-  const alpha = bubbleInfo.alphaEff;
-  const stageEquilY = (x: number) => (alpha * x) / (1 + (alpha - 1) * x);
-
-  const traceColumn = (xBGuess: number): { xDCalc: number; stageXs: number[]; stageYs: number[] } => {
-    const n = cIn.stages;
-    const xs = new Array<number>(n).fill(xBGuess);
-    const ys = new Array<number>(n).fill(0);
-
-    // Stage n = partial reboiler (last index n-1)
-    xs[n - 1] = xBGuess;
-    ys[n - 1] = stageEquilY(xBGuess);
-
-    // Stripping march from stage N-1 up through feedStage (indices n-2 down to feedStage-1)
-    for (let st = n - 2; st >= cIn.feedStage - 1; st--) {
-      const xFromStrip = (Vstrip * ys[st + 1] + B * xBGuess) / Math.max(1e-9, Lstrip);
-      xs[st] = clamp(xFromStrip, 0.0001, 0.9999);
-      ys[st] = stageEquilY(xs[st]);
-    }
-
-    // Rectifying march above feed stage (indices feedStage-2 down to 0)
-    for (let st = cIn.feedStage - 2; st >= 0; st--) {
-      const xRect =
-        (Vrect * ys[st + 1] + B * xBGuess - fFeed * zFeedLight) / Math.max(1e-9, Lrect);
-      xs[st] = clamp(xRect, 0.0001, 0.9999);
-      ys[st] = stageEquilY(xs[st]);
-    }
-    // Total condenser distillate composition xD === y_1 (vapor leaving stage 1)
-    return { xDCalc: ys[0], stageXs: xs, stageYs: ys };
-  };
-
-  // Bisect xB in [1e-5, zFeedLight] so D * xDCalc(xB) + B * xB === F * zFeedLight
-  let lo = 1e-5;
-  let hi = Math.min(0.95, (fFeed * zFeedLight) / Math.max(1e-9, B));
-  hi = Math.min(hi, zFeedLight);
-  let best = traceColumn(lo);
-  let xB = lo;
-
-  for (let it = 0; it < 44; it++) {
-    const mid = 0.5 * (lo + hi);
-    const run = traceColumn(mid);
-    const err = D * run.xDCalc + B * mid - fFeed * zFeedLight;
-    best = run;
-    xB = mid;
-    if (Math.abs(err) < 1e-9 || hi - lo < 1e-10) break;
-    if (err < 0) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-
-  // Exact overall & component closure via algebraic reconciliation within floating tolerance
-  const xD = clamp((fFeed * zFeedLight - B * xB) / Math.max(1e-9, D), xB, 0.9999);
+  // Asked for more overhead than the boil-up can carry, Vrect sits on its floor and is more than Vstrip and
+  // the feed supply. The light balance still closes on every tray, but such a setting flatters the column.
+  const trays = solveTrays({
+    stages: cIn.stages,
+    feedIndex: cIn.feedStage - 1,
+    alpha: bubbleInfo.alphaEff,
+    feed: fFeed,
+    zLight: zFeedLight,
+    distillate: D,
+    bottoms: B,
+    vRect: Vrect,
+    lRect: Lrect,
+    vStrip: Vstrip,
+    lStrip: Lstrip,
+  });
+  const xD = trays.ys[0];
+  const xB = trays.xs[cIn.stages - 1];
 
   // Two-pass hydraulic update with converged P_top..P_bottom
   const stages: PlantStageState[] = [];
@@ -839,8 +875,8 @@ export function solveCoupledColumn(
     stages.length = 0;
     for (let i = 0; i < cIn.stages; i++) {
       const u = i / Math.max(1, cIn.stages - 1);
-      const xSt = best.stageXs[i] ?? xB;
-      const ySt = best.stageYs[i] ?? xD;
+      const xSt = trays.xs[i];
+      const ySt = trays.ys[i];
       const pSt = cIn.topPressureBar + u * columnDeltaPBar;
       const tSt = topBubT + (1 - xSt) * (botBubT - topBubT) + u * 8.0;
       stages.push({

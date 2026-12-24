@@ -208,27 +208,19 @@ check('the engine adds nothing but rounding: 1 part in 10⁹, every number, ever
   assert.ok(worst.gap < 1e-9, `worst ${worst.gap.toExponential(1)} at ${worst.at}`);
   return `${cases.length + random.length} plants, worst ${worst.gap.toExponential(1)}`;
 });
-/**
- * T-101's tray-by-tray answer meets its own overall balance. Where it does not, whatever is read off the
- * trays (top temperature, reboiler heat, flooding) is noise in today's plant, and there is nothing to match.
- */
-const columnSolves = (r: PlantResult) => Math.abs(r.t101.stageProfiles[0].yLight - r.t101.xD) < 1e-3;
-const OFF_THE_TRAYS = new Set(['reboiler heat', 'flooding']);
 const HEADLINES: ReadonlyArray<readonly [string, (r: PlantResult) => number]> = [
   ['PG made', (r) => r.pgProdKgH], ['PG purity', (r) => r.pgPurityMassFrac], ['conversion', (r) => r.r100.conversion],
   ['cooler heat', (r) => r.e100.dutyKW], ['reboiler heat', (r) => r.t101.qrKW], ['condenser heat', (r) => r.t101.qcKW],
   ['flooding', (r) => r.t101.maxFloodFrac], ['overhead purity', (r) => r.t101.xD], ['bottoms light', (r) => 1 + r.t101.xB],
 ];
-function sameAsToday(name: string, a: PlantResult, b: PlantResult, tempC: number): number {
-  const trays = columnSolves(b);
+function sameAsToday(name: string, a: PlantResult, b: PlantResult): number {
   let worst = 0;
   for (const [what, read] of HEADLINES) {
-    if (!trays && OFF_THE_TRAYS.has(what)) continue;
     rel(read(a), read(b), 1e-3, `${name}: ${what}`);
     worst = Math.max(worst, Math.abs(read(a) - read(b)) / Math.max(1e-12, Math.abs(read(b))));
   }
   for (const id of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'sVent'] as const) {
-    if (trays || (id !== 's4' && id !== 's5')) near(a.streams[id].tempC, b.streams[id].tempC, tempC, `${name}: ${id} temperature`);
+    near(a.streams[id].tempC, b.streams[id].tempC, 0.05, `${name}: ${id} temperature`);
   }
   // A nearly empty pipe is judged against the plant's feed: 0.01 % of it, or 0.1 % of the pipe's own flow.
   const flows = (r: PlantResult) => [...Object.values(r.streams).flatMap((s) => [s.massFlowKgH, ...Object.values(s.speciesKmolH)]), r.t101.poSlipOverheadKgH];
@@ -244,39 +236,20 @@ check('every setting the app uses gives today\'s numbers to 0.1 % and 0.05 °C, 
   let worst = 0;
   for (const c of cases) {
     const today = solvePlant(c.input);
-    assert.ok(columnSolves(today), `${c.name}: today's column does not close`);
-    worst = Math.max(worst, sameAsToday(c.name, solvePgPlant(c.input), today, 0.05));
+    worst = Math.max(worst, sameAsToday(c.name, solvePgPlant(c.input), today));
   }
   return `${cases.length} settings, worst ${(100 * worst).toFixed(3)} %`;
 });
-check('random settings match too, to 0.1 % and 0.25 °C, with the same alarms', () => {
-  let worst = 0; let open = 0;
-  for (const c of random) {
-    const today = solvePlant(c.input);
-    if (!columnSolves(today)) open += 1;
-    worst = Math.max(worst, sameAsToday(c.name, solvePgPlant(c.input), today, 0.25));
-  }
-  return `${random.length} settings, worst ${(100 * worst).toFixed(3)} %; at ${open} of them today's column does not close, so its tray readings were not compared`;
+check('random settings match too, to the same tolerance and with the same alarms', () => {
+  let worst = 0;
+  for (const c of random) worst = Math.max(worst, sameAsToday(c.name, solvePgPlant(c.input), solvePlant(c.input)));
+  return `${random.length} settings, worst ${(100 * worst).toFixed(3)} %`;
 });
-check('the engine says so when the column does not close', () => {
-  for (const c of random) {
-    const today = byHand(c.input);
-    const warned = solved(solvePack(pgPlantPack(c.input))).units['T-101'].warnings.some((w) => w.code === 'TRAYS_NOT_CLOSED');
-    assert.equal(warned, !columnSolves(today), c.name);
-  }
-});
-check('it passes every law today\'s plant passes, and fails none that today\'s plant does not', () => {
-  const verdict = (r: PlantResult) => {
-    try { assertPlantResultInvariants(r, 'x'); return 'passes'; } catch (e) { return (e as Error).message.replace(/[-\d.e+]+/g, '#'); }
-  };
-  let short = 0;
+check('it passes every balance and law the hand-written plant is held to', () => {
   for (const c of [...cases, ...random]) {
-    const today = verdict(solvePlant(c.input));
-    assert.equal(verdict(solvePgPlant(c.input)), today, c.name);
-    if (today !== 'passes') short += 1;
+    assertPlantResultInvariants(solvePlant(c.input), `today, ${c.name}`);
+    assertPlantResultInvariants(solvePgPlant(c.input), c.name);
   }
-  assert.equal(verdict(solvePgPlant(BASELINE_PLANT_INPUT)), 'passes');
-  return `${cases.length + random.length} settings; at ${short} of them today's plant caps its overhead at 99.99 % and misses its own light balance, and so does this`;
 });
 check('mass and energy close round every machine and round the plant', () => {
   let worst = 0;

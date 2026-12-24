@@ -112,9 +112,6 @@ export const PG_DRUM: UnitModel<PlantFlashInput, { v102Res: FlashResult | null; 
   },
 };
 
-/** The top tray of the tray-by-tray march must give the overhead the overall balance needs. */
-const TRAY_GAP = 1e-3;
-
 export const PG_COLUMN: UnitModel<PlantColumnInput, { s3: PlantStream; s4: PlantStream; s5: PlantStream; col: PlantColumnResult }> = {
   slug: 'distillation',
   name: 'T-101 recovery column',
@@ -126,13 +123,9 @@ export const PG_COLUMN: UnitModel<PlantColumnInput, { s3: PlantStream; s4: Plant
   baseline: BASELINE_PLANT_INPUT.t101,
   solve({ in: { feed_in: feed }, controls }) {
     const r = solveCoupledColumn(controls, toPlantStream(feed, 'S-7'), conversionOf(feed.kmolH));
-    const warnings = named(r.col.warnings);
-    if (!(Math.abs(r.col.stageProfiles[0].yLight - r.col.xD) < TRAY_GAP)) {
-      warnings.push({ code: 'TRAYS_NOT_CLOSED', severity: 'warning', message: 'The tray-by-tray result does not meet the column\'s overall balance here, so its top temperature and reboiler heat are not to be trusted.' });
-    }
     return {
       out: { distillate_out: fromPlantStream(r.s4), bottoms_out: fromPlantStream(r.s5) },
-      energyKW: { reboiler_steam: r.col.qrKW, condenser_cw: -r.col.qcKW }, warnings, result: r,
+      energyKW: { reboiler_steam: r.col.qrKW, condenser_cw: -r.col.qcKW }, warnings: named(r.col.warnings), result: r,
     };
   },
 };
