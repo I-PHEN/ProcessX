@@ -4,7 +4,7 @@
  * the model.
  */
 
-export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'K' | 'kW' | 'kg_h' | 's' | 'bar' | 'm' | 'm3_h' | 'm_s' | 'mm_s' | 'MW' | 'kPa' | 'W_m2K';
+export type ReadoutUnit = 'fraction_pct' | 'pct' | 'degC' | 'K' | 'kW' | 'kg_h' | 's' | 'bar' | 'm' | 'm3_h' | 'm_s' | 'mm_s' | 'MW' | 'kPa' | 'W_m2K' | 'cm' | 'min';
 
 export interface ReadoutDef<TResult> {
   /** Short name shown on the label, e.g. "Conversion". */
@@ -36,6 +36,8 @@ const SUFFIX: Record<ReadoutUnit, string> = {
   MW: 'MW',
   kPa: 'kPa',
   W_m2K: 'W/m²·K',
+  cm: 'cm',
+  min: 'minutes',
 };
 
 function threeFigures(v: number): string {
@@ -48,7 +50,8 @@ export function formatReadoutValue(value: number | null, unit: ReadoutUnit): str
   const v = unit === 'fraction_pct' ? value * 100 : value;
   let num: string;
   if (unit === 'fraction_pct' || unit === 'pct') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
-  else if (unit === 'degC' || unit === 'K') num = v.toFixed(0);
+  else if (unit === 'cm') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
+  else if (unit === 'degC' || unit === 'K' || unit === 'min') num = v.toFixed(0);
   else num = threeFigures(v);
   return `${num} ${SUFFIX[unit]}`;
 }

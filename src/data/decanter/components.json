@@ -1,0 +1,165 @@
+{
+  "components": [
+    {
+      "id": "shell",
+      "tag": "D-101",
+      "title": "Gravity Decanter (1.2 m × 3.6 m)",
+      "tier": "core",
+      "summary": "A long, quiet tank where two liquids that do not mix drift apart: biodiesel on top, glycerol below.",
+      "detail": "Nothing inside it moves. It works by being wide and slow, so the flow is calm and every drop has time to fall. The weir fixes the liquid level at 1.0 m.",
+      "equation": "τ = V_light / Q_light",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "residence",
+        "stokes"
+      ]
+    },
+    {
+      "id": "saddles",
+      "tag": "Saddles",
+      "title": "Support Saddles",
+      "tier": "hydraulic",
+      "summary": "Hold the vessel level. A tilted decanter would run deeper at one end and lose part of its settling area.",
+      "detail": "One saddle is fixed and the other slides, so the shell can grow as it warms.",
+      "equation": "A_interface = L · chord",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "residence"
+      ]
+    },
+    {
+      "id": "inlet_diverter",
+      "tag": "Diverter",
+      "title": "Inlet Diverter",
+      "tier": "core",
+      "summary": "Stops the feed jet and spreads it, so the incoming liquid does not stir the layers.",
+      "detail": "A jet that reaches the interface tears settled glycerol back into drops. The diverter turns it sideways against the end of the vessel first.",
+      "equation": "v = g·Δρ·d² / 18µ",
+      "cameraPreset": "inlet",
+      "provenanceIds": [
+        "stokes",
+        "inlet"
+      ]
+    },
+    {
+      "id": "plate_pack",
+      "tag": "Plate Pack",
+      "title": "Coalescing Plate Pack (40 mm gaps)",
+      "tier": "core",
+      "summary": "Gives each drop a floor 40 mm away instead of half a metre away, so far finer drops land in time.",
+      "detail": "Drops land on a sloping plate, merge into a film and slide down to the glycerol. Dirt and soap block the channels, and the vessel falls back to open settling.",
+      "equation": "d_cut = √(18µ·v_fall / g·Δρ) ;  v_fall = gap / t_pack",
+      "cameraPreset": "plates",
+      "provenanceIds": [
+        "plates",
+        "stokes"
+      ]
+    },
+    {
+      "id": "emulsion_band",
+      "tag": "Interface",
+      "title": "Interface and Emulsion Band",
+      "tier": "core",
+      "summary": "Where the two liquids meet. Drops that have landed but not merged pile up here as a cloudy band.",
+      "detail": "The band grows until drops merge as fast as they arrive. Soap coats the drops and slows the merging, so the band thickens towards the weir.",
+      "equation": "h_band = (Q_glycerol / A)·(t_merge / ε)",
+      "cameraPreset": "interface",
+      "provenanceIds": [
+        "dispersion_band",
+        "soap"
+      ]
+    },
+    {
+      "id": "weir",
+      "tag": "Weir",
+      "title": "Overflow Weir (1.0 m)",
+      "tier": "core",
+      "summary": "A plate the biodiesel must climb over. Only the top of the light layer gets past it.",
+      "detail": "It sets the liquid level without a valve. Whatever reaches the crest goes with the product, whether that is clean biodiesel or emulsion.",
+      "equation": "level = weir height",
+      "cameraPreset": "weir",
+      "provenanceIds": [
+        "residence"
+      ]
+    },
+    {
+      "id": "biodiesel_outlet",
+      "tag": "Biodiesel Out",
+      "title": "Biodiesel Box and Outlet",
+      "tier": "hydraulic",
+      "summary": "Collects the biodiesel that comes over the weir and sends it on to washing.",
+      "detail": "The plant allows 0.3 % glycerol by volume here. More than that makes emulsion in the wash step.",
+      "equation": "x = Q_glycerol,over / Q_light",
+      "cameraPreset": "weir",
+      "provenanceIds": [
+        "drop_sizes"
+      ]
+    },
+    {
+      "id": "glycerol_outlet",
+      "tag": "Glycerol Out",
+      "title": "Glycerol Outlet and Vortex Breaker",
+      "tier": "hydraulic",
+      "summary": "Draws glycerol from the floor. The crossed plates stop a whirlpool from pulling biodiesel down with it.",
+      "detail": "It needs a layer of clear glycerol above it. When the interface drops too low, the outlet drinks biodiesel.",
+      "equation": "h_leg = z + (h_w − z)·ρ_light/ρ_heavy",
+      "cameraPreset": "outlets",
+      "provenanceIds": [
+        "interface_control"
+      ]
+    },
+    {
+      "id": "lv101",
+      "tag": "LV-101",
+      "title": "Glycerol Level Valve",
+      "tier": "instrumentation",
+      "summary": "Opens and closes to hold the interface still.",
+      "detail": "It passes 2.0 m³/h wide open. Stuck shut, glycerol climbs to the weir. Stuck open, the glycerol layer drains and biodiesel follows it out.",
+      "equation": "Q = Q_max·R^(x−1), R = 50",
+      "cameraPreset": "outlets",
+      "provenanceIds": [
+        "interface_control"
+      ]
+    },
+    {
+      "id": "lt101",
+      "tag": "LT-101",
+      "title": "Interface Gauge",
+      "tier": "instrumentation",
+      "summary": "Shows where the glycerol ends and the biodiesel begins.",
+      "detail": "It tells LIC-101 how far to open LV-101. It reads the middle of the change in density, so it cannot tell a thin emulsion band from a thick one.",
+      "equation": "interface % = z / D",
+      "cameraPreset": "level",
+      "provenanceIds": [
+        "interface_control",
+        "dispersion_band"
+      ]
+    },
+    {
+      "id": "ti101",
+      "tag": "TI-101",
+      "title": "Feed Temperature",
+      "tier": "instrumentation",
+      "summary": "Warm biodiesel is thinner, and drops fall faster through thin liquid.",
+      "detail": "The lab stops at 62 °C. Above that the methanol in the feed starts to boil and stirs the layers.",
+      "equation": "ln µ = A + B/T",
+      "cameraPreset": "overview",
+      "provenanceIds": [
+        "properties"
+      ]
+    },
+    {
+      "id": "vent",
+      "tag": "PSV-101",
+      "title": "Vent and Nitrogen Blanket",
+      "tier": "instrumentation",
+      "summary": "Keeps nitrogen, not air, above liquid that gives off methanol vapour.",
+      "detail": "The relief valve protects the vessel if the outlet and the vent are both blocked.",
+      "equation": "P ≈ atmospheric",
+      "cameraPreset": "weir",
+      "provenanceIds": [
+        "properties"
+      ]
+    }
+  ]
+}

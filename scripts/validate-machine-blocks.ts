@@ -21,6 +21,7 @@ import {
   canRunUniversalTryTool,
   createUniversalGibbsHandler,
 } from '../src/lib/machine/gibbsAdapter';
+import { LAB_OVERVIEWS } from '../src/data/labOverviews';
 import { getMachineBlock, listMachineBlocks } from '../src/lib/machine/registry';
 
 let failures = 0;
@@ -36,7 +37,7 @@ function expect(label: string, ok: boolean, detail?: unknown) {
 const blocks = listMachineBlocks();
 
 console.log('1. registry completeness & baseline health');
-expect('5 live blocks registered', blocks.length === 5, blocks.map((b) => b.id));
+expect('at least the 5 first blocks, each registered once', blocks.length >= 5 && new Set(blocks.map((b) => b.slug)).size === blocks.length, blocks.map((b) => b.id));
 for (const block of blocks) {
   const parsed = block.inputSchema.safeParse(block.baselineInput);
   expect(`${block.id} (${block.slug}) baseline parses`, parsed.success, parsed.success ? undefined : parsed.error.issues);
@@ -64,6 +65,30 @@ for (const block of blocks) {
     `${block.id} readout values all finite`,
     block.readouts.every((r) => Number.isFinite(r.getValue(result))),
   );
+}
+
+console.log('\n1b. views and parts exist in the lab (the universal Gibbs adapter offers these by name)');
+/** Names the block offers that its lab's camera views or 3D parts do not have. */
+function unknownNames(block: { slug: string; cameraPresets: readonly string[]; partIds: readonly string[] }): string[] {
+  const lab = LAB_OVERVIEWS.find((e) => e.overview.slug === block.slug);
+  if (!lab) return [`no lab vocabulary for "${block.slug}" in src/data/labOverviews.ts`];
+  const parts = lab.vocab.partsAt(0);
+  return [
+    ...block.cameraPresets.filter((v) => !lab.vocab.views.has(v)).map((v) => `view "${v}"`),
+    ...block.partIds.filter((p) => !parts.has(p)).map((p) => `part "${p}"`),
+  ];
+}
+for (const block of blocks) {
+  const unknown = unknownNames(block);
+  expect(
+    `${block.id} offers only real views and parts`,
+    unknown.length === 0 && block.partIds.length > 0 && block.cameraPresets.length > 0,
+    unknown,
+  );
+}
+{
+  const bad = { ...blocks[0], cameraPresets: ['no_such_view'], partIds: ['no_such_part'] };
+  expect('an unknown view and an unknown part are both caught', unknownNames(bad).length === 2, unknownNames(bad));
 }
 
 console.log('\n2. Break-It stress presets & acoustic bounds');
@@ -111,7 +136,7 @@ for (const block of blocks) {
     );
   }
 }
-expect('15 total stress presets tested', totalPresets === 15, totalPresets);
+expect('every block had its stress presets tested', totalPresets >= 3 * blocks.length, totalPresets);
 
 console.log('\n3. PlantPackSpec graph validation');
 const validBiodieselPack: PlantPackSpec = {
@@ -181,6 +206,45 @@ expect(
   stressOut.ok === true && Number(stressFailures.totalRepairUsd) > 0 && emitted.length === 1,
   stressOut,
 );
+
+console.log('\n4b. the adapter follows a paused story and shares the lab stage tools');
+{
+  const pump = LAB_OVERVIEWS.find((e) => e.overview.slug === 'pump')!.overview;
+  const handler = createUniversalGibbsHandler(pumpBlock, pump);
+  const names = handler.functionDeclarations.map((d) => (d as { name: string }).name);
+  expect('offers point_and_pin and play_overview_stop', names.includes('point_and_pin') && names.includes('play_overview_stop'), names);
+  expect('without an overview it offers neither', pumpHandler.functionDeclarations.length === 3);
+
+  const state = (paused: boolean) => ({
+    workingInput: { ...pumpBlock.baselineInput }, baselineInput: { ...pumpBlock.baselineInput }, allowTryTools: true, autopsyLocked: false, paused,
+  });
+  const run = (name: string, args: Record<string, unknown>, paused = false) => {
+    const events: Array<Record<string, unknown>> = [];
+    const out = handler.executeTool(name, args, state(paused), (ev) => events.push(ev as unknown as Record<string, unknown>));
+    return { out, events };
+  };
+  const pinned = run('point_and_pin', { partId: 'impeller', readouts: ['head', 'made_up'] });
+  const action = pinned.events[0]?.action as { kind?: string; labels?: unknown[] } | undefined;
+  expect('point_and_pin lights a real part with real readouts only', action?.kind === 'lab_stage' && action.labels?.length === 1, pinned);
+  expect('point_and_pin refuses an unknown part', 'error' in run('point_and_pin', { partId: 'nope' }).out);
+  for (const [name, args] of [
+    ['set_machine_controls', { patch: { valveOpeningPct: 0 } }],
+    ['run_stress_test', { presetId: 'deadhead' }],
+    ['play_overview_stop', { stopId: pump.story.beats[0].id }],
+    ['focus_machine_view', { narration: 'x', mode: 'quiz' }],
+  ] as const) {
+    const { out, events } = run(name, args, true);
+    expect(`a paused story refuses ${name}`, out.refused === true && events.length === 0, out);
+  }
+  expect('a paused story still lets Gibbs point', run('point_and_pin', { partId: 'impeller' }, true).events.length === 1);
+
+  const step = { title: 'Speed into pressure', index: 3, total: 5, narration: 'Liquid slips in at the centre.' };
+  const paused = handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput, walkthroughStep: step }, [{ role: 'user', content: 'why?' }]);
+  expect('the prompt says which step is paused', paused.includes('WALKTHROUGH PAUSED') && paused.includes(step.title));
+  // The number checker reads digits: "two point three" would pass unchecked.
+  expect('the last word on numbers is digits, so the checker can read them', paused.lastIndexOf('in digits') > paused.indexOf('HOW YOU ACT'), 'no digits rule');
+  expect('the prompt always carries the Show, Try and Teach rules', handler.buildSystemPrompt({ mode: 'lab', input: pumpBlock.baselineInput }, [{ role: 'user', content: 'hi' }]).includes('HOW YOU ACT'));
+}
 
 console.log('\n5. Ollama / OpenAI-compatible provider hook');
 expect('defaults to Gemini provider', resolveGibbsProvider({}).kind === 'gemini');

@@ -27,6 +27,7 @@ const LAB_NAMES: Record<string, string> = {
   cstr: 'R-100 reactor',
   pump: 'P-100 feed pump',
   'flash-drum': 'V-102 flash drum',
+  decanter: 'D-101 gravity decanter',
   plant: 'connected plant',
 };
 

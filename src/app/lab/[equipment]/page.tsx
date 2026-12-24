@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
 import { CstrLabArena } from '@/components/cstr/CstrLabArena';
 import { HeatExchangerLabArena } from '@/components/heatExchanger/HeatExchangerLabArena';
+import { DecanterLabArena } from '@/components/decanter/DecanterLabArena';
 import { FlashLabArena } from '@/components/flash/FlashLabArena';
 import { DistillationLabArena } from '@/components/lab/DistillationLabArena';
 import { PumpLabArena } from '@/components/pump/PumpLabArena';
@@ -66,6 +67,14 @@ function arenaFor(entry: EquipmentCatalogEntry) {
     return (
       <Suspense fallback={<StageLoader visible label="Loading V-102 Vacuum Flash Drum Lab..." />}>
         <FlashLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'decanter') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading D-101 Gravity Decanter Lab..." />}>
+        <DecanterLabArena />
       </Suspense>
     );
   }

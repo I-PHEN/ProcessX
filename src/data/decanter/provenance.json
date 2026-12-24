@@ -1,0 +1,84 @@
+{
+  "entries": [
+    {
+      "id": "stokes",
+      "label": "Stokes Settling Velocity",
+      "category": "Settling",
+      "citation": "Stokes, G. G. (1851). On the effect of the internal friction of fluids on the motion of pendulums. Transactions of the Cambridge Philosophical Society, 9, 8–106.",
+      "equation": "v = g·Δρ·d² / (18·µ)",
+      "scope": "Single round drops falling slowly. Used at the cut size, where the Reynolds number is far below 0.1. Drops near the median move a little slower than this in reality, but they land either way."
+    },
+    {
+      "id": "residence",
+      "label": "Decanter Sizing: Drop Settling Against Residence Time",
+      "category": "Separator sizing",
+      "citation": "Sinnott, R. K., & Towler, G. (2020). Chemical Engineering Design (6th ed.), Butterworth-Heinemann, section on decanters.",
+      "equation": "τ = V / Q ;  drop is caught if v·τ ≥ layer depth",
+      "scope": "Plug flow through the clear part of each layer, on the 3.0 m ahead of the weir. The rounded ends are left out."
+    },
+    {
+      "id": "plates",
+      "label": "Parallel-Plate Settling",
+      "category": "Separator sizing",
+      "citation": "American Petroleum Institute (1990). Publication 421: Design and Operation of Oil-Water Separators. API, Washington, DC.",
+      "equation": "v_cut = gap / (τ·L_pack/L·(1 − blocked))",
+      "scope": "The drop only has to cross one 40 mm gap. Blocked channels push the flow through the rest faster. A fully blocked pack is treated as an open vessel."
+    },
+    {
+      "id": "drop_sizes",
+      "label": "Log-normal Drop-Size Distribution",
+      "category": "Drop sizes",
+      "citation": "Lefebvre, A. H., & McDonell, V. G. (2017). Atomization and Sprays (2nd ed.), CRC Press, chapter on drop size distributions.",
+      "equation": "F(d) = ½·[1 + erf(ln(d/d₅₀) / (√2·ln σ_g))], σ_g = 1.8",
+      "scope": "Gives the share of glycerol in drops finer than the cut size. The spread of 1.8 is an assumed typical value, not a plant measurement."
+    },
+    {
+      "id": "dispersion_band",
+      "label": "Steady Dispersion Band at the Interface",
+      "category": "Coalescence",
+      "citation": "Jeelani, S. A. K., & Hartland, S. (1985). Prediction of steady state dispersion height from batch settling data. AIChE Journal, 31(5), 711–720.",
+      "equation": "h = (Q_d / A)·(t_merge / ε), ε = 0.6",
+      "scope": "The band thickens until drops merge as fast as they arrive. The merging time of 350 s at 40 °C is a lab setting chosen to give a band of a few centimetres when clean."
+    },
+    {
+      "id": "soap",
+      "label": "Soap Stabilises the Glycerol–Biodiesel Emulsion",
+      "category": "Coalescence",
+      "citation": "Van Gerpen, J. (2005). Biodiesel processing and production. Fuel Processing Technology, 86(10), 1097–1107.",
+      "equation": "t_merge = t₀·(µ/µ₄₀)·(1 + (soap/1000 ppm)²)",
+      "scope": "The source explains that soap hinders separation. The squared form and the 1000 ppm scale are this lab's own simple fit, so treat the exact ppm at which it fails as illustrative."
+    },
+    {
+      "id": "interface_control",
+      "label": "Interface Level and the Heavy Leg",
+      "category": "Control",
+      "citation": "Sinnott, R. K., & Towler, G. (2020). Chemical Engineering Design (6th ed.), Butterworth-Heinemann, section on decanters.",
+      "equation": "h_leg = z + (h_w − z)·ρ_light/ρ_heavy ;  Q = Q_max·R^(x−1)",
+      "scope": "The valve holds the set point exactly until it is fully open. The heavy leg is the valve-free way to hold the same interface."
+    },
+    {
+      "id": "properties",
+      "label": "Biodiesel and Glycerol Properties",
+      "category": "Properties",
+      "citation": "Pratas, M. J., et al. (2010). Densities and viscosities of fatty acid methyl and ethyl esters. Journal of Chemical & Engineering Data, 55(9), 3983–3990. Segur, J. B., & Oberstar, H. E. (1951). Viscosity of glycerol and its aqueous solutions. Industrial & Engineering Chemistry, 43(9), 2117–2120.",
+      "equation": "ρ = ρ₂₀ − k·(T − 20) ;  µ = µ_ref·exp(B·(1/T − 1/T_ref))",
+      "scope": "Rounded values for a typical biodiesel and for glycerol thinned with about a quarter methanol. Not a fit to one plant's feed."
+    },
+    {
+      "id": "inlet",
+      "label": "Calm Inlets for Liquid–Liquid Settlers",
+      "category": "Internals",
+      "citation": "Arnold, K., & Stewart, M. (2008). Surface Production Operations, Volume 1 (3rd ed.), Gulf Professional Publishing, chapter on oil and water separation.",
+      "equation": "jet must not reach the interface",
+      "scope": "Background for why the diverter is there. The model does not calculate jet mixing."
+    }
+  ],
+  "modelBoundaries": [
+    "Steady state only: the numbers are where the vessel settles after a change, not how fast it gets there.",
+    "The drop size is an input. The model does not work it out from the reactor's agitator or the feed pump.",
+    "The merging time and the soap effect are simple lab fits. The direction is right; the exact ppm is not a design value.",
+    "LT-101 is taken to read the true interface. A real gauge can drift when the emulsion is thick.",
+    "No methanol boiling is modelled, so the lab stops at 62 °C.",
+    "Repair costs and downtime are rounded training estimates, not quotes."
+  ]
+}

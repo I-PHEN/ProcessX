@@ -70,6 +70,7 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.cstrState !== b.cstrState ||
     a.pumpState !== b.pumpState ||
     a.flashState !== b.flashState ||
+    a.decanterState !== b.decanterState ||
     a.plantState !== b.plantState ||
     a.trayExtractEnabled !== b.trayExtractEnabled ||
     a.lowPower !== b.lowPower ||

@@ -6,8 +6,11 @@
  * `/api/tutor` automatically discovers registered blocks via `getUniversalGibbsHandler`.
  */
 
+import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
+import type { LabOverview } from '@/lib/arena/labOverview';
 import type { AnyMachineBlockSpec } from './blockSpec';
 import { CSTR_MACHINE_BLOCK } from './blocks/cstrBlock';
+import { DECANTER_MACHINE_BLOCK } from './blocks/decanterBlock';
 import { DISTILLATION_MACHINE_BLOCK } from './blocks/distillationBlock';
 import { FLASH_MACHINE_BLOCK } from './blocks/flashBlock';
 import { HEAT_EXCHANGER_MACHINE_BLOCK } from './blocks/heatExchangerBlock';
@@ -20,7 +23,16 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
   DISTILLATION_MACHINE_BLOCK,
   HEAT_EXCHANGER_MACHINE_BLOCK,
   FLASH_MACHINE_BLOCK,
+  DECANTER_MACHINE_BLOCK,
 ];
+
+/**
+ * Guided stories for machines that talk through the universal Gibbs adapter. Labs with their own
+ * Gibbs route (the first five) wire theirs there instead.
+ */
+const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {
+  decanter: DECANTER_OVERVIEW,
+};
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();
 for (const block of MACHINE_BLOCK_REGISTRY) {
@@ -43,7 +55,7 @@ export function getUniversalGibbsHandler(slugOrId: string) {
   if (!block) return null;
   let cached = GIBBS_HANDLER_CACHE.get(block.slug);
   if (!cached) {
-    cached = createUniversalGibbsHandler(block);
+    cached = createUniversalGibbsHandler(block, STORY_BY_SLUG[block.slug]);
     GIBBS_HANDLER_CACHE.set(block.slug, cached);
   }
   return cached;

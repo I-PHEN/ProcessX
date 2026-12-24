@@ -36,7 +36,7 @@ Goal: make single-equipment walkthroughs across `T-101`, `E-100`, `R-100`, `P-10
 Expand ProcessX beyond strictly chemical engineering into broader industrial operations using the 4-step workflow in [adding-a-machine-block.md](adding-a-machine-block.md). Reuse `MachineBlockSpec`, `<FailureConsequencePanel />`, `UniversalAcousticChannels`, and `/api/tutor` auto-discovery instead of duplicating monolithic workbenches or API routes.
 
 - **P0:**
-  - `D-101` Gravity Decanter / Phase Separator (Stokes settling, emulsion carry-over, interface level control)
+  - *(Done)* `D-101` Gravity Decanter / Phase Separator at `/lab/decanter` (biodiesel over glycerol: Stokes settling with a plate pack, emulsion band, interface level control; `npm run validate:decanter`). Captions only until its story is recorded with `npm run generate:overview-audio`; Lab and Quiz modes, no Autopsy cases yet.
   - Biodiesel Reaction Pack (reusing `R-100`, `E-100`, `P-100`, `V-102` alongside `D-101`)
 - **P1:**
   - `B-101` Industrial Steam Boiler (water-tube / fire-tube steam drum, low-water trip, blowdown / scale fouling, relief valve)

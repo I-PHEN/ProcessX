@@ -242,8 +242,12 @@ export const CSTR_MACHINE_BLOCK: MachineBlockSpec<CstrInput & Record<string, unk
       patch: { controlMode: 'manual', jacketFouling: 0.0018 },
     },
   ],
-  partIds: ['shell', 'jacket', 'agitator', 'baffles', 'psv100', 'tv100', 'tt100', 'feed_line', 'effluent_line', 'motor'],
-  cameraPresets: ['overview', 'internals', 'jacket', 'top_head', 'safety'],
+  partIds: [
+    'vessel_shell', 'cooling_jacket', 'spiral_baffle', 'agitator_drive', 'gearbox', 'mechanical_seal', 'seal_pot',
+    'impellers', 'wall_baffles', 'manway', 'feed_diptube', 'feed_valve', 'psv_relief', 'n2_blanket',
+    'thermowell', 'pressure_gauge', 'level_glass', 'coolant_valve', 'bottom_valve', 'product_pump', 'platform',
+  ],
+  cameraPresets: ['overview', 'teardown', 'internals', 'drive', 'jacket', 'safety', 'discharge'],
   solve: (input) => solveCstrSteadyState(input),
   evaluatePorts: (r) => [
     { portId: 'feed_in', kind: 'material', label: 'Feed Flow', value: r.inputs.feedFlowM3s * 3600, unit: 'm³/h', display: `${(r.inputs.feedFlowM3s * 3600).toFixed(1)} m³/h @ ${r.inputs.feedTempC.toFixed(0)} °C` },

@@ -79,7 +79,7 @@ export interface StageLabel3D {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter';
   title: string;
   blurb: string;
   credit: string;
@@ -297,6 +297,34 @@ export interface Flash3dState {
   npshMarginRatio: number;
   liquidM3h: number;
   warnings: string[];
+}
+
+export const DECANTER_MODEL_ENTRY: ModelEntry = {
+  id: 'gravity-decanter',
+  component: 'gravity-decanter',
+  title: 'Horizontal Gravity Decanter (D-101 · LV-101)',
+  blurb:
+    'A 1.2 m by 3.6 m horizontal decanter with an inlet diverter, a coalescing plate pack and an overflow weir, splitting biodiesel from glycerol with live Stokes settling and emulsion physics.',
+  credit: 'Procedural PBR vessel · live settling, coalescence and interface-level solver',
+  dims: [5.8, 2.8, 1.8],
+  cutaway: true,
+  cutawayCaption: 'DIVERTER · PLATE PACK · WEIR · STOKES SETTLING',
+};
+
+export interface Decanter3dState {
+  /** Heights above the vessel floor (m). */
+  interfaceM: number;
+  bandTopM: number;
+  bandBottomM: number;
+  lightFeedM3h: number;
+  medianSettleMmS: number;
+  /** Share of the glycerol feed leaving with the biodiesel, 0..1. */
+  missedShare: number;
+  glycerolInBiodieselPct: number;
+  biodieselInGlycerolPct: number;
+  valveOpeningPct: number;
+  plateFoulingPct: number;
+  tempC: number;
 }
 
 export interface PlantBay3dState {

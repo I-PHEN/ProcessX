@@ -201,8 +201,12 @@ export const FLASH_MACHINE_BLOCK: MachineBlockSpec<FlashInput & Record<string, u
       patch: { demister: 'plugged', feedFlowKgH: 20000 },
     },
   ],
-  partIds: ['vessel_shell', 'demister', 'inlet_vane', 'fv300', 'pic105', 'lic105', 'p101_suction', 'vapour_outlet'],
-  cameraPresets: ['overview', 'demister', 'inlet', 'liquid', 'nozzles'],
+  partIds: [
+    'shell', 'skirt', 'inlet_device', 'mesh_pad', 'vortex_breaker', 'lt105', 'ti105',
+    'pi105', 'pt105', 'psv105', 'pv105', 'e106', 'fv300', 'p101',
+    'lv105',
+  ],
+  cameraPresets: ['overview', 'teardown', 'inlet', 'mesh', 'liquid', 'vacuum'],
   solve: (input) => solveFlash(input),
   evaluatePorts: (r) => [
     { portId: 'feed_in', kind: 'material', label: 'Feed S-3', value: r.feedKgH, unit: 'kg/h', display: `${r.feedKgH.toFixed(0)} kg/h @ ${r.inputs.feedTempC.toFixed(0)} °C` },

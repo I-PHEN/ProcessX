@@ -45,7 +45,7 @@ export function LabsGallery() {
           Every unit, <span className="italic" style={{ color: C.accentPrimary }}>on its own.</span>
         </h1>
         <p className="mt-3 max-w-[620px] text-[15px] leading-relaxed" style={{ color: C.textSecondary }}>
-          Open any unit of the propylene glycol plant by itself: cut it open, run its physics and break it on
+          Open any unit by itself: cut it open, run its physics and break it on
           purpose with Gibbs beside you.
           {lockedCount > 0 && ` ${lockedCount} of them open after a free sign-in.`}
         </p>

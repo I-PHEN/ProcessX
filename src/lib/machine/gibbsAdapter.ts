@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import type { LabOverview } from '@/lib/arena/labOverview';
 import {
   emitTextProgressively,
   type GeminiContent,
@@ -18,6 +19,14 @@ import {
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
+import {
+  labGibbsRules,
+  labStageDeclarations,
+  labStatusLabel,
+  refuseLabTool,
+  runLabStageTool,
+  WalkthroughStepSchema,
+} from '@/lib/gibbs/labStage';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import { COLOR_MODES_3D } from '@/lib/three/types';
@@ -133,11 +142,19 @@ export interface UniversalToolExecutionState<TInput extends Record<string, unkno
   baselineInput: TInput;
   allowTryTools: boolean;
   autopsyLocked: boolean;
+  /** A guided story is paused for a question: answer it, change nothing. */
+  paused?: boolean;
 }
+
+/** The lab's guided story, whatever its readout keys are. */
+type AnyLabOverview<TInput extends object, TResult> = LabOverview<TInput, TResult, string>;
 
 export function createUniversalGibbsHandler<TInput extends Record<string, unknown>, TResult>(
   spec: MachineBlockSpec<TInput, TResult>,
+  /** Gives Gibbs the shared stage tools (point at a part, play a stop) for this machine. */
+  overview?: AnyLabOverview<TInput, TResult>,
 ) {
+  const partIds = new Set(spec.partIds);
   const contextSchema = z.object({
     mode: z.enum(['guide', 'lab', 'autopsy', 'quiz']).default('lab'),
     workbenchTab: z.string().max(40).default('operate'),
@@ -166,6 +183,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     cinemaMode: z.boolean().optional(),
     physicsAudio: GibbsPhysicsAudioSchema.optional(),
     walkthroughPaused: z.boolean().optional(),
+    walkthroughStep: WalkthroughStepSchema.optional(),
   });
 
   const requestSchema = z.object({
@@ -234,6 +252,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
         required: ['narration', 'presetId'],
       },
     },
+    ...(overview ? labStageDeclarations(overview) : []),
   ];
 
   function executeTool(
@@ -242,6 +261,19 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     state: UniversalToolExecutionState<TInput>,
     emit: (ev: UniversalGibbsStreamEvent) => void,
   ): Record<string, unknown> {
+    const paused = Boolean(state.paused);
+    const refused = refuseLabTool(name, args, { allowTry: state.allowTryTools, paused });
+    if (refused) return refused;
+    if (paused && args.mode !== undefined) {
+      return { refused: true, reason: 'A walkthrough is paused. Leaving this mode would end it; answer the question instead.' };
+    }
+    if (overview) {
+      const shown = runLabStageTool(overview, partIds, spec.solve(state.workingInput), name, args, (action) =>
+        emit({ type: 'action', action: { ...action } }),
+      );
+      if (shown) return shown;
+    }
+
     if (name === 'focus_machine_view') {
       const action: Record<string, unknown> = {
         kind: 'machine_view',
@@ -262,13 +294,6 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     }
 
     if (name === 'set_machine_controls' || name === 'run_stress_test') {
-      if (!state.allowTryTools) {
-        return {
-          refused: true,
-          reason:
-            'The user did not explicitly ask to change controls yet. Explain what would happen and offer to try it.',
-        };
-      }
       const prevInput = state.workingInput;
       let nextCandidate: Record<string, unknown>;
       let summaryText: string;
@@ -351,20 +376,25 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     return { error: `Unknown tool "${name}".` };
   }
 
-  async function run(
-    req: z.infer<typeof requestSchema>,
-    emit: (ev: UniversalGibbsStreamEvent) => void,
-    signal: AbortSignal,
-    extras: GibbsExtras = {},
-  ): Promise<void> {
-    const { context, messages } = req;
-    const state: UniversalToolExecutionState<TInput> = {
+  type Context = z.infer<typeof contextSchema>;
+  type Messages = z.infer<typeof requestSchema>['messages'];
+
+  const isPaused = (context: Context) => Boolean(context.walkthroughStep || context.walkthroughPaused);
+
+  function startState(context: Context, messages: Messages): UniversalToolExecutionState<TInput> {
+    const paused = isPaused(context);
+    return {
       workingInput: context.input,
       baselineInput: context.baselineInput ?? spec.baselineInput,
-      allowTryTools: canRunUniversalTryTool(messages, Boolean(context.walkthroughPaused)),
+      allowTryTools: canRunUniversalTryTool(messages, paused),
       autopsyLocked: context.mode === 'autopsy' && !context.autopsyDiagnosed,
+      paused,
     };
+  }
 
+  function buildSystemPrompt(rawContext: z.input<typeof contextSchema>, messages: Messages, extras: GibbsExtras = {}): string {
+    const context = contextSchema.parse(rawContext);
+    const state = startState(context, messages);
     const initialResult = spec.solve(state.workingInput);
     const initialFailures = spec.evaluateFailures(initialResult);
     const envPrompt = formatGibbsEnvironmentPrompt({
@@ -398,7 +428,23 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
       .filter(Boolean)
       .join('\n\n');
 
-    const systemPrompt = composeGibbsSystemPrompt(basePrompt, extras.learner ?? null, context.probes);
+    return composeGibbsSystemPrompt(
+      `${basePrompt}\n\n${labGibbsRules(context.walkthroughStep)}`,
+      extras.learner ?? null,
+      context.probes,
+      extras.talking,
+    );
+  }
+
+  async function run(
+    req: z.infer<typeof requestSchema>,
+    emit: (ev: UniversalGibbsStreamEvent) => void,
+    signal: AbortSignal,
+    extras: GibbsExtras = {},
+  ): Promise<void> {
+    const { context, messages } = req;
+    const state = startState(context, messages);
+    const systemPrompt = buildSystemPrompt(context, messages, extras);
     const contents: GeminiContent[] = messages.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }],
@@ -411,6 +457,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
       contents,
       functionDeclarations,
       executeTool: (name, args) => executeTool(name, args, state, emit),
+      statusForTool: labStatusLabel,
       onStatus: (text) => emit({ type: 'status', text }),
       groundingText: messages
         .filter((m) => m.role === 'user')
@@ -439,6 +486,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     schema: requestSchema,
     functionDeclarations,
     executeTool,
+    buildSystemPrompt,
     run,
   };
 }
