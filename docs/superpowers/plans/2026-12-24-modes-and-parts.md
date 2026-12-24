@@ -54,7 +54,7 @@ Learn it, play with it, fix it, prove it. Same four in every lab, same order, wi
 
 **Decided 2026-12-24:** the names are Learn / Explore / Fix / Prove (built; the ids in code and links stay guide / lab / autopsy / quiz, names in `src/lib/arena/modes.ts`; "autopsy" stays the word for a single case).
 
-**Decided 2026-12-24:** Prove replaces multiple choice. Built for all seven labs: five calls and one job each (`src/data/*/prove.ts`, `src/lib/prove/`, `ProveCard.tsx`). The first answer is kept in the browser, not yet in the account. Leaving Prove puts the machine back. The boiler and decanter lessons are merged (pieces B and C). No Prove item repeats what its lab already shows: 25 that did were replaced, and `validate:prove` now fails on a new one (`scripts/lib/lessonSituations.ts`).
+**Decided 2026-12-24:** Prove replaces multiple choice. Built for all seven labs: five calls and one job each (`src/data/*/prove.ts`, `src/lib/prove/`, `ProveCard.tsx`). The first answer is kept in the browser, not yet in the account. Leaving Prove puts the machine back. The boiler and decanter lessons are merged (pieces B and C). No Prove item repeats what its lab already shows: 26 that did were replaced, and `validate:prove` now fails on a new one (`scripts/lib/lessonSituations.ts`).
 
 **Decided 2026-12-24:** in Fix, money follows what the student does, not a clock. Built for all seven labs (`src/lib/fix/`, `src/data/*/fix.ts`, `FixPanel.tsx`), 41 cases:
 - Reading a part takes 10 minutes, opening the machine 3 hours, a hint 1 hour, each at the lab's hourly loss (a stated estimate). Changing a good part costs the repair and downtime its machine block gives. Naming the culprit without clearing the others sends the crew to clear them, at half as much again.
