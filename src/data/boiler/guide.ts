@@ -1,6 +1,6 @@
 /**
- * Four short episodes about the boiler, and the quiz. Told like the story in `overview.ts`: every
- * number is read from the solved boiler at that step. `validate:boiler` proves each step and answer.
+ * Four short episodes about the boiler. Told like the story in `overview.ts`: every
+ * number is read from the solved boiler at that step. `validate:boiler` proves each step.
  */
 import type { DirectorBeat, DirectorScript } from '@/lib/arena/directorTypes';
 import type { LabGuideCatalog, LabGuideChapter } from '@/lib/arena/labGuide';
@@ -254,108 +254,6 @@ export const BOILER_GUIDE: LabGuideCatalog<BoilerInput, BoilerResult, BoilerGuid
     workbenchTab: 'operate',
     suggestedInput: {},
   })),
-  quiz: [
-    {
-      id: 'b101_q1_hotter',
-      topic: 'Pressure',
-      question: 'You raise the pressure from 10 bar to 12 bar. What does the water in the drum do?',
-      setupLabel: 'Pressure at 12 bar',
-      setupInput: { pressureSetBarG: 12 },
-      options: [
-        { id: 'a', label: 'Boils at the same heat: water is water' },
-        { id: 'b', label: 'Boils hotter, and takes the tubes up with it' },
-        { id: 'c', label: 'Stops boiling' },
-        { id: 'd', label: 'Boils cooler, because it is squeezed' },
-      ],
-      correctOptionId: 'b',
-      explanation: 'Squeeze water and it has to get hotter before it can boil: 192 °C now, 184 °C before. The steel sits just above the water, so it goes up too, from 208 °C to 216 °C.',
-      provenanceIds: ['iapws_sat', 'tube_wall'],
-      focusPartId: 'pressure_gauge',
-    },
-    {
-      id: 'b101_q2_less_air',
-      topic: 'Air',
-      question: 'The chimney is hot, so somebody cuts the air to 8 % less than the gas needs, and wires round the switch that objects. Same steam. The gas bill…',
-      setupLabel: 'Fire short of air, switches wired round',
-      setupInput: { excessAirPct: -8, tripsBypassed: true },
-      options: [
-        { id: 'a', label: 'Falls: less heat goes up the chimney' },
-        { id: 'b', label: 'Stays the same: same steam, same gas' },
-        { id: 'c', label: 'Falls a little, then rises' },
-        { id: 'd', label: 'Rises: part of the gas leaves without burning' },
-      ],
-      correctOptionId: 'd',
-      explanation: 'The chimney did get a touch cooler, which is the trap. But gas is now leaving half burned, so the burner needs 12 % more of it. And a furnace with unburned gas in it can explode.',
-      provenanceIds: ['combustion'],
-      focusPartId: 'burner',
-    },
-    {
-      id: 'b101_q3_no_needle',
-      topic: 'Relief valve',
-      question: 'Rust has blocked the relief valve completely. The boiler is running as normal. Which needle on the panel moves?',
-      setupLabel: 'Relief valve blocked, everything else normal',
-      setupInput: { reliefBlockedPct: 100 },
-      options: [
-        { id: 'a', label: 'None of them' },
-        { id: 'b', label: 'Pressure creeps up' },
-        { id: 'c', label: 'Steam to the plant falls' },
-        { id: 'd', label: 'The chimney gets hotter' },
-      ],
-      correctOptionId: 'a',
-      explanation: 'The valve does nothing on a normal day, so losing it changes nothing on a normal day. You find out by testing it, or on the night you need it.',
-      provenanceIds: ['api520', 'asme_i'],
-      focusPartId: 'steam_drum',
-    },
-    {
-      id: 'b101_q4_after_trip',
-      topic: 'Low water',
-      question: 'The feed pumps fade and the low-water switch puts the fire out. You walk up to the boiler. What do you find?',
-      setupLabel: 'Feed pumps failing, switches working',
-      setupInput: { feedwaterAvailPct: 35 },
-      options: [
-        { id: 'a', label: 'An empty drum and glowing tubes' },
-        { id: 'b', label: 'Pressure far above normal' },
-        { id: 'c', label: 'Low water, but every tube still covered' },
-        { id: 'd', label: 'A drum too full of water' },
-      ],
-      correctOptionId: 'c',
-      explanation: 'The switch acts at 20 % in the glass, long before a tube runs dry. The plant loses its steam. The boiler loses nothing. Never wire round that switch.',
-      provenanceIds: ['asme_i', 'mass_balance'],
-      focusPartId: 'gauge_glass',
-    },
-    {
-      id: 'b101_q5_first_move',
-      topic: 'Dry boiler',
-      question: 'The glass is empty, the tubes are glowing, the fire is on. The feed pumps come back to life. Your first move?',
-      setupLabel: 'Run dry, switches wired round',
-      setupInput: { feedwaterAvailPct: 35, tripsBypassed: true },
-      options: [
-        { id: 'a', label: 'Open the feedwater valve all the way' },
-        { id: 'b', label: 'Let a little water in, slowly' },
-        { id: 'c', label: 'Shut the gas and keep the water off' },
-        { id: 'd', label: 'Open the drain valve to cool it' },
-      ],
-      correctOptionId: 'c',
-      explanation: 'That steel is hot enough to turn 2,139 kg of water into steam almost at once, in a closed drum. A little water is still too much. Gas off, water off, people away.',
-      provenanceIds: ['tube_limit', 'asme_i'],
-      focusPartId: 'furnace_tubes',
-    },
-    {
-      id: 'b101_q6_drain',
-      topic: 'The drain',
-      question: 'You open the drain to twice its normal flow. The salt in the drum falls by about half. What does it cost you?',
-      setupLabel: 'Drain opened to double',
-      setupInput: { blowdownPct: 8 },
-      options: [
-        { id: 'a', label: 'Twice the gas' },
-        { id: 'b', label: 'About 1 % more gas' },
-        { id: 'c', label: 'Nothing: it is only water' },
-        { id: 'd', label: 'Half the steam' },
-      ],
-      correctOptionId: 'b',
-      explanation: 'You are pouring away 870 kg/h of hot water instead of 417 kg/h, and the burner has to heat what replaces it. It is cheap insurance, but it is not free. Under the salt limit, more draining buys nothing.',
-      provenanceIds: ['abma_water', 'mass_balance'],
-      focusPartId: 'blowdown_valve',
-    },
-  ],
+  // Prove (`prove.ts`) took the place of multiple choice.
+  quiz: [],
 };

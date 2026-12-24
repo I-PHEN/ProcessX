@@ -5,6 +5,7 @@ import { PartCard } from '@/components/arena/PartCard';
 import { ProveCard } from '@/components/arena/ProveCard';
 import { DISTILLATION_PROVE } from '@/data/distillation/prove';
 import { useProve } from '@/lib/prove/useProve';
+import { captionLabel } from '@/lib/arena/modes';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { DISTILLATION_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
@@ -262,27 +263,6 @@ export function DistillationLabArena() {
     setBaselineInput(null);
     setViewingBaseline(false);
   }, [cancelInputGlide]);
-
-  const handleModeChange = useCallback(
-    (nextMode: LabMode) => {
-      if (nextMode !== 'guide') {
-        directorStopRef.current();
-      }
-      setMode(nextMode);
-      setCinemaMode(false);
-      setDrawerOverride(true);
-      if (isMobileRef.current) setInspectorOpen(false);
-      setWorkbenchTab('operate');
-      setViewingBaseline(false);
-      if (nextMode === 'guide') {
-        const ch = guideCatalog.chapters[chapterIndex] ?? guideCatalog.chapters[0];
-        applyGuideChapter(chapterIndex, ch);
-      } else if (nextMode === 'lab') {
-        setOverlays(DEFAULT_OVERLAYS_3D);
-      }
-    },
-    [applyGuideChapter, chapterIndex],
-  );
 
   const handleToggleCinemaMode = useCallback(() => {
     setCinemaMode((prev) => {
@@ -632,6 +612,29 @@ export function DistillationLabArena() {
     setOverlays,
     say: sayByHeart,
   });
+  const { bringBack } = spot;
+  const handleModeChange = useCallback(
+    (nextMode: LabMode) => {
+      if (nextMode !== 'guide') {
+        directorStopRef.current();
+      }
+      bringBack();
+      setMode(nextMode);
+      setCinemaMode(false);
+      setDrawerOverride(true);
+      if (isMobileRef.current) setInspectorOpen(false);
+      setWorkbenchTab('operate');
+      setViewingBaseline(false);
+      if (nextMode === 'guide') {
+        const ch = guideCatalog.chapters[chapterIndex] ?? guideCatalog.chapters[0];
+        applyGuideChapter(chapterIndex, ch);
+      } else if (nextMode === 'lab') {
+        setOverlays(DEFAULT_OVERLAYS_3D);
+      }
+    },
+    [applyGuideChapter, bringBack, chapterIndex],
+  );
+
   const prove = useProve({
     lab: 'distillation',
     items: DISTILLATION_PROVE,
@@ -809,6 +812,7 @@ export function DistillationLabArena() {
             guideCatalog.chapters[action.chapterIndex ?? chapterIndex] ?? guideCatalog.chapters[0];
           applyGuideChapter(ch.index - 1, ch);
         } else if (action.mode === 'autopsy') {
+          bringBack();
           setMode('autopsy');
           setDrawerOverride(true);
           if (isMobileRef.current) setInspectorOpen(false);
@@ -1148,13 +1152,7 @@ export function DistillationLabArena() {
           <CinematicCaptionOverlay
             variant="director"
             scriptTitle={director.script.title}
-            chapterLabel={
-              director.script.chapterIndex !== undefined
-                ? `CH. ${String(director.script.chapterIndex + 1).padStart(2, '0')}`
-                : director.script.source === 'guide'
-                  ? 'GUIDED LAB'
-                  : 'LIVE DEMO'
-            }
+            chapterLabel={captionLabel(director.script)}
             beatTitle={director.activeBeat?.title ?? ''}
             beatIndex={director.beatIndex}
             totalBeats={director.totalBeats}

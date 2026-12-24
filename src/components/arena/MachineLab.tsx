@@ -390,18 +390,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const { director, onEnterMode } = guide;
   const storyPaused = director.pausedByBargeIn;
 
-  const changeMode = useCallback(
-    (next: ArenaMode) => {
-      const target = modes.some((m) => m.id === next) ? next : 'lab';
-      setCinemaMode(false);
-      setMode(target);
-      setDrawerOverride(true);
-      setViewingBaseline(false);
-      setWorkbenchTab(tabs[0]);
-      onEnterMode();
-    },
-    [modes, onEnterMode, tabs],
-  );
   const setCinema = useCallback((on: boolean) => {
     setCinemaMode(on);
     setDrawerOverride(on ? false : !isMobileRef.current);
@@ -430,6 +418,20 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     setOverlays,
     say: sayByHeart,
   });
+  const { bringBack } = spot;
+  const changeMode = useCallback(
+    (next: ArenaMode) => {
+      const target = modes.some((m) => m.id === next) ? next : 'lab';
+      setCinemaMode(false);
+      setMode(target);
+      setDrawerOverride(true);
+      setViewingBaseline(false);
+      setWorkbenchTab(tabs[0]);
+      onEnterMode();
+      bringBack();
+    },
+    [bringBack, modes, onEnterMode, tabs],
+  );
   const prove = useProve({
     lab: spec.overview.slug,
     items: spec.prove,
@@ -747,7 +749,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             modeSlot={
               mode === 'guide' ? (
                 <LabGuideCard
-                  tag={catalog.tag}
                   chapters={catalog.chapters}
                   chapterIndex={guide.chapterIndex}
                   onSelectChapter={guide.selectChapter}

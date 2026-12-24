@@ -175,7 +175,7 @@ function DirectorCaptionView({
       className="pointer-events-auto relative w-full max-w-[min(94vw,600px)] overflow-hidden rounded-[14px] border px-3.5 pb-2.5 pt-2 text-slate-100"
       style={SCRIM_STYLE}
       role="region"
-      aria-label="Guided lab cinematic captions"
+      aria-label="Captions"
       aria-live="polite"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
@@ -208,8 +208,8 @@ function DirectorCaptionView({
             type="button"
             disabled={beatIndex <= 0}
             onClick={onPrevBeat}
-            aria-label="Previous beat"
-            title="Previous beat"
+            aria-label="Previous step"
+            title="Previous step"
             className="focus-ring flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
           >
             <SkipBack className="h-3 w-3" aria-hidden="true" />
@@ -217,7 +217,7 @@ function DirectorCaptionView({
           <button
             type="button"
             onClick={onTogglePlayPause}
-            aria-label={isPlaying ? 'Pause guided tour' : isCompleted ? 'Replay guided tour' : 'Play guided tour'}
+            aria-label={isPlaying ? 'Pause' : isCompleted ? 'Replay' : 'Play'}
             title={isPlaying ? 'Pause' : isCompleted ? 'Replay' : 'Play'}
             className="focus-ring flex h-6 items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2 text-[10.5px] font-medium text-amber-200 hover:bg-amber-500/30"
           >
@@ -232,8 +232,8 @@ function DirectorCaptionView({
             type="button"
             disabled={beatIndex >= totalBeats - 1}
             onClick={onNextBeat}
-            aria-label="Next beat"
-            title="Next beat"
+            aria-label="Next step"
+            title="Next step"
             className="focus-ring flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15 disabled:opacity-35"
           >
             <SkipForward className="h-3 w-3" aria-hidden="true" />
@@ -241,8 +241,8 @@ function DirectorCaptionView({
           <button
             type="button"
             onClick={onReplay}
-            aria-label="Restart guided tour"
-            title="Restart from beat 1"
+            aria-label="Start again"
+            title="Start again"
             className="focus-ring flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -264,8 +264,8 @@ function DirectorCaptionView({
           <button
             type="button"
             onClick={onStop}
-            aria-label="Exit guided tour"
-            title="Close guided tour"
+            aria-label="Close"
+            title="Close"
             className="focus-ring flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-300 hover:bg-white/15"
           >
             <X className="h-3 w-3" aria-hidden="true" />

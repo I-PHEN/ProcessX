@@ -23,21 +23,21 @@ const n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 export type BoilerWorkbenchProps = WorkbenchControls<BoilerInput, BoilerResult, BoilerWorkbenchTab, BoilerFaultCase>;
 
 /**
- * Every mode opens on a healthy boiler, whatever an episode, a fault case, the quiz or a mission did to
- * it, so it never looks broken for no reason. The quiz sets its own machine.
+ * Every mode opens on a healthy boiler, whatever an episode, a fault case or a mission did to it, so it
+ * never looks broken for no reason. Prove sets its own machine and, but for Learn, puts back what it found.
  */
 function useCleanStart({ mode, highlighted, faults, onResetToBaseline, onClearBaseline }: BoilerWorkbenchProps) {
   const before = useRef({ mode, highlighted });
   useEffect(() => {
     const was = before.current;
     before.current = { mode, highlighted };
-    if (was.mode === mode) return;
-    if (was.mode === 'autopsy') {
+    if (was.mode === mode || mode === 'quiz' || (was.mode === 'quiz' && mode !== 'guide')) return;
+    if (was.mode !== 'lab') {
       faults.onClearAutopsyCase();
       onClearBaseline();
     }
     // New highlights in the same breath: a story or Gibbs is already setting the machine for what comes next.
-    if (mode !== 'quiz' && was.highlighted === highlighted) onResetToBaseline();
+    if (was.highlighted === highlighted) onResetToBaseline();
   });
 }
 

@@ -446,39 +446,6 @@ check('two cases share a clue and not a culprit: the chimney is as hot, the oxyg
   assert.ok(air.o2DryPct - scale.o2DryPct > 4);
 });
 
-console.log('Quiz');
-/** The right answer, proved; and any number in the words that is worked out rather than read. */
-const ANSWERS: Record<string, { right: (r: BoilerResult) => boolean; worked?: (r: BoilerResult) => string[] }> = {
-  b101_q1_hotter: { right: (r) => r.steamTempC > base.steamTempC + 5 && r.tubeMetalC > base.tubeMetalC + 5 },
-  b101_q2_less_air: { right: (r) => r.fuelKgH > base.fuelKgH * 1.1 && r.stackTempC < base.stackTempC && Math.abs(r.steamKgH - base.steamKgH) < 1, worked: (r) => [pct(r.fuelKgH, base.fuelKgH), String(-r.inputs.excessAirPct)] },
-  b101_q3_no_needle: { right: (r) => (['pressureBarG', 'steamKgH', 'fuelKgH', 'levelPct', 'stackTempC', 'tubeMetalC', 'o2DryPct', 'reliefKgH'] as const).every((k) => r[k] === base[k]) && r.reliefCapacityKgH === 0 },
-  b101_q4_after_trip: { right: (r) => r.trip === 'low_water' && r.dryTubePct === 0 && r.levelPct > 0 && r.firingPct === 0 && r.pressureBarG < base.pressureBarG },
-  b101_q5_first_move: { right: (r) => r.dryTubePct > 50 && r.quenchSteamKg > 1000 && /Do not put feedwater back/.test(BOILER_MACHINE_BLOCK.evaluateFailures(r).consequences[0].operatorAction) },
-  b101_q6_drain: {
-    right: (r) => Math.abs(r.drumTdsPpm / base.drumTdsPpm - 0.5) < 0.05 && r.fuelKgH > base.fuelKgH && r.fuelKgH < base.fuelKgH * 1.015,
-    worked: (r) => [pct(r.fuelKgH, base.fuelKgH)],
-  },
-};
-check('six questions, four options each, plain words, answers not all one letter', () => {
-  assert.deepEqual(BOILER_GUIDE.quiz.map((q) => q.id).sort(), Object.keys(ANSWERS).sort());
-  assert.ok(new Set(BOILER_GUIDE.quiz.map((q) => q.correctOptionId)).size >= 3);
-  for (const q of BOILER_GUIDE.quiz) {
-    assert.deepEqual(q.options.map((o) => o.id), ['a', 'b', 'c', 'd'], q.id);
-    assert.ok(PARTS.has(q.focusPartId), q.id);
-    assert.ok(q.provenanceIds.length > 0 && q.provenanceIds.every((p) => SOURCES.has(p)), `${q.id}: sources`);
-    inRange(q.setupInput, q.id);
-    for (const t of [q.topic, q.question, q.setupLabel, q.explanation, ...q.options.map((o) => o.label)]) plain(t, q.id);
-  }
-});
-for (const q of BOILER_GUIDE.quiz) {
-  check(`answer is true: ${q.question}`, () => {
-    const r = solve(q.setupInput);
-    assert.ok(ANSWERS[q.id].right(r), 'the solver disagrees');
-    const allowed = [...digitsOf(r, base), ...(ANSWERS[q.id].worked?.(r) ?? [])];
-    for (const t of [q.question, q.setupLabel, q.explanation, q.options.find((o) => o.id === q.correctOptionId)!.label]) onlyRealNumbers(t, allowed, q.id);
-  });
-}
-
 console.log('Missions');
 const MISSION_NUMBERS: Record<string, (before: BoilerResult, after: BoilerResult) => string[]> = {
   'b101-pressure': (a, b) => [pct(b.fuelKgH, a.fuelKgH)],

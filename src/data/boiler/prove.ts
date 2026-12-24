@@ -78,7 +78,7 @@ export const BOILER_PROVE: ProveSet<BoilerInput, BoilerResult> = [
     view: 'overview',
     start: { excessAirPct: 45, blowdownPct: 9 },
     scene: 'The last shift ran with far too much air and the drain wide open. It is safe, and it wastes fuel all day.',
-    ask: 'Use only the excess air and the drain (blowdown).',
+    ask: 'Use only Excess air and the Drain valve.',
     goals: [
       { ...fuel, max: 535 },
       { label: 'Carbon monoxide', unit: 'ppm', decimals: 0, read: (r) => r.coPpm, max: 100 },

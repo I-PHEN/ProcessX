@@ -970,7 +970,7 @@ export function GibbsVoiceBar<
   const quickChips = useMemo(() => {
     if (quickChipsByMode) return quickChipsByMode[context.mode] ?? quickChipsByMode.lab;
     if (context.mode === 'guide') {
-      return ['Raise reflux to 3.6 live', 'Switch to Temp °C', 'Quiz me on this chapter'];
+      return ['Raise reflux to 3.6 live', 'Switch to Temp °C', 'Quiz me on this episode'];
     }
     if (context.mode === 'autopsy') {
       return ['Give me a clue from telemetry', 'Focus 3D on key suspect', 'Compare to baseline'];
@@ -1048,7 +1048,7 @@ export function GibbsVoiceBar<
           <button
             type="button"
             onClick={() => onDismissPausedDirector?.()}
-            aria-label="Dismiss resume guided lab notice"
+            aria-label="Dismiss"
             className="focus-ring rounded-full p-0.5"
             style={{ color: C.textMuted }}
           >

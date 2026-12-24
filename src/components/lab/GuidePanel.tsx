@@ -64,7 +64,7 @@ export function GuidePanel({
       {/* Chapter progress strip */}
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] font-bold tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-          Guided story · chapter {active.index} of {chapters.length}
+          Episode {active.index} of {chapters.length}
         </span>
         <button
           type="button"
@@ -136,17 +136,17 @@ export function GuidePanel({
                 {isPlaying ? (
                   <>
                     <Pause className="h-3 w-3" aria-hidden="true" />
-                    Pause guided lab
+                    Pause
                   </>
                 ) : isPaused ? (
                   <>
                     <Play className="h-3 w-3" aria-hidden="true" />
-                    Resume guided lab
+                    Resume
                   </>
                 ) : (
                   <>
                     <Play className="h-3 w-3" aria-hidden="true" />
-                    Play guided lab
+                    Play
                   </>
                 )}
               </button>
@@ -163,7 +163,7 @@ export function GuidePanel({
                   <button
                     type="button"
                     onClick={() => onReplayGuidedLab?.(active)}
-                    aria-label="Replay guided chapter"
+                    aria-label="Replay this episode"
                     className="focus-ring hover-band flex h-6 w-6 items-center justify-center rounded-full border"
                     style={{ borderColor: C.glassBorder, color: C.textSecondary }}
                   >
@@ -232,7 +232,7 @@ export function GuidePanel({
               type="button"
               onClick={() =>
                 onAskGibbs(
-                  `Explain Chapter ${active.index} (${active.title}) interactively using the live column telemetry.`,
+                  `Explain "${active.title}" interactively using the live column telemetry.`,
                 )
               }
               className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold"
@@ -245,13 +245,13 @@ export function GuidePanel({
               type="button"
               onClick={() =>
                 onAskGibbs(
-                  `Quiz me with a 3-option concept check on Chapter ${active.index} (${active.title}).`,
+                  `Quiz me with a 3-option concept check on "${active.title}".`,
                 )
               }
               className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold"
               style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
             >
-              Quiz me on chapter {active.index}
+              Quiz me on this
             </button>
           </div>
         )}
@@ -280,7 +280,7 @@ export function GuidePanel({
             color: C.ctaText,
           }}
         >
-          Next chapter
+          Next episode
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>

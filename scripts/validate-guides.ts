@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import pumpComponents from '../src/data/pump/components.json';
 import pumpProvenance from '../src/data/pump/provenance.json';
 import flashComponents from '../src/data/flash/components.json';
@@ -16,6 +17,7 @@ import flashProvenance from '../src/data/flash/provenance.json';
 import { PUMP_GUIDE, PUMP_GUIDE_SETUPS } from '../src/data/pump/guide';
 import { FLASH_GUIDE, FLASH_GUIDE_SETUPS } from '../src/data/flash/guide';
 import type { LabGuideCatalog } from '../src/lib/arena/labGuide';
+import { captionLabel } from '../src/lib/arena/modes';
 import { getPumpPresets } from '../src/lib/pump/presets';
 import { getFlashPresets } from '../src/lib/flash/presets';
 import { BASELINE_PUMP_INPUT, type PumpInput } from '../src/lib/pump/schema';
@@ -212,6 +214,28 @@ check('V-102 set-up: hotter feed recovers more PO but passes the vane limit', ()
   assert.ok(r.poRecoveryPct > fBase.poRecoveryPct + 10, `recovery ${r.poRecoveryPct}`);
   assert.ok(r.inletMomentumPa > r.inletMomentumLimitPa, 'momentum should pass the limit');
   assert.ok(r.meohToVapourPct > fBase.meohToVapourPct * 1.5, 'more methanol should go overhead');
+});
+
+// ---------------------------------------------------------------- what the screen calls them
+
+check('a student reads "episode" and "step", never the old words', () => {
+  const OLD = /[Gg]uided (lab|tour|story|chapter)|GUIDED LAB|[Cc]hapter (\{|\$\{)|CHAPTER|on this chapter|Next chapter|Play tour|BEAT \{|from beat|(Previous|Next) beat|GIBBS DEMO|LIVE DEMO/;
+  const files = ['arena', 'lab', 'cstr', 'heatExchanger', 'pump', 'flash', 'boiler', 'decanter']
+    .flatMap((d) => fs.readdirSync(`src/components/${d}`).map((f) => `src/components/${d}/${f}`))
+    .concat('src/lib/arena/useLabGuideQuiz.tsx');
+  const left = files.flatMap((f) => {
+    const code = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    return code.split('\n').filter((l) => OLD.test(l)).map((l) => `${f}: ${l.trim()}`);
+  });
+  assert.deepEqual(left, []);
+  for (const f of ['cstr', 'heat-exchanger']) {
+    assert.doesNotMatch(fs.readFileSync(`src/data/${f}/guide-chapters.json`, 'utf8'), /"durationHint": "[^"]*beats/, f);
+  }
+});
+check('the caption names the episode by its number', () => {
+  assert.equal(captionLabel({ source: 'guide', chapterIndex: 2 }), 'Episode 3');
+  assert.equal(captionLabel({ source: 'live_demo' }), 'Gibbs shows you');
+  assert.equal(captionLabel({ source: 'guide' }), 'Story');
 });
 
 console.log(`\n${passed} guide checks passed`);

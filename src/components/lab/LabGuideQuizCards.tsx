@@ -12,7 +12,6 @@ import type { LabGuideChapter } from '@/lib/arena/labGuide';
 import { C } from '@/lib/design/tokens';
 
 export function LabGuideCard<TInput, TTab extends string>({
-  tag,
   chapters,
   chapterIndex,
   onSelectChapter,
@@ -23,7 +22,6 @@ export function LabGuideCard<TInput, TTab extends string>({
   onPause,
   onResume,
 }: {
-  tag: string;
   chapters: Array<LabGuideChapter<TInput, TTab>>;
   chapterIndex: number;
   onSelectChapter: (idx: number, chapter: LabGuideChapter<TInput, TTab>) => void;
@@ -38,10 +36,10 @@ export function LabGuideCard<TInput, TTab extends string>({
     <div className="space-y-2 rounded-[16px] border p-2.5" style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}>
       <div className="flex items-center justify-between text-[12px] font-medium">
         <span style={{ color: C.accentPrimary }}>
-          {tag} guided labs ({chapters.length})
+          Episodes
         </span>
         <span className="font-mono text-[10px]" style={{ color: C.textMuted }}>
-          Ch {chapterIndex + 1}/{chapters.length}
+          {chapterIndex + 1} of {chapters.length}
         </span>
       </div>
       <div className="space-y-1.5">
@@ -61,7 +59,7 @@ export function LabGuideCard<TInput, TTab extends string>({
               <div className="flex items-start justify-between gap-2">
                 <button type="button" onClick={() => onSelectChapter(idx, ch)} className="focus-ring min-w-0 flex-1 text-left">
                   <div className="font-mono text-[10px] font-bold" style={{ color: C.textMuted }}>
-                    CHAPTER {ch.number} · {ch.durationHint}
+                    Episode {ch.number} · {ch.durationHint}
                   </div>
                   <div className="text-[12.5px] font-bold" style={{ color: C.textPrimary }}>
                     {ch.title}
@@ -94,7 +92,7 @@ export function LabGuideCard<TInput, TTab extends string>({
                   ) : (
                     <>
                       <Play className="h-3 w-3" aria-hidden="true" />
-                      Play tour
+                      Play
                     </>
                   )}
                 </button>
