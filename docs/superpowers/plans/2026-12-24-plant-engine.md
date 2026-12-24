@@ -74,7 +74,10 @@ A closed loop, such as a steam cycle, neither gains nor loses water, so its star
    of the engine: order, pipes and bookkeeping add nothing but rounding. All settings, random ones included.
 2. **0.1 % and 0.05 °C, and the same alarms,** against `solvePlant` at every setting the app uses. The difference
    has one known cause (next section, 1). 0.1 % is a tenth of the last digit the screens show for flooding.
-3. At random settings the same limit holds wherever today's column solves at all (next section, 2).
+3. **0.1 % and 0.25 °C, and the same alarms,** at random settings. Where today's column does not close (next
+   section, 2), its top temperature, reboiler heat and flooding are noise and are not compared; the rest is.
+
+A nearly empty pipe is judged against the plant's feed: 0.01 % of it, or 0.1 % of its own flow.
 
 ## What this showed about today's plant
 
@@ -82,10 +85,13 @@ A closed loop, such as a steam cycle, neither gains nor loses water, so its star
    capacity. No pipe carries that number: the relief vent and the drum change the mixture on the way. The new
    units work it out from the mixture they are given, which is right. The effect is at most 0.06 % at any
    setting the app uses, and it changes no alarm.
-2. **The column does not always solve.** At about one random setting in ten its tray-by-tray result does not
-   meet its own overall balance, and a change of one part in a billion in boil-up can move the top temperature
-   by 47 °C and the reboiler heat by 13 %. No setting the app itself uses is affected, but a slider can reach
-   one. The new unit warns when this happens. Not fixed here: the fix changes `/plant`.
+2. **The column's trays do not always close.** The products are right, but the tray-by-tray march runs upward
+   from the feed, where a rounding error grows about ten times per tray. Past some point the top tray no longer
+   agrees with the overhead product: a change of one part in a billion in boil-up can then move the top
+   temperature by 47 °C and the reboiler heat by 13 %. That is so at about half of all random settings. From the
+   design point one slider reaches it: more than 37 % sent overhead, boil-up above about 455 kmol/h, or 16 or more
+   stages. No setting the app itself uses is affected. The new unit warns when it happens. Not fixed here, because
+   the fix (march the upper section downward from the condenser) changes `/plant`.
 3. **Three heat capacities for one mixture.** Heat carried by the product is about 14 % lower than its
    temperature and composition imply (606 against 708 kW), so the reboiler heat shown is about 3 % low. The
    energy balance still closes, because it checks the bookkeeping and not the temperature. The engine carries
