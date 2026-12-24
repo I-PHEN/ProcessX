@@ -174,7 +174,7 @@ expect('and gets its turn back later', healthyFirst(['slow-model', 'quick-model'
 expect('one gate for the plant, the labs and the universal adapter', (plantGibbs as { canRunTryTool?: unknown }).canRunTryTool === canRunTryTool && canRunUniversalTryTool === canRunTryTool);
 const asks = (content: string) => canRunTryTool([{ role: 'user', content }]);
 expect('a question that mentions opening is not a request', !asks('What pressure does the relief valve open at?'));
-for (const chip of ['Remove wall baffles at 200 RPM', 'Simulate coolant loss runaway', 'Switch to Auto PID 75 °C', 'Simulate heavy fouling Rf 0.0016', 'Switch to co-current flow']) {
+for (const chip of ['Remove wall baffles at 200 RPM', 'Simulate coolant loss runaway', 'Switch to Auto PID 75 °C', 'Simulate heavy fouling Rf 0.0016', 'Switch to co-current flow', 'Quench the reactor and see what gets through', 'Foul the cooler and see what the column does']) {
   expect(`lab chip still works: ${chip}`, asks(chip));
 }
 const unasked = { allowTry: false, paused: false };

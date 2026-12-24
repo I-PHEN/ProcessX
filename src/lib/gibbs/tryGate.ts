@@ -5,7 +5,7 @@
  * is paused. Asking a question is not asking for a change.
  */
 const EXPLICIT_CHANGE_RE =
-  /\b(set|change|adjust|drop|cut|lower|reduce|decrease|raise|increase|ramp|push|turn|switch|bypass|trip|open|close|shut|plug|foul|flood|stall|starve|deadhead|cavitate|remove|install|restore|reset|put|undo|revert|simulate|stress|run|make|kill|trigger|apply|load|break)\b/i;
+  /\b(set|change|adjust|drop|cut|lower|reduce|decrease|raise|increase|ramp|push|turn|switch|bypass|trip|open|close|shut|plug|foul|flood|stall|starve|deadhead|cavitate|remove|install|restore|reset|put|undo|revert|simulate|stress|run|make|kill|trigger|apply|load|break|quench)\b/i;
 const QUESTION_RE = /^(?:what|why|how|when|where|which|who|does|do|did|is|are|was|suppose|if|explain|describe|tell me|show me where|point to)\b/i;
 const ACCEPTANCE_RE =
   /^(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|try it|show me|let'?s do it|let'?s try|sounds good|go for it)\b/i;

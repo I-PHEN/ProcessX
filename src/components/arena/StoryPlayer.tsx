@@ -16,14 +16,30 @@ const TAP_SLOP_PX = 8;
 
 const round = 'focus-ring pointer-events-auto flex items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/70';
 
-export function StoryPlayer<TInput, TResult>({
+/** The part of a story's director that a player needs, whatever machine it is about. */
+type StoryDirector = Pick<
+  DirectorEngineState<unknown, unknown>,
+  | 'status'
+  | 'activeCue'
+  | 'beatIndex'
+  | 'captionsEnabled'
+  | 'pausedByBargeIn'
+  | 'pause'
+  | 'resume'
+  | 'prevBeat'
+  | 'nextBeat'
+  | 'toggleCaptions'
+  | 'registerStoryBar'
+> & { activeBeat: { title: string } | null };
+
+export function StoryPlayer({
   director,
   muted,
   onMutedChange,
   onAsk,
   onLeave,
 }: {
-  director: DirectorEngineState<TInput, TResult>;
+  director: StoryDirector;
   muted: boolean;
   onMutedChange: (muted: boolean) => void;
   /** Pause to ask Gibbs something. */

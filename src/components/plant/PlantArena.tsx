@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
-import { CinematicCaptionOverlay } from '@/components/arena/CinematicCaptionOverlay';
+import { StoryPlayer } from '@/components/arena/StoryPlayer';
 import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { WalkthroughInvite } from '@/components/arena/WalkthroughInvite';
 import { YourTurnSheet, type YourTurnPhase } from '@/components/arena/YourTurnSheet';
@@ -22,7 +22,7 @@ import { buildPlantStageLabels, formatPlantReadout } from '@/lib/plant/stageRead
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
-import { useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
+import { askToTalk, useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import {
   PersistentStageViewport,
   usePersistentStageReady,
@@ -77,17 +77,18 @@ import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
 
 const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 
+const NO_PRESETS: never[] = [];
 const PLANT_HEADER_MODES: Array<{ id: ArenaMode; label: string }> = [
   { id: 'lab', label: 'Lab' },
   { id: 'autopsy', label: 'Autopsy' },
 ];
 
 const PLANT_QUICK_CHIPS: Record<ArenaMode, string[]> = {
-  guide: ['Zoom to E-100 Cooler', 'Explain S-3 flash vapor', 'Compare against baseline'],
+  guide: ['Show me the cooler', 'What flashes off after the cooler?', 'Compare against baseline'],
   lab: [
-    'Zoom to E-100 and explain U',
-    'Foul E-100 and trace T-101 flooding',
-    'Quench R-100 and show PO slip',
+    'Show me the cooler and how well it cools',
+    'Foul the cooler and see what the column does',
+    'Quench the reactor and see what gets through',
   ],
   autopsy: ['Give me a diagnostic clue', 'Focus on the suspect unit', 'Compare against baseline'],
   quiz: ['Explain the coupling cascade'],
@@ -134,7 +135,7 @@ const PLANT_TOUR_STEPS: TourStep[] = [
   {
     target: 'pfd',
     title: 'Follow the process',
-    body: 'This strip is the flow sheet: feed, R-100, E-100, T-101 and the product. Tap a unit to fly to it.',
+    body: 'This strip is the flow sheet: feed, reactor, cooler, column and the product. Tap a unit to fly to it.',
   },
   {
     target: 'plant-views',
@@ -176,7 +177,6 @@ export function PlantArena() {
   const skipInviteRef = useRef(false);
   const [walkthroughActive, setWalkthroughActive] = useState(false);
   const [bargeInDismissed, setBargeInDismissed] = useState(false);
-  const [liveCaptionVisible, setLiveCaptionVisible] = useState(false);
   const talking = useTalking();
   const gibbsPanelOpen = useGibbsPanelOpen();
   /** Your turn after the story: predict, watch the cut play out, then the reveal. Null when closed. */
@@ -779,32 +779,9 @@ export function PlantArena() {
     [runner],
   );
 
-  const captionSlot =
-    (director.status === 'playing' || director.status === 'paused') &&
-    director.script &&
-    director.activeBeat &&
-    !liveCaptionVisible ? (
-      <CinematicCaptionOverlay
-        variant="director"
-        scriptTitle={director.script.title}
-        chapterLabel="START WITH GIBBS"
-        beatTitle={director.activeBeat.title}
-        beatIndex={director.beatIndex}
-        totalBeats={director.totalBeats}
-        status={director.status}
-        hasAudio={director.hasAudio}
-        muted={voiceMuted}
-        captionsEnabled={director.captionsEnabled}
-        activeCue={director.activeCue}
-        registerProgressBar={director.registerProgressBar}
-        onTogglePlayPause={() => (director.status === 'playing' ? director.pause(false) : director.resume())}
-        onPrevBeat={director.prevBeat}
-        onNextBeat={director.nextBeat}
-        onReplay={director.replay}
-        onToggleCaptions={director.toggleCaptions}
-        onStop={endWalkthrough}
-      />
-    ) : undefined;
+  // Watched like the labs' stories: everything steps aside, and comes back when they stop to ask.
+  const storyOn = (director.status === 'playing' || director.status === 'paused') && Boolean(director.script && director.activeBeat);
+  const storyMode = storyOn ? (director.pausedByBargeIn ? 'asking' : 'watching') : null;
 
   const pausedDirectorSummary =
     director.pausedByBargeIn && !bargeInDismissed && director.script && director.status === 'paused'
@@ -832,7 +809,8 @@ export function PlantArena() {
             cameraPresets={plantPresets}
             activePresetId={activePresetId}
             focusNonce={focusNonce}
-            drawerOffsetPx={drawerOpen ? 372 : 0}
+            storyFrame={storyMode === 'watching'}
+            drawerOffsetPx={drawerOpen && !storyMode ? 372 : 0}
             frameContentAspect={2.2}
             frameLongAxis="x"
             frameAxisMaxDeg={38}
@@ -843,6 +821,7 @@ export function PlantArena() {
           {!stageReady && <StageLoader visible label="Warming Connected PG Plant 3D Bay..." />}
         </div>
 
+        {!storyMode && (
         <ArenaHeader
           mode={mode}
           onModeChange={handleModeChange}
@@ -865,8 +844,9 @@ export function PlantArena() {
           onOpenTour={() => setTourOpen(true)}
           physicsAudio={physicsAudio}
         />
+        )}
 
-        <div className={talking ? 'hidden' : 'contents'}>
+        <div className={talking || storyMode ? 'hidden' : 'contents'}>
         <PlantPfdBar
           result={result}
           focusedUnit={focusedUnit}
@@ -981,7 +961,7 @@ export function PlantArena() {
 
         </div>
 
-        <div className={talking ? 'hidden md:contents' : 'contents'}>
+        <div className={storyMode ? 'hidden' : talking ? 'hidden md:contents' : 'contents'}>
         <PlantWorkbench
           open={drawerOpen}
           onClose={() => setDrawerOverride(false)}
@@ -1098,10 +1078,23 @@ export function PlantArena() {
           </button>
         )}
 
+        {storyOn && !talking && (
+          <StoryPlayer
+            director={director}
+            muted={voiceMuted}
+            onMutedChange={setVoiceMuted}
+            onAsk={() => {
+              director.pause(true);
+              askToTalk();
+            }}
+            onLeave={endWalkthrough}
+          />
+        )}
+
         <ArenaBottomDock
-          captionSlot={captionSlot}
-          drawerOpen={drawerOpen}
-          cameraPresets={plantPresets}
+          hidden={storyMode === 'watching'}
+          drawerOpen={drawerOpen && !storyMode}
+          cameraPresets={storyMode ? NO_PRESETS : plantPresets}
           activePresetId={activePresetId}
           onSelectPreset={handleSelectPreset}
           copilotSlot={
@@ -1136,7 +1129,6 @@ export function PlantArena() {
                 director.resume();
               }}
               onDismissPausedDirector={() => setBargeInDismissed(true)}
-              onLiveCaptionVisibilityChange={setLiveCaptionVisible}
             />
           }
         />

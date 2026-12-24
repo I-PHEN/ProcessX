@@ -295,19 +295,19 @@ export const PLANT_COOLING_CHALLENGE: YourTurnChallenge = {
   claims: [
     {
       id: 'r100_hotter',
-      prompt: 'R-100 runs hotter',
+      prompt: 'The reactor runs hotter',
       readout: 'r100.tempC',
       happened: (b, a) => a.r100.tempC > b.r100.tempC + 1,
     },
     {
       id: 'v102_more_vapour',
-      prompt: 'More vapour leaves V-102',
+      prompt: 'More vapour leaves the flash drum',
       readout: 'v102.vapourPct',
       happened: (b, a) => (a.v102?.vapourMolPct ?? 0) > (b.v102?.vapourMolPct ?? 0) + 0.5,
     },
     {
       id: 't101_off_spec',
-      prompt: 'T-101’s top product goes off spec',
+      prompt: 'The top of the column goes off spec',
       readout: 't101.topPurity',
       happened: (b, a) => b.t101.xD >= PLANT_SPEC.t101MinXd && a.t101.xD < PLANT_SPEC.t101MinXd,
     },
