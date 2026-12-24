@@ -55,6 +55,8 @@ import {
 import { CentrifugalPumpModel } from './models/CentrifugalPump';
 import { FlashDrumModel } from './models/FlashDrum';
 import { GravityDecanterModel } from './models/GravityDecanter';
+import { SteamBoilerModel } from './models/SteamBoiler';
+import type { Boiler3dState } from '@/lib/boiler/state3d';
 import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
@@ -1403,6 +1405,7 @@ export interface ModelStageProps {
   pumpState?: Pump3dState;
   flashState?: Flash3dState;
   decanterState?: Decanter3dState;
+  boilerState?: Boiler3dState;
   plantState?: PlantBay3dState;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
@@ -1561,6 +1564,7 @@ export default function ModelStage({
   pumpState,
   flashState,
   decanterState,
+  boilerState,
   plantState,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
@@ -1891,6 +1895,23 @@ export default function ModelStage({
           shellMode={effectiveShell}
           colorMode={colorMode}
           decanterState={decanterState}
+          overlays={overlays}
+          preview={preview}
+          lowPower={effectiveLowPower}
+          dark={theme.dark}
+          selectedPartId={selectedPartId}
+          highlightedPartId={highlightedPartId}
+          onPartSelect={preview ? undefined : handlePartSelect}
+          onPartHover={preview ? undefined : handlePartHover}
+        />
+      );
+    }
+    if (model.component === 'steam-boiler') {
+      return (
+        <SteamBoilerModel
+          shellMode={effectiveShell}
+          colorMode={colorMode}
+          boilerState={boilerState}
           overlays={overlays}
           preview={preview}
           lowPower={effectiveLowPower}

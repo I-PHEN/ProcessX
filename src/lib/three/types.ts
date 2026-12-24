@@ -79,7 +79,7 @@ export interface StageLabel3D {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler';
   title: string;
   blurb: string;
   credit: string;
@@ -326,6 +326,18 @@ export interface Decanter3dState {
   plateFoulingPct: number;
   tempC: number;
 }
+
+export const BOILER_MODEL_ENTRY: ModelEntry = {
+  id: 'steam-boiler',
+  component: 'steam-boiler',
+  title: 'D-type Water-tube Steam Boiler (B-101)',
+  blurb:
+    'A natural-gas package boiler making 10 t/h of saturated steam: steam drum over mud drum, a D-shaped tube wall round the flame, and a generating bank between the drums.',
+  credit: 'Procedural PBR boiler · live combustion, radiation, steam-table and tube-metal solver',
+  dims: [6.2, 5.6, 3.8],
+  cutaway: true,
+  cutawayCaption: 'STEAM DRUM · TUBE WALL · FLAME · GENERATING BANK · MUD DRUM',
+};
 
 export interface PlantBay3dState {
   focusedUnit: 'overview' | 'r100' | 'e100' | 't101';

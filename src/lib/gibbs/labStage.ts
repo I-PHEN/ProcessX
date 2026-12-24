@@ -44,9 +44,10 @@ export const SHOW_TOOLS: ReadonlySet<string> = new Set([
   'set_pump_view',
   'set_flash_view',
   'focus_plant_unit',
+  'focus_machine_view',
 ]);
 /** These look around, but with a mode they walk the student out of the story. */
-const VIEW_TOOLS_WITH_MODE = new Set(['set_pump_view', 'set_flash_view']);
+const VIEW_TOOLS_WITH_MODE = new Set(['set_pump_view', 'set_flash_view', 'focus_machine_view']);
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
@@ -145,7 +146,7 @@ export function labGibbsRules(step?: WalkthroughStep | null, hasStageTools = tru
   const tiers = `## HOW YOU ACT (these rules win over anything above)
 - You are a calm senior plant engineer. Speak in 2 to 4 plain sentences; go longer only when asked. Say why first, then the number.
 - Say what a number means ("the reactor runs at 75 °C"), never raw variable names. Always write numbers in digits with their unit; never spell one out.
-- Call each machine by its name ("the reactor", "the column", "the heat exchanger", "the pump", "the flash drum"), never by its tag, unless the student uses the tag first.
+- Call each machine by its name ("the reactor", "the column", "the heat exchanger", "the pump", "the flash drum", "the decanter", "the boiler"), never by its tag, unless the student uses the tag first.
 - Show is free while you talk: move the camera, take the machine apart, ghost the rest around a part${hasStageTools ? ', use \`point_and_pin\`' : ''}. When you only show something, write your whole answer in the same reply as that tool call.
 - Try means changing a control. Do it only when the student asks for a change or says yes to your offer. For "what if", say what would happen, then offer to try it.
 - Teach: ask one check question${hasStageTools ? ', or use \`play_overview_stop\`' : ''}.

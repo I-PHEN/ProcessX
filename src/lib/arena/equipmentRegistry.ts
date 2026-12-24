@@ -97,6 +97,22 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'boiler',
+    slug: 'boiler',
+    tag: 'B-101',
+    name: 'Industrial Steam Boiler',
+    shortTitle: 'Steam Boiler',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: 'D-type water-tube · natural gas · 10 t/h of steam at 10 bar',
+    physicsSummary: 'Combustion and stack loss, furnace radiation, IAPWS steam properties, drum balances & tube-metal temperature',
+    autopsySummary: 'Low water, scaled tubes, blocked relief valve and a fire short of air',
+    href: '/lab/boiler',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
@@ -104,7 +120,7 @@ export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefi
 }
 
 /** The order feed travels through the plant (pump to column), then the machines outside it. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101'];
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {

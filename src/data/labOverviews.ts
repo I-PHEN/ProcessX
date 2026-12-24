@@ -2,6 +2,7 @@
  * Every lab overview with the 3D parts, camera views and input schema it must match. Validators and
  * the audio generator read this list; a lab page imports only its own overview, to keep bundles lean.
  */
+import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { CSTR_OVERVIEW } from '@/data/cstr/overview';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
@@ -9,6 +10,7 @@ import { FLASH_OVERVIEW } from '@/data/flash/overview';
 import { HEAT_EXCHANGER_OVERVIEW } from '@/data/heat-exchanger/overview';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import type { LabOverview, OverviewVocabulary } from '@/lib/arena/labOverview';
+import { getBoilerPresets } from '@/lib/boiler/presets';
 import { getCstrPresets } from '@/lib/cstr/presets';
 import { getDecanterPresets } from '@/lib/decanter/presets';
 import { getDistillationPresets } from '@/lib/distillation/presets';
@@ -17,6 +19,7 @@ import { getHeatExchangerPresets } from '@/lib/heatExchanger/presets';
 import { MACHINE_BLOCK_REGISTRY } from '@/lib/machine/registry';
 import { getPumpPresets } from '@/lib/pump/presets';
 import { buildDecanterSpatialTargets } from '@/lib/three/decanterSpatial';
+import { buildBoilerSpatialTargets } from '@/lib/three/boilerSpatial';
 import { buildFlashSpatialTargets } from '@/lib/three/flashSpatial';
 import { buildPumpSpatialTargets } from '@/lib/three/pumpSpatial';
 import {
@@ -77,4 +80,5 @@ export const LAB_OVERVIEWS: LabOverviewEntry[] = [
   entry('pump', PUMP_OVERVIEW, (explode) => buildPumpSpatialTargets({ explode }), getPumpPresets()),
   entry('flash', FLASH_OVERVIEW, (explode) => buildFlashSpatialTargets({ explode }), getFlashPresets()),
   entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets()),
+  entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets()),
 ];

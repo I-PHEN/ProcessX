@@ -7,8 +7,10 @@
  */
 
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
+import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import type { LabOverview } from '@/lib/arena/labOverview';
 import type { AnyMachineBlockSpec } from './blockSpec';
+import { BOILER_MACHINE_BLOCK } from './blocks/boilerBlock';
 import { CSTR_MACHINE_BLOCK } from './blocks/cstrBlock';
 import { DECANTER_MACHINE_BLOCK } from './blocks/decanterBlock';
 import { DISTILLATION_MACHINE_BLOCK } from './blocks/distillationBlock';
@@ -24,6 +26,7 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
   HEAT_EXCHANGER_MACHINE_BLOCK,
   FLASH_MACHINE_BLOCK,
   DECANTER_MACHINE_BLOCK,
+  BOILER_MACHINE_BLOCK,
 ];
 
 /**
@@ -32,6 +35,7 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
  */
 const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {
   decanter: DECANTER_OVERVIEW,
+  boiler: BOILER_OVERVIEW,
 };
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();

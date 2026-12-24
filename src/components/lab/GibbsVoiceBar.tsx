@@ -122,7 +122,7 @@ export interface GibbsVoiceBarProps<
   TContext extends { mode: ArenaMode } = GibbsUiContext,
   TAction extends CaptionActionSummary = GibbsClientAction,
 > {
-  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump' | 'flash-drum' | 'decanter';
+  equipment?: 'distillation' | 'heat-exchanger' | 'cstr' | 'plant' | 'pump' | 'flash-drum' | 'decanter' | 'boiler';
   context: TContext;
   /**
    * Fills in live readings at the moment a question is sent, so the page does not have to
@@ -153,6 +153,8 @@ const UNIT_NAME = {
   plant: 'the plant',
   pump: 'the pump',
   'flash-drum': 'the flash drum',
+  decanter: 'the decanter',
+  boiler: 'the boiler',
 } as const;
 
 const NO_QUESTIONS_LEFT = `You have used today's ${MAX_TUTOR_TURNS_PER_DAY} questions. The lab, missions and stories are still open.`;
