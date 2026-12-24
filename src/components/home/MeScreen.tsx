@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Download, MessageSquare, PlayCircle, UserRound } from 'lucide-react';
-import { AppTabBar } from '@/components/app/AppTabBar';
+import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import {
   ACCOUNTS_ENABLED,
@@ -26,9 +26,10 @@ export function MeScreen() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
-      <main className="mx-auto max-w-md px-5 pt-6">
-        <div className="flex items-center gap-3">
+    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
+      <AppHeader active="me" />
+      <main className="mx-auto max-w-md px-5 pt-6 lg:grid lg:max-w-[1040px] lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:px-8 lg:pt-10">
+        <div className="flex items-center gap-3 lg:col-span-2">
           <span
             className="grid h-12 w-12 place-items-center rounded-full text-[15px] font-extrabold"
             style={{ backgroundColor: C.bgElevated, color: C.accentPrimary }}
@@ -44,9 +45,13 @@ export function MeScreen() {
           </div>
         </div>
 
-        {ACCOUNTS_ENABLED && hint && <WeekSettingsPanel />}
+        {ACCOUNTS_ENABLED && hint && (
+          <div className="lg:order-2">
+            <WeekSettingsPanel />
+          </div>
+        )}
 
-        <div className="mt-6 grid gap-2">
+        <div className="mt-6 grid gap-2 lg:order-1">
           {ACCOUNTS_ENABLED && (
             <button type="button" className={rowClass} style={{ backgroundColor: C.bgElevated }} onClick={() => openAccountPanel('header')}>
               <UserRound className="h-5 w-5" style={{ color: C.accentPrimary }} aria-hidden="true" />

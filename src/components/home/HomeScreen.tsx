@@ -2,8 +2,9 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { AccountButton } from '@/components/account/AccountButton';
-import { AppTabBar } from '@/components/app/AppTabBar';
+import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
+import { CarryOn } from '@/components/home/CarryOn';
 import { HomePlantCard } from '@/components/home/HomePlantCard';
 import { TodayCard } from '@/components/home/TodayCard';
 import { HomeWeek } from '@/components/week/HomeWeek';
@@ -17,12 +18,13 @@ import {
   syncHomeCookie,
 } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
+import type { MachineTotals } from '@/lib/home/carryOn';
 
 /**
  * Home for someone signed in: today's one thing, and their plant. The cookie that brought them
  * here is only a hint, so the real session is checked once; an expired one goes back to the cover.
  */
-export function HomeScreen() {
+export function HomeScreen({ totals }: { totals: readonly MachineTotals[] }) {
   const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
 
   useEffect(() => {
@@ -59,8 +61,9 @@ export function HomeScreen() {
   const firstName = hint?.name.split(/\s+/)[0] ?? '';
 
   return (
-    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))]" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
-      <header className="mx-auto flex max-w-md items-center justify-between px-5 pb-2 pt-4">
+    <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-10" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
+      <AppHeader active="home" />
+      <header className="mx-auto flex max-w-md items-center justify-between px-5 pb-2 pt-4 lg:hidden">
         <span className="flex items-center gap-2.5">
           <ProcessXMark size={24} />
           <span className="font-display text-lg font-medium tracking-tight">
@@ -69,11 +72,21 @@ export function HomeScreen() {
         </span>
         <AccountButton />
       </header>
-      <main className="mx-auto max-w-md px-5">
-        <h1 className="mt-3 text-[24px] font-bold tracking-tight">{firstName ? `Hi ${firstName}` : 'Hi'}</h1>
-        <HomeWeek />
-        <TodayCard />
-        <HomePlantCard />
+      <main className="mx-auto max-w-md px-5 lg:max-w-[1240px] lg:px-8">
+        <div className="lg:mt-6 lg:flex lg:items-end lg:justify-between">
+          <h1 className="mt-3 text-[24px] font-bold tracking-tight lg:mb-4 lg:mt-0 lg:text-[30px] lg:leading-none">{firstName ? `Hi ${firstName}` : 'Hi'}</h1>
+          <HomeWeek />
+        </div>
+        {/* One column on a phone, today first; on a laptop the plant takes the room. */}
+        <div className="grid gap-4 lg:h-[clamp(300px,calc(100dvh-376px),520px)] lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+          <div className="min-h-0 lg:order-2">
+            <TodayCard />
+          </div>
+          <div className="min-h-0 lg:order-1">
+            <HomePlantCard />
+          </div>
+        </div>
+        <CarryOn totals={totals} />
       </main>
       <AppTabBar active="home" />
     </div>

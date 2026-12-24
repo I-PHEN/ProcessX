@@ -11,9 +11,9 @@ interface TemplateBase {
   topic: Topic;
   /** Four variants of the change; each must give a clear answer (checked by validate:predict). */
   values: readonly [number, number, number, number];
-  /** The change, as one sentence: "The cooling water flow to E-100 doubles." */
+  /** The change, as one sentence: "The cooling water flow to the cooler doubles." */
   change: (v: number) => string;
-  /** What to predict: "Where does the product leaving E-100 go?" */
+  /** What to predict: "Where does the product leaving the cooler go?" */
   question: string;
   /** Axis label and unit of the predicted quantity. */
   measureLabel: string;

@@ -17,6 +17,9 @@ import {
   shouldAskSignInAfterWin,
   shouldOfferInstall,
 } from '../src/lib/frontDoor/rules';
+import { liveLabs } from '../src/lib/arena/equipmentRegistry';
+import { carryLine, carryOn } from '../src/lib/home/carryOn';
+import { machineTotals } from '../src/lib/home/totals';
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -29,6 +32,18 @@ async function check(name: string, fn: () => void | Promise<void>) {
     throw err;
   }
 }
+
+const machine = (slug: string, solved: number, answered: number, openedAt: number | null) => ({ slug, cases: 6, questions: 6, solved, answered, openedAt });
+await check('Home offers what was started first, then what was opened, then something new, and finished ones last', () => {
+  const all = [machine('done', 6, 6, 9), machine('new', 0, 0, null), machine('opened', 0, 0, 5), machine('older', 1, 0, 1), machine('newer', 6, 2, 8)];
+  assert.deepEqual(carryOn(all, 5).map((m) => m.slug), ['newer', 'older', 'opened', 'new', 'done']);
+  assert.deepEqual(carryOn(all, 4).map(carryLine), ['2 of 6 questions answered', '1 of 6 cases solved', 'Opened. Solve its first case', 'New to you']);
+});
+await check('Home knows every lab that is live, and its real number of cases and questions', () => {
+  const totals = machineTotals();
+  assert.deepEqual(totals.map((t) => t.slug).sort(), liveLabs().map((l) => l.slug).sort());
+  for (const t of totals) assert.ok(t.cases >= 4 && t.questions >= 5, t.slug);
+});
 
 const q = (s = '') => new URLSearchParams(s);
 

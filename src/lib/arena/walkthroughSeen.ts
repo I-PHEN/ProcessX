@@ -10,8 +10,14 @@ function read(): Record<string, number> {
   }
 }
 
+/** When it was offered, which is when the lab was first opened here. */
+export function walkthroughOfferedAt(id: string): number | null {
+  const at = read()[id];
+  return typeof at === 'number' ? at : null;
+}
+
 export function walkthroughOffered(id: string): boolean {
-  return typeof read()[id] === 'number';
+  return walkthroughOfferedAt(id) !== null;
 }
 
 export function markWalkthroughOffered(id: string): void {

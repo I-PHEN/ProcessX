@@ -352,7 +352,7 @@ export function awayHeadline(r: AwayReport): string {
   const n = r.alarms.length;
   const spill = TANK_IDS.some((id) => r.tanks[id].spilledM3 > 0.001);
   if (spill) return 'A tank overflowed while you were away';
-  if (n === 0) return r.upsets.length ? 'Your plant rode out every upset' : 'Your plant ran quietly';
+  if (n === 0) return r.upsets.length ? 'Your plant rode out every upset' : 'Nothing went wrong while you were away';
   return `${n} alarm${n === 1 ? '' : 's'} while you were away`;
 }
 
