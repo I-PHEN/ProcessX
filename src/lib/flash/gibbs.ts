@@ -565,7 +565,7 @@ export async function streamFlashGibbsTurn(
     },
     fallbackText: () => {
       const s = solveFlash(state.workingInput);
-      return `V-102 is at ${s.actualPressureBar.toFixed(2)} bar and ${s.core.tempC.toFixed(1)} °C, flashing ${s.poRecoveryPct.toFixed(0)} % of the PO overhead and sending ${Math.round(s.poToColumnKgH)} kg/h of PO on to T-101.`;
+      return `I lost my thread there. Right now the flash drum holds ${s.actualPressureBar.toFixed(2)} bar and ${s.core.tempC.toFixed(1)} °C, and sends ${s.poRecoveryPct.toFixed(0)}% of the propylene oxide overhead. Ask me that again?`;
     },
     signal,
   });

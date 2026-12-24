@@ -1,4 +1,6 @@
 /** Turns a spoken question into text. */
+import { whyRefused } from '@/lib/gibbs/engine';
+
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 /** Never a "lite" model: on 2026-12-24 one heard "Turn the cooling water" and dropped the amount. */
 const MODELS = ['gemini-3-flash-preview', 'gemini-3.5-flash'];
@@ -33,6 +35,7 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
     generationConfig: { temperature: 0, maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'MINIMAL' } },
   });
 
+  let busy = false;
   for (const model of MODELS) {
     const startedAt = performance.now();
     try {
@@ -43,7 +46,8 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
         signal: AbortSignal.any([signal, AbortSignal.timeout(7_000)]),
       });
       if (!res.ok) {
-        console.warn(`[talk] ${model} HTTP ${res.status}`);
+        console.warn(`[talk] ${model} HTTP ${res.status} ${whyRefused(await res.text().catch(() => ''))}`);
+        if (res.status === 429) busy = true;
         continue;
       }
       const payload = (await res.json()) as {
@@ -60,5 +64,5 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
       console.warn(`[talk] ${model} ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return { ok: false, error: 'I could not hear that. Try once more.' };
+  return { ok: false, error: busy ? 'I am being asked a lot right now. Give me a minute, then try again.' : 'I could not hear that. Try once more.' };
 }

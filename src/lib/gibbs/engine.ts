@@ -168,6 +168,12 @@ export interface GibbsTurnResult {
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+/** The part of a Google error worth keeping: which allowance ran out, and when to come back. */
+export function whyRefused(body: string): string {
+  const quota = [...body.matchAll(/"(?:quotaId|quotaValue|retryDelay)":\s*"([^"]+)"/g)].map((m) => m[1]);
+  return quota.length > 0 ? [...new Set(quota)].join(' ') : body.replace(/\s+/g, ' ').slice(0, 200);
+}
+
 async function callGemini(
   apiKey: string,
   model: string,
@@ -183,7 +189,9 @@ async function callGemini(
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    return { ok: false, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
+    const detail = await res.text().catch(() => '');
+    console.warn(`[gibbs] ${model} HTTP ${res.status} ${whyRefused(detail)}`);
+    return { ok: false, status: res.status, detail: detail.slice(0, 300) };
   }
   const payload = (await res.json()) as {
     candidates?: Array<{ content?: GeminiContent }>;
@@ -661,17 +669,22 @@ export async function runGibbsTurn(
     if (answered && shownOnly) break;
     conversation.push(content, { role: 'user', parts: responses });
     const lastRound = round === maxRounds - 1;
-    try {
-      const r = await invokeModel(model, conversation, !lastRound, 25_000);
-      if (!r.ok || !r.content) {
-        content = null;
-        break;
+    content = null;
+    // The tools have already run, so if this model gives out here another one finishes the answer.
+    for (const m of [model, ...activeModels.filter((other) => other !== model)]) {
+      if (signal?.aborted) return { error: 'aborted' };
+      try {
+        const r = await invokeModel(m, conversation, !lastRound, m === model ? 12_000 : FIRST_CHOICE_WAIT_MS);
+        if (r.ok && r.content && r.content.parts.length > 0) {
+          content = r.content;
+          model = m;
+          break;
+        }
+      } catch {
+        // Too slow: the next one.
       }
-      content = r.content;
-    } catch {
-      content = null;
-      break;
     }
+    if (!content) break;
   }
 
   let text = (content?.parts ?? [])

@@ -959,7 +959,7 @@ export async function streamPlantGibbsTurn(
     getReceiptSources: () => buildPlantReceiptSources(solvePlant(state.workingInput), state.ctx),
     fallbackText: () => {
       const s = solvePlant(state.workingInput);
-      return `The reactor runs at ${s.r100.tempC.toFixed(0)} °C, the cooler outlet leaves at ${s.streams.s3.tempC.toFixed(0)} °C, and the column sits at ${(s.t101.maxFloodFrac * 100).toFixed(0)} % of flooding.`;
+      return `I lost my thread there. Right now the reactor runs at ${s.r100.tempC.toFixed(0)} °C, the cooler outlet leaves at ${s.streams.s3.tempC.toFixed(0)} °C, and the column sits at ${(s.t101.maxFloodFrac * 100).toFixed(0)}% of flooding. Ask me that again?`;
     },
     signal,
   });

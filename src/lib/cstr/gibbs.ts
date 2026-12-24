@@ -1088,7 +1088,7 @@ export async function streamCstrGibbsTurn(
     },
     fallbackText: () => {
       const s = solveCstrSteadyState(state.workingInput);
-      return `R-100 now: T = ${s.tempC.toFixed(1)} °C, X_A = ${(s.conversion * 100).toFixed(1)}%, P = ${s.safety.vesselPressureBar.toFixed(2)} bar, Q_j = ${s.qJacketKW.toFixed(0)} kW.`;
+      return `I lost my thread there. Right now the reactor sits at ${s.tempC.toFixed(1)} °C, converts ${(s.conversion * 100).toFixed(1)}% of the feed, and its jacket carries away ${s.qJacketKW.toFixed(0)} kW. Ask me that again?`;
     },
     signal,
   });

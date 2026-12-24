@@ -596,7 +596,7 @@ export async function streamPumpGibbsTurn(
     },
     fallbackText: () => {
       const s = solvePump(state.workingInput);
-      return `P-100 now delivers ${s.flowM3h.toFixed(1)} m³/h at ${s.headM.toFixed(1)} m head, with an NPSH margin of ${s.npshMarginRatio.toFixed(2)} times and ${s.electricalPowerKW.toFixed(2)} kW drawn.`;
+      return `I lost my thread there. Right now the pump delivers ${s.flowM3h.toFixed(1)} m³/h at ${s.headM.toFixed(1)} m of head. Ask me that again?`;
     },
     signal,
   });

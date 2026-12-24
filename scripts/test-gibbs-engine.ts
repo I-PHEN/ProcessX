@@ -2,7 +2,7 @@
  * Offline checks for the shared Gibbs engine: the number check, the learner prompt and a full
  * tool-calling turn against a fake Gemini. Run with `bun scripts/test-gibbs-engine.ts`.
  */
-import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels } from '../src/lib/gibbs/engine';
+import { buildMathReceipt, checkReplyNumbers, runGibbsTurn, selectGibbsModels, whyRefused } from '../src/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt } from '../src/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema, LearnerProfileSchema } from '../src/lib/gibbs/learner';
 import { healthyFirst, restModel } from '../src/lib/gibbs/engine';
@@ -128,6 +128,27 @@ for (const [label, name, out, wantCalls] of [
   });
   globalThis.fetch = realFetch;
   expect(label, !('error' in t) && calls === wantCalls && ran.length === 1 && t.text === (wantCalls === 1 ? 'The jacket pulls the heat out.' : 'Here it is.'), { calls, t });
+}
+
+{
+  let n = 0;
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    n += 1;
+    asked.push(String(url).includes('first') ? 'first' : 'backup');
+    if (n === 1) return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'setCoolant', args: {} } }] } }] }));
+    if (n === 2) return new Response('{"quotaId": "PerMinute", "retryDelay": "20s"}', { status: 429 });
+    return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'It cools down.' }] } }] }));
+  }) as unknown as typeof fetch;
+  let runs = 0;
+  const t = await runGibbsTurn({
+    apiKey: 'test', models: ['first-model', 'backup-model'], systemPrompt: telemetry, functionDeclarations: [],
+    contents: [{ role: 'user', parts: [{ text: 'Cut the water' }] }],
+    executeTool: () => (runs++, { tempC: 61.2 }),
+  });
+  globalThis.fetch = realFetch;
+  expect('out of allowance halfway: a backup finishes, and nothing is changed twice', !('error' in t) && t.text === 'It cools down.' && asked.join() === 'first,first,backup' && runs === 1, { asked, runs });
+  expect('the log says which allowance ran out', whyRefused('{"quotaId": "PerMinute", "retryDelay": "20s"}') === 'PerMinute 20s');
 }
 
 console.log('math receipt & model tier');

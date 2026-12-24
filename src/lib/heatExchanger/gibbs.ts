@@ -938,7 +938,7 @@ export async function streamHxGibbsTurn(
     },
     fallbackText: () => {
       const s = solveHeatExchanger(state.workingInput);
-      return `E-100 now: T_h,out = ${s.tHotOutC.toFixed(1)} °C, Q = ${s.dutyMW.toFixed(2)} MW, U_o = ${s.uOverallWm2K.toFixed(0)} W/(m²·K).`;
+      return `I lost my thread there. Right now the hot side leaves the heat exchanger at ${s.tHotOutC.toFixed(1)} °C, and it moves ${s.dutyMW.toFixed(2)} MW. Ask me that again?`;
     },
     signal,
   });

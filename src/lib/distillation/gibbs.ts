@@ -1397,7 +1397,7 @@ export async function streamGibbsTurn(
     },
     fallbackText: () => {
       const s = solveDistillation(state.workingInput);
-      return `T-101 now: xD = ${(s.xD * 100).toFixed(2)}%, xB = ${(s.xB * 100).toFixed(2)}%, Qc = ${s.QcMW.toFixed(2)} MW, Qr = ${s.QrMW.toFixed(2)} MW.`;
+      return `I lost my thread there. Right now the column gives ${(s.xD * 100).toFixed(1)}% benzene at the top and ${(s.xB * 100).toFixed(1)}% at the bottom. Ask me that again?`;
     },
     signal,
   });
