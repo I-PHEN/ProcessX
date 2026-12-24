@@ -33,6 +33,7 @@ import {
 } from '@/lib/account/state';
 import { startCloudSync, stopCloudSync } from '@/lib/account/sync';
 import { C } from '@/lib/design/tokens';
+import { afterSignIn, INTRO_PARAM } from '@/lib/frontDoor/rules';
 import { replaceLearner } from '@/lib/gibbs/learnerMemory';
 import { missionsSnapshot, replaceMissions } from '@/lib/missions/progress';
 
@@ -49,18 +50,20 @@ interface SavedPlantRow {
 }
 
 const TITLES: Record<PanelReason, string> = {
-  header: 'Keep your progress on every device',
-  'save-plant': 'Sign in to save this plant',
+  header: 'Sign up free, or sign back in',
+  'save-plant': 'Sign up free to save this plant',
   mission: 'Keep this mission on every device',
-  gibbs: 'Sign in to keep asking Gibbs',
-  lab: 'Sign in free to open this lab',
-  shift: 'Sign in to see how you rank today',
+  gibbs: 'Sign up free to keep asking Gibbs',
+  lab: 'Sign up free to open this lab',
+  shift: 'Sign up free to see how you rank today',
   living: 'Keep your plant running on every device',
   win: 'Save your plant and your streak',
 };
 
 function returnUrl(param = AUTH_RETURN_PARAM): string {
   const url = new URL(window.location.href);
+  if (param === AUTH_RETURN_PARAM) url.pathname = afterSignIn(url.pathname);
+  url.searchParams.delete(INTRO_PARAM);
   url.searchParams.set(param, '1');
   return url.pathname + url.search + url.hash;
 }
@@ -145,6 +148,12 @@ export function AccountPanel({
               reason={reason}
               notice={notice}
               onSignedIn={() => {
+                const to = afterSignIn(window.location.pathname);
+                if (to !== window.location.pathname) {
+                  // A full load: a "/home" the router fetched while signed out is a redirect back here.
+                  window.location.assign(to);
+                  return;
+                }
                 setSignedIn(true);
                 // Signed in to do something: close and let it carry on.
                 if (reason !== 'header') onClose();
@@ -258,7 +267,7 @@ function SignedOut({
       <Dialog.Description className="mt-1.5 text-[13.5px]" style={{ color: C.textSecondary }}>
         {reason === 'win'
           ? '10 seconds, no password. Your plant, your streak and what Gibbs remembers follow you to any phone or laptop.'
-          : 'Free, and no password. Your missions, saved plants and what Gibbs remembers follow you to any phone or laptop.'}
+          : 'No password needed. Your missions, saved plants and what Gibbs remembers follow you to any phone or laptop.'}
       </Dialog.Description>
 
       <div className="mt-4 flex flex-col gap-2">
@@ -361,7 +370,7 @@ function SignedOut({
               ) : (
                 <Mail className="h-4 w-4" aria-hidden="true" />
               )}
-              Email me a sign-in link
+              Email me a link
             </button>
           </form>
         ))}
@@ -436,8 +445,8 @@ function SignedOut({
 
       <p className="mt-4 text-[12px]" style={{ color: C.textMuted }}>
         {reason === 'gibbs' || reason === 'lab'
-          ? 'The 3D plant and the featured labs stay open without an account.'
-          : 'Signing in is optional; the plant and the featured labs work without it.'}{' '}
+          ? 'The 3D plant and every lab stay open without an account.'
+          : 'Signing in is optional; the plant and every lab work without it.'}{' '}
         Voice is never recorded or stored, and you can download or delete your data at any time.
       </p>
     </div>

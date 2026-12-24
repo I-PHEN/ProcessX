@@ -5,7 +5,7 @@
  */
 
 import { track } from '@/lib/analytics/track';
-import { homeCookie } from '@/lib/frontDoor/rules';
+import { AUTH_RETURN_PARAM, homeCookie } from '@/lib/frontDoor/rules';
 
 const KEY = 'processx.account.v1';
 
@@ -13,8 +13,9 @@ export interface AccountHint {
   name: string;
 }
 
-/** Query flag a Google or emailed-link sign-in comes back with, so the page knows a session was just made. */
-export const AUTH_RETURN_PARAM = 'px_auth';
+export { AUTH_RETURN_PARAM };
+/** This page load came straight back from signing in. Read before the flag is taken off the address. */
+export const BACK_FROM_SIGN_IN = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has(AUTH_RETURN_PARAM);
 /** Query flag an emailed link comes back with when it has expired or was already used. */
 export const AUTH_ERROR_PARAM = 'px_auth_error';
 

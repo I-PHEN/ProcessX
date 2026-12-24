@@ -328,7 +328,7 @@ export function ShiftHud({
           <span>Could not reach the ranking right now. Your score is kept on this device.</span>
         ) : ACCOUNTS_ENABLED && !signedIn ? (
           <button type="button" onClick={() => openAccountPanel('shift')} className="focus-ring font-semibold underline" style={{ color: C.accentPrimary }}>
-            Sign in to see how you rank against everyone on today&apos;s shift
+            Sign up free to see how you rank against everyone on today&apos;s shift
           </button>
         ) : null}
       </div>

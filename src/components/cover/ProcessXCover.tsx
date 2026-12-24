@@ -4,7 +4,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { ArrowDown, ArrowRight, Box, Mic } from 'lucide-react';
+import { ArrowDown, ArrowRight, Box } from 'lucide-react';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { AccountButton } from '@/components/account/AccountButton';
 import { InstallAppButton } from '@/components/app/InstallAppButton';
@@ -12,17 +12,16 @@ import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { LabCard } from '@/components/labs/LabCard';
-import { YourPlantCard } from './YourPlantCard';
-import { ACCOUNTS_ENABLED } from '@/lib/account/state';
+import { FixSection, GibbsSection, PhysicsSection } from './CoverSections';
 import { liveLabs } from '@/lib/arena/equipmentRegistry';
 import {
-  type CoverCase,
   type CoverStats,
   HERO_FRAME_QUERIES,
   type HeroFrame,
   STORY_STEPS,
   type StoryStepId,
 } from '@/lib/cover/story';
+import type { Showcase } from '@/lib/cover/showcase';
 import { C } from '@/lib/design/tokens';
 import { getDeviceGraphicsProfile, useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 
@@ -141,13 +140,6 @@ const METHODS = [
   'Souders–Brown',
 ];
 
-
-const SEVERITY_COLOR: Record<CoverCase['severity'], string> = {
-  critical: C.statusError,
-  high: C.statusWarning,
-  moderate: C.statusRunning,
-};
-
 /**
  * Pre-rendered frames of the live stage. They are CSS backgrounds so only the
  * frame for the current theme and screen shape is downloaded (see globals.css).
@@ -259,7 +251,7 @@ function storyAnchorScrollY(card: HTMLElement): number {
   return top + card.offsetHeight / 2 - vh / 2;
 }
 
-export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: CoverCase[] }) {
+export function ProcessXCover({ stats, showcase }: { stats: CoverStats; showcase: Showcase }) {
   const persistentReady = usePersistentStageReady();
   const { isMobile, isConstrained } = useDeviceGraphicsProfile();
 
@@ -438,10 +430,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
     if (card) window.scrollTo({ top: storyAnchorScrollY(card), behavior });
   };
 
-  // The home page features the labs open to everyone; the rest are one click away on /labs.
-  const allLabs = liveLabs();
-  const featuredLabs = allLabs.filter((l) => l.access === 'free');
-  const moreLabs = allLabs.filter((l) => l.access !== 'free');
+  const labs = liveLabs();
 
   return (
     <div className="relative min-h-dvh" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
@@ -544,7 +533,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
               )}
               <div className="pointer-events-auto max-w-[560px]">
                 <p className="px-rise font-mono text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: C.textMuted }}>
-                  Interactive 3D chemical engineering lab
+                  Real machines. Real physics. In 3D.
                 </p>
                 <h1 className="px-rise px-delay-1 font-display mt-4 text-[3.1rem] font-medium leading-[0.98] tracking-[-0.03em] sm:text-[4.4rem] xl:text-[5.2rem]">
                   See inside
@@ -574,7 +563,6 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </div>
-                <YourPlantCard />
                 <p className="px-rise px-delay-4 mt-7 text-[13px]" style={{ color: C.textMuted }}>
                   Peng–Robinson · Bell–Delaware · Van Heerden
                 </p>
@@ -675,85 +663,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
           )}
         </section>
 
-        {/* 5 · Break it on purpose */}
-        <section aria-labelledby="autopsy-title" className="px-section">
-          <div className="mx-auto grid w-full max-w-[1320px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12">
-            <div className="px-reveal lg:col-span-5">
-              <p className="px-kicker">Fix mode</p>
-              <h2 id="autopsy-title" className="px-h2">
-                Break it <span className="italic" style={{ color: C.accentPrimary }}>on purpose.</span>
-              </h2>
-              <p className="px-lead">Find the hidden fault before the plant trips.</p>
-              <Link href="/plant" className="px-btn-secondary focus-ring mt-7 px-5 py-2.5 text-[14px]">
-                Try an autopsy
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <ul className="grid gap-2.5 lg:col-span-7">
-              {cases.map((c) => (
-                <li key={c.id} className="px-panel px-reveal flex items-center gap-4 rounded-[16px] px-5 py-4">
-                  <span
-                    className="bd-pulse h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: SEVERITY_COLOR[c.severity], boxShadow: `0 0 12px ${SEVERITY_COLOR[c.severity]}` }}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{c.title}</span>
-                  <span className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.12em]" style={{ color: C.textMuted }}>
-                    {c.caseNumber}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* 6 · Meet Gibbs */}
-        <section aria-labelledby="gibbs-title" className="px-section">
-          <div className="mx-auto grid w-full max-w-[1320px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12">
-            <div className="px-reveal lg:order-2 lg:col-span-5 lg:col-start-8">
-              <p className="px-kicker">Gibbs</p>
-              <h2 id="gibbs-title" className="px-h2">
-                A tutor that can <span className="italic" style={{ color: C.accentPrimary }}>see the plant.</span>
-              </h2>
-              <p className="px-lead">Ask out loud. Gibbs reads the live plant and points the camera at the answer.</p>
-            </div>
-            <figure className="px-panel px-reveal rounded-[22px] p-5 sm:p-6 lg:order-1 lg:col-span-6">
-              <div className="flex justify-end">
-                <p className="rounded-[16px] rounded-br-[6px] px-4 py-2.5 text-[15px]" style={{ backgroundColor: C.chipBg, color: C.textPrimary }}>
-                  Why is T-101 flooding?
-                </p>
-              </div>
-              <div className="mt-4 flex items-start gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border" style={{ borderColor: C.chipBorder, color: C.accentPrimary }}>
-                  <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <p className="pt-1 text-[15px] leading-relaxed" style={{ color: C.textSecondary }}>
-                  E-100 is fouled, so S-3 reaches the column hotter and loads the trays past{' '}
-                  <span className="font-mono" style={{ color: C.textPrimary }}>93%</span> of flooding. Clean the exchanger.
-                </p>
-              </div>
-              <figcaption className="sr-only">Example exchange based on autopsy case P-01.</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        {/* 7 · Built on real engineering */}
-        <section aria-labelledby="engineering-title" className="px-section">
-          <div className="px-reveal mx-auto w-full max-w-[1320px] px-5 text-center sm:px-8">
-            <p className="px-kicker">Under the hood</p>
-            <h2 id="engineering-title" className="px-h2">
-              Built on real <span className="italic" style={{ color: C.accentPrimary }}>engineering.</span>
-            </h2>
-            <p className="px-lead mx-auto">Every number is solved live, and every constant cites its source.</p>
-            <ul className="mx-auto mt-8 flex max-w-[860px] flex-wrap justify-center gap-2" aria-label="Methods used">
-              {METHODS.map((m) => (
-                <li key={m} className="px-chip font-mono text-[12.5px]">
-                  {m}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        {/* 5–7 · Solve a case, ask Gibbs, move the physics */}
+        <FixSection fix={showcase.fix} load={postersArmed} />
+        <GibbsSection boiler={showcase.boiler} load={postersArmed} />
+        <PhysicsSection pump={showcase.pump} methods={METHODS} />
 
         {/* 8 · Labs */}
         <section id="labs" aria-labelledby="labs-title" className="px-section scroll-mt-20">
@@ -764,10 +677,10 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                 Pick a unit. <span className="italic" style={{ color: C.accentPrimary }}>Open it up.</span>
               </h2>
             </div>
-            <div className="mt-8 grid gap-3 md:grid-cols-3">
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Link
                 href="/plant"
-                className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px] md:col-span-3 md:aspect-[21/8]"
+                className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px] sm:col-span-2 sm:aspect-[21/8] lg:col-span-4"
               >
                 <span
                   className={`px-card-art absolute inset-0 ${postersArmed ? 'px-poster-overview' : ''}`}
@@ -786,35 +699,9 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
                   </span>
                 </span>
               </Link>
-              {featuredLabs.map((lab) => (
+              {labs.map((lab) => (
                 <LabCard key={lab.id} lab={lab} armed={postersArmed} />
               ))}
-              <Link
-                href="/labs"
-                className="px-lab-card focus-ring px-reveal group flex min-w-0 flex-row items-center justify-between gap-4 rounded-[22px] px-5 py-4 md:col-span-3"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className="flex -space-x-3" aria-hidden="true">
-                    {moreLabs.map((lab) => (
-                      <span
-                        key={lab.id}
-                        className={`px-card-art px-lab-art h-11 w-14 rounded-xl border-2 ${postersArmed ? `px-lab-art-${lab.slug}` : ''}`}
-                        style={{ borderColor: C.bgBase }}
-                      />
-                    ))}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold">See all {allLabs.length} labs</span>
-                    <span className="block truncate text-[13px]" style={{ color: C.textSecondary }}>
-                      {moreLabs.map((l) => `${l.tag} ${l.shortTitle}`).join(' · ')}
-                      {ACCOUNTS_ENABLED ? ' · free with sign-in' : ''}
-                    </span>
-                  </span>
-                </span>
-                <span className="px-icon-btn h-10 w-10 shrink-0" style={{ color: C.textPrimary }}>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </Link>
             </div>
           </div>
         </section>

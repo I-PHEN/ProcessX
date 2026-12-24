@@ -70,11 +70,3 @@ export interface CoverStats {
   pgKgH: number;
   floodPct: number;
 }
-
-export interface CoverCase {
-  id: string;
-  caseNumber: string;
-  severity: 'critical' | 'high' | 'moderate';
-  title: string;
-  symptom: string;
-}

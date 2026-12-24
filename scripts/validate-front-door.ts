@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  afterSignIn,
   EMPTY_INSTALL_ASK,
   frontDoorRedirect,
   homeCookie,
@@ -40,6 +41,12 @@ await check('guests always see the cover; Home without the cookie goes back to t
   assert.equal(frontDoorRedirect('/', q(), false), null);
   assert.equal(frontDoorRedirect('/home', q('source=app'), false), '/?source=app');
   assert.equal(frontDoorRedirect('/home', q(), true), null);
+});
+await check('signing in from the cover lands on Home; from a lab or the plant you stay where you were', () => {
+  assert.equal(afterSignIn('/'), '/home');
+  for (const p of ['/plant', '/labs', '/lab/pump', '/predict']) assert.equal(afterSignIn(p), p);
+  // Home is served before the cookie exists, or Google's return would bounce back to the cover.
+  assert.equal(frontDoorRedirect('/home', q('px_auth=1'), false), null);
 });
 await check('"Watch the intro" shows the cover even when signed in', () => {
   assert.equal(frontDoorRedirect('/', q('intro=1'), true), null);

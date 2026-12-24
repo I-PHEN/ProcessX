@@ -7,7 +7,7 @@ const MODELS = ['gemini-3-flash-preview', 'gemini-3.5-flash'];
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 
 const STT_PROMPT = [
-  'Transcribe this chemical engineering student question verbatim as plain text.',
+  'Transcribe this student question about an industrial machine or plant verbatim as plain text.',
   'Write every word to the very end, with each number and unit.',
   'It may be about a reactor (propylene oxide, glycol, jacket, baffles, runaway), a heat exchanger (fouling, toluene), a pump (cavitation, NPSH), a flash drum (vacuum) or a distillation column.',
   'Watch carefully for distillation terms and equipment tags:',

@@ -29,9 +29,19 @@ export function homeCookieCounts(cookieValue: string | undefined, accountsEnable
   return accountsEnabled && cookieValue === '1';
 }
 
+/** Query flag a Google or emailed-link sign-in comes back with, so the page knows a session was just made. */
+export const AUTH_RETURN_PARAM = 'px_auth';
+
+/** Where someone lands after signing in: Home from the cover, or the lab or plant they were in the middle of. */
+export function afterSignIn(pathname: string): string {
+  return pathname === '/' ? '/home' : pathname;
+}
+
 /** Where a request for the cover or Home should go instead, or null to serve it. */
 export function frontDoorRedirect(pathname: string, search: URLSearchParams, hasHomeCookie: boolean): string | null {
   if (pathname === '/' && hasHomeCookie && !search.has(INTRO_PARAM)) return withQuery('/home', search);
+  // Straight back from signing in: the cookie is only written once the page has checked the session.
+  if (pathname === '/home' && search.has(AUTH_RETURN_PARAM)) return null;
   if (pathname === '/home' && !hasHomeCookie) return withQuery('/', search);
   return null;
 }

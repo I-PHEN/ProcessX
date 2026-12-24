@@ -73,16 +73,15 @@ export function AccountHost() {
     if (returning) {
       url.searchParams.delete(AUTH_RETURN_PARAM);
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-      // Fetch the panel's code alongside the session check, so it opens promptly after sign-in.
-      void import('./AccountPanel').catch(() => undefined);
       void (async () => {
         const res = await fetch('/api/account', { credentials: 'same-origin' }).catch(() => null);
-        if (!res?.ok) return;
+        if (!res?.ok) {
+          // No session after all: Home is waiting to hear, and sends them back to the cover.
+          setAccountHint(null);
+          return;
+        }
         const me = (await res.json()) as { user: { name: string } };
         setAccountHint({ name: me.user.name });
-        // Open the panel now, not after the sync: InstallHost waits for open dialogs, and a panel
-        // that opened later would land on top of the install sheet.
-        setReason('header');
         const sync = await import('@/lib/account/sync');
         await sync.startCloudSync();
       })();

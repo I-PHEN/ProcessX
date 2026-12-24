@@ -9,6 +9,7 @@ import { TodayCard } from '@/components/home/TodayCard';
 import { HomeWeek } from '@/components/week/HomeWeek';
 import {
   ACCOUNTS_ENABLED,
+  BACK_FROM_SIGN_IN,
   accountHint,
   accountHintServer,
   setAccountHint,
@@ -25,6 +26,8 @@ export function HomeScreen() {
   const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
 
   useEffect(() => {
+    // Just signed in: AccountHost is reading the name now, and the subscription below hears if it fails.
+    if (ACCOUNTS_ENABLED && BACK_FROM_SIGN_IN && !accountHint()) return;
     if (!ACCOUNTS_ENABLED || !accountHint()) {
       // Clear the cookie first, or the proxy would send "/" straight back here. A full load, not the
       // router: a "/" prefetched while signed in followed the redirect here and could be reused.

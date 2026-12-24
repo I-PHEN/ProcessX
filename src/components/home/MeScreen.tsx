@@ -39,7 +39,7 @@ export function MeScreen() {
           <div>
             <h1 className="text-[20px] font-bold tracking-tight">{hint ? hint.name : 'Not signed in'}</h1>
             <p className="text-[13px]" style={{ color: C.textSecondary }}>
-              {hint ? 'Your plant and progress follow you to any device.' : 'Sign in to keep your plant and progress.'}
+              {hint ? 'Your plant and progress follow you to any device.' : 'Sign up free to keep your plant and progress.'}
             </p>
           </div>
         </div>
@@ -50,7 +50,7 @@ export function MeScreen() {
           {ACCOUNTS_ENABLED && (
             <button type="button" className={rowClass} style={{ backgroundColor: C.bgElevated }} onClick={() => openAccountPanel('header')}>
               <UserRound className="h-5 w-5" style={{ color: C.accentPrimary }} aria-hidden="true" />
-              <span className="flex-1">{hint ? 'Account, saved plants and sign out' : 'Sign in'}</span>
+              <span className="flex-1">{hint ? 'Account, saved plants and sign out' : 'Sign up or sign in'}</span>
               <ChevronRight className="h-4 w-4" style={{ color: C.textMuted }} aria-hidden="true" />
             </button>
           )}

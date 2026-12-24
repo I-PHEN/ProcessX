@@ -729,6 +729,7 @@ html:has(#journey) {
   .px-h2 {
     margin-top: 0.9rem;
     font-family: var(--font-display), "Iowan Old Style", Georgia, serif;
+    text-wrap: balance;
     font-size: clamp(2.2rem, 4.2vw, 3.4rem);
     font-weight: 500;
     line-height: 1.04;
@@ -949,6 +950,95 @@ html:has(#journey) {
   .px-lab-card:hover .px-card-art {
     transform: none;
   }
+}
+
+/* The cover's sections below the story: each part arrives once, when its section is reached. */
+[data-play='wait'] .px-in,
+[data-play='wait'] .px-word {
+  opacity: 0;
+}
+[data-play='on'] .px-in {
+  animation: px-in-kf 0.6s var(--px-ease) var(--d, 0ms) backwards;
+}
+[data-play='on'] .px-word {
+  animation: px-word-kf 0.35s ease-out var(--d, 0ms) backwards;
+}
+@keyframes px-in-kf {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes px-word-kf {
+  from {
+    opacity: 0;
+  }
+}
+.px-shot {
+  transition: opacity 0.55s ease;
+}
+.px-chart text {
+  font-size: 11.5px;
+}
+@media (max-width: 639px) {
+  .px-chart text { font-size: 18px; }
+}
+/* The compressor bangs 49 times a minute in this case, so the picture does too, five times. */
+.px-jolt {
+  animation: px-jolt-kf 1.22s linear 0.7s 5;
+}
+@keyframes px-jolt-kf {
+  0%, 16%, 100% { transform: none; }
+  3% { transform: translate(-5px, 2px); }
+  7% { transform: translate(4px, -2px); }
+  11% { transform: translate(-2px, 1px); }
+}
+.px-suspect {
+  background-color: var(--px-panel-bg);
+  border-color: var(--glass-border);
+  transition: border-color 0.2s ease;
+}
+.px-suspect:hover,
+.px-suspect[data-open='true'] {
+  border-color: var(--accent-primary);
+}
+.px-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.28s var(--px-ease), opacity 0.28s ease, visibility 0.28s;
+}
+.px-fold[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.px-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  padding: 0.4rem 0.85rem;
+  font-size: 13px;
+  color: var(--text-secondary);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease var(--d, 0ms), transform 0.35s var(--px-ease) var(--d, 0ms);
+}
+.px-tag strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.px-tags[data-on='true'] .px-tag {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-jolt { animation: none; }
+  .px-shot, .px-fold, .px-tag { transition: none; }
 }
 
 /* KaTeX inside ProcessX panels: inline symbols sit at text size, display lines a touch larger. */
