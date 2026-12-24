@@ -553,7 +553,8 @@ async function main() {
 /** Gibbs's one voice for the lab stories. Runs on the laptop from the Paradee test folder. */
 const STORY_VOICE = 'am_puck';
 const STORY_MODEL = 'paradee-8m-v1.3';
-const PARADEE_DIR = path.resolve('local-voice-test/paradee');
+/** Git-ignored, so another worktree can point at the one install with PARADEE_DIR. */
+const PARADEE_DIR = path.resolve(process.env.PARADEE_DIR ?? 'local-voice-test/paradee');
 
 interface SpokenClip {
   file: string;

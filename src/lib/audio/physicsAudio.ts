@@ -46,7 +46,11 @@ interface AudioGraph {
   psvWhistleOsc: OscillatorNode;
   psvWhistleGain: GainNode;
 
-  // Impulse bus for cavitation gravel & weeping drips
+  // Fast-rotor whine (compressors)
+  whineOsc: OscillatorNode;
+  whineGain: GainNode;
+
+  // Impulse bus for cavitation gravel, weeping drips & surge blows
   impulseBus: GainNode;
   analyser: AnalyserNode;
 }
@@ -90,6 +94,8 @@ class PhysicsAudioEngine {
   private currentParams: PhysicsSoundParams = SILENT_PHYSICS_AUDIO;
   private activeSubscribers = 0;
   private impulseTimer: number | null = null;
+  /** When the next surge blow lands, on the audio clock. */
+  private nextThump = 0;
   private visibilityBound = false;
   private listeners = new Set<() => void>();
 
@@ -416,7 +422,16 @@ class PhysicsAudioEngine {
     psvWhistleOsc.connect(psvWhistleGain);
     psvWhistleGain.connect(duckGain);
 
-    // 8. Impulse bus for cavitation marble pops & weeping drips
+    // 8. Compressor whine: a quiet pure tone that follows shaft speed
+    const whineOsc = ctx.createOscillator();
+    whineOsc.type = 'sine';
+    whineOsc.frequency.value = 800;
+    const whineGain = ctx.createGain();
+    whineGain.gain.value = 0;
+    whineOsc.connect(whineGain);
+    whineGain.connect(duckGain);
+
+    // 9. Impulse bus for cavitation marble pops & weeping drips
     const impulseBus = ctx.createGain();
     impulseBus.gain.value = 1.0;
     impulseBus.connect(duckGain);
@@ -430,6 +445,7 @@ class PhysicsAudioEngine {
     agitatorOsc.start();
     psvWhistleOsc.start();
     psvShimmerLfo.start();
+    whineOsc.start();
 
     return {
       ctx,
@@ -457,6 +473,8 @@ class PhysicsAudioEngine {
       psvJetGain,
       psvWhistleOsc,
       psvWhistleGain,
+      whineOsc,
+      whineGain,
       impulseBus,
       analyser,
     };
@@ -507,6 +525,9 @@ class PhysicsAudioEngine {
     g.psvWhistleOsc.frequency.setTargetAtTime(p.psvPitchHz, now, TIME_CONST);
     g.psvWhistleGain.gain.setTargetAtTime(p.psvShriekGain * 0.16, now, TIME_CONST);
 
+    g.whineOsc.frequency.setTargetAtTime(p.whineHz, now, TIME_CONST);
+    g.whineGain.gain.setTargetAtTime(p.whineGain * 0.3, now, TIME_CONST);
+
     this.applyMasterState();
   }
 
@@ -539,7 +560,8 @@ class PhysicsAudioEngine {
       this.currentParams.cavitationIntensity > 0.04 ||
       this.currentParams.floodChugGain > 0.08 ||
       this.currentParams.weepDripGain > 0.04 ||
-      this.currentParams.thermalBoilGain > 0.14
+      this.currentParams.thermalBoilGain > 0.14 ||
+      this.currentParams.thumpGain > 0.02
     );
   }
 
@@ -605,6 +627,60 @@ class PhysicsAudioEngine {
       const freq = 180 + Math.random() * 340;
       this.triggerBubbleBlip(g, t, freq, freq * 1.32, 0.028, p.thermalBoilGain * 0.22);
     }
+
+    // 5. K-101 surge: one blow per beat, set a little ahead on the audio clock so the beat never stumbles
+    if (p.thumpGain > 0.02) {
+      if (this.nextThump < now) this.nextThump = now + 0.03;
+      while (this.nextThump < now + 0.14) {
+        this.triggerThump(g, this.nextThump, p.thumpGain);
+        this.nextThump += 1 / p.thumpRateHz;
+      }
+    }
+  }
+
+  /** A heavy, soft-edged blow: a falling low note, its octave for small speakers, then the gas rushing back. */
+  private triggerThump(g: AudioGraph, t: number, gain: number): void {
+    for (const [from, to, peak] of [[96, 40, 1.5], [180, 78, 0.7]] as const) {
+      const osc = g.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(to, t + 0.2);
+      const env = g.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(gain * peak, t + 0.012);
+      // Holds its weight for a third of a second, then lets go.
+      env.gain.exponentialRampToValueAtTime(gain * peak * 0.35, t + 0.18);
+      env.gain.exponentialRampToValueAtTime(gain * peak * 0.06, t + 0.4);
+      env.gain.linearRampToValueAtTime(0, t + 0.52);
+      osc.connect(env);
+      env.connect(g.impulseBus);
+      osc.onended = () => {
+        osc.disconnect();
+        env.disconnect();
+      };
+      osc.start(t);
+      osc.stop(t + 0.54);
+    }
+    const src = g.ctx.createBufferSource();
+    src.buffer = g.whiteBuffer;
+    const lp = g.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(700, t);
+    lp.frequency.exponentialRampToValueAtTime(180, t + 0.4);
+    const rush = g.ctx.createGain();
+    rush.gain.setValueAtTime(0.0001, t);
+    rush.gain.linearRampToValueAtTime(gain * 0.7, t + 0.08);
+    rush.gain.exponentialRampToValueAtTime(gain * 0.12, t + 0.35);
+    rush.gain.linearRampToValueAtTime(0, t + 0.6);
+    src.connect(lp);
+    lp.connect(rush);
+    rush.connect(g.impulseBus);
+    src.onended = () => {
+      src.disconnect();
+      lp.disconnect();
+      rush.disconnect();
+    };
+    src.start(t, Math.random() * 2, 0.62);
   }
 
   private triggerNoisePop(

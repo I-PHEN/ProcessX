@@ -39,6 +39,7 @@ const WARM_ROUTES = [
   '/lab/flash-drum',
   '/lab/decanter',
   '/lab/boiler',
+  '/lab/compressor',
 ];
 
 const STATIC_URL_RE = /\/_next\/static\/(?:chunks|css|media)\/[^"'\s<>\\)]+/g;

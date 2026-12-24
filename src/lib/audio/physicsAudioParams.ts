@@ -44,6 +44,13 @@ export interface PhysicsSoundParams {
   /** PSV-100 resonant whistle pitch (Hz, tracks overpressure). */
   psvPitchHz: number;
 
+  /** Compressor surge: heavy blows, one for each time the gas turns back (Hz, 0..0.34). */
+  thumpRateHz: number;
+  thumpGain: number;
+  /** Fast-rotor whine that follows shaft speed (Hz, 0..0.12). */
+  whineHz: number;
+  whineGain: number;
+
   /** Acoustic severity for header UI cue. */
   alertLevel: PhysicsAudioAlertLevel;
   /** Short plain-English description of what the user is hearing. */
@@ -65,6 +72,10 @@ export const SILENT_PHYSICS_AUDIO: PhysicsSoundParams = {
   thermalBoilGain: 0,
   psvShriekGain: 0,
   psvPitchHz: 1950,
+  thumpRateHz: 1,
+  thumpGain: 0,
+  whineHz: 800,
+  whineGain: 0,
   alertLevel: 'calm',
   activeSignature: 'Quiet',
 };

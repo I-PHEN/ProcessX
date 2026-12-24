@@ -1,0 +1,125 @@
+{
+  "entries": [
+    {
+      "id": "srk",
+      "label": "Real-gas Properties (Soave–Redlich–Kwong)",
+      "category": "Property",
+      "citation": "Soave, G. (1972). Equilibrium constants from a modified Redlich–Kwong equation of state. Chem. Eng. Sci., 27, 1197–1203. Heat capacities and critical data: Smith, Van Ness & Abbott (2005), tables B.1 and C.1. Interaction parameters: Knapp et al. (1982), DECHEMA Vol. VI.",
+      "equation": "P = RT/(v−b) − a(T)/(v(v+b))",
+      "scope": "Methane, ethane, propane, hydrogen, carbon dioxide and nitrogen, as gas only. Checked against the NIST Chemistry WebBook from 0 to 127 °C and up to 91 bar: density within 2.5 % (1.5 % where this machine runs), heat capacity within 4.5 % (6.5 % for pure ethane about to condense), speed of sound within 6 %."
+    },
+    {
+      "id": "standing_katz",
+      "label": "Natural-gas Compressibility Chart",
+      "category": "Data",
+      "citation": "Dranchuk, P. M., & Abou-Kassem, J. H. (1975). Calculation of Z factors for natural gases using equations of state. J. Can. Pet. Technol., 14(3), 34–36.",
+      "equation": "z = f(T/T_pc, P/P_pc)",
+      "scope": "Used only to check the mixture: z agrees within 2.5 %."
+    },
+    {
+      "id": "polytropic",
+      "label": "The Polytropic Path",
+      "category": "Correlation",
+      "citation": "Schultz, J. M. (1962). The polytropic analysis of centrifugal compressors. J. Eng. Power, 84(1), 69–82.",
+      "equation": "dP = ρ·dH_p ;  dh = dH_p/η_p",
+      "scope": "Followed in ten small steps with real-gas properties. The closed Schultz formula gives the same head within 0.5 %."
+    },
+    {
+      "id": "mg_map",
+      "label": "Performance Map",
+      "category": "Correlation",
+      "citation": "Moore, F. K., & Greitzer, E. M. (1986). A theory of post-stall transients in axial compression systems: Part I. J. Eng. Gas Turbines Power, 108(1), 68–76.",
+      "equation": "ψ = ψ₀ + H[1 + 1.5(x/W − 1) − 0.5(x/W − 1)³]",
+      "scope": "The published cubic shape, fitted by hand to a typical three-wheel pipeline machine: surge at 70 % of design flow, 13 % more head there. It is not one maker’s test curve. Its valley is moved 6 % past zero flow."
+    },
+    {
+      "id": "affinity",
+      "label": "Affinity Laws",
+      "category": "Correlation",
+      "citation": "Dixon, S. L., & Hall, C. A. (2014). Fluid Mechanics and Thermodynamics of Turbomachinery (7th ed.), ch. 2. Butterworth-Heinemann.",
+      "equation": "Q ∝ N ;  H_p ∝ N²",
+      "scope": "Good for moderate speed changes. On a real machine with several wheels they drift as the rim nears the speed of sound; that drift is left out."
+    },
+    {
+      "id": "choke",
+      "label": "Stonewall",
+      "category": "Correlation",
+      "citation": "Dixon & Hall (2014), ch. 7: choking of a rotating impeller passage.",
+      "equation": "ṁ_max = A·ρ₀a₀[(2 + (γ−1)(U/a₀)²)/(γ+1)]^((γ+1)/2(γ−1))",
+      "scope": "The open area was chosen to put stonewall near 122 % of design flow. Heavier and colder gas chokes sooner."
+    },
+    {
+      "id": "greitzer",
+      "label": "The Surge Cycle",
+      "category": "Model",
+      "citation": "Greitzer, E. M. (1976). Surge and rotating stall in axial flow compressors, Parts I and II. J. Eng. Power, 98(2), 190–217. Tried on a centrifugal machine by Hansen, K. E., Jørgensen, P., & Larsen, P. S. (1981). J. Fluids Eng., 103(3), 391–394.",
+      "equation": "dṁ/dt = (A/L)(P_c − P) ;  dP/dt = (a²/V)(ṁ − ṁ_out)",
+      "scope": "A lumped model: one plug of gas in the duct, one volume of 2.5 m³ behind it. It gives the beat, how far the gas turns back and how far the pressure swings. The sizes of the duct and volume are this lab’s own, and they set the beat: about once a second here, and deep surge in service is reported at roughly 0.3 to 3 times a second."
+    },
+    {
+      "id": "asc_line",
+      "label": "Anti-surge Control Line",
+      "category": "Practice",
+      "citation": "Development and Design of Antisurge and Performance Control Systems for Centrifugal Compressors. Turbomachinery Symposium, Texas A&M University. See also White, R. C., & Kurz, R. (2006). Surge avoidance for compressor systems. Proc. 35th Turbomachinery Symposium, 123–134.",
+      "equation": "Q₁ ≥ Q_surge/(1 − 0.10)",
+      "scope": "About 10 % is a common margin, not a rule: every machine needs its own. The valve here is taken to act in time."
+    },
+    {
+      "id": "surge_damage",
+      "label": "What Surge Breaks",
+      "category": "Practice",
+      "citation": "White & Kurz (2006); API Standard 617 (2022), Axial and Centrifugal Compressors.",
+      "equation": "n/a",
+      "scope": "Load reversals hurt thrust bearings and seals first. The lab does not predict how many beats a machine survives."
+    },
+    {
+      "id": "strainer",
+      "label": "Suction Strainer",
+      "category": "Correlation",
+      "citation": "Turbulent loss with flow squared; blockage by lost open area.",
+      "equation": "ΔP = K·ṁ²/(ρ(1−b)²)",
+      "scope": "0.2 bar when clean. The 3.5 bar limit is a typical rating for a cone strainer basket."
+    },
+    {
+      "id": "fouling",
+      "label": "Dirty Wheels",
+      "category": "Estimate",
+      "citation": "Set by this lab. A field case for comparison: Aerothermodynamic and rotordynamic performance evaluation to diagnose deposits accumulation in a gas lift centrifugal compressor (2024), Case Studies in Thermal Engineering.",
+      "equation": "head −10 %, efficiency −10 %, flow −6 % at 100 % dirt",
+      "scope": "Straight-line slopes chosen for this lab, not measured ones. The field case lost about a fifth of its efficiency in one badly caked section, so real dirt can be worse."
+    },
+    {
+      "id": "mass_balance",
+      "label": "Gas Balance",
+      "category": "Balance",
+      "citation": "Conservation of mass around the wheels.",
+      "equation": "ṁ_through = ṁ_delivered + ṁ_recycled",
+      "scope": "Closed to 0.1 % in every steady state, and over a whole beat of surge."
+    },
+    {
+      "id": "energy_balance",
+      "label": "Energy Balance",
+      "category": "Balance",
+      "citation": "First law around the wheels and round the whole loop.",
+      "equation": "P_gas = ṁ(h₂ − h₁)",
+      "scope": "Closed to 0.4 % in every steady state. The motor, drive and gearbox together lose 5.5 %."
+    },
+    {
+      "id": "failure_cost",
+      "label": "Repair Cost and Downtime",
+      "category": "Estimate",
+      "citation": "ProcessX training estimate, not a quotation.",
+      "equation": "n/a",
+      "scope": "Order-of-magnitude figures for a machine of this size, there to compare one mistake with another."
+    }
+  ],
+  "modelBoundaries": [
+    "Surge is a cycle in time, so a steady solver cannot describe it. This one says only that no steady flow exists. The beat, the reverse flow and the pressure swing come from Greitzer’s model, and the 3D and the sound play that cycle at its own speed.",
+    "In surge the shaft speed and the inlet are taken as steady. Averages over a beat are shown for flow, pressure and power, and no efficiency.",
+    "Gas that turns back and is squeezed again gets hotter. The temperature shown counts one such return. A machine left surging keeps heating; the lab does not say how far.",
+    "The warning stage before surge, when only part of a wheel stalls, is left out. So is the time the recycle valve needs to open.",
+    "A real station would trip after a few beats. Here it keeps surging so that you can look at it.",
+    "One curve stands for all three wheels. Mismatch between them, which moves surge and stonewall when the gas changes a lot, is left out.",
+    "The cooler always gives gas at 40 °C."
+  ]
+}

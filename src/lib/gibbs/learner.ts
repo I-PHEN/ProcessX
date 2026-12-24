@@ -29,6 +29,7 @@ const LAB_NAMES: Record<string, string> = {
   'flash-drum': 'V-102 flash drum',
   decanter: 'D-101 gravity decanter',
   boiler: 'B-101 steam boiler',
+  compressor: 'K-101 gas compressor',
   plant: 'connected plant',
 };
 
