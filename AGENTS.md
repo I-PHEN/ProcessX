@@ -27,16 +27,17 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 ## 3. Codebase Map
 - **Routes (`src/app/`):**
   - `/` (hero cover; `src/proxy.ts` redirects signed-in `px_home=1` users straight to `/home` unless `/?intro=1`)
-  - `/home`, `/plants`, `/labs`, `/me`, `/predict`, `/plant`, `/lab` (`T-101`), `/lab/[equipment]` (`distillation`, `heat-exchanger`, `cstr`, `pump`, `flash-drum`, `decanter`, `boiler` — all unlocked with `access: 'free'`)
+  - `/home`, `/plants`, `/labs`, `/me`, `/predict`, `/plant`, `/lab` (`T-101`), `/lab/[equipment]` (`distillation`, `heat-exchanger`, `cstr`, `pump`, `flash-drum`, `decanter`, `boiler`, `compressor` — all unlocked with `access: 'free'`)
   - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/talk`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
 - **Physics solvers & plant modules (`src/lib/`):**
   - `distillation/` (incl. `thermo/{species,pr,thermo}.ts`), `heatExchanger/`, `cstr/`, `pump/`, `flash/`, `decanter/` (D-101, not part of the plant train), `plant/` (connected train + tank farm + living plant + Shift of the Day + guided stage `stageAnchors.ts`, `stageReadouts.ts`, `stageChemicals.ts`, `storyClaims.ts`)
   - `boiler/` (B-101 water-tube boiler: IAPWS steam, combustion, furnace, drum, tube metal, trips; `layout.ts` drives the 3D; not part of the plant train)
-  - `machine/` (`blockSpec.ts`, `acousticChannels.ts`, `gibbsAdapter.ts`, `registry.ts`, `blocks/{pump,cstr,distillation,heatExchanger,flash,decanter,boiler}Block.ts`) — shared industrial block contract, Break-It failure economics, `PlantPackSpec` graph validator, universal audio channels, and auto-discovered Gibbs adapter (see `docs/adding-a-machine-block.md`)
+  - `compressor/` (K-101 gas compressor: `gas.ts` real-gas properties on their own, `map.ts` performance curve, `surge.ts` Greitzer cycle, `solver.ts` steady state; not part of the plant train)
+  - `machine/` (`blockSpec.ts`, `acousticChannels.ts`, `gibbsAdapter.ts`, `registry.ts`, `blocks/{pump,cstr,distillation,heatExchanger,flash,decanter,boiler,compressor}Block.ts`) — shared industrial block contract, Break-It failure economics, `PlantPackSpec` graph validator, universal audio channels, and auto-discovered Gibbs adapter (see `docs/adding-a-machine-block.md`)
   - `gibbs/engine.ts` — shared Gemini / optional Ollama OpenAI-compatible tool loop, deterministic number checker & catch-and-rewrite verifier
-  - `arena/equipmentRegistry.ts` — live lab catalog (`T-101`, `E-100`, `P-100`, `R-100`, `V-102`, `D-101`, `B-101`)
+  - `arena/equipmentRegistry.ts` — live lab catalog (`T-101`, `E-100`, `P-100`, `R-100`, `V-102`, `D-101`, `B-101`, `K-101`)
   - `three/` — `cameraGuard.ts` (with `cacheColliderBoxes` + `maxEyeY` + no-snap clamp), `pipingKit.ts`, `flangeGeos.ts`, `colormaps.ts`, `chemicalParticles.ts`, `staticBatcher.ts`, `studioEnvironment.ts`
-- **3D stage & models (`src/components/three/`):** `ModelStage.tsx`, `PersistentStageProvider.tsx`, `StageCameraGuard.tsx`, `models/{PlantBay,CentrifugalPump,CstrReactor,DistillationColumn,ShellAndTube,FlashDrum,GravityDecanter,SteamBoiler,TankFarm,Piping}.tsx`
+- **3D stage & models (`src/components/three/`):** `ModelStage.tsx`, `PersistentStageProvider.tsx`, `StageCameraGuard.tsx`, `models/{PlantBay,CentrifugalPump,CstrReactor,DistillationColumn,ShellAndTube,FlashDrum,GravityDecanter,SteamBoiler,GasCompressor,TankFarm,Piping}.tsx`
 - **Gibbs UI:** `src/components/lab/GibbsVoiceBar.tsx`, `src/components/arena/CinematicCaptionOverlay.tsx`
 - **Offline PWA:** `public/sw.js` v2 (True Offline Airplane Mode — Cache-First static/PMREM/chunks, Network-First pages, `PX_WARM_OFFLINE` idle warmer, `public/offline.html`)
 
@@ -45,7 +46,7 @@ Run the relevant checks before every commit:
 - Typecheck & lint: `npm run typecheck`, `npx eslint <changed-files>`
 - Core validators (22 suites in `scripts/validate-*.ts`):
   - `npm run validate:blocks`, `npm run validate:parts`, `npm run validate:prove`, `npm run validate:fix`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
-  - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`, `npm run validate:decanter`, `npm run validate:boiler`, `npm run validate:overviews`
+  - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`, `npm run validate:decanter`, `npm run validate:boiler`, `npm run validate:compressor`, `npm run validate:overviews`
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`
 
@@ -65,6 +66,7 @@ Run the relevant checks before every commit:
   4. *(Done)* `D-101` Gravity Decanter lab, the first Batch 3 machine: solver, block with 4 Break-It presets, 3D cutaway, guided story (captions only until recorded) and Gibbs through the universal adapter, which now follows a paused story and shares the `labStage.ts` tools. `validate:blocks` fails on camera views or part ids a lab does not have.
   5. *(Done)* `B-101` Steam Boiler lab at `/lab/boiler` on `MachineBlockSpec`: Explore mode only, scale story, no lab card picture yet.
   6. *(Done)* Parts bar in all 7 labs: tapping a part lights it, ghosts the rest and names it (`src/lib/arena/usePartSpotlight.ts`, `PartCard.tsx`, `src/data/*/partNotes.ts`), with a short-lived "Ask Gibbs about this part" that needs no AI. One welcome per lab, no tour after it; `E-100`'s story is wired in. Plan for the four modes: `docs/superpowers/plans/2026-12-24-modes-and-parts.md`.
-  7. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, Guided Stage PRs 4–5 (`explode` → `ghost` → `pointAt`), and build new industrial labs (`K-101` Compressor) on `MachineBlockSpec`.
+  7. *(Done)* `K-101` Gas Compressor lab at `/lab/compressor`, all four modes: surge as a real cycle in time, with its own sound channels (`surgeThump`, `rotorWhine`). Story recorded; no lab card picture and no `perf:budget` entry yet.
+  8. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, Guided Stage PRs 4–5 (`explode` → `ghost` → `pointAt`).
 - **Stage 3 (Jan–Feb 28, CYAC 2027):** Guided Stage PRs 4–5, Biodiesel Line #1 reusable JSON pack + 3 real Autopsies, Ollama on-prem LLM adapter, iPhone AR (App Clip + USDZ fallback) & lightweight Plant AR, Control Room view, 30–100 student pilot.
 - **Stage 4 (March 2027+):** Compressor/Absorber/PFR + Gas Plant, Classes w/ join codes (V4), AI P&ID/SOP intake, ESP32/SCADA live deltas.

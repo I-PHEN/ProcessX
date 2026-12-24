@@ -93,7 +93,10 @@ const COMPRESSOR_LAB = defineMachineLab({
     ),
   }),
   legend: (_r, o) => (
-    <StageLegend items={[o.flowPath && { color: '#38a9f0', label: 'Cool gas' }, o.flowPath && { color: '#ff8a2a', label: 'Hot from squeezing' }]} />
+    // On a phone it would sit under "Start with Gibbs", and blue and orange speak for themselves.
+    <div className="hidden sm:contents">
+      <StageLegend items={[o.flowPath && { color: '#38a9f0', label: 'Cool gas' }, o.flowPath && { color: '#ff8a2a', label: 'Hot from squeezing' }]} />
+    </div>
   ),
   tabs: TABS,
   Workbench: CompressorWorkbench,
