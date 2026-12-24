@@ -2,7 +2,6 @@ import { z } from 'zod';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import componentsCatalogJson from '@/data/distillation/components.json';
 import guideCatalogJson from '@/data/distillation/guide-chapters.json';
-import quizCatalogJson from '@/data/distillation/quiz-items.json';
 import {
   emitTextProgressively,
   type GeminiContent,
@@ -13,6 +12,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
 import {
@@ -24,7 +24,7 @@ import {
   runLabStageTool,
   WalkthroughStepSchema,
 } from '@/lib/gibbs/labStage';
-import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { composeGibbsSystemPrompt, GibbsProbesSchema, GibbsProveSchema } from '@/lib/gibbs/learner';
 import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import { buildDistillationSpatialTargets } from '@/lib/three/spatialRegistry';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
@@ -46,7 +46,6 @@ import {
   DistillationInputSchema,
   type DistillationResult,
   type GuideChaptersCatalog,
-  type QuizItemsCatalog,
 } from './schema';
 import { solveDistillation } from './solver';
 import { COLOR_MODES_3D } from '@/lib/three/types';
@@ -54,7 +53,6 @@ import { COLOR_MODES_3D } from '@/lib/three/types';
 const componentsCatalog = componentsCatalogJson as ComponentsCatalog;
 const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as QuizItemsCatalog;
 
 export const GIBBS_MODELS = selectGibbsModels();
 
@@ -93,11 +91,11 @@ export const GibbsUiContextSchema = z.object({
   activePresetId: z.string(),
   selectedPartId: z.string().nullable(),
   probes: GibbsProbesSchema.optional(),
+  prove: GibbsProveSchema.nullish(),
   chapterIndex: z.number().int().min(0).max(10).default(0),
   activeAutopsyId: z.string().nullable().default(null),
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsySolved: z.boolean().default(false),
-  activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: GibbsDirectorBeatContextSchema.nullable().optional(),
   walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
@@ -173,7 +171,6 @@ export type GibbsClientAction =
       mode: 'guide' | 'lab' | 'autopsy' | 'quiz';
       chapterIndex?: number;
       autopsyCaseId?: string;
-      quizItemId?: string;
       resetToBaseline?: boolean;
       nextInput?: DistillationInput;
     }
@@ -365,9 +362,6 @@ export function buildGibbsSystemPrompt(
   const activeAutopsy = ctx.activeAutopsyId
     ? autopsyCatalog.cases.find((c) => c.id === ctx.activeAutopsyId) ?? null
     : null;
-  const activeQuiz = ctx.activeQuizId
-    ? quizCatalog.items.find((q) => q.id === ctx.activeQuizId) ?? null
-    : null;
 
   const ragResult = retrieveDistillationContext({
     query: userQuery,
@@ -393,7 +387,7 @@ export function buildGibbsSystemPrompt(
 
 ## HARDWARE IDS & UI BOUNDS
 - P&ID IDs: ${buildCompactHardwareIndex(solved.inputs.stages)}. (Use \`focusSubComponent\` for targeted hardware inspection + callout/ghost/isolate; \`runChoreographedDemo\` for 2–4 beat live demos; \`lookupStageOrKnowledge\` if you need extra stage rows or provenance details.)
-- Modes: guide (6 chapters), lab, autopsy (6 cases), quiz (8 checks) | Tabs: operate, mccabe, hydraulics, provenance | Bounds: R 0.3–7.5, D/F 0.15–0.85, T_F 25–155°C, zF 15–75%, N 6–20, Nf 2..N-1, F 100–1200, Dc 1.6–4.5m, Ts 0.25–0.75m, hw 25–100mm, Ah/Aa 5–14%.`,
+- Modes: guide (6 chapters), lab, autopsy (6 cases), quiz (one call at a time, then a job) | Tabs: operate, mccabe, hydraulics, provenance | Bounds: R 0.3–7.5, D/F 0.15–0.85, T_F 25–155°C, zF 15–75%, N 6–20, Nf 2..N-1, F 100–1200, Dc 1.6–4.5m, Ts 0.25–0.75m, hw 25–100mm, Ah/Aa 5–14%.`,
 
     // Tier 2: Compact Live Telemetry
     `## LIVE COLUMN SNAPSHOT
@@ -443,12 +437,6 @@ ${formatGibbsEnvironmentPrompt({
         `## AUTOPSY IN PROGRESS (Case ${activeAutopsy.number}: ${activeAutopsy.title})\nBrief: ${activeAutopsy.plantBrief}\nTarget: ${activeAutopsy.recoveryTarget.note}\nClues (${visibleClues.length}/${activeAutopsy.clues.length}): ${JSON.stringify(visibleClues)}\nANTI-SPOILER RULE: Do NOT reveal the hidden root cause or apply the fix via updateOperatingSliders unless explicitly asked to reveal/give up. Coach via observable telemetry clues and runWhatIfSimulation.`,
       );
     }
-  }
-
-  if (ctx.mode === 'quiz' && activeQuiz) {
-    sections.push(
-      `## QUIZ (${activeQuiz.title}): ${activeQuiz.prompt} Hint: ${activeQuiz.hintPrompt}. Guide physically without stating the answer directly unless asked.`,
-    );
   }
 
   // Tier 3: Retrieved RAG Knowledge (strict <= 1800 chars)
@@ -590,14 +578,13 @@ const GIBBS_FUNCTION_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        mode: { type: 'STRING', description: 'guide, lab, autopsy, or quiz' },
+        mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         guideChapterNumber: { type: 'INTEGER', description: '1-6 when switching to guide mode' },
         autopsyCaseId: {
           type: 'STRING',
           description:
             'case_01_reflux_collapse .. case_06_tray_weeping',
         },
-        quizItemId: { type: 'STRING' },
         resetToDesignPoint: { type: 'BOOLEAN' },
       },
       required: ['narration', 'mode'],
@@ -1085,7 +1072,6 @@ export function executeGibbsToolCall(
     let nextInput: DistillationInput | undefined;
     let chapterIndex: number | undefined;
     let autopsyCaseId: string | undefined;
-    let quizItemId: string | undefined;
 
     if (mode === 'guide') {
       const idx =
@@ -1102,12 +1088,6 @@ export function executeGibbsToolCall(
       if (ac) {
         autopsyCaseId = ac.id;
         nextInput = ac.faultyInput;
-      }
-    } else if (mode === 'quiz' && typeof rawArgs.quizItemId === 'string') {
-      const qi = quizCatalog.items.find((q) => q.id === rawArgs.quizItemId);
-      if (qi) {
-        quizItemId = qi.id;
-        nextInput = qi.setupInput;
       }
     } else if (mode === 'lab' && rawArgs.resetToDesignPoint) {
       nextInput = BASELINE_INPUT;
@@ -1126,7 +1106,6 @@ export function executeGibbsToolCall(
         mode,
         ...(chapterIndex !== undefined ? { chapterIndex } : {}),
         ...(autopsyCaseId ? { autopsyCaseId } : {}),
-        ...(quizItemId ? { quizItemId } : {}),
         ...(rawArgs.resetToDesignPoint ? { resetToBaseline: true } : {}),
         ...(nextInput ? { nextInput } : {}),
       },
@@ -1350,6 +1329,7 @@ export async function streamGibbsTurn(
     extras.learner,
     req.context.probes,
     extras.talking,
+    req.context.prove,
   );
   const contents = toGeminiConversation(trimmedHistory);
 
@@ -1361,7 +1341,7 @@ export async function streamGibbsTurn(
   };
 
   const paused = Boolean(req.context.walkthroughStep);
-  const gate = { allowTry: canRunTryTool(trimmedHistory, paused), paused };
+  const gate = { allowTry: canRunTryTool(trimmedHistory, paused), paused, proving: Boolean(req.context.prove?.open) };
   // Trays come and go with the design, so the part list follows this request's column.
   const partIds = new Set(
     buildDistillationSpatialTargets({

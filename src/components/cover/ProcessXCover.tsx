@@ -679,7 +679,7 @@ export function ProcessXCover({ stats, cases }: { stats: CoverStats; cases: Cove
         <section aria-labelledby="autopsy-title" className="px-section">
           <div className="mx-auto grid w-full max-w-[1320px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12">
             <div className="px-reveal lg:col-span-5">
-              <p className="px-kicker">Autopsy mode</p>
+              <p className="px-kicker">Fix mode</p>
               <h2 id="autopsy-title" className="px-h2">
                 Break it <span className="italic" style={{ color: C.accentPrimary }}>on purpose.</span>
               </h2>

@@ -230,6 +230,6 @@ export const DECANTER_OVERVIEW: LabOverview<DecanterInput, DecanterResult, K> = 
       { id: 'fuel_stops', prompt: 'The fuel stops flowing', readout: 'fuelOut', happened: (_, a) => a.streams.light.volM3h < 0.1 },
     ],
     restoreLabel: 'Clear the soap',
-    restoredText: 'The drops are merging again and the cloudy strip is thin. Break it another way from the Workbench, or test yourself in Quiz.',
+    restoredText: 'The drops are merging again and the cloudy strip is thin. Break it another way from the Workbench, or test yourself in Prove.',
   },
 };

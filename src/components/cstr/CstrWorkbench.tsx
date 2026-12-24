@@ -23,7 +23,6 @@ import {
 import autopsyCatalogJson from '@/data/cstr/autopsy-cases.json';
 import guideCatalogJson from '@/data/cstr/guide-chapters.json';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
-import quizCatalogJson from '@/data/cstr/quiz-items.json';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
@@ -46,8 +45,6 @@ import {
   type CstrGuideChaptersCatalog,
   type CstrInput,
   type CstrProvenanceCatalog,
-  type CstrQuizItem,
-  type CstrQuizItemsCatalog,
   type CstrResult,
   type CstrWarningCode,
 } from '@/lib/cstr/schema';
@@ -74,7 +71,6 @@ export type CstrWorkbenchTab = 'operate' | 'van_heerden' | 'trends' | 'provenanc
 const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
 const provenanceCatalog = provenanceCatalogJson as CstrProvenanceCatalog;
-const quizCatalog = quizCatalogJson as CstrQuizItemsCatalog;
 
 export function checkCstrAutopsyRecovery(
   ac: CstrAutopsyCase,
@@ -193,10 +189,6 @@ export interface CstrWorkbenchProps {
   onFocusAutopsyClue: (clue: CstrAutopsyCase['clues'][number]) => void;
   autopsySolvedIds: string[];
   onMarkAutopsySolved: (caseId: string) => void;
-  activeQuizId: string | null;
-  onLoadQuizItem: (q: CstrQuizItem) => void;
-  quizCompletedIds: string[];
-  onMarkQuizCompleted: (quizId: string) => void;
 }
 
 export function CstrWorkbench({
@@ -243,14 +235,7 @@ export function CstrWorkbench({
   onFocusAutopsyClue,
   autopsySolvedIds,
   onMarkAutopsySolved,
-  activeQuizId,
-  onLoadQuizItem,
-  quizCompletedIds,
-  onMarkQuizCompleted,
 }: CstrWorkbenchProps) {
-  const [selectedQuizChoice, setSelectedQuizChoice] = useState<
-    Record<string, 'a' | 'b' | 'c' | 'd'>
-  >({});
 
   const comparison = useMemo(
     () => (baselineResult ? compareCstrRuns(baselineResult, result) : null),
@@ -267,9 +252,6 @@ export function CstrWorkbench({
     ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null
     : null;
   const recoveryCheck = activeAutopsy ? checkCstrAutopsyRecovery(activeAutopsy, result) : null;
-  const activeQuiz =
-    quizCatalog.items.find((q) => q.id === activeQuizId) ?? quizCatalog.items[0];
-  const activeQuizChoice = activeQuiz ? selectedQuizChoice[activeQuiz.id] : undefined;
 
   const patchInput = <K extends keyof CstrInput>(key: K, val: CstrInput[K]) => {
     onInputChange({ ...input, [key]: val });
@@ -365,7 +347,7 @@ export function CstrWorkbench({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {tab === 'operate' && (
           <>
-            {/* Mode-Specific Cards: Guide / Autopsy / Quiz */}
+            {/* Mode-Specific Cards: Guide / Autopsy */}
             {mode === 'guide' && (
               <div
                 className="space-y-2 rounded-[16px] border p-2.5"
@@ -602,89 +584,6 @@ export function CstrWorkbench({
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            )}
-
-            {mode === 'quiz' && activeQuiz && (
-              <div
-                className="space-y-2 rounded-[16px] border p-2.5"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}
-              >
-                <div className="flex items-center justify-between text-[12px] font-medium">
-                  <span style={{ color: C.accentPrimary }}>
-                    R-100 quiz ({quizCompletedIds.length}/{quizCatalog.items.length})
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {quizCatalog.items.map((q, idx) => (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => onLoadQuizItem(q)}
-                        className="focus-ring h-5 w-5 rounded-full border text-[10px]"
-                        style={{
-                          borderColor: q.id === activeQuiz.id ? C.accentPrimary : C.glassBorder,
-                          backgroundColor: quizCompletedIds.includes(q.id)
-                            ? 'rgba(22,163,74,0.18)'
-                            : q.id === activeQuiz.id
-                              ? C.bgElevated
-                              : 'transparent',
-                          color: C.textPrimary,
-                        }}
-                      >
-                        {idx + 1}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="font-mono text-[9.5px] uppercase" style={{ color: C.textMuted }}>
-                  {activeQuiz.topic}
-                </div>
-                <p className="text-[12px] font-semibold leading-snug" style={{ color: C.textPrimary }}>
-                  <MathText text={activeQuiz.question} />
-                </p>
-
-                <div className="space-y-1">
-                  {activeQuiz.options.map((opt) => {
-                    const answered = Boolean(activeQuizChoice);
-                    const isPicked = activeQuizChoice === opt.id;
-                    const isCorrect = opt.id === activeQuiz.correctOptionId;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedQuizChoice((p) => ({ ...p, [activeQuiz.id]: opt.id }));
-                          if (opt.id === activeQuiz.correctOptionId) {
-                            onMarkQuizCompleted(activeQuiz.id);
-                          }
-                        }}
-                        className="focus-ring hover-band flex w-full items-start gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px]"
-                        style={{
-                          borderColor:
-                            answered && isCorrect
-                              ? C.statusSuccess
-                              : isPicked && !isCorrect
-                                ? C.statusError
-                                : C.glassBorder,
-                          backgroundColor: C.bgElevated,
-                          color: C.textPrimary,
-                        }}
-                      >
-                        <strong className="font-mono uppercase">{opt.id}.</strong>
-                        <span>
-                          <MathText text={opt.label} />
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activeQuizChoice && (
-                  <p className="rounded-xl border px-2.5 py-2 text-[11px]" style={{ borderColor: C.glassBorder, color: C.textSecondary }}>
-                    <MathText text={activeQuiz.explanation} />
-                  </p>
                 )}
               </div>
             )}

@@ -216,6 +216,6 @@ export const DISTILLATION_OVERVIEW: LabOverview<DistillationInput, DistillationR
       { id: 'more_heat', prompt: 'The reboiler uses more heat', readout: 'reboilerMW', happened: (b, a) => a.QrMW > b.QrMW },
     ],
     restoreLabel: 'Put the reflux back',
-    restoredText: 'The trays have drained and the top product is back on purity. The chapters in Guide go deeper on every part.',
+    restoredText: 'The trays have drained and the top product is back on purity. The chapters in Learn go deeper on every part.',
   },
 };

@@ -196,6 +196,25 @@ expect('nothing breaks a paused story', refuseLabTool('navigateMode', {}, { allo
   expect('an unknown part or stop shows nothing', emitted.length === 1);
   expect("other tools are left to the lab's own executor", call('lookupCstrKnowledge', {}) === null);
 }
+{
+  // Prove: they get one go, so he may point and look things up, but not work it out or do it.
+  const open = { allowTry: true, paused: false, proving: true };
+  for (const [tool, args] of [['runWhatIfSimulation', {}], ['updateHxSliders', {}], ['set_machine_controls', {}], ['run_stress_test', {}], ['update_pump_controls', {}], ['runChoreographedDemo', {}], ['play_overview_stop', { stopId: 'x' }]] as const) {
+    expect(`${tool} is refused while a Prove question is open`, refuseLabTool(tool, args, open) !== null);
+  }
+  expect('pointing at a part is still free', refuseLabTool('point_and_pin', { partId: 'impeller' }, open) === null);
+  const q = { question: 'The spare pump is switched on. Where does the flow settle?', open: true };
+  const during = composeGibbsSystemPrompt('BASE', null, null, true, q);
+  expect('the open question comes last in the prompt, with the rule', during.trimEnd().endsWith('what to think about.') && during.includes(q.question));
+  expect('once answered he may explain it', composeGibbsSystemPrompt('BASE', null, null, false, { ...q, open: false }).includes('say why it happened'));
+  for (const lab of ['arena/MachineLab', 'cstr/CstrLabArena', 'heatExchanger/HeatExchangerLabArena', 'lab/DistillationLabArena']) {
+    expect(`${lab} tells him which question is open`, fs.readFileSync(`src/components/${lab}.tsx`, 'utf8').includes('prove: prove.forGibbs'));
+  }
+  for (const lab of ['cstr', 'heatExchanger', 'distillation', 'flash', 'pump']) {
+    const src = fs.readFileSync(`src/lib/${lab}/gibbs.ts`, 'utf8');
+    expect(`${lab}: his server prompt and his tools both know`, src.includes('req.context.prove,') && src.includes('proving: Boolean(req.context.prove?.open)'));
+  }
+}
 for (const tool of ['set_pump_view', 'set_flash_view']) {
   const paused = { allowTry: true, paused: true };
   expect(`${tool}: looking around is free in a paused story, leaving it is not`, refuseLabTool(tool, { explode: 0.5 }, paused) === null && refuseLabTool(tool, { mode: 'quiz' }, paused) !== null);

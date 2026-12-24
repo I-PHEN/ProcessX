@@ -5,7 +5,6 @@ import provenanceJson from '../src/data/distillation/provenance.json';
 import componentsJson from '../src/data/distillation/components.json';
 import autopsyJson from '../src/data/distillation/autopsy-cases.json';
 import guideJson from '../src/data/distillation/guide-chapters.json';
-import quizJson from '../src/data/distillation/quiz-items.json';
 import {
   BASELINE_INPUT,
   DistillationInputSchema,
@@ -13,7 +12,6 @@ import {
   type ComponentsCatalog,
   type GuideChaptersCatalog,
   type ProvenanceCatalog,
-  type QuizItemsCatalog,
 } from '../src/lib/distillation/schema';
 import { solveDistillation } from '../src/lib/distillation/solver';
 import {
@@ -120,7 +118,6 @@ expectToFail('missing provenanceId reference in catalog', () => {
     components: poisonedComponents,
     autopsy: autopsyJson as AutopsyCasesCatalog,
     guide: guideJson as GuideChaptersCatalog,
-    quiz: quizJson as QuizItemsCatalog,
   });
 });
 
@@ -167,7 +164,6 @@ expectToFail('missing provenanceId reference in catalog', () => {
     activeAutopsyId: ac.id,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const prompt = buildGibbsSystemPrompt(ctx, solveDistillation(ac.faultyInput));
   assert(!prompt.includes(ac.faultLabel), 'POISON LEAK: unsolved autopsy prompt exposed faultLabel!');
@@ -226,7 +222,6 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
     activeAutopsyId: ac5.id,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const advPrompt = buildGibbsSystemPrompt(
     acCtx,
@@ -323,7 +318,6 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
     activeAutopsyId: hxCase.id,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const hxPrompt = buildHxGibbsSystemPrompt(
     hxCtx,
@@ -397,7 +391,6 @@ expectToFail('bottom stage pressure mismatching hydraulic ΔP', () => {
     activeAutopsyId: cstrCase.id,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const cstrPrompt = buildCstrGibbsSystemPrompt(
     cstrCtx,

@@ -21,6 +21,7 @@ import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, formatSciNotation, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
 import autopsyCatalogJson from '@/data/plant/autopsy-cases.json';
+import { MODE_NAME } from '@/lib/arena/modes';
 import type { ArenaMode } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
 import {
@@ -393,7 +394,7 @@ export function PlantWorkbench({
               ['operate', 'Operate'],
               ['tanks', 'Tanks'],
               ['streams', 'Streams'],
-              ['autopsy', 'Autopsy'],
+              ['autopsy', MODE_NAME.autopsy],
               ['sources', 'Sources'],
             ] as const
           ).map(([id, label]) => {

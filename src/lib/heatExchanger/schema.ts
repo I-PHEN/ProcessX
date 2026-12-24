@@ -263,20 +263,3 @@ export interface HxGuideChapter {
 export interface HxGuideChaptersCatalog {
   chapters: HxGuideChapter[];
 }
-
-export interface HxQuizItem {
-  id: string;
-  topic: string;
-  question: string;
-  setupLabel: string;
-  setupInput: Partial<HeatExchangerInput>;
-  options: Array<{ id: 'a' | 'b' | 'c' | 'd'; label: string }>;
-  correctOptionId: 'a' | 'b' | 'c' | 'd';
-  explanation: string;
-  provenanceIds: string[];
-  focusPartId: string;
-}
-
-export interface HxQuizItemsCatalog {
-  items: HxQuizItem[];
-}

@@ -227,6 +227,6 @@ export const PUMP_OVERVIEW: LabOverview<PumpInput, PumpResult, K> = {
       { id: 'vibrates', prompt: 'The pump vibrates more', readout: 'vibration', happened: (b, a) => a.vibrationMmS > b.vibrationMmS },
     ],
     restoreLabel: 'Refill and cool the feed',
-    restoredText: 'The inlet has its margin back and the flow has returned. The chapters in Guide go deeper on every part.',
+    restoredText: 'The inlet has its margin back and the flow has returned. The chapters in Learn go deeper on every part.',
   },
 };

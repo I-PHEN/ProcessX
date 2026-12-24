@@ -95,7 +95,7 @@ export function EquipmentPreviewPage({ equipment }: { equipment: EquipmentCatalo
             <div className="glass rounded-[16px] p-4">
               <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold tracking-[0.12em]" style={{ color: C.statusWarning }}>
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                AUTOPSY &amp; FAULT RESCUE
+                FIND IT AND FIX IT
               </div>
               <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: C.textSecondary }}>
                 {equipment.autopsySummary}

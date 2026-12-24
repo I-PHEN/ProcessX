@@ -10,7 +10,6 @@ import {
 import guideAudioManifestJson from '../src/data/heat-exchanger/guide-audio-manifest.json';
 import guideCatalogJson from '../src/data/heat-exchanger/guide-chapters.json';
 import provenanceCatalogJson from '../src/data/heat-exchanger/provenance.json';
-import quizCatalogJson from '../src/data/heat-exchanger/quiz-items.json';
 import { checkHxAutopsyRecovery } from '../src/components/heatExchanger/HeatExchangerWorkbench';
 import type { GuideAudioManifest } from '../src/lib/arena/directorTypes';
 import { splitIntoNetflixCues } from '../src/lib/audio/subtitleCues';
@@ -31,7 +30,6 @@ import {
   type HxComponentsCatalog,
   type HxGuideChaptersCatalog,
   type HxProvenanceCatalog,
-  type HxQuizItemsCatalog,
 } from '../src/lib/heatExchanger/schema';
 import { solveHeatExchanger } from '../src/lib/heatExchanger/solver';
 import {
@@ -45,7 +43,6 @@ const componentsCatalog = componentsCatalogJson as HxComponentsCatalog;
 const provenanceCatalog = provenanceCatalogJson as HxProvenanceCatalog;
 const autopsyCatalog = autopsyCatalogJson as HxAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as HxGuideChaptersCatalog;
-const quizCatalog = quizCatalogJson as HxQuizItemsCatalog;
 const manifest = guideAudioManifestJson as GuideAudioManifest;
 
 function header(msg: string) {
@@ -145,7 +142,6 @@ assertHxCatalogIntegrity({
   components: componentsCatalog,
   autopsy: autopsyCatalog,
   guide: guideCatalog,
-  quiz: quizCatalog,
 });
 {
   const targets = buildHeatExchangerSpatialTargets({ baffleCount: 10, tubePasses: 2 });
@@ -187,7 +183,6 @@ header('Suite 6: Lean E-100 RAG, Prompt Budget & Anti-Spoiler');
     activeAutopsyId: null,
     revealedClueCount: 0,
     autopsySolved: false,
-    activeQuizId: null,
   };
   const prompt = buildHxGibbsSystemPrompt(
     ctx,

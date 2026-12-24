@@ -483,13 +483,16 @@ const MAX_FIT_FACTOR = 2.6;
 /** How far past the widest preset a student may zoom out. */
 const MAX_ZOOM_OUT_OF_PRESETS = 2;
 
+/** What stands above the bottom bar: the part being looked at, or the taller Prove card. */
+export type DockCard = 'part' | 'prove';
+
 function arenaFrameInsets(
   width: number,
   height: number,
   drawerOffsetPx: number,
   inspectorOpen = false,
   storyFrame = false,
-  partCardOpen = false,
+  dockCard: DockCard | null = null,
 ): FrameInsets {
   // A story hides every bar; only the subtitles need room.
   if (storyFrame) return { top: 28, right: 0, bottom: 110, left: 0 };
@@ -501,13 +504,15 @@ function arenaFrameInsets(
       right: 0,
       bottom: sheetOpen
         ? Math.round(height * 0.55)
-        : inspectorOpen || partCardOpen
-          ? Math.round(height * 0.34)
-          : 104,
+        : dockCard === 'prove'
+          ? Math.round(height * 0.52)
+          : inspectorOpen || dockCard
+            ? Math.round(height * 0.34)
+            : 104,
       left: 0,
     };
   }
-  return { top: 104, right: drawerOffsetPx > 0 ? drawerOffsetPx + 12 : 0, bottom: partCardOpen ? 200 : 88, left: 0 };
+  return { top: 104, right: drawerOffsetPx > 0 ? drawerOffsetPx + 12 : 0, bottom: dockCard === 'prove' ? 330 : dockCard ? 200 : 88, left: 0 };
 }
 
 /**
@@ -1010,7 +1015,7 @@ function FramedCamera({
   drawerOffsetPx,
   storyFrame = false,
   inspectorOpen = false,
-  partCardOpen = false,
+  dockCard = null,
   frameContentAspect,
   frameLongAxis,
   frameAxisMaxDeg = 20,
@@ -1021,7 +1026,7 @@ function FramedCamera({
   drawerOffsetPx: number;
   storyFrame?: boolean;
   inspectorOpen?: boolean;
-  partCardOpen?: boolean;
+  dockCard?: DockCard | null;
   frameContentAspect?: number;
   frameLongAxis?: 'x' | 'z';
   presets?: CameraPreset[];
@@ -1040,8 +1045,8 @@ function FramedCamera({
   const height = useThree((s) => s.size.height);
   const framed = Boolean(frameContentAspect) && !preview;
   const insets = useMemo(
-    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen, storyFrame, partCardOpen) : null),
-    [framed, width, height, drawerOffsetPx, inspectorOpen, partCardOpen, storyFrame],
+    () => (framed ? arenaFrameInsets(width, height, drawerOffsetPx, inspectorOpen, storyFrame, dockCard) : null),
+    [framed, width, height, drawerOffsetPx, inspectorOpen, dockCard, storyFrame],
   );
   const freeAspect = insets
     ? (width - insets.left - insets.right) / Math.max(1, height - insets.top - insets.bottom)
@@ -1464,8 +1469,8 @@ export interface ModelStageProps {
   spatialTargets?: SpatialTarget[];
   /** "Ask Gibbs about this part", floating at the part in view. */
   askPart?: AskPartBubble | null;
-  /** The part card stands above the bar, so the machine is framed higher. */
-  partCardOpen?: boolean;
+  /** A card stands above the bar, so the machine is framed higher. */
+  dockCard?: DockCard | null;
   /** initial turntable — defaults false when presets are active */
   spin?: boolean;
   /** Desktop side drawer width in px to optically center camera in free viewport */
@@ -1619,7 +1624,7 @@ export default function ModelStage({
   useTargetCamera = false,
   spatialTargets,
   askPart = null,
-  partCardOpen = false,
+  dockCard = null,
   spin = false,
   drawerOffsetPx = 0,
   storyFrame = false,
@@ -2111,7 +2116,7 @@ export default function ModelStage({
               preview={preview}
               drawerOffsetPx={drawerOffsetPx}
               inspectorOpen={inspectorOpen}
-              partCardOpen={partCardOpen}
+              dockCard={dockCard}
               storyFrame={storyFrame}
               frameContentAspect={frameContentAspect}
               frameLongAxis={frameLongAxis}

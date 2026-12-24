@@ -6,6 +6,7 @@ import { FLASH_GUIDE } from '@/data/flash/guide';
 import overviewAudioManifestJson from '@/data/flash/overview-audio-manifest.json';
 import { FLASH_OVERVIEW } from '@/data/flash/overview';
 import { FLASH_PARTS } from '@/data/flash/partNotes';
+import { FLASH_PROVE } from '@/data/flash/prove';
 import provenanceCatalogJson from '@/data/flash/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { flashStatusBadge, FLASH_SPEC } from '@/lib/flash/compare';
@@ -77,6 +78,7 @@ const FLASH_LAB = defineMachineLab({
     hint: 'Tap the drum, the mesh pad, the vane inlet, a valve or the level gauge to see what each one does and what it reads now.',
   },
   notes: FLASH_PARTS,
+  prove: FLASH_PROVE,
   probe: { sample: sampleFlashProbe, hint: 'Click anywhere on the drum to drop a probe: the liquid, the vapour space, the mesh pad, the skirt, the valves.' },
   sound: (r) => universalChannelsToPhysicsAudio(FLASH_MACHINE_BLOCK.toAcousticChannels(r)),
   strip: (r) => ({

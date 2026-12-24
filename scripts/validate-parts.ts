@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LAB_OVERVIEWS, type LabOverviewEntry } from '../src/data/labOverviews';
 import { ASK_BUBBLE_TIRES_AFTER, askBubbleAllowed } from '../src/lib/arena/askBubble';
+import { ARENA_MODES } from '../src/lib/arena/modes';
 import { capital, plainNameProblem, spokenNote, WHOLE_MACHINE_VIEWS } from '../src/lib/arena/partNotes';
 import { toSpoken } from '../src/lib/audio/spoken';
 import { listMachineBlocks } from '../src/lib/machine/registry';
@@ -139,12 +140,21 @@ check('on a phone the camera steps back until a long part fits, and no further',
 });
 
 console.log('\n"Ask Gibbs about this part"');
-check('shows in Guide and Lab, never where it gives the answer away or over something else', () => {
+check('shows in Learn and Explore, never where it gives the answer away or over something else', () => {
   const calm = { mode: 'lab', storyOn: false, talking: false, gibbsPanelOpen: false, inspectorOpen: false, uses: 0 } as const;
   assert.equal(askBubbleAllowed(calm), true);
   assert.equal(askBubbleAllowed({ ...calm, mode: 'guide' }), true);
   for (const busy of [{ mode: 'autopsy' }, { mode: 'quiz' }, { storyOn: true }, { talking: true }, { gibbsPanelOpen: true }, { inspectorOpen: true }, { uses: ASK_BUBBLE_TIRES_AFTER }] as const) {
     assert.equal(askBubbleAllowed({ ...calm, ...busy }), false, JSON.stringify(busy));
+  }
+});
+
+console.log('\nThe four modes');
+check('are Learn, Explore, Fix, Prove, in that order, and no story sends a student to an old name', () => {
+  assert.deepEqual(ARENA_MODES.map((m) => m.label), ['Learn', 'Explore', 'Fix', 'Prove']);
+  assert.deepEqual(ARENA_MODES.map((m) => m.id), ['guide', 'lab', 'autopsy', 'quiz'], 'ids are in links and saved progress');
+  for (const entry of LAB_OVERVIEWS) {
+    assert.doesNotMatch(JSON.stringify(entry.overview), /\b(in|to|open|try) (Guide|Lab|Autopsy|Quiz)\b/);
   }
 });
 

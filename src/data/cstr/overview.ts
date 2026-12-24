@@ -237,6 +237,6 @@ export const CSTR_OVERVIEW: LabOverview<CstrInput, CstrResult, K> = {
       { id: 'relief_opens', prompt: 'The relief valve opens', readout: 'pressureBar', happened: (_, a) => a.safety.psvLiftFrac > 0 },
     ],
     restoreLabel: 'Put the cooling water back',
-    restoredText: 'The reactor is back at its design temperature. The chapters in Guide go deeper on every part.',
+    restoredText: 'The reactor is back at its design temperature. The chapters in Learn go deeper on every part.',
   },
 };

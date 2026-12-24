@@ -2,6 +2,9 @@
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { ProveCard } from '@/components/arena/ProveCard';
+import { CSTR_PROVE } from '@/data/cstr/prove';
+import { useProve } from '@/lib/prove/useProve';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { CSTR_MISSIONS } from '@/lib/missions/catalog';
 import { useMissions } from '@/lib/missions/useMissions';
@@ -51,7 +54,6 @@ import {
   type CstrGuideChapter,
   type CstrInput,
   type CstrProvenanceCatalog,
-  type CstrQuizItem,
   type CstrResult,
 } from '@/lib/cstr/schema';
 import {
@@ -241,8 +243,6 @@ export function CstrLabArena() {
   const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
   const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
   const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
-  const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
-  const [quizCompletedIds, setQuizCompletedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof CstrInput>>(
@@ -616,6 +616,8 @@ export function CstrLabArena() {
     }));
   }, [clearOverviewShown]);
 
+  /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
+  const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
     parts: CSTR_PARTS,
     result: liveResult,
@@ -634,7 +636,32 @@ export function CstrLabArena() {
     setInspectorOpen,
     setShellMode,
     setOverlays,
-    say: (question, words) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }),
+    say: sayByHeart,
+  });
+  const prove = useProve({
+    lab: 'cstr',
+    items: CSTR_PROVE,
+    mode,
+    stageReady,
+    storyOn: overview.holdsScreen,
+    caseId: activeAutopsyId,
+    closeCase: () => setActiveAutopsyId(null),
+    baseline: BASELINE_CSTR_INPUT,
+    input,
+    result: liveResult,
+    solve: solveCstrSteadyState,
+    applyInput: (next) => {
+      setDynamicMode(false);
+      setViewingBaseline(false);
+      animateInputsTo(next);
+    },
+    showView: (viewId) => {
+      spot.bringBack();
+      setUseTargetCamera(false);
+      setActivePresetId(viewId);
+      setFocusNonce((n) => n + 1);
+    },
+    setWorkbenchOpen: setDrawerOverride,
   });
 
   const handleModeChange = useCallback(
@@ -882,11 +909,11 @@ export function CstrLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
+      prove: prove.forGibbs,
       chapterIndex,
       activeAutopsyId,
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
-      activeQuizId,
       activeDirectorBeat:
         director.script && director.activeBeat && director.status !== 'idle'
           ? {
@@ -907,9 +934,9 @@ export function CstrLabArena() {
     }),
     [
       probe.gibbsProbes,
+      prove.forGibbs,
       activeAutopsyId,
       activePresetId,
-      activeQuizId,
       autopsySolvedIds,
       baselineInput,
       chapterIndex,
@@ -1074,7 +1101,7 @@ export function CstrLabArena() {
               highlightedPartId={overview.highlightedPartId}
               litPartIds={spot.litPartIds}
               askPart={spot.askPart}
-              partCardOpen={Boolean(spot.card)}
+              dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               stageLabels={stageLabels}
               focusTarget={focusTarget}
               useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
@@ -1212,17 +1239,6 @@ export function CstrLabArena() {
             onMarkAutopsySolved={(cid) =>
               setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))
             }
-            activeQuizId={activeQuizId}
-            onLoadQuizItem={(q: CstrQuizItem) => {
-              setActiveQuizId(q.id);
-              setDynamicMode(false);
-              animateInputsTo({ ...BASELINE_CSTR_INPUT, ...q.setupInput });
-              handleSelectPart(q.focusPartId);
-            }}
-            quizCompletedIds={quizCompletedIds}
-            onMarkQuizCompleted={(qid) =>
-              setQuizCompletedIds((p) => (p.includes(qid) ? p : [...p, qid]))
-            }
           />
         }
         inspectorSlot={
@@ -1281,7 +1297,14 @@ export function CstrLabArena() {
             onLiveCaptionVisibilityChange={setLiveCaptionVisible}
           />
         }
-        partCard={spot.card && <PartCard spot={spot} alone={overlays.isolate} />}
+        handsOn={prove.onJob && drawerOpen}
+        partCard={
+          spot.card ? (
+            <PartCard spot={spot} alone={overlays.isolate} />
+          ) : prove.active ? (
+            <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : null
+        }
         cameraPresets={cameraPresets}
         activePresetId={spot.pressedViewId}
         onSelectPreset={spot.pickView}

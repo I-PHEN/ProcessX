@@ -214,6 +214,6 @@ export const HEAT_EXCHANGER_OVERVIEW: LabOverview<HeatExchangerInput, HeatExchan
       { id: 'less_heat', prompt: 'Less heat moves', readout: 'dutyMW', happened: (b, a) => a.dutyMW < b.dutyMW },
     ],
     restoreLabel: 'Clean the tubes',
-    restoredText: 'The tubes are clean and the outlet is back on target. The chapters in Guide go deeper on every part.',
+    restoredText: 'The tubes are clean and the outlet is back on target. The chapters in Learn go deeper on every part.',
   },
 };

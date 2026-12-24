@@ -60,12 +60,18 @@ function changesMachine(name: string, args: Record<string, unknown>): boolean {
   return false;
 }
 
+/** Tools that would work out, or play, the answer to an open call. */
+const TELLING_TOOLS = new Set(['runWhatIfSimulation', 'runChoreographedDemo', 'play_overview_stop']);
+
 /** Null when the call may go ahead; otherwise what to tell the model instead of running it. */
 export function refuseLabTool(
   name: string,
   args: Record<string, unknown>,
-  gate: { allowTry: boolean; paused: boolean },
+  gate: { allowTry: boolean; paused: boolean; proving?: boolean },
 ): Record<string, unknown> | null {
+  if (gate.proving && (changesMachine(name, args) || TELLING_TOOLS.has(name))) {
+    return { refused: true, reason: 'They are answering a Prove question on their own. Give no answer and change nothing; ask one question that helps them think.' };
+  }
   const leavesStory = STORY_BREAKING_TOOLS.has(name) || (VIEW_TOOLS_WITH_MODE.has(name) && typeof args.mode === 'string');
   if (gate.paused && (changesMachine(name, args) || leavesStory)) {
     return { refused: true, reason: 'A walkthrough is paused. Answer the question; the story resumes when the student taps Resume.' };

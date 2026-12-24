@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import type { LabOverview } from '@/lib/arena/labOverview';
 import {
   emitTextProgressively,
@@ -27,7 +28,7 @@ import {
   runLabStageTool,
   WalkthroughStepSchema,
 } from '@/lib/gibbs/labStage';
-import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { composeGibbsSystemPrompt, GibbsProbesSchema, GibbsProveSchema } from '@/lib/gibbs/learner';
 import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import type { FailureEnvelopeReport, MachineBlockSpec } from './blockSpec';
@@ -144,6 +145,8 @@ export interface UniversalToolExecutionState<TInput extends Record<string, unkno
   autopsyLocked: boolean;
   /** A guided story is paused for a question: answer it, change nothing. */
   paused?: boolean;
+  /** A Prove question is open: he may not work it out or change anything. */
+  proving?: boolean;
 }
 
 /** The lab's guided story, whatever its readout keys are. */
@@ -178,6 +181,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     activePresetId: z.string().max(40).default('overview'),
     selectedPartId: z.string().max(60).nullable().default(null),
     probes: GibbsProbesSchema.optional(),
+    prove: GibbsProveSchema.nullish(),
     activeAutopsyId: z.string().max(60).nullable().optional(),
     autopsyDiagnosed: z.boolean().optional(),
     cinemaMode: z.boolean().optional(),
@@ -217,7 +221,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
           heatPath: { type: 'BOOLEAN' },
           physicsAudioEnabled: { type: 'BOOLEAN' },
           cinemaMode: { type: 'BOOLEAN' },
-          mode: { type: 'STRING', enum: ['guide', 'lab', 'autopsy', 'quiz'] },
+          mode: { type: 'STRING', enum: ['guide', 'lab', 'autopsy', 'quiz'], description: MODE_IDS_FOR_GIBBS },
         },
         required: ['narration'],
       },
@@ -262,7 +266,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
     emit: (ev: UniversalGibbsStreamEvent) => void,
   ): Record<string, unknown> {
     const paused = Boolean(state.paused);
-    const refused = refuseLabTool(name, args, { allowTry: state.allowTryTools, paused });
+    const refused = refuseLabTool(name, args, { allowTry: state.allowTryTools, paused, proving: state.proving });
     if (refused) return refused;
     if (paused && args.mode !== undefined) {
       return { refused: true, reason: 'A walkthrough is paused. Leaving this mode would end it; answer the question instead.' };
@@ -389,6 +393,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
       allowTryTools: canRunUniversalTryTool(messages, paused),
       autopsyLocked: context.mode === 'autopsy' && !context.autopsyDiagnosed,
       paused,
+      proving: Boolean(context.prove?.open),
     };
   }
 
@@ -433,6 +438,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
       extras.learner ?? null,
       context.probes,
       extras.talking,
+      context.prove,
     );
   }
 

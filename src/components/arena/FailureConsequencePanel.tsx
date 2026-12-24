@@ -73,6 +73,8 @@ export function FailureConsequencePanel<TInput extends Record<string, unknown>>(
 
   return (
     <div
+      // The shell hides this in Prove: it names the fix.
+      data-break-it
       className="space-y-2 rounded-[14px] border p-2.5"
       style={{
         borderColor: isNormal ? C.glassBorder : tone.border,

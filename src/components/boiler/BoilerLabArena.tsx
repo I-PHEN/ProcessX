@@ -6,6 +6,7 @@ import { BOILER_GUIDE } from '@/data/boiler/guide';
 import overviewAudioManifestJson from '@/data/boiler/overview-audio-manifest.json';
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { BOILER_PARTS } from '@/data/boiler/partNotes';
+import { BOILER_PROVE } from '@/data/boiler/prove';
 import provenanceJson from '@/data/boiler/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { getBoilerComponent } from '@/lib/boiler/knowledge';
@@ -69,6 +70,7 @@ const BOILER_LAB = defineMachineLab({
     hint: 'Tap a drum, the tube wall, the burner, the gauge glass or the relief valve to see what each one does and what it reads now.',
   },
   notes: BOILER_PARTS,
+  prove: BOILER_PROVE,
   sound: (r) => universalChannelsToPhysicsAudio(BOILER_MACHINE_BLOCK.toAcousticChannels(r)),
   strip: (r) => {
     const { severity } = BOILER_MACHINE_BLOCK.evaluateFailures(r);

@@ -6,6 +6,7 @@ import { PUMP_GUIDE } from '@/data/pump/guide';
 import overviewAudioManifestJson from '@/data/pump/overview-audio-manifest.json';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import { PUMP_PARTS } from '@/data/pump/partNotes';
+import { PUMP_PROVE } from '@/data/pump/prove';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { pumpResultToAudioParams } from '@/lib/audio/physicsAudioParams';
@@ -87,6 +88,7 @@ const PUMP_LAB = defineMachineLab({
     hint: 'Tap the volute, the impeller, the strainer, a valve or a gauge to see what each one does and what it reads now.',
   },
   notes: PUMP_PARTS,
+  prove: PUMP_PROVE,
   probe: { sample: samplePumpProbe, hint: 'Click anywhere on the pump to drop a probe: the tank, the suction line, the impeller, the valves.' },
   sound: pumpResultToAudioParams,
   strip: (r) => ({
