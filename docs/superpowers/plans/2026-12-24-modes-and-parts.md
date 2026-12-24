@@ -52,7 +52,9 @@ Learn it, play with it, fix it, prove it. Same four in every lab, same order, wi
 3. **Fix** (Autopsy). The machine is already failing and money is running out, using the block's own cost. The student looks for clues with the probe, gauges and sound, names the culprit, fixes it, and watches it recover. The score is how much the plant lost.
 4. **Prove** (Quiz). No multiple choice for its own sake: "what will happen?" is called once, then the machine shows the answer; or a task such as "bring it back into spec", checked by the solver. First answer counts. Saved.
 
-**Decide:** (a) the names, or keep Guide / Lab / Autopsy / Quiz; (b) whether Prove replaces multiple choice; (c) whether Fix shows money running out.
+**Decided 2026-12-24:** the names are Learn / Explore / Fix / Prove (built; the ids in code and links stay guide / lab / autopsy / quiz, names in `src/lib/arena/modes.ts`; "autopsy" stays the word for a single case).
+
+**Decide:** (b) whether Prove replaces multiple choice; (c) whether Fix shows money running out.
 
 ## The parts bar (agreed problem: "I don't know what I am looking at")
 

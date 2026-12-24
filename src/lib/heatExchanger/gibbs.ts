@@ -12,6 +12,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import { labGibbsRules, labStatusLabel, refuseLabTool, WalkthroughStepSchema } from '@/lib/gibbs/labStage';
@@ -468,7 +469,7 @@ const HX_FUNCTION_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        mode: { type: 'STRING' },
+        mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         chapterIndex: { type: 'INTEGER' },
         autopsyCaseId: { type: 'STRING' },
         quizItemId: { type: 'STRING' },

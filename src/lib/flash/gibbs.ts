@@ -10,6 +10,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
 import {
@@ -311,7 +312,7 @@ const FLASH_FUNCTION_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        mode: { type: 'STRING', description: 'guide, lab, autopsy or quiz' },
+        mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         cameraPreset: { type: 'STRING', description: FLASH_CAMERA_PRESETS.join(', ') },
         selectPartId: { type: 'STRING', description: `${FLASH_PART_IDS.join(', ')}, or none to clear` },
         shellMode: { type: 'STRING', description: 'assembled, cutaway or glass' },

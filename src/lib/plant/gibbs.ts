@@ -10,6 +10,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt } from '@/lib/gibbs/learner';
 import { canRunTryTool } from '@/lib/gibbs/tryGate';
@@ -549,7 +550,7 @@ export const PLANT_FUNCTION_DECLARATIONS = [
         explode: { type: 'NUMBER', description: 'Equipment teardown 0 to 1' },
         cinemaMode: { type: 'BOOLEAN', description: 'Toggle Full Stage (cinema) view' },
         physicsAudioEnabled: { type: 'BOOLEAN', description: 'Turn live synthesized plant audio (R-100 PSV shriek, T-101 flooding chug) on or off' },
-        mode: { type: 'STRING', description: 'Optional mode switch: lab, autopsy, guide, or quiz' },
+        mode: { type: 'STRING', description: `Optional mode switch. ${MODE_IDS_FOR_GIBBS}` },
       },
       required: ['narration', 'focusedUnit'],
     },

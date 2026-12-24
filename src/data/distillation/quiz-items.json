@@ -122,7 +122,7 @@
       "id": "q_05_dial_feed_stage",
       "type": "dial_solver",
       "title": "Dial the Optimal Feed Stage",
-      "prompt": "Feed is currently entering far too low on tray 12 (xD = 87.7%). Adjust only the Feed Tray slider in Lab/Operate to maximize distillate purity at R = 2.50.",
+      "prompt": "Feed is currently entering far too low on tray 12 (xD = 87.7%). Adjust only the Feed Tray slider in Explore to maximize distillate purity at R = 2.50.",
       "setupInput": {
         "feedFlow": 500,
         "zFeed": 0.45,

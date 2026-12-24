@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import type { LabOverview } from '@/lib/arena/labOverview';
 import {
   emitTextProgressively,
@@ -217,7 +218,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
           heatPath: { type: 'BOOLEAN' },
           physicsAudioEnabled: { type: 'BOOLEAN' },
           cinemaMode: { type: 'BOOLEAN' },
-          mode: { type: 'STRING', enum: ['guide', 'lab', 'autopsy', 'quiz'] },
+          mode: { type: 'STRING', enum: ['guide', 'lab', 'autopsy', 'quiz'], description: MODE_IDS_FOR_GIBBS },
         },
         required: ['narration'],
       },

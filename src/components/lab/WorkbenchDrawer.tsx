@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
+import { MODE_NAME } from '@/lib/arena/modes';
 import { C } from '@/lib/design/tokens';
 import { DISTILLATION_MACHINE_BLOCK } from '@/lib/machine/blocks/distillationBlock';
 import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
@@ -171,7 +172,7 @@ export function WorkbenchDrawer({
         <div className="flex min-w-0 items-center gap-0.5 text-[12px] font-medium">
           {(
             [
-              ['operate', mode === 'guide' ? 'Story' : mode === 'autopsy' ? 'Autopsy' : mode === 'quiz' ? 'Quiz' : 'Operate'],
+              ['operate', mode === 'lab' ? 'Operate' : MODE_NAME[mode]],
               ['mccabe', 'McCabe–Thiele'],
               ['hydraulics', 'Hydraulics'],
               ['provenance', 'Sources'],

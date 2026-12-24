@@ -13,6 +13,7 @@ import {
   runGibbsTurn,
   selectGibbsModels,
 } from '@/lib/gibbs/engine';
+import { MODE_IDS_FOR_GIBBS } from '@/lib/arena/modes';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { DISTILLATION_OVERVIEW } from '@/data/distillation/overview';
 import {
@@ -590,7 +591,7 @@ const GIBBS_FUNCTION_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        mode: { type: 'STRING', description: 'guide, lab, autopsy, or quiz' },
+        mode: { type: 'STRING', description: MODE_IDS_FOR_GIBBS },
         guideChapterNumber: { type: 'INTEGER', description: '1-6 when switching to guide mode' },
         autopsyCaseId: {
           type: 'STRING',

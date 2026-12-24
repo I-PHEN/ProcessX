@@ -226,6 +226,6 @@ export const FLASH_OVERVIEW: LabOverview<FlashInput, FlashResult, K> = {
       { id: 'more_po', prompt: 'More propylene oxide goes on to the column', readout: 'poToColumn', happened: (b, a) => a.poToColumnKgH > b.poToColumnKgH },
     ],
     restoreLabel: 'Bring the vacuum back',
-    restoredText: 'The drum is under vacuum and splitting again. The chapters in Guide go deeper on every part.',
+    restoredText: 'The drum is under vacuum and splitting again. The chapters in Learn go deeper on every part.',
   },
 };

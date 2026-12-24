@@ -10,6 +10,7 @@ import { GuidedTour, type TourStep } from '@/components/arena/GuidedTour';
 import { WalkthroughInvite } from '@/components/arena/WalkthroughInvite';
 import { YourTurnSheet, type YourTurnPhase } from '@/components/arena/YourTurnSheet';
 import { PLANT_COOLING_CHALLENGE, PLANT_WALKTHROUGH, baselineResult, scoreYourTurn, type PlantStageVocabulary } from '@/data/plant/director-scripts';
+import { ARENA_MODES } from '@/lib/arena/modes';
 import { track } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
@@ -78,10 +79,7 @@ import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
 const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 
 const NO_PRESETS: never[] = [];
-const PLANT_HEADER_MODES: Array<{ id: ArenaMode; label: string }> = [
-  { id: 'lab', label: 'Lab' },
-  { id: 'autopsy', label: 'Autopsy' },
-];
+const PLANT_HEADER_MODES = ARENA_MODES.filter((m) => m.id === 'lab' || m.id === 'autopsy');
 
 const PLANT_QUICK_CHIPS: Record<ArenaMode, string[]> = {
   guide: ['Show me the cooler', 'What flashes off after the cooler?', 'Compare against baseline'],
@@ -146,7 +144,7 @@ const PLANT_TOUR_STEPS: TourStep[] = [
   {
     target: 'workbench',
     title: 'Run the whole plant',
-    body: 'Change the feed or the cooling in the Workbench and every unit re-solves, from the reactor to the column. Autopsy lets you break it on purpose.',
+    body: 'Change the feed or the cooling in the Workbench and every unit re-solves, from the reactor to the column. Fix hands you a plant with something already wrong, for you to find.',
   },
   {
     target: 'gibbs',

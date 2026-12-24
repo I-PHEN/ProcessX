@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "ProcessX — See inside the plant",
   description:
-    "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, diagnose plant upsets in Equipment Autopsy, and interrogate live engineering telemetry with Gibbs.",
+    "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, find and fix plant faults, and interrogate live engineering telemetry with Gibbs.",
   keywords: [
     "ProcessX",
     "process engineering",
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ProcessX — See inside the plant",
     description:
-      "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, diagnose plant upsets in Equipment Autopsy, and interrogate live engineering telemetry with Gibbs.",
+      "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, find and fix plant faults, and interrogate live engineering telemetry with Gibbs.",
     type: "website",
     siteName: "ProcessX",
     images: [
@@ -69,7 +69,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "ProcessX — See inside the plant",
     description:
-      "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, diagnose plant upsets in Equipment Autopsy, and interrogate live engineering telemetry with Gibbs.",
+      "Inspect cutaway 3D process equipment, run first-principles thermodynamic solvers, find and fix plant faults, and interrogate live engineering telemetry with Gibbs.",
     images: ["/og-processx.png"],
   },
 };

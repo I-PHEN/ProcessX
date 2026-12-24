@@ -7,22 +7,16 @@ import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AccountButton } from '@/components/account/AccountButton';
 import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
+import { ARENA_MODES, type ArenaModeTab } from '@/lib/arena/modes';
 import type { ArenaMode } from '@/lib/arena/types';
 import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
 import { useTalking } from '@/lib/gibbs/talkSession';
 
-const MODES: Array<{ id: ArenaMode; label: string }> = [
-  { id: 'guide', label: 'Guide' },
-  { id: 'lab', label: 'Lab' },
-  { id: 'autopsy', label: 'Autopsy' },
-  { id: 'quiz', label: 'Quiz' },
-];
-
 export interface ArenaHeaderProps {
   mode: ArenaMode;
   onModeChange: (mode: ArenaMode) => void;
-  modes?: Array<{ id: ArenaMode; label: string }>;
+  modes?: readonly ArenaModeTab[];
   equipmentTag: string;
   telemetrySlot?: ReactNode;
   drawerOpen: boolean;
@@ -43,7 +37,7 @@ export interface ArenaHeaderProps {
 export function ArenaHeader({
   mode,
   onModeChange,
-  modes = MODES,
+  modes = ARENA_MODES,
   equipmentTag,
   telemetrySlot,
   drawerOpen,

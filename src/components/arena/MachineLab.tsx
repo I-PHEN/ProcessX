@@ -21,6 +21,7 @@ import { LabGuideCard, LabQuizCard } from '@/components/lab/LabGuideQuizCards';
 import type { ModelStageProps } from '@/components/three/ModelStage';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import { ARENA_MODES } from '@/lib/arena/modes';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { LabGuideCatalog } from '@/lib/arena/labGuide';
 import type { LabOverview } from '@/lib/arena/labOverview';
@@ -165,7 +166,6 @@ interface GibbsAction<I> {
   cinemaMode?: boolean;
 }
 
-const MODE_LABEL: Record<ArenaMode, string> = { guide: 'Guide', lab: 'Lab', autopsy: 'Autopsy', quiz: 'Quiz' };
 const TONE = { ok: C.statusSuccess, warning: C.statusWarning, critical: C.statusError } as const;
 const NO_MISSIONS: never[] = [];
 const noProbe = (): ProbeSample => ({ title: '', readings: [] });
@@ -186,7 +186,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
       autopsy: Boolean(faultCases?.length),
       quiz: catalog.quiz.length > 0,
     };
-    return (Object.keys(MODE_LABEL) as ArenaMode[]).filter((m) => has[m]).map((id) => ({ id, label: MODE_LABEL[id] }));
+    return ARENA_MODES.filter((m) => has[m.id]);
   }, [catalog, faultCases]);
   const askedMode = searchParams.get('mode');
   const [mode, setMode] = useState<ArenaMode>(() => modes.find((m) => m.id === askedMode)?.id ?? 'lab');
