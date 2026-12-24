@@ -3,7 +3,6 @@ import { HX_SPEC_MAX_SHELL_DP, HX_SPEC_MAX_TH_OUT, HX_SPEC_MAX_TUBE_DP } from '@
 import type { ProveSet } from '@/lib/prove/types';
 
 const out = { label: 'Hot side, leaving', unit: '°C', decimals: 0, read: (r: HeatExchangerResult) => r.tHotOutC };
-const drop = { label: 'Push lost in the tubes', unit: 'kPa', decimals: 0, read: (r: HeatExchangerResult) => r.tubeSide.deltaPTubeKPa };
 
 export const HX_PROVE: ProveSet<HeatExchangerInput, HeatExchangerResult> = [
   {
@@ -21,45 +20,43 @@ export const HX_PROVE: ProveSet<HeatExchangerInput, HeatExchangerResult> = [
   },
   {
     kind: 'call',
-    id: 'scale',
-    title: 'Scale on the tubes',
+    id: 'little-but-cold',
+    title: 'Little, but cold',
+    view: 'nozzles',
+    change: { mColdKgS: 6, tColdInC: 12 },
+    scene: ({ from, to, n }) => `In winter one of the two water pumps is switched off: ${n(to.mColdKgS, 0)} kg a second instead of ${n(from.mColdKgS, 0)}. But the river is now ${n(to.tColdInC, 0)} °C, not ${n(from.tColdInC, 0)}.`,
+    ask: 'How warm is the toluene when it leaves?',
+    gauge: { ...out, range: [30, 110], close: 3 },
+    hardlyMoves: true,
+    why: ({ was, now, before, after, n }) =>
+      `About the same: ${after}, against ${before}. Half the water leaves much warmer than it did, ${n(now.tColdOutC, 0)} °C instead of ${n(was.tColdOutC, 0)}, but it started colder. This winter the river does the second pump's work for free.`,
+    holds: (was, now) => Math.abs(now.tHotOutC - was.tHotOutC) < 3 && now.tColdOutC > was.tColdOutC,
+  },
+  {
+    kind: 'call',
+    id: 'double-toluene',
+    title: 'Twice the toluene',
     view: 'bundle',
-    change: { foulingFactor: 0.0015 },
-    scene: () => 'Nobody cleans it for a year, and the scale on the tubes grows to ten times what it was.',
-    ask: 'How warm is the toluene when it leaves?',
-    gauge: { ...out, range: [40, 125], close: 4 },
+    change: { mHotKgS: 14.4 },
+    scene: ({ from, to, n }) => `Production doubles, and so does the toluene: ${n(to.mHotKgS, 1)} kg a second through the shell instead of ${n(from.mHotKgS, 1)}.`,
+    ask: 'How much push does the toluene lose on the way through?',
+    gauge: { label: 'Push lost in the shell', unit: 'kPa', decimals: 0, range: [0, 80], close: 5, read: (r) => r.bellDelaware.deltaPShellKPa },
     why: ({ was, now, before, after, n }) =>
-      `${after}, up from ${before}. The crust is thin, but heat has to cross it. It was ${n(was.resistances.foulingPct, 0)} % of what holds the heat back, and now it is ${n(now.resistances.foulingPct, 0)} %.`,
-    holds: (was, now) => now.tHotOutC > was.tHotOutC + 12 && now.resistances.foulingPct > 45,
+      `Four times as much, not twice: ${after} instead of ${before}. Push a liquid through the same gaps twice as fast, and each turn round a baffle costs four times as much. The cooling falls behind too: it now leaves at ${n(now.tHotOutC, 0)} °C, not ${n(was.tHotOutC, 0)}.`,
+    holds: (was, now) => Math.abs(now.bellDelaware.deltaPShellKPa / was.bellDelaware.deltaPShellKPa - 4) < 0.15 && now.tHotOutC > was.tHotOutC + 10,
   },
   {
     kind: 'call',
-    id: 'plugged',
-    title: 'Half the tubes shut',
-    view: 'bonnet',
-    change: { pluggedTubePct: 50 },
-    scene: () => 'Leaking tubes are plugged until only half are left. The same water has to fit through them.',
-    ask: 'How much push does the water lose on the way through?',
-    gauge: { ...drop, range: [0, 80], close: 5 },
+    id: 'double-everything',
+    title: 'Twice of everything',
+    view: 'overview',
+    change: { mHotKgS: 14.4, mColdKgS: 24 },
+    scene: () => 'Twice the toluene, and this time twice the water to go with it. The cooler itself is the same size.',
+    ask: 'How much heat does it move now?',
+    gauge: { label: 'Heat moved', unit: 'MW', decimals: 2, range: [0, 3], close: 0.15, read: (r) => r.dutyMW },
     why: ({ was, now, before, after, n }) =>
-      `Nearly five times as much: ${after}, not ${before}. In half the tubes the water must run twice as fast, ${n(now.tubeSide.vTubeMs, 1)} m/s instead of ${n(was.tubeSide.vTubeMs, 1)}, and the loss grows much faster than the speed.`,
-    holds: (was, now) => {
-      const ratio = now.tubeSide.deltaPTubeKPa / was.tubeSide.deltaPTubeKPa;
-      return ratio > 4.5 && ratio < 5 && Math.abs(now.tubeSide.vTubeMs / was.tubeSide.vTubeMs - 2) < 0.03;
-    },
-  },
-  {
-    kind: 'call',
-    id: 'few-baffles',
-    title: 'Too few baffles',
-    view: 'baffles',
-    change: { baffleCount: 3 },
-    scene: ({ from, to, n }) => `The bundle is rebuilt with ${n(to.baffleCount, 0)} baffles instead of ${n(from.baffleCount, 0)}. The tubes are as good as new.`,
-    ask: 'How warm is the toluene when it leaves?',
-    gauge: { ...out, range: [40, 125], close: 4 },
-    why: ({ was, now, before, after, n }) =>
-      `${after}, up from ${before}. The baffles make the toluene weave across the tubes. With so few it drifts along at ${n(now.bellDelaware.vShellMs, 2)} m/s instead of ${n(was.bellDelaware.vShellMs, 2)}, and lazy liquid gives up its heat slowly.`,
-    holds: (was, now) => now.tHotOutC > was.tHotOutC + 12 && now.bellDelaware.vShellMs < was.bellDelaware.vShellMs * 0.5,
+      `More, but not twice as much: ${before} becomes ${after}. Both liquids rush through the same tubes with half the time to trade heat, so the toluene leaves at ${n(now.tHotOutC, 0)} °C instead of ${n(was.tHotOutC, 0)}. To do twice the work, you need more steel as well.`,
+    holds: (was, now) => now.dutyMW / was.dutyMW > 1.6 && now.dutyMW / was.dutyMW < 1.9 && now.tHotOutC > was.tHotOutC,
   },
   {
     kind: 'call',
@@ -76,20 +73,20 @@ export const HX_PROVE: ProveSet<HeatExchangerInput, HeatExchangerResult> = [
   },
   {
     kind: 'job',
-    id: 'until-the-clean',
-    title: 'Hold on until the clean',
+    id: 'busy-summer',
+    title: 'A busy summer',
     view: 'overview',
-    start: { foulingFactor: 0.0007 },
-    scene: 'The tubes have scaled up and the toluene is leaving too warm. The clean is a month away.',
+    start: { tColdInC: 32, mHotKgS: 9.5 },
+    scene: 'The river is warm, the plant is busy, and the toluene is leaving too hot for the tank it goes to.',
     ask: 'Use only the cooling water flow and the segmental baffles.',
     goals: [
       { ...out, decimals: 1, max: HX_SPEC_MAX_TH_OUT - 5 },
-      { ...drop, max: HX_SPEC_MAX_TUBE_DP },
+      { label: 'Push lost in the tubes', unit: 'kPa', decimals: 0, read: (r) => r.tubeSide.deltaPTubeKPa, max: HX_SPEC_MAX_TUBE_DP },
       { label: 'Push lost in the shell', unit: 'kPa', decimals: 0, read: (r) => r.bellDelaware.deltaPShellKPa, max: HX_SPEC_MAX_SHELL_DP },
     ],
     mayMove: ['mColdKgS', 'baffleCount'],
     solution: { mColdKgS: 20, baffleCount: 14 },
     why: ({ was, now, n }) =>
-      `Down from ${n(was.tHotOutC, 1)} to ${n(now.tHotOutC, 1)} °C. Water alone runs out of help, and the tubes run out of push to give. More baffles speed up the toluene, which was the slow side all along.`,
+      `Down from ${n(was.tHotOutC, 1)} to ${n(now.tHotOutC, 1)} °C. More water helps until the tubes run out of push to give. More baffles make the toluene weave faster across the tubes, and the toluene side is where most of the heat gets stuck.`,
   },
 ];

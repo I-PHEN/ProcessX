@@ -5,47 +5,48 @@ import type { ProveSet } from '@/lib/prove/types';
 const fuel = { label: 'Fuel burned', unit: 'kg/h', decimals: 0, read: (r: BoilerResult) => r.fuelKgH };
 const FUEL_TODAY = 529;
 
-/** The lessons cover scale on the steel, blowdown, extra air, the trips and low water. These ask what follows from that. */
+/** `validate:prove` fails if any of these is something the lab's lessons already show. */
 export const BOILER_PROVE: ProveSet<BoilerInput, BoilerResult> = [
   {
     kind: 'call',
-    id: 'gentler-steam',
-    title: 'Gentler steam',
-    view: 'drum',
-    change: { pressureSetBarG: 7 },
-    scene: ({ from, to, n }) => `The pressure is turned down from ${n(from.pressureSetBarG, 0)} to ${n(to.pressureSetBarG, 0)} bar. The plant takes as much steam as before.`,
-    ask: 'How hot is the steam now?',
-    gauge: { label: 'Steam', unit: '°C', decimals: 0, range: [100, 220], close: 5, read: (r) => r.steamTempC },
+    id: 'fire-too-low',
+    title: 'Not enough fire',
+    view: 'burner',
+    change: { burnerMode: 'manual', manualFiringPct: 60 },
+    scene: ({ to, n }) => `The burner is put on manual and left at ${n(to.manualFiringPct, 0)} %. On automatic it had been running a good deal harder. The plant's steam valves stay as they are.`,
+    ask: 'Where does the pressure settle?',
+    gauge: { label: 'Steam pressure', unit: 'bar', decimals: 1, range: [3, 17], close: 0.7, read: (r) => r.pressureBarG },
     why: ({ was, now, before, after, n }) =>
-      `Only a little cooler: ${before} becomes ${after}. Pressure decides how hot water must be before it boils, but it has only a weak grip. Nearly a third less pressure takes off just ${n(was.steamTempC - now.steamTempC, 0)} °C.`,
-    holds: (was, now) => was.steamTempC - now.steamTempC < 16 && now.steamTempC < was.steamTempC && Math.abs(now.steamKgH - was.steamKgH) < 1,
+      `It falls from ${before} to ${after}, and stops there. Less fire makes less steam. But lower pressure also pushes less steam through the plant's valves, ${n(now.steamKgH, 0)} kg an hour instead of ${n(was.steamKgH, 0)}, and where the two meet, it holds.`,
+    holds: (was, now) => now.pressureBarG < was.pressureBarG - 2 && now.steamKgH < was.steamKgH && now.trip === null && was.firingPct > 75,
   },
   {
     kind: 'call',
-    id: 'scale-fuel',
-    title: 'Would you notice?',
-    view: 'burner',
-    change: { scaleMm: 1 },
-    scene: ({ to, n }) => `A crust of scale ${n(to.scaleMm, 0)} mm thick has grown inside the tubes. The steel is running close to its limit, but nobody has opened the boiler to look.`,
-    ask: 'What does the fuel meter show?',
-    gauge: { ...fuel, range: [400, 800], close: 20 },
+    id: 'cleaner-water',
+    title: 'Cleaner water, smaller drain',
+    view: 'drum',
+    change: { feedTdsPpm: 40, blowdownPct: 1.6 },
+    scene: ({ from, to, n }) => `New water treatment brings the salts in the feedwater down from ${n(from.feedTdsPpm, 0)} to ${n(to.feedTdsPpm, 0)} ppm. So the drain is closed down to match, from ${n(from.blowdownPct, 1)} to ${n(to.blowdownPct, 1)} %.`,
+    ask: 'How salty is the water in the drum now?',
+    gauge: { label: 'Salts in the drum', unit: 'ppm', decimals: 0, range: [0, 6000], close: 300, read: (r) => r.drumTdsPpm },
     hardlyMoves: true,
     why: ({ was, now, before, after, n }) =>
-      `Almost nothing: ${before} becomes ${after}. The steel is ${n(now.tubeMetalC - was.tubeMetalC, 0)} °C hotter and the fuel bill barely knows. You find scale by testing the water, not by waiting for the meter.`,
-    holds: (was, now) => now.fuelKgH / was.fuelKgH < 1.02 && now.tubeMetalC - was.tubeMetalC > 150 && now.tubeMetalC < B101.metalLimitC && now.tubeMetalC > B101.metalLimitC - 80,
+      `As salty as ever: ${after}, against ${before}. What matters is how much salt comes in for each litre you drain, and both went down together. You did win something: ${n(was.blowdownKgH - now.blowdownKgH, 0)} kg an hour less hot water goes down the drain.`,
+    holds: (was, now) => Math.abs(now.drumTdsPpm / was.drumTdsPpm - 1) < 0.05 && now.blowdownKgH < was.blowdownKgH * 0.5,
   },
   {
     kind: 'call',
-    id: 'quiet-chimney',
-    title: 'A quiet night',
+    id: 'tired-pumps',
+    title: 'Tired pumps, quiet night',
     view: 'overview',
-    change: { steamDemandKgH: 5000 },
-    scene: ({ from, to, n }) => `At night the plant takes ${n(to.steamDemandKgH, 0)} kg of steam an hour instead of ${n(from.steamDemandKgH, 0)}, and the fire turns itself down.`,
-    ask: 'How hot is the gas going up the chimney?',
-    gauge: { label: 'Chimney gas', unit: '°C', decimals: 0, range: [100, 350], close: 14, read: (r) => r.stackTempC },
-    why: ({ was, before, after, n }) =>
-      `Cooler: ${before} falls to ${after}. Half the fire makes half the hot gas, but the tubes are as big as ever, so each bit of gas gives up more of its heat. It can never get colder than the ${n(was.steamTempC, 0)} °C water inside them.`,
-    holds: (was, now) => now.stackTempC < was.stackTempC && now.stackTempC > now.steamTempC && Math.abs(now.fuelKgH / was.fuelKgH - 0.5) < 0.01,
+    change: { feedwaterAvailPct: 55, steamDemandKgH: 5000 },
+    scene: ({ from, to, n }) => `The feed pumps are worn, and can give only ${n(to.feedwaterAvailPct, 0)} % of what they should. But it is night, and the plant takes ${n(to.steamDemandKgH, 0)} kg of steam an hour instead of ${n(from.steamDemandKgH, 0)}.`,
+    ask: 'What does the water level in the drum do?',
+    gauge: { label: 'Water level', unit: '%', decimals: 0, range: [0, 100], close: 6, read: (r) => r.levelPct },
+    hardlyMoves: true,
+    why: ({ now, after, n }) =>
+      `Nothing. It holds at ${after}. Tonight the boiler drinks only ${n(now.feedKgH, 0)} kg an hour, and even tired pumps can manage that. It is tomorrow morning you should worry about, when the plant wakes up and asks for all of it.`,
+    holds: (was, now) => now.levelPct === was.levelPct && now.minutesToLowWater === null && now.feedKgH < was.feedKgH * 0.55,
   },
   {
     kind: 'call',

@@ -4,7 +4,7 @@ import type { ProveSet } from '@/lib/prove/types';
 
 const left = { label: 'Glycerol left in the fuel', unit: '%', decimals: 2, read: (r: DecanterResult) => r.glycerolInBiodieselPct };
 
-/** The lessons halve the drops, block every plate, double the feed and add soap. These ask what follows from that. */
+/** `validate:prove` fails if any of these is something the lab's lessons already show. */
 export const DECANTER_PROVE: ProveSet<DecanterInput, DecanterResult> = [
   {
     kind: 'call',
@@ -59,35 +59,33 @@ export const DECANTER_PROVE: ProveSet<DecanterInput, DecanterResult> = [
   },
   {
     kind: 'call',
-    id: 'half-the-plates',
-    title: 'Half the plates',
-    view: 'plates',
-    change: { plateFoulingPct: 50 },
-    scene: () => 'Half of the plate pack has blocked. The other half still works.',
-    ask: 'How much glycerol is left in the fuel?',
-    gauge: { ...left, range: [0, 1], close: 0.08 },
+    id: 'cold-but-gentle',
+    title: 'Cold, but gentle',
+    view: 'inlet',
+    change: { tempC: 25, dropletMicron: 255 },
+    scene: ({ from, to, n }) => `The heater fails, and the feed comes in at ${n(to.tempC, 0)} °C instead of ${n(from.tempC, 0)}. Luckily somebody has just slowed the pump, so the drops are ${n(to.dropletMicron, 0)} thousandths of a millimetre wide, not ${n(from.dropletMicron, 0)}.`,
+    ask: 'How fast does a drop fall now?',
+    gauge: { label: 'Speed of a falling drop', unit: 'mm/s', decimals: 2, range: [0, 3], close: 0.15, read: (r) => r.medianSettleMmS },
+    hardlyMoves: true,
     why: ({ was, now, before, after, n }) =>
-      `${after}, up from ${before}: nearly five times as much. Half the plates still catch everything above ${n(now.cutMicron, 0)} thousandths of a millimetre, against ${n(was.cutMicron, 0)} before. It is that thin slice of fine drops in between that fails the fuel.`,
-    holds: (was, now) => {
-      const r = now.glycerolInBiodieselPct / was.glycerolInBiodieselPct;
-      return r > 4.5 && r < 5 && now.glycerolInBiodieselPct > DECANTER_SPEC.maxGlycerolInBiodieselPct;
-    },
+      `As fast as ever: ${after}, against ${before}. Cold fuel is ${n(now.props.muLightPaS / was.props.muLightPaS, 1)} times as thick, but drops ${n(now.inputs.dropletMicron / was.inputs.dropletMicron, 1)} times as wide make up for all of it. Width counts twice over.`,
+    holds: (was, now) => Math.abs(now.medianSettleMmS - was.medianSettleMmS) < 0.1 && Math.abs((now.inputs.dropletMicron / was.inputs.dropletMicron) ** 2 - now.props.muLightPaS / was.props.muLightPaS) < 0.12,
   },
   {
     kind: 'job',
-    id: 'fussy-customer',
-    title: 'The fussy customer',
+    id: 'cheap-recipe',
+    title: 'The cheap recipe',
     view: 'overview',
-    start: { feedFlowM3h: 8 },
-    scene: 'The feed has doubled and has to stay there. Then a customer asks for cleaner fuel than the standard.',
+    start: { glycerolVolPct: 20, dropletMicron: 130 },
+    scene: 'A cheaper recipe brings more glycerol, in finer drops, and the fuel has started to fail. The recipe stays.',
     ask: 'Use only the interface (the line between the layers) and the feed temperature.',
     goals: [
-      { ...left, max: 0.2 },
+      { ...left, max: DECANTER_SPEC.maxGlycerolInBiodieselPct },
       { label: 'Fuel lost with the glycerol', unit: '%', decimals: 1, read: (r) => r.biodieselInGlycerolPct, max: DECANTER_SPEC.maxBiodieselInGlycerolPct },
     ],
     mayMove: ['interfaceSetPct', 'tempC'],
-    solution: { interfaceSetPct: 25, tempC: 62 },
+    solution: { interfaceSetPct: 22, tempC: 62 },
     why: ({ was, now, n }) =>
-      `From ${n(was.glycerolInBiodieselPct, 2)} to ${n(now.glycerolInBiodieselPct, 2)} %. A lower line gives the fuel ${n(now.residenceLightMin, 0)} minutes instead of ${n(was.residenceLightMin, 0)}, and warmer fuel is thinner, so the drops fall faster. Together they do it with room to spare.`,
+      `From ${n(was.glycerolInBiodieselPct, 2)} to ${n(now.glycerolInBiodieselPct, 2)} %. You could not change the drops, so you changed what they fall through and how long they have: thinner, warmer fuel, and ${n(now.residenceLightMin, 0)} minutes to clear instead of ${n(was.residenceLightMin, 0)}.`,
   },
 ];

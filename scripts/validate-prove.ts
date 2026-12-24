@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LAB_OVERVIEWS } from '../src/data/labOverviews';
+import { sameSituation, situationsShown } from './lib/lessonSituations';
 import { strayNumbers } from '../src/lib/arena/narrationNumbers';
 import { keepFirstAnswer, parseProve } from '../src/lib/prove/progress';
 import { goalMet, goalWant, markCall, NEAR, onlyMoved, plainNumber, solveCall, verdict, withUnit } from '../src/lib/prove/score';
@@ -62,6 +63,17 @@ for (const lab of LAB_OVERVIEWS) {
     assert.equal(new Set(items.map((i) => i.id)).size, items.length);
     for (const i of items) assert.ok(presets.some((p) => p.id === i.view), `${i.id}: no view "${i.view}"`);
     assert.ok(new Set(items.map((i) => (i.kind === 'call' ? i.gauge.label : i.kind))).size >= 3, 'the same gauge again and again');
+  });
+  check('asks nothing the lab has already shown in its story, an episode, a mission or a case', () => {
+    const shown = situationsShown(lab);
+    assert.ok(shown.length > 20, 'the lessons were not found');
+    for (const item of items) {
+      const start = { ...base, ...item.start };
+      // A job must not start from one of them, nor be done by copying one.
+      const states = item.kind === 'call' ? [{ ...start, ...item.change }] : [start, { ...start, ...item.solution }];
+      const seen = shown.find((x) => states.some((y) => sameSituation(base, x.input, y)));
+      assert.ok(!seen, `"${item.title}" is ${seen?.where}`);
+    }
   });
   for (const item of items) {
     if (item.kind === 'call') {
