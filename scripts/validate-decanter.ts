@@ -1,7 +1,8 @@
 /**
  * Physics checks for the D-101 gravity decanter (src/lib/decanter/solver.ts): Stokes settling and the
  * cut size agree with hand sums, every kilogram that enters leaves, the unit answers the way an
- * operator expects, and the lab's parts, sources, quiz and Break-It faults are real.
+ * operator expects, the lab's parts, sources and Break-It faults are real, and everything its episodes,
+ * fault cases, missions and quiz say is what the solver does.
  *
  *   bun scripts/validate-decanter.ts
  */
@@ -9,7 +10,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import componentsJson from '../src/data/decanter/components.json';
 import provenanceJson from '../src/data/decanter/provenance.json';
-import { DECANTER_QUIZ } from '../src/data/decanter/quiz';
+import { DECANTER_CASES, checkDecanterRecovery, panelAlerts } from '../src/data/decanter/autopsyCases';
+import { DECANTER_EPISODE_CLAIMS, DECANTER_GUIDE } from '../src/data/decanter/guide';
+import { DECANTER_QUIZ, DECANTER_QUIZ_ANSWERS } from '../src/data/decanter/quiz';
+import { SAY } from '../src/data/decanter/say';
+import { restoresMachine } from '../src/components/decanter/leavingMode';
+import { strayNumbers } from '../src/lib/arena/narrationNumbers';
+import { splitIntoNetflixCues } from '../src/lib/audio/subtitleCues';
 import { getDecanterComponentRecord, resultToDecanter3dState } from '../src/lib/decanter/knowledge';
 import { getDecanterPresets } from '../src/lib/decanter/presets';
 import { sampleDecanterProbe } from '../src/lib/decanter/probe';
@@ -25,6 +32,7 @@ import {
   stokesVelocityMs,
 } from '../src/lib/decanter/solver';
 import { DECANTER_MACHINE_BLOCK } from '../src/lib/machine/blocks/decanterBlock';
+import { DECANTER_MISSIONS, DECANTER_MISSION_ASIDES } from '../src/lib/missions/decanter';
 import { buildDecanterSpatialTargets } from '../src/lib/three/decanterSpatial';
 
 let passed = 0;
@@ -186,15 +194,6 @@ check('a probe reads the liquid it is standing in', () => {
   const at = (y: number) => sampleDecanterProbe({ partId: 'shell', point: [0.6, D101.bottomY + y, 0] }, base).title;
   assert.equal(new Set([at(0.05), at(base.interfaceM), at(0.9), at(1.12)]).size, 4, 'glycerol, emulsion, biodiesel and blanket gas');
 });
-check('every quiz answer is what the solver does', () => {
-  for (const q of DECANTER_QUIZ.quiz) {
-    const truth = DECANTER_QUIZ.answers[q.id];
-    assert.ok(truth, `${q.id} has no solver check`);
-    assert.ok(truth(base, solve(q.setupInput)), q.id);
-    assert.ok(q.options.some((o) => o.id === q.correctOptionId) && partIds.has(q.focusPartId), q.id);
-    assert.ok(q.provenanceIds.every((p) => sources.has(p)), q.id);
-  }
-});
 check('the 3D state is finite and follows the solver', () => {
   const s = resultToDecanter3dState(solve({ soapPpm: 6000 }));
   for (const [k, v] of Object.entries(s)) if (typeof v === 'number') assert.ok(Number.isFinite(v), k);
@@ -203,6 +202,159 @@ check('the 3D state is finite and follows the solver', () => {
 check('the solver, layout and block stay free of React, R3F and the DOM', () => {
   const files = [...fs.readdirSync('src/lib/decanter').map((f) => `src/lib/decanter/${f}`), 'src/lib/machine/blocks/decanterBlock.ts', 'src/lib/three/decanterSpatial.ts'];
   for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /from '(react|@react-three|three)|\bdocument\.|\bwindow\./, f);
+});
+
+console.log('\nWhat it teaches');
+type R = ReturnType<typeof solve>;
+const inputOk = (i: DecanterInput) => DECANTER_MACHINE_BLOCK.inputSchema.safeParse(i).success;
+/** Every number a sentence may use, with its unit: this machine's own readings in the states it talks about. */
+const known = (...results: R[]) => results.flatMap((r) => Object.values(SAY).map((say) => say(r)));
+/** Plain words, real numbers. */
+function sound(where: string, texts: string[], ...states: R[]) {
+  for (const t of texts) {
+    assert.doesNotMatch(t, /\b[A-Z]{1,4}-\d{3}\b/, `${where}: say the name, not the tag, in "${t}"`);
+    assert.doesNotMatch(t, /NaN|undefined|Infinity|null|—/, `${where}: broken text "${t}"`);
+    assert.deepEqual(strayNumbers(t, known(...states)), [], `${where}: number that is not a reading in "${t}"`);
+  }
+}
+
+check('four episodes, each a question with its own tour, a real part, a real view and a real source', () => {
+  const { chapters, scripts } = DECANTER_GUIDE;
+  assert.equal(chapters.length, 4);
+  assert.equal(new Set(chapters.map((c) => c.id)).size, 4);
+  chapters.forEach((c, i) => {
+    const script = scripts.find((x) => x.id === c.id);
+    assert.ok(script && script.chapterIndex === i && c.number === i + 1, `${c.id} has no tour, or is out of order`);
+    assert.equal(script.title, c.title, c.id);
+    assert.match(c.title, /\?$/, c.id);
+    assert.ok(partIds.has(c.targetPartId) && views.has(c.cameraPreset), c.id);
+    assert.ok(c.keyTakeaways.length >= 2 && c.provenanceIds.length > 0 && c.provenanceIds.every((p) => sources.has(p)), c.id);
+    assert.ok(inputOk({ ...B, ...c.suggestedInput }), c.id);
+  });
+});
+check('every episode step says only what the solver says, and is short enough to listen to', () => {
+  const claimed = new Set(Object.keys(DECANTER_EPISODE_CLAIMS));
+  for (const script of DECANTER_GUIDE.scripts) {
+    const chapter = DECANTER_GUIDE.chapters.find((c) => c.id === script.id)!;
+    let input = { ...B };
+    let prev: R | null = null;
+    let seconds = 0;
+    const seen: R[] = [base];
+    script.beats.forEach((beat, i) => {
+      const at = `${script.id}/${beat.id}`;
+      if (i === 0) assert.deepEqual(Object.keys(beat.inputPatch ?? {}).sort(), Object.keys(B).sort(), `${at}: the first step must set every control`);
+      input = { ...input, ...beat.inputPatch };
+      assert.ok(inputOk(input), `${at}: control out of range`);
+      const result = solveDecanter(input);
+      seen.push(result);
+      const text = beat.buildNarration({ result, prevResult: prev });
+      prev = result;
+      assert.ok(text.length > 40 && text.length <= 320, `${at}: ${text.length} characters`);
+      sound(at, [text, beat.title], ...seen);
+      seconds += splitIntoNetflixCues(text).at(-1)!.endSec;
+      assert.ok(views.has(beat.cameraPreset ?? ''), `${at}: no view "${beat.cameraPreset}"`);
+      assert.ok(!beat.targetPartId || partIds.has(beat.targetPartId), `${at}: no part "${beat.targetPartId}"`);
+      assert.ok(beat.viewMode !== 'ghost' || beat.targetPartId, `${at}: ghost needs a part`);
+      assert.ok(beat.overlays?.explode !== undefined && beat.shellMode && beat.colorMode, `${at}: set the whole picture on every step`);
+      const claims = DECANTER_EPISODE_CLAIMS[at] ?? [];
+      assert.ok(claims.length > 0, `${at}: nothing proves this step`);
+      for (const c of claims) assert.ok(c.holds({ result, base }), `${at}: "${c.says}" is false (${c.shows({ result, base })})`);
+      claimed.delete(at);
+    });
+    sound(chapter.id, [chapter.title, chapter.tagline, chapter.narrative, ...chapter.keyTakeaways], ...seen);
+    assert.ok(seconds >= 30 && seconds <= 80, `${script.id}: ${seconds.toFixed(0)} s`);
+  }
+  assert.deepEqual([...claimed], [], 'claims for steps that do not exist');
+});
+
+check('six fault cases, each with one culprit and two innocents the solver clears', () => {
+  assert.equal(DECANTER_CASES.length, 6);
+  assert.equal(new Set(DECANTER_CASES.map((c) => c.id)).size, 6);
+  for (const c of DECANTER_CASES) {
+    const now = solve(c.faultyInput);
+    assert.equal(c.suspects.length, 3, c.id);
+    assert.equal(c.suspects.filter((s) => s.correct).length, 1, c.id);
+    assert.equal(c.suspects.find((s) => s.correct)!.label, c.faultLabel, c.id);
+    for (const s of c.suspects) assert.ok(s.proof({ now, base }), `${c.id}: "${s.label}" is not proven: ${s.why}`);
+    assert.ok(c.provenanceIds.length > 0 && c.provenanceIds.every((p) => sources.has(p)), c.id);
+  }
+  assert.ok(new Set(DECANTER_CASES.map((c) => c.suspects.findIndex((s) => s.correct))).size === 3, 'the culprit is always in the same place');
+});
+check('every case starts sick, stays sick until its own fix, and then recovers in spec', () => {
+  for (const c of DECANTER_CASES) {
+    const sick = { ...B, ...c.faultyInput };
+    const cured = { ...sick, ...c.fixInput };
+    assert.ok(inputOk(sick) && inputOk(cured), c.id);
+    const now = solveDecanter(sick);
+    const after = solveDecanter(cured);
+    assert.ok(!decanterInSpec(now) && !checkDecanterRecovery(c, now).recovered, `${c.id} is not a fault`);
+    assert.ok(decanterInSpec(after) && checkDecanterRecovery(c, after).recovered, `${c.id}: the fix does not work, ${JSON.stringify(checkDecanterRecovery(c, after).checks)}`);
+    assert.equal(DECANTER_MACHINE_BLOCK.evaluateFailures(after).severity, 'normal', c.id);
+  }
+});
+check('every clue is a real reading at a real part, and no alarm or first look names the culprit', () => {
+  for (const c of DECANTER_CASES) {
+    const now = solve(c.faultyInput);
+    const after = solve({ ...c.faultyInput, ...c.fixInput });
+    const states = [now, after, base, ...(c.alsoSolved ?? []).map((p) => solve(p))];
+    assert.equal(c.clues.length, 3, c.id);
+    for (const cl of c.clues) {
+      assert.ok(partIds.has(cl.targetPartId), `${c.id}/${cl.id}`);
+      assert.ok(cl.holds({ now, base }), `${c.id}/${cl.id}: "${cl.detail}" is false`);
+    }
+    assert.ok(partIds.has(c.focusPartId), c.id);
+    sound(c.id, [c.title, c.symptomHeadline, c.symptomSummary, c.faultLabel, c.faultDiagnosis, c.recommendedFix, ...c.clues.flatMap((x) => [x.title, x.detail]), ...c.suspects.flatMap((s) => [s.label, s.why])], ...states);
+    assert.ok(panelAlerts(now, true).every((w) => ['GLYCEROL_CARRYOVER', 'OIL_LOSS'].includes(w.code)), c.id);
+    assert.deepEqual(panelAlerts(now, false), now.warnings, c.id);
+  }
+});
+
+check('four missions: the right prediction is what the solver does, and each can be done with the controls', () => {
+  assert.equal(DECANTER_MISSIONS.length, 4);
+  assert.equal(new Set(DECANTER_MISSIONS.map((m) => m.id)).size, 4);
+  assert.ok(new Set(DECANTER_MISSIONS.map((m) => m.predict.correct)).size === 3, 'answers are too predictable');
+  for (const m of DECANTER_MISSIONS) {
+    const start = { ...B, ...m.setup };
+    const end = { ...start, ...m.run.target };
+    assert.ok(m.verify((p) => solveDecanter({ ...start, ...p })), m.id);
+    assert.ok(inputOk(start) && inputOk(end), m.id);
+    assert.ok(!m.run.isDone(start) && m.run.isDone(end), `${m.id}: done test`);
+    for (const c of DECANTER_MACHINE_BLOCK.controls) {
+      if (c.kind !== 'number' || !(c.key in m.run.target)) continue;
+      const steps = (end[c.key as 'tempC'] - c.min!) / c.step!;
+      near(steps, Math.round(steps), 1e-6, `${m.id}: ${c.key} is off the slider's steps`);
+    }
+    const texts = [m.title, m.goal, m.predict.question, m.run.instruction, m.probeHint ?? '', m.explain, m.takeaway, ...m.predict.options.map((o) => o.label)];
+    sound(m.id, texts, solveDecanter(start), solveDecanter(end), base, ...(DECANTER_MISSION_ASIDES[m.id] ?? []).map((p) => solve(p)));
+    for (const k of m.metrics) assert.ok(Number.isFinite(k.read(solveDecanter(end))), `${m.id}/${k.key}`);
+  }
+});
+
+check('six quiz questions, and every answer is what the solver does', () => {
+  assert.equal(DECANTER_QUIZ.length, 6);
+  assert.equal(new Set(DECANTER_QUIZ.map((q) => q.id)).size, 6);
+  assert.ok(new Set(DECANTER_QUIZ.map((q) => q.correctOptionId)).size >= 3, 'answers are too predictable');
+  assert.equal(DECANTER_GUIDE.quiz, DECANTER_QUIZ);
+  for (const q of DECANTER_QUIZ) {
+    const now = solve(q.setupInput);
+    const truth = DECANTER_QUIZ_ANSWERS[q.id];
+    assert.ok(truth, `${q.id} has no solver check`);
+    assert.ok(truth(base, now), q.id);
+    assert.ok(inputOk({ ...B, ...q.setupInput }), q.id);
+    assert.equal(new Set(q.options.map((o) => o.label)).size, 4, q.id);
+    assert.ok(q.options.some((o) => o.id === q.correctOptionId) && partIds.has(q.focusPartId), q.id);
+    assert.ok(q.provenanceIds.every((p) => sources.has(p)), q.id);
+    sound(q.id, [q.topic, q.question, q.setupLabel, q.explanation, ...q.options.map((o) => o.label)], now, base);
+  }
+});
+
+check('leaving a lesson, a fault case or a question puts the machine right, unless something else has just set it', () => {
+  for (const from of ['guide', 'autopsy', 'quiz'] as const) {
+    assert.ok(restoresMachine(from, 'lab', false), from);
+    assert.ok(!restoresMachine(from, 'lab', true), `${from}: Gibbs, a story or the next question has just set it`);
+    assert.ok(!restoresMachine(from, from, false), from);
+  }
+  for (const to of ['guide', 'autopsy', 'quiz'] as const) assert.ok(!restoresMachine('lab', to, false), `lab to ${to} keeps the student's settings`);
 });
 
 console.log(`\n${passed} decanter checks passed.`);
