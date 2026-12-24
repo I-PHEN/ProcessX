@@ -1,6 +1,8 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
+import { BOILER_FAULT_CASES } from '@/data/boiler/faultCases';
+import { BOILER_GUIDE } from '@/data/boiler/guide';
 import overviewAudioManifestJson from '@/data/boiler/overview-audio-manifest.json';
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { BOILER_PARTS } from '@/data/boiler/partNotes';
@@ -13,6 +15,7 @@ import { solveBoiler } from '@/lib/boiler/solver';
 import { resultToBoiler3dState } from '@/lib/boiler/state3d';
 import { universalChannelsToPhysicsAudio } from '@/lib/machine/acousticChannels';
 import { BOILER_MACHINE_BLOCK } from '@/lib/machine/blocks/boilerBlock';
+import { BOILER_MISSIONS } from '@/lib/missions/boiler';
 import { buildBoilerSpatialTargets } from '@/lib/three/boilerSpatial';
 import { BOILER_MODEL_ENTRY } from '@/lib/three/types';
 import { BoilerWorkbench, type BoilerWorkbenchTab } from './BoilerWorkbench';
@@ -30,8 +33,9 @@ const BOILER_LAB = defineMachineLab({
   solve: solveBoiler,
   overview: BOILER_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
-  // No chapters or quiz written yet: the lab shows only what it has.
-  catalog: { tag: 'B-101', chapters: [], scripts: [], quiz: [] },
+  catalog: BOILER_GUIDE,
+  faultCases: BOILER_FAULT_CASES,
+  missions: BOILER_MISSIONS,
   model: BOILER_MODEL_ENTRY,
   stage: (r) => ({ boilerState: resultToBoiler3dState(r) }),
   frameAspect: 1.35,
@@ -86,7 +90,12 @@ const BOILER_LAB = defineMachineLab({
   tabs: TABS,
   Workbench: BoilerWorkbench,
   sources: provenanceJson.entries,
-  chips: { guide: CHIPS, lab: CHIPS, autopsy: CHIPS, quiz: CHIPS },
+  chips: {
+    guide: CHIPS,
+    lab: CHIPS,
+    autopsy: ['Give me a hint without spoiling it', 'Which gauge should I read first?', 'What would a healthy boiler read here?'],
+    quiz: ['Give me a hint without the answer', 'Show me the part this is about'],
+  },
 });
 
 export function BoilerLabArena() {
