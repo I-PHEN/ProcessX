@@ -12,6 +12,17 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt, GibbsPhysicsAudioSchema } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import {
+  labGibbsRules,
+  type LabStageAction,
+  labStageDeclarations,
+  labStatusLabel,
+  refuseLabTool,
+  runLabStageTool,
+  WalkthroughStepSchema,
+} from '@/lib/gibbs/labStage';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
+import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import { retrievePumpContext, retrievePumpTopics } from './rag';
 import { BASELINE_PUMP_INPUT, type PumpAutopsyCatalog, type PumpInput, type PumpResult } from './schema';
@@ -97,6 +108,7 @@ export const PumpGibbsUiContextSchema = z.object({
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsyDiagnosed: z.boolean().default(false),
   autopsySolved: z.boolean().default(false),
+  walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
   physicsAudio: GibbsPhysicsAudioSchema.optional(),
 });
@@ -114,6 +126,7 @@ export type PumpGibbsUiContext = z.infer<typeof PumpGibbsUiContextSchema>;
 export type PumpGibbsRequest = z.infer<typeof PumpGibbsRequestSchema>;
 
 export type PumpGibbsClientAction =
+  | LabStageAction
   | {
       kind: 'update_pump_controls';
       narration: string;
@@ -544,7 +557,7 @@ export async function streamPumpGibbsTurn(
     activeWarnings: solvedInitial.warnings.map((w) => w.code),
   });
   const systemPrompt = composeGibbsSystemPrompt(
-    buildPumpGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg),
+    `${buildPumpGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
     extras.talking,
@@ -555,13 +568,21 @@ export async function streamPumpGibbsTurn(
     parts: [{ text: m.content }],
   }));
 
+  const paused = Boolean(req.context.walkthroughStep);
+  const gate = { allowTry: canRunTryTool(recent, paused), paused };
+  const partIds = new Set<string>(PUMP_PART_IDS);
+
   const turn = await runGibbsTurn({
     apiKey,
     models: selectGibbsModels(),
     systemPrompt,
     contents,
-    functionDeclarations: PUMP_FUNCTION_DECLARATIONS,
-    executeTool: (name, args) => executePumpToolCall(name, args, state, emit),
+    functionDeclarations: [...PUMP_FUNCTION_DECLARATIONS, ...labStageDeclarations(PUMP_OVERVIEW)],
+    executeTool: (name, args) =>
+      refuseLabTool(name, args, gate) ??
+      runLabStageTool(PUMP_OVERVIEW, partIds, solvePump(state.workingInput), name, args, (action) => emit({ type: 'action', action })) ??
+      executePumpToolCall(name, args, state, emit),
+    statusForTool: labStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
     getReceiptSources: (): ReceiptSource[] => {

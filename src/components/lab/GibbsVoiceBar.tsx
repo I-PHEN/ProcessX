@@ -5,8 +5,9 @@
  *
  * - A talk (TalkView) runs until the student ends it: he hears when they stop speaking, answers,
  *   then listens again. Every other bar steps aside meanwhile (talkSession).
- * - Speech goes MediaRecorder -> POST /api/stt; answers stream from /api/tutor and are spoken
- *   through /api/tts. The browser's own speech APIs are never used.
+ * - A spoken question goes up as a recording to /api/talk, sent on the first short pause and dropped
+ *   if they carry on; a written one goes to /api/tutor. Both stream back his words with his voice
+ *   attached. The browser's own speech APIs are never used.
  * - Written questions are answered in CinematicCaptionOverlay.
  * - Asking during a story pauses it and leaves a Resume chip.
  */
@@ -36,7 +37,6 @@ import {
 import type { ArenaMode } from '@/lib/arena/types';
 import { gibbsVoice } from '@/lib/audio/gibbsVoice';
 import {
-  extractCompletedSentences,
   findActiveCueIndex,
   splitIntoNetflixCues,
 } from '@/lib/audio/subtitleCues';
@@ -49,7 +49,7 @@ import {
   recordTutorTurn,
   subscribeQuota,
 } from '@/lib/audio/voiceQuota';
-import { SPEECH_END, SpeechEnd } from '@/lib/audio/speechEnd';
+import { HEAD_START_MS, SPEECH_END, SpeechEnd } from '@/lib/audio/speechEnd';
 import { TalkView } from '@/components/lab/TalkView';
 import type { TalkPhase } from '@/components/lab/AmberLine';
 import { C } from '@/lib/design/tokens';
@@ -76,6 +76,7 @@ type GenericStreamEvent<TAction extends CaptionActionSummary> =
   | { type: 'action'; action: TAction }
   | { type: 'quiz_card'; card: CaptionSocraticCard }
   | { type: 'delta'; text: string }
+  | { type: 'voice'; text: string; startsAt: number; audio: string | null; durationSec: number }
   | { type: 'citations'; provenanceIds: string[]; partIds: string[] }
   | {
       type: 'grounding';
@@ -159,6 +160,15 @@ const NO_VOICE_LEFT = `You have used today's ${MAX_VOICE_TURNS_PER_DAY} spoken q
 
 /** How long the subtitles for this text run. */
 const cueSeconds = (text: string) => splitIntoNetflixCues(text).at(-1)?.endSec ?? 0;
+
+/** A question on its way to Gibbs. */
+interface Asked {
+  res: Promise<Response>;
+  ctrl: AbortController;
+}
+
+/** Early sends per turn: someone who pauses a lot should not cost a request each time. */
+const MAX_HEAD_STARTS = 3;
 
 const subscribeNoop = () => () => {};
 const getMicSupport = () =>
@@ -298,6 +308,8 @@ export function GibbsVoiceBar<
   const micLevelRef = useRef(0);
   /** Goes up whenever a recording is dropped, so a late microphone or transcript is ignored. */
   const micTurnRef = useRef(0);
+  /** The recording sent for this turn, perhaps before the student has quite finished. */
+  const askedRef = useRef<Asked | null>(null);
   /** Voice failed for this answer: subtitles run on their own clock. */
   const voiceLostRef = useRef(false);
 
@@ -344,7 +356,7 @@ export function GibbsVoiceBar<
     }
 
     // In a talk the words appear as he says them, never before.
-    if (thinking && !speaking && !isTalking()) {
+    if (thinking && !speaking && voiceLostRef.current && !isTalking()) {
       // While tokens stream before audio starts, track the incoming tail cue smoothly
       const id = requestAnimationFrame(() => {
         setLiveCueIdx(Math.max(0, liveCues.length - 1));
@@ -361,7 +373,7 @@ export function GibbsVoiceBar<
       const clock = gibbsVoice.getPlaybackClock();
       let elapsed = 0;
       const voiced = clock.playing && Boolean(clock.segmentId?.startsWith(turnPrefix));
-      if ((isTalking() || speaking) && !voiced && !mutedRef.current && !voiceLostRef.current) {
+      if (!voiced && !mutedRef.current && !voiceLostRef.current) {
         raf = requestAnimationFrame(tick);
         return;
       }
@@ -418,6 +430,8 @@ export function GibbsVoiceBar<
       if (rec && !discard) setTranscribing(true);
       if (discard) {
         micTurnRef.current += 1;
+        askedRef.current?.ctrl.abort();
+        askedRef.current = null;
         cleanupRecordingHandles();
       }
       setListening(false);
@@ -460,10 +474,46 @@ export function GibbsVoiceBar<
   );
 
   const awaitingSignInRef = useRef<string | null>(null);
+
+  /** Everything Gibbs is given except the new question. */
+  const buildAsk = useCallback(
+    () => ({
+      equipment,
+      messages: turnsRef.current
+        .filter((t) => t.assistantText.trim() && !t.error)
+        .slice(-6)
+        .flatMap((t) => [
+          { role: 'user' as const, content: t.userText },
+          { role: 'assistant' as const, content: t.assistantText },
+        ]),
+      context: resolveContextRef.current ? resolveContextRef.current(contextRef.current) : contextRef.current,
+      learner: loadLearner() ?? undefined,
+      talking: isTalking(),
+      speak: !mutedRef.current && getQuotaSnapshot().hdRemaining > 0,
+    }),
+    [equipment],
+  );
+
+  const sendRecording = useCallback(
+    (recording: Blob): Asked => {
+      const ctrl = new AbortController();
+      const form = new FormData();
+      form.append('audio', recording, 'question');
+      form.append('ask', JSON.stringify(buildAsk()));
+      const res = fetch('/api/talk', { method: 'POST', body: form, signal: ctrl.signal });
+      // Dropped when they carry on speaking; nobody is waiting for it then.
+      res.catch(() => {});
+      return { res, ctrl };
+    },
+    [buildAsk],
+  );
+
+  /** `asked`: the question was spoken and is already on its way. */
   const sendTurn = useCallback(
-    async (rawText: string, isVoice = false) => {
+    async (rawText: string, asked?: Asked) => {
       const userText = rawText.trim();
       if (!userText) return;
+      const isVoice = Boolean(asked);
 
       const snap = getQuotaSnapshot();
       gibbsVoice.warmUp();
@@ -488,33 +538,21 @@ export function GibbsVoiceBar<
       setCaptionOpen(true);
       setExpandedFullText(false);
       setLiveCueIdx(isTalking() ? -1 : 0);
-      voiceLostRef.current = false;
+      const ask = buildAsk();
+      voiceLostRef.current = !ask.speak;
       setHistoryOpen(false);
       setMicNotice(null);
       setCapNotice(null);
 
-      const ctrl = new AbortController();
+      const ctrl = asked?.ctrl ?? new AbortController();
       abortRef.current = ctrl;
-
-      const historyMessages = [
-        ...turnsRef.current
-          .filter((t) => t.assistantText.trim() && !t.error)
-          .slice(-6)
-          .flatMap((t) => [
-            { role: 'user' as const, content: t.userText },
-            { role: 'assistant' as const, content: t.assistantText },
-          ]),
-        { role: 'user' as const, content: userText },
-      ];
 
       setTurns((prev) => [...prev, { id: turnId, userText, assistantText: '', actions: [] }]);
       setThinking(true);
       setStatusLabel(statusText ?? null);
 
       let replyBuffer = '';
-      let spokenOffset = 0;
       let clipCounter = 0;
-      let firstSentenceEnqueued = false;
       let clipsLeft = 0;
       let streamDone = false;
 
@@ -538,13 +576,12 @@ export function GibbsVoiceBar<
         }, leftMs + 350);
       };
 
-      const enqueueClip = (text: string, startsAt: number) => {
-        const clean = text.trim();
-        if (!clean || mutedRef.current || ctrl.signal.aborted) return;
+      const playClip = ({ text, startsAt, audio, durationSec }: { text: string; startsAt: number; audio: string | null; durationSec: number }) => {
+        if (mutedRef.current || ctrl.signal.aborted) return;
         clipCounter += 1;
         const segId = `${turnId}:c${clipCounter}`;
         const startSec = cueSeconds(replyBuffer.slice(0, startsAt));
-        const endSec = cueSeconds(`${replyBuffer.slice(0, startsAt)} ${clean}`);
+        const endSec = cueSeconds(`${replyBuffer.slice(0, startsAt)} ${text}`);
         clipSpanRef.current[segId] = { startSec, lengthSec: endSec - startSec };
 
         setHasLiveAudio(true);
@@ -558,7 +595,7 @@ export function GibbsVoiceBar<
           finishIfSaid();
         };
 
-        gibbsVoice.enqueueLiveText(clean, segId, {
+        gibbsVoice.enqueueClip(audio, durationSec, segId, {
           onAudioUnavailable: () => {
             voiceLostRef.current = true;
             silentStartMsRef.current = performance.now() - startSec * 1000;
@@ -570,18 +607,13 @@ export function GibbsVoiceBar<
       };
 
       try {
-        const res = await fetch('/api/tutor', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            equipment,
-            messages: historyMessages,
-            context: resolveContextRef.current ? resolveContextRef.current(contextRef.current) : contextRef.current,
-            learner: loadLearner() ?? undefined,
-            talking: isTalking(),
-          }),
-          signal: ctrl.signal,
-        });
+        const res = await (asked?.res ??
+          fetch('/api/tutor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...ask, messages: [...ask.messages, { role: 'user', content: userText }] }),
+            signal: ctrl.signal,
+          }));
 
         if (!res.ok || !res.body) {
           const errJson = (await res.json().catch(() => null)) as
@@ -650,19 +682,8 @@ export function GibbsVoiceBar<
                   t.id === turnId ? { ...t, assistantText: t.assistantText + ev.text } : t,
                 ),
               );
-
-              // Pipeline Sentence 1 straight into the voice while remaining tokens stream (max 2 clips/turn)
-              if (!firstSentenceEnqueued && !mutedRef.current) {
-                const { sentences, nextOffset } = extractCompletedSentences(
-                  replyBuffer,
-                  spokenOffset,
-                );
-                if (sentences.length > 0) {
-                  firstSentenceEnqueued = true;
-                  enqueueClip(sentences.join(' '), spokenOffset);
-                  spokenOffset = nextOffset;
-                }
-              }
+            } else if (ev.type === 'voice') {
+              playClip(ev);
             } else if (ev.type === 'citations') {
               setTurns((prev) =>
                 prev.map((t) =>
@@ -700,8 +721,11 @@ export function GibbsVoiceBar<
         }
 
         if (!ctrl.signal.aborted) {
-          const remainder = replyBuffer.slice(spokenOffset).trim();
-          if (remainder) enqueueClip(remainder, spokenOffset);
+          if (ask.speak && clipCounter === 0 && replyBuffer) {
+            // The words came without a voice: let the subtitles run on their own.
+            voiceLostRef.current = true;
+            silentStartMsRef.current = performance.now();
+          }
           streamDone = true;
           if (!turnFailed) finishIfSaid();
           else if (clipsLeft === 0) setSpeaking(false);
@@ -722,7 +746,7 @@ export function GibbsVoiceBar<
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [endTalk, equipment, interruptAll, statusText],
+    [buildAsk, endTalk, interruptAll, statusText],
   );
 
   /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
@@ -760,25 +784,26 @@ export function GibbsVoiceBar<
     const turn = micTurnRef.current;
     const mine = () => micTurnRef.current === turn;
 
-    const transcribe = async (blob: Blob) => {
+    /** They have finished. `whole` is the full recording, for when an early send heard too little. */
+    const answerSpoken = async (asked: Asked, whole: Blob | null): Promise<void> => {
       setTranscribing(true);
-      let notice: string;
+      askedRef.current = asked;
+      let notice = 'The connection dropped. Try once more.';
       try {
-        const fd = new FormData();
-        fd.append('audio', blob, 'gibbs-query.webm');
-        const res = await fetch('/api/stt', { method: 'POST', body: fd });
-        const data = (await res.json().catch(() => null)) as { transcript?: string; error?: string } | null;
+        const res = await asked.res;
         if (!mine()) return;
-        const transcript = (data?.transcript ?? '').trim();
-        if (res.ok && transcript) {
-          void sendTurn(transcript, true);
+        const words = decodeURIComponent(res.headers.get('X-Gibbs-Heard') ?? '');
+        if (words) {
+          askedRef.current = null;
+          void sendTurn(words, asked);
           return;
         }
-        notice = res.ok ? 'I did not catch that. Try once more.' : (data?.error ?? 'I could not hear that. Try once more.');
+        notice = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'I could not hear that. Try once more.';
       } catch {
-        if (!mine()) return;
-        notice = 'The connection dropped. Try once more.';
+        // Fall through: try the whole recording, or say so.
       }
+      if (!mine()) return;
+      if (whole) return answerSpoken(sendRecording(whole), null);
       setTranscribing(false);
       setMicNotice(notice);
     };
@@ -796,8 +821,14 @@ export function GibbsVoiceBar<
         const mimeType = pickSupportedRecorderMime();
         const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
         const chunks: Blob[] = [];
+        const recording = () => new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
+        let headStart = false;
+        let headStarts = 0;
         rec.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          if (!headStart || !mine()) return;
+          headStart = false;
+          if (rec.state === 'recording') askedRef.current = sendRecording(recording());
         };
         rec.onerror = () => writeInstead('The microphone stopped working. Write to me instead.');
         rec.onstop = () => {
@@ -805,7 +836,8 @@ export function GibbsVoiceBar<
           cleanupRecordingHandles();
           recorderRef.current = null;
           setListening(false);
-          void transcribe(new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' }));
+          const early = askedRef.current;
+          void answerSpoken(early ?? sendRecording(recording()), early ? recording() : null);
         };
         recorderRef.current = rec;
         rec.start(250);
@@ -836,6 +868,16 @@ export function GibbsVoiceBar<
           const rms = Math.sqrt(sum / samples.length);
           micLevelRef.current = Math.max(0, Math.min(1, (Math.sqrt(rms) - 0.06) * 3));
           const state = ear.push(rms, now);
+          const quiet = ear.quietFor(now);
+          if (quiet >= HEAD_START_MS && !headStart && !askedRef.current && headStarts < MAX_HEAD_STARTS && state === 'speaking') {
+            headStart = true;
+            headStarts += 1;
+            rec.requestData();
+          } else if (quiet < HEAD_START_MS / 2 && (headStart || askedRef.current)) {
+            headStart = false;
+            askedRef.current?.ctrl.abort();
+            askedRef.current = null;
+          }
           if (state === 'speaking' && !begun) {
             begun = true;
             setHeard(true);
@@ -852,7 +894,7 @@ export function GibbsVoiceBar<
         if (mine()) writeInstead('I cannot use the microphone. Allow it in the browser, or write to me instead.');
       }
     })();
-  }, [cleanupRecordingHandles, endTalk, interruptAll, micSupported, sendTurn, stopListening]);
+  }, [cleanupRecordingHandles, endTalk, interruptAll, micSupported, sendRecording, sendTurn, stopListening]);
 
   /** Runs inside the tap, which is what lets the browser open sound and the microphone. */
   const beginTalk = useCallback(() => {
@@ -900,13 +942,13 @@ export function GibbsVoiceBar<
     const question = awaitingSignInRef.current;
     if (!accountName || !question) return;
     awaitingSignInRef.current = null;
-    void sendTurn(question, false);
+    void sendTurn(question);
   }, [accountName, sendTurn]);
 
   useEffect(() => {
     if (pendingPrompt && pendingPrompt.nonce !== handledNonceRef.current) {
       handledNonceRef.current = pendingPrompt.nonce;
-      void sendTurn(pendingPrompt.text, false);
+      void sendTurn(pendingPrompt.text);
     }
   }, [pendingPrompt, sendTurn]);
 
@@ -1128,7 +1170,7 @@ export function GibbsVoiceBar<
                 disabled={thinking || quota.tutorRemaining <= 0}
                 onClick={() => {
                   setKeyboardOpen(false);
-                  void sendTurn(chip, false);
+                  void sendTurn(chip);
                 }}
                 className="focus-ring hover-band rounded-full border px-2 py-0.5 text-[10px] font-medium disabled:opacity-50"
                 style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase, color: C.textSecondary }}
@@ -1149,7 +1191,7 @@ export function GibbsVoiceBar<
               const q = draft;
               setDraft('');
               setKeyboardOpen(false);
-              void sendTurn(q, false);
+              void sendTurn(q);
             }}
             className="flex items-center gap-1.5"
           >

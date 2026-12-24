@@ -14,6 +14,10 @@ import * as plantGibbs from '../src/lib/plant/gibbs';
 import { executePlantToolCall, PlantGibbsUiContextSchema } from '../src/lib/plant/gibbs';
 import { canRunUniversalTryTool } from '../src/lib/machine/gibbsAdapter';
 import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
+import { PumpGibbsUiContextSchema } from '../src/lib/pump/gibbs';
+import { BASELINE_PUMP_INPUT } from '../src/lib/pump/schema';
+import { FlashGibbsUiContextSchema } from '../src/lib/flash/gibbs';
+import { BASELINE_FLASH_INPUT } from '../src/lib/flash/schema';
 import { probeVolumeHit } from '../src/lib/three/probe';
 
 let failures = 0;
@@ -33,6 +37,10 @@ expect('fractions as percent pass', checkReplyNumbers('Conversion is 88% now.', 
 expect('tags and small counts ignored', checkReplyNumbers('Look at PSV-100 and the 2 baffles on R-100.', telemetry).length === 0);
 const bad = checkReplyNumbers('Pressure would reach 3.9 bar and duty 980 kW.', telemetry);
 expect('invented numbers caught', bad.includes('3.9') && bad.includes('980'), bad);
+const spelled = checkReplyNumbers('It sits three point nine bar, near nine hundred and eighty kilowatts.', telemetry);
+expect('numbers spelled in words are checked too', spelled.includes('3.9') && spelled.includes('980'), spelled);
+expect('true numbers in words pass', checkReplyNumbers('It runs at seventy-four point six degrees with two baffles.', telemetry).length === 0);
+expect('ordinary words are not numbers', checkReplyNumbers('At that point one or two of them often tend to foul.', telemetry).length === 0);
 expect('kelvin conversion passes', checkReplyNumbers('That is about 347.8 K.', telemetry).length === 0);
 
 console.log('learner prompt');
@@ -100,6 +108,28 @@ if ('error' in turn) {
   expect('three model calls (tools, answer, rewrite)', call === 3, call);
 }
 
+console.log('showing and saying in one go');
+for (const [label, name, out, wantCalls] of [
+  ['a part is lit while he speaks: one model call', 'point_and_pin', { shown: 'jacket' }, 1],
+  ['a changed control is read back before he speaks', 'setCoolant', { tempC: 61.2 }, 2],
+  ['a refused show is not talked over', 'point_and_pin', { error: 'Unknown part' }, 2],
+] as const) {
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    const parts = calls === 1 ? [{ text: 'The jacket pulls the heat out.' }, { functionCall: { name, args: {} } }] : [{ text: 'Here it is.' }];
+    return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts } }] }), { status: 200 });
+  }) as typeof fetch;
+  const ran: string[] = [];
+  const t = await runGibbsTurn({
+    apiKey: 'test', models: ['fake-model'], systemPrompt: telemetry, functionDeclarations: [],
+    contents: [{ role: 'user', parts: [{ text: 'Why the jacket?' }] }],
+    executeTool: (n) => (ran.push(n), out),
+  });
+  globalThis.fetch = realFetch;
+  expect(label, !('error' in t) && calls === wantCalls && ran.length === 1 && t.text === (wantCalls === 1 ? 'The jacket pulls the heat out.' : 'Here it is.'), { calls, t });
+}
+
 console.log('math receipt & model tier');
 const receipt = buildMathReceipt('R-100 runs at 74.6 °C with 88% conversion.', telemetry, [
   { label: 'R-100 temperature', value: 74.62, display: '74.6 °C' },
@@ -145,7 +175,31 @@ expect('nothing breaks a paused story', refuseLabTool('navigateMode', {}, { allo
   expect('an unknown part or stop shows nothing', emitted.length === 1);
   expect("other tools are left to the lab's own executor", call('lookupCstrKnowledge', {}) === null);
 }
-for (const [file, exec] of [['cstr', 'executeCstrToolCall'], ['distillation', 'executeGibbsToolCall']] as const) {
+for (const tool of ['set_pump_view', 'set_flash_view']) {
+  const paused = { allowTry: true, paused: true };
+  expect(`${tool}: looking around is free in a paused story, leaving it is not`, refuseLabTool(tool, { explode: 0.5 }, paused) === null && refuseLabTool(tool, { mode: 'quiz' }, paused) !== null);
+}
+for (const [arena, schema, input] of [
+  ['pump/PumpLabArena', PumpGibbsUiContextSchema, BASELINE_PUMP_INPUT],
+  ['flash/FlashLabArena', FlashGibbsUiContextSchema, BASELINE_FLASH_INPUT],
+] as const) {
+  const step = { title: 'Why it cavitates', index: 2, total: 5, narration: 'The eye is boiling.' };
+  const parsed = schema.parse({
+    mode: 'lab', workbenchTab: 'operate', drawerOpen: false, inspectorOpen: false, input, baselineInput: null, viewingBaseline: false,
+    shellMode: 'cutaway', colorMode: 'temperature', overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 },
+    activePresetId: 'overview', selectedPartId: null, walkthroughStep: step,
+  });
+  expect(`${arena}: the paused step reaches Gibbs`, (parsed as { walkthroughStep?: { index: number } }).walkthroughStep?.index === 2);
+  const src = fs.readFileSync(`src/components/${arena}.tsx`, 'utf8');
+  expect(`${arena}: the lab sends it, and handles his stage actions`, /const walkthroughStep = walkthroughStepOf\(/.test(src) && /\n\s+walkthroughStep,\n/.test(src) && src.includes('if (handleOverviewAction(act, director)) return;'));
+}
+for (const [file, exec] of [
+  ['cstr', 'executeCstrToolCall'],
+  ['distillation', 'executeGibbsToolCall'],
+  ['heatExchanger', 'executeHxToolCall'],
+  ['pump', 'executePumpToolCall'],
+  ['flash', 'executeFlashToolCall'],
+] as const) {
   const src = fs.readFileSync(`src/lib/${file}/gibbs.ts`, 'utf8');
   const wired = src.slice(src.indexOf('executeTool: (name, args)'));
   const gate = wired.indexOf('refuseLabTool(');

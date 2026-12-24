@@ -296,6 +296,23 @@ class GibbsVoiceController {
     }
   }
 
+  /** Plays a clip that came with his answer. Null bytes mean the voice failed. */
+  enqueueClip(mp3Base64: string | null, durationSec: number, segmentId: string, cb?: SpeakCallbacks): void {
+    if (this.muted || !mp3Base64) {
+      cb?.onAudioUnavailable?.(this.muted ? 'muted' : 'tts_unavailable');
+      cb?.onEnd?.();
+      return;
+    }
+    recordHdTtsClip();
+    const bytes = Uint8Array.from(atob(mp3Base64), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: 'audio/mpeg' });
+    const entry: CachedBlobEntry = { url: URL.createObjectURL(blob), durationSec };
+    void readLoudness(blob).then((l) => (entry.loudness = l), () => {});
+    this.cacheSet(`clip:${segmentId}`, entry);
+    this.queue.push({ kind: 'tts', spoken: '', segmentId, prefetch: Promise.resolve(entry), cb });
+    if (!this.speaking) void this.pumpQueue();
+  }
+
   /** Speak immediate short action acknowledgement (cancels prior speech). */
   speakAck(narration: string, cb?: SpeakCallbacks): void {
     if (this.muted || !narration.trim()) return;

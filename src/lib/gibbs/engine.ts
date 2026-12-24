@@ -8,6 +8,7 @@
  * final text passed.
  */
 
+import { SHOW_TOOLS } from './labStage';
 import type { LearnerProfile } from './learner';
 
 /** One quoted number in Gibbs's reply matched back to a live solver / telemetry figure. */
@@ -85,10 +86,10 @@ export function isGibbsConfigured(
 
 export const GIBBS_MODELS_FREE = [
   // First because it answers: on 2026-12-23 it took 1.3 s while gemini-3.5-flash hung past 8 s.
+  // The backup is the quick one; 3.5-flash was still hanging a day later, and 2.5-flash is gone.
   'gemini-3-flash-preview',
-  'gemini-3.5-flash',
-  'gemini-2.5-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
 ] as const;
 
 export const GIBBS_MODELS_STRONG = [
@@ -174,6 +175,7 @@ async function callGemini(
   signal: AbortSignal | undefined,
   timeoutMs: number,
 ): Promise<{ ok: true; content: GeminiContent | null } | { ok: false; status: number; detail: string }> {
+  const startedAt = performance.now();
   const res = await fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -183,7 +185,14 @@ async function callGemini(
   if (!res.ok) {
     return { ok: false, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
   }
-  const payload = (await res.json()) as { candidates?: Array<{ content?: GeminiContent }> };
+  const payload = (await res.json()) as {
+    candidates?: Array<{ content?: GeminiContent }>;
+    usageMetadata?: { promptTokenCount?: number; cachedContentTokenCount?: number; candidatesTokenCount?: number };
+  };
+  const used = payload.usageMetadata;
+  console.info(
+    `[gibbs] ${model} ${Math.round(performance.now() - startedAt)} ms, ${used?.promptTokenCount ?? '?'} tokens in (${used?.cachedContentTokenCount ?? 0} cached), ${used?.candidatesTokenCount ?? '?'} out`,
+  );
   const c = payload.candidates?.[0]?.content;
   return { ok: true, content: c && Array.isArray(c.parts) ? c : null };
 }
@@ -354,6 +363,37 @@ async function callOpenAiCompat(
 
 const TAG_PATTERN = /\b(?:[A-Z]{1,4}-\d{1,4}[A-Z]?|S-\d|CASE\s+\d+|P-\d{2})\b/g;
 
+const WORD_VALUE: Record<string, number> = Object.fromEntries([
+  ...'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    .split(' ')
+    .map((w, i) => [w, i] as const),
+  ...'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((w, i) => [w, (i + 2) * 10] as const),
+]);
+const NUMBER_WORD = `(?:${[...Object.keys(WORD_VALUE), 'hundred', 'thousand', 'million'].join('|')})`;
+const SPELLED_NUMBER = new RegExp(
+  `\\b${NUMBER_WORD}(?:(?:[\\s-]+and)?[\\s-]+${NUMBER_WORD})*(?:\\s+point(?:[\\s-]+(?:${Object.keys(WORD_VALUE).slice(0, 10).join('|')}))+)?\\b`,
+  'gi',
+);
+
+/** "three point nine" -> "3.9", so a number written in words cannot slip past the check. */
+function spelledToDigits(text: string): string {
+  return text.replace(SPELLED_NUMBER, (phrase) => {
+    const [whole, fraction] = phrase.toLowerCase().split(/\s+point\b/);
+    let total = 0;
+    let part = 0;
+    for (const w of whole.split(/[\s-]+/)) {
+      if (w === 'and') continue;
+      if (w === 'hundred') part = (part || 1) * 100;
+      else if (w === 'thousand' || w === 'million') {
+        total += (part || 1) * (w === 'thousand' ? 1e3 : 1e6);
+        part = 0;
+      } else part += WORD_VALUE[w];
+    }
+    const decimals = fraction?.trim().split(/[\s-]+/).map((w) => WORD_VALUE[w]).join('');
+    return `${total + part}${decimals ? `.${decimals}` : ''}`;
+  });
+}
+
 function parseNumbers(text: string): Array<{ raw: string; value: number; decimals: number }> {
   const cleaned = text
     .replace(TAG_PATTERN, ' ')
@@ -466,7 +506,7 @@ export function buildMathReceipt(
   const seenQuoted = new Set<string>();
   const receipt: GroundedMatch[] = [];
 
-  for (const q of parseQuotedNumbers(reply)) {
+  for (const q of parseQuotedNumbers(spelledToDigits(reply))) {
     if (isTrivial(q)) continue;
     if (seenQuoted.has(q.quoted)) continue;
     const hit = allSources.find((src) => matchesValue(q, src.value));
@@ -491,13 +531,13 @@ export function buildMathReceipt(
 }
 
 export function countCheckableNumbers(reply: string): number {
-  return parseNumbers(reply).filter((n) => !isTrivial(n)).length;
+  return parseNumbers(spelledToDigits(reply)).filter((n) => !isTrivial(n)).length;
 }
 
 export function checkReplyNumbers(reply: string, groundText: string): string[] {
   const allowed = parseNumbers(groundText).map((n) => n.value);
   const unmatched: string[] = [];
-  for (const n of parseNumbers(reply)) {
+  for (const n of parseNumbers(spelledToDigits(reply))) {
     if (isTrivial(n)) continue;
     if (!matches(n, allowed)) unmatched.push(n.raw);
   }
@@ -506,8 +546,8 @@ export function checkReplyNumbers(reply: string, groundText: string): string[] {
 
 /* ---------------------------------------------------------------- turn runner */
 
-/** How long to wait for a model that has another behind it. A healthy one answers in 2 to 4 s. */
-const FIRST_CHOICE_WAIT_MS = 8_000;
+/** How long to wait for a model that has another behind it. A healthy one answers in 1 to 2 s. */
+const FIRST_CHOICE_WAIT_MS = 5_000;
 const HANGING_MODEL_REST_MS = 5 * 60_000;
 /** Models that just hung, and until when to try the others first. Per server instance. */
 const restingUntil = new Map<string, number>();
@@ -612,6 +652,13 @@ export async function runGibbsTurn(
       toolOutputs.push(out);
       responses.push({ functionResponse: { name: fc.name, response: out } });
     }
+    // He only showed something, and his answer came with it: asking again would just cost a second.
+    const answered = content.parts.some((p) => p.text?.trim());
+    const shownOnly = calls.every((p, i) => {
+      const out = responses[i].functionResponse!.response;
+      return SHOW_TOOLS.has(p.functionCall!.name) && !out.error && !out.refused;
+    });
+    if (answered && shownOnly) break;
     conversation.push(content, { role: 'user', parts: responses });
     const lastRound = round === maxRounds - 1;
     try {

@@ -33,6 +33,19 @@ const TRY_TOOLS = new Set([
 /** Tools that would throw away a paused story. */
 const STORY_BREAKING_TOOLS = new Set(['runChoreographedDemo', 'navigateMode', 'navigateLabMode', 'play_overview_stop']);
 
+/** Look-only tools: what they return adds nothing to say, so his answer can come with them. */
+export const SHOW_TOOLS: ReadonlySet<string> = new Set([
+  'point_and_pin',
+  'focusSubComponent',
+  'setViewportMode',
+  'controlViewportAndEquipment',
+  'set_pump_view',
+  'set_flash_view',
+  'focus_plant_unit',
+]);
+/** These look around, but with a mode they walk the student out of the story. */
+const VIEW_TOOLS_WITH_MODE = new Set(['set_pump_view', 'set_flash_view']);
+
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
 function changesMachine(name: string, args: Record<string, unknown>): boolean {
@@ -50,7 +63,8 @@ export function refuseLabTool(
   args: Record<string, unknown>,
   gate: { allowTry: boolean; paused: boolean },
 ): Record<string, unknown> | null {
-  if (gate.paused && (changesMachine(name, args) || STORY_BREAKING_TOOLS.has(name))) {
+  const leavesStory = STORY_BREAKING_TOOLS.has(name) || (VIEW_TOOLS_WITH_MODE.has(name) && typeof args.mode === 'string');
+  if (gate.paused && (changesMachine(name, args) || leavesStory)) {
     return { refused: true, reason: 'A walkthrough is paused. Answer the question; the story resumes when the student taps Resume.' };
   }
   if (!gate.allowTry && changesMachine(name, args)) {
@@ -125,14 +139,14 @@ export function runLabStageTool<TInput extends object, TResult, K extends string
 }
 
 /** Added after a lab's own prompt, so it settles any older "act at once" wording. */
-export function labGibbsRules(step?: WalkthroughStep | null): string {
+export function labGibbsRules(step?: WalkthroughStep | null, hasStageTools = true): string {
   const tiers = `## HOW YOU ACT (these rules win over anything above)
 - You are a calm senior plant engineer. Speak in 2 to 4 plain sentences; go longer only when asked. Say why first, then the number.
-- Say numbers in words a person would use ("the reactor runs at 75 °C"), never raw variable names.
+- Say what a number means ("the reactor runs at 75 °C"), never raw variable names. Always write numbers in digits with their unit; never spell one out.
 - Call each machine by its name ("the reactor", "the column", "the heat exchanger", "the pump", "the flash drum"), never by its tag, unless the student uses the tag first.
-- Show is free while you talk: move the camera, take the machine apart, ghost the rest around a part, use \`point_and_pin\`.
+- Show is free while you talk: move the camera, take the machine apart, ghost the rest around a part${hasStageTools ? ', use \`point_and_pin\`' : ''}. When you only show something, write your whole answer in the same reply as that tool call.
 - Try means changing a control. Do it only when the student asks for a change or says yes to your offer. For "what if", say what would happen, then offer to try it.
-- Teach: ask one check question, or use \`play_overview_stop\`.
+- Teach: ask one check question${hasStageTools ? ', or use \`play_overview_stop\`' : ''}.
 - End with one short question or one offer, never both. If the model does not cover something, say so.`;
   if (!step) return tiers;
   return `${tiers}

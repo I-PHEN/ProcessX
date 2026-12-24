@@ -67,5 +67,5 @@ Every equipment lab renders inside `EquipmentArenaShell` (`src/components/arena/
 
 - **True 1:1 metric scale** (`1 Three.js unit = 1 m`) on every 3D rig (already enforced in `DistillationColumn.tsx` and `_v2/ShellAndTube.tsx`), paired with an optional tabletop/life-size scale switch.
 - **State decoupled from 2D DOM**: solver state, selected part, overlays, and Gibbs actions live in React/client state independent of DOM overlays so VR diegetic panels (`@react-three/uikit`) can bind to the same callbacks.
-- **Voice-first Gibbs**: already hands-free (`GibbsVoiceBar` + `/api/tutor` + `/api/tts`), eliminating VR keyboard friction.
+- **Voice-first Gibbs**: already hands-free (`GibbsVoiceBar` + `/api/talk` + `/api/tutor`), eliminating VR keyboard friction.
 - **Stereo 72–90 Hz budget**: keep using `InstancedMesh` for repetitive hardware (trays, tubes, bolts) and reuse the `ECO` (`lowPower`) profile for mobile VR headsets (`@react-three/xr`).

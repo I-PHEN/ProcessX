@@ -12,6 +12,17 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import {
+  labGibbsRules,
+  type LabStageAction,
+  labStageDeclarations,
+  labStatusLabel,
+  refuseLabTool,
+  runLabStageTool,
+  WalkthroughStepSchema,
+} from '@/lib/gibbs/labStage';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
+import { FLASH_OVERVIEW } from '@/data/flash/overview';
 import { COLOR_MODES_3D } from '@/lib/three/types';
 import { retrieveFlashContext, retrieveFlashTopics } from './rag';
 import {
@@ -96,6 +107,7 @@ export const FlashGibbsUiContextSchema = z.object({
   revealedClueCount: z.number().int().min(0).max(10).default(0),
   autopsyDiagnosed: z.boolean().default(false),
   autopsySolved: z.boolean().default(false),
+  walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
 });
 
@@ -112,6 +124,7 @@ export type FlashGibbsUiContext = z.infer<typeof FlashGibbsUiContextSchema>;
 export type FlashGibbsRequest = z.infer<typeof FlashGibbsRequestSchema>;
 
 export type FlashGibbsClientAction =
+  | LabStageAction
   | {
       kind: 'update_flash_controls';
       narration: string;
@@ -513,7 +526,7 @@ export async function streamFlashGibbsTurn(
     activeWarnings: solvedInitial.warnings.map((w) => w.code),
   });
   const systemPrompt = composeGibbsSystemPrompt(
-    buildFlashGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg),
+    `${buildFlashGibbsSystemPrompt(req.context, solvedInitial, lastUserMsg)}\n\n${labGibbsRules(req.context.walkthroughStep)}`,
     extras.learner,
     req.context.probes,
     extras.talking,
@@ -524,13 +537,21 @@ export async function streamFlashGibbsTurn(
     parts: [{ text: m.content }],
   }));
 
+  const paused = Boolean(req.context.walkthroughStep);
+  const gate = { allowTry: canRunTryTool(recent, paused), paused };
+  const partIds = new Set<string>(FLASH_PART_IDS);
+
   const turn = await runGibbsTurn({
     apiKey,
     models: selectGibbsModels(),
     systemPrompt,
     contents,
-    functionDeclarations: FLASH_FUNCTION_DECLARATIONS,
-    executeTool: (name, args) => executeFlashToolCall(name, args, state, emit),
+    functionDeclarations: [...FLASH_FUNCTION_DECLARATIONS, ...labStageDeclarations(FLASH_OVERVIEW)],
+    executeTool: (name, args) =>
+      refuseLabTool(name, args, gate) ??
+      runLabStageTool(FLASH_OVERVIEW, partIds, solveFlash(state.workingInput), name, args, (action) => emit({ type: 'action', action })) ??
+      executeFlashToolCall(name, args, state, emit),
+    statusForTool: labStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
     getReceiptSources: (): ReceiptSource[] => {

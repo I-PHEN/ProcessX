@@ -28,7 +28,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 - **Routes (`src/app/`):**
   - `/` (hero cover; `src/proxy.ts` redirects signed-in `px_home=1` users straight to `/home` unless `/?intro=1`)
   - `/home`, `/plants`, `/labs`, `/me`, `/predict`, `/plant`, `/lab` (`T-101`), `/lab/[equipment]` (`distillation`, `heat-exchanger`, `cstr`, `pump`, `flash-drum` — all 5 unlocked with `access: 'free'`)
-  - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/stt`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
+  - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/talk`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
 - **Physics solvers & plant modules (`src/lib/`):**
   - `distillation/` (incl. `thermo/{species,pr,thermo}.ts`), `heatExchanger/`, `cstr/`, `pump/`, `flash/`, `plant/` (connected train + tank farm + living plant + Shift of the Day + guided stage `stageAnchors.ts`, `stageReadouts.ts`, `stageChemicals.ts`, `storyClaims.ts`)
   - `machine/` (`blockSpec.ts`, `acousticChannels.ts`, `gibbsAdapter.ts`, `registry.ts`, `blocks/{pump,cstr,distillation,heatExchanger,flash}Block.ts`) — shared industrial block contract, Break-It failure economics, `PlantPackSpec` graph validator, universal audio channels, and auto-discovered Gibbs adapter (see `docs/adding-a-machine-block.md`)

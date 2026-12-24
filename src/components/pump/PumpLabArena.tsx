@@ -350,7 +350,7 @@ export function PumpLabArena() {
     setActivePresetId,
     bumpFocus,
   }, { ...overview, manifest: overviewAudioManifestJson as GuideAudioManifest });
-  const guideOnEnterMode = guide.onEnterMode;
+  const { director, onEnterMode: guideOnEnterMode } = guide;
 
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
@@ -406,6 +406,7 @@ export function PumpLabArena() {
 
   const handleExecuteGibbsAction = useCallback(
     (act: PumpGibbsClientAction) => {
+      if (handleOverviewAction(act, director)) return;
       if (act.kind === 'update_pump_controls') {
         if (act.pinBaselineFirst && !baselineInput) setBaselineInput(act.prevInput);
         setViewingBaseline(false);
@@ -481,13 +482,15 @@ export function PumpLabArena() {
         }
       }
     },
-    [animateInputsTo, baselineInput, handleModeChange, physicsAudio],
+    [animateInputsTo, baselineInput, director, handleOverviewAction, handleModeChange, physicsAudio],
   );
 
   const activeAutopsy = activeAutopsyId ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null : null;
   const autopsyDiagnosed = Boolean(
     activeAutopsy && activeAutopsy.suspects.find((s) => s.id === suspectPicks[activeAutopsy.id])?.correct,
   );
+
+  const walkthroughStep = walkthroughStepOf(director);
 
   const gibbsContext: PumpGibbsUiContext = useMemo(
     () => ({
@@ -515,6 +518,7 @@ export function PumpLabArena() {
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsyDiagnosed,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      walkthroughStep,
       cinemaMode,
       physicsAudio: {
         enabled: physicsAudio.enabled,
@@ -528,6 +532,7 @@ export function PumpLabArena() {
       autopsyDiagnosed,
       autopsySolvedIds,
       baselineInput,
+      walkthroughStep,
       cinemaMode,
       colorMode,
       drawerOpen,

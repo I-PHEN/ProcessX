@@ -5,7 +5,7 @@
  *   bun scripts/validate-talk.ts
  */
 import assert from 'node:assert/strict';
-import { SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
+import { HEAD_START_MS, SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -72,6 +72,85 @@ check('saying nothing gives up after nine seconds', () => {
 check('a speech without end is taken at 25 seconds', () => {
   const r = hear([[VOICE, 60_000]]);
   assert.deepEqual([r.state, r.atMs], ['finished', SPEECH_END.maxMs]);
+});
+
+check('a head start: quiet is counted from the last word, and speaking again resets it', () => {
+  const ear = new SpeechEnd();
+  let t = 0;
+  const play = (level: number, ms: number) => {
+    for (const end = t + ms; t < end; t += 50) ear.push(level, t);
+  };
+  play(QUIET, 600);
+  assert.equal(ear.quietFor(t), 0, 'silence before the first word is not a pause');
+  play(VOICE, 1000);
+  play(QUIET, HEAD_START_MS + 50);
+  assert.ok(ear.quietFor(t) >= HEAD_START_MS && HEAD_START_MS < SPEECH_END.pauseMs);
+  play(VOICE, 100);
+  assert.ok(ear.quietFor(t) < 100, 'they carried on');
+});
+
+console.log('One spoken question, one trip');
+process.env.GOOGLE_API_KEY = 'test';
+const { BASELINE_CSTR_INPUT } = await import('../src/lib/cstr/schema');
+const talk = await import('../src/app/api/talk/route');
+const realFetch = globalThis.fetch;
+const context = {
+  mode: 'lab', workbenchTab: 'operate', drawerOpen: false, inspectorOpen: false, dynamicMode: false, input: BASELINE_CSTR_INPUT,
+  baselineInput: null, viewingBaseline: false, shellMode: 'cutaway', colorMode: 'temperature',
+  overlays: { flowPath: false, heatPath: false, isolate: false, explode: 0 }, activePresetId: 'overview', selectedPartId: null,
+};
+
+async function ask(who: string, replies: Array<{ text: string; finishReason?: string }>, signal?: AbortSignal) {
+  const models: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    models.push(String(url).split('/models/')[1].split(':')[0]);
+    const { text, finishReason } = replies[models.length - 1];
+    return Response.json({ candidates: [{ finishReason, content: { role: 'model', parts: [{ text }] } }] });
+  }) as unknown as typeof fetch;
+  const form = new FormData();
+  form.append('audio', new Blob([new Uint8Array(900)], { type: 'audio/webm;codecs=opus' }), 'question');
+  form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context, talking: true, speak: true }));
+  const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, signal, headers: { 'x-forwarded-for': who } }));
+  const body = await res.text();
+  globalThis.fetch = realFetch;
+  return { res, body, models };
+}
+async function checkAsync(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    throw err;
+  }
+}
+
+await checkAsync('the reply carries what was heard, his words, and a voice event for them', async () => {
+  const { res, body } = await ask('10.0.0.1', [{ text: 'Why the jacket?' }, { text: 'It takes the heat away. Then the tank stays calm.' }]);
+  assert.equal(res.status, 200);
+  assert.equal(decodeURIComponent(res.headers.get('X-Gibbs-Heard') ?? ''), 'Why the jacket?');
+  const events = body.split('\n').filter((l) => l.startsWith('data:')).map((l) => JSON.parse(l.slice(5)));
+  assert.equal(events.filter((e) => e.type === 'delta').map((e) => e.text).join(''), 'It takes the heat away. Then the tank stays calm.');
+  assert.deepEqual(events.filter((e) => e.type === 'voice').map((e) => e.text), ['It takes the heat away.', 'Then the tank stays calm.']);
+});
+await checkAsync('a recording with no words is not a question', async () => {
+  const { res, body, models } = await ask('10.0.0.2', [{ text: '' }]);
+  assert.deepEqual([res.status, JSON.parse(body).code, models.length], [422, 'NOT_HEARD', 1]);
+});
+await checkAsync('half a transcript is never acted on, and a lite model never listens', async () => {
+  const half = { text: 'Turn the cooling water', finishReason: 'MAX_TOKENS' };
+  const { res, models } = await ask('10.0.0.3', [half, half]);
+  assert.equal(res.status, 503);
+  assert.ok(models.length === 2 && models.every((m) => !m.includes('lite')), models.join());
+});
+await checkAsync('carrying on after a pause does not use up a question', async () => {
+  for (let i = 0; i < 25; i++) {
+    const { res, models } = await ask('10.0.0.4', [{ text: 'Turn the' }], AbortSignal.abort());
+    assert.ok(res.status === 499 && models.length <= 1);
+  }
+  const { res } = await ask('10.0.0.4', [{ text: 'Turn the water down.' }, { text: 'Done.' }]);
+  assert.equal(res.status, 200, 'a real question still goes through');
 });
 
 console.log(`\n${passed} talk checks passed.`);

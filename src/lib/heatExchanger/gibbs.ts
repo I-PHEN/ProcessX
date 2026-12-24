@@ -14,6 +14,8 @@ import {
 } from '@/lib/gibbs/engine';
 import { formatGibbsEnvironmentPrompt } from '@/lib/gibbs/environment';
 import { composeGibbsSystemPrompt, GibbsProbesSchema } from '@/lib/gibbs/learner';
+import { labGibbsRules, labStatusLabel, refuseLabTool, WalkthroughStepSchema } from '@/lib/gibbs/labStage';
+import { canRunTryTool } from '@/lib/gibbs/tryGate';
 import type { ColorMode3D, ShellMode } from '@/lib/three/types';
 import { compareHeatExchangerRuns, HX_SPEC_MAX_SHELL_DP, HX_SPEC_MAX_TH_OUT, HX_SPEC_MAX_TUBE_DP, HX_SPEC_MIN_FT } from './compare';
 import { getHxComponentRecord, getHxProvenanceCatalog, normalizeHxComponentId } from './knowledge';
@@ -80,6 +82,7 @@ export const HxGibbsUiContextSchema = z.object({
   autopsySolved: z.boolean().default(false),
   activeQuizId: z.string().nullable().default(null),
   activeDirectorBeat: HxGibbsDirectorBeatContextSchema.nullable().optional(),
+  walkthroughStep: WalkthroughStepSchema.optional(),
   cinemaMode: z.boolean().optional(),
 });
 
@@ -897,7 +900,7 @@ export async function streamHxGibbsTurn(
 
   const initialSolved = solveHeatExchanger(req.context.input);
   const systemPrompt = composeGibbsSystemPrompt(
-    buildHxGibbsSystemPrompt(req.context, initialSolved, latestQuery, recentTurns),
+    `${buildHxGibbsSystemPrompt(req.context, initialSolved, latestQuery, recentTurns)}\n\n${labGibbsRules(req.context.walkthroughStep, false)}`,
     extras.learner,
     req.context.probes,
     extras.talking,
@@ -911,13 +914,17 @@ export async function streamHxGibbsTurn(
     touchedProvenance: [],
   };
 
+  const paused = Boolean(req.context.walkthroughStep);
+  const gate = { allowTry: canRunTryTool(trimmed, paused), paused };
+
   const turn = await runGibbsTurn({
     apiKey,
     models: selectGibbsModels(),
     systemPrompt,
     contents,
     functionDeclarations: HX_FUNCTION_DECLARATIONS,
-    executeTool: (name, args) => executeHxToolCall(name, args, state, emit),
+    executeTool: (name, args) => refuseLabTool(name, args, gate) ?? executeHxToolCall(name, args, state, emit),
+    statusForTool: labStatusLabel,
     onStatus: (text) => emit({ type: 'status', text }),
     groundingText: userTurns.join('\n'),
     getReceiptSources: (): ReceiptSource[] => {

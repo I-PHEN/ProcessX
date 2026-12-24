@@ -317,7 +317,7 @@ export function FlashLabArena() {
     setActivePresetId,
     bumpFocus,
   }, { ...overview, manifest: overviewAudioManifestJson as GuideAudioManifest });
-  const guideOnEnterMode = guide.onEnterMode;
+  const { director, onEnterMode: guideOnEnterMode } = guide;
 
   const handleModeChange = useCallback(
     (nextMode: ArenaMode) => {
@@ -373,6 +373,7 @@ export function FlashLabArena() {
 
   const handleExecuteGibbsAction = useCallback(
     (act: FlashGibbsClientAction) => {
+      if (handleOverviewAction(act, director)) return;
       if (act.kind === 'update_flash_controls') {
         if (act.pinBaselineFirst && !baselineInput) setBaselineInput(act.prevInput);
         setViewingBaseline(false);
@@ -445,13 +446,15 @@ export function FlashLabArena() {
         }
       }
     },
-    [animateInputsTo, baselineInput, handleModeChange],
+    [animateInputsTo, baselineInput, director, handleOverviewAction, handleModeChange],
   );
 
   const activeAutopsy = activeAutopsyId ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null : null;
   const autopsyDiagnosed = Boolean(
     activeAutopsy && activeAutopsy.suspects.find((s) => s.id === suspectPicks[activeAutopsy.id])?.correct,
   );
+
+  const walkthroughStep = walkthroughStepOf(director);
 
   const gibbsContext: FlashGibbsUiContext = useMemo(
     () => ({
@@ -479,6 +482,7 @@ export function FlashLabArena() {
       revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
       autopsyDiagnosed,
       autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      walkthroughStep,
       cinemaMode,
     }),
     [
@@ -487,6 +491,7 @@ export function FlashLabArena() {
       autopsyDiagnosed,
       autopsySolvedIds,
       baselineInput,
+      walkthroughStep,
       cinemaMode,
       colorMode,
       drawerOpen,

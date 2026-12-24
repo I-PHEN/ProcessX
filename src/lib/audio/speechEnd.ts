@@ -19,6 +19,9 @@ export interface SpeechEndOptions {
 
 export const SPEECH_END: SpeechEndOptions = { pauseMs: 1300, minSpeechMs: 260, idleMs: 9_000, maxMs: 25_000 };
 
+/** Quiet this long and Gibbs starts on the question, ready to drop it if they carry on. */
+export const HEAD_START_MS = 500;
+
 /** The quietest level that can count as a voice, however silent the room. */
 const VOICE_FLOOR = 0.012;
 
@@ -30,6 +33,11 @@ export class SpeechEnd {
   private lastLoudAt = 0;
 
   constructor(private readonly opts: SpeechEndOptions = SPEECH_END) {}
+
+  /** How long they have been quiet since their last word; 0 before they have spoken. */
+  quietFor(nowMs: number): number {
+    return this.loudMs >= this.opts.minSpeechMs ? nowMs - this.lastLoudAt : 0;
+  }
 
   /** Feed one loudness reading (RMS, 0..1). */
   push(rms: number, nowMs: number): SpeechState {
