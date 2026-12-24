@@ -826,7 +826,11 @@ export function GibbsVoiceBar<
           void sendTurn(words, asked);
           return;
         }
-        if (res.status === 429) whole = null;
+        if (res.status === 429) {
+          whole = null;
+          // He cannot hear any more for now: the story they were watching needs no hearing.
+          if (backToStory()) return;
+        }
         notice = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'I could not hear that. Try once more.';
       } catch {
         // Fall through: try the whole recording, or say so. Not again after a stall: that would double the wait.
