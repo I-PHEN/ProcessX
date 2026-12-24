@@ -3,6 +3,8 @@
  * which speaks with the same model as the recorded stories. There is no second voice: any failure
  * returns null and the student sees captions.
  */
+import { createHmac } from 'node:crypto';
+
 export const GIBBS_LIVE_VOICE = 'paradee-8m-v1.3/am_puck';
 
 export interface SpokenClip {
@@ -17,9 +19,21 @@ function voiceUrl(req: Request): string | null {
   return process.env.VERCEL ? `${new URL(req.url).origin}/api/gibbs_voice` : null;
 }
 
+/**
+ * What proves a request comes from this site. Its own setting if there is one; otherwise worked out
+ * from the sign-in secret both halves already share (api/gibbs_voice.py does the same sum). That
+ * never goes to a voice hosted somewhere else.
+ */
+export function voiceSecret(env: Record<string, string | undefined> = process.env): string {
+  const own = (env.GIBBS_VOICE_SECRET ?? '').trim();
+  const shared = (env.BETTER_AUTH_SECRET ?? '').trim();
+  if (own || !shared || (env.GIBBS_VOICE_URL ?? '').trim()) return own;
+  return createHmac('sha256', shared).update('gibbs-voice').digest('hex');
+}
+
 function voiceHeaders(req: Request): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const secret = (process.env.GIBBS_VOICE_SECRET ?? '').trim();
+  const secret = voiceSecret();
   if (secret) headers['x-gibbs-voice-secret'] = secret;
   // A private preview only lets signed-in people through, and this call is made on their behalf.
   const pass = process.env.VERCEL_ENV === 'preview' ? req.headers.get('cookie') : null;

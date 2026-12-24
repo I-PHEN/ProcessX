@@ -5,6 +5,7 @@
  *   bun scripts/validate-talk.ts
  */
 import assert from 'node:assert/strict';
+import { voiceSecret } from '../src/lib/server/gibbsVoice';
 import { onlyLooks, pagesFor, withNote } from '../src/lib/gibbs/notebook';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
 
@@ -164,6 +165,13 @@ await checkAsync('the reply carries what was heard, his words, and a voice event
   const events = body.split('\n').filter((l) => l.startsWith('data:')).map((l) => JSON.parse(l.slice(5)));
   assert.equal(events.filter((e) => e.type === 'delta').map((e) => e.text).join(''), 'It takes the heat away. Then the tank stays calm.');
   assert.deepEqual(events.filter((e) => e.type === 'voice').map((e) => e.text), ['It takes the heat away.', 'Then the tank stays calm.']);
+});
+check('the voice stays locked to this site, and its key never leaves for another host', () => {
+  assert.equal(voiceSecret({ GIBBS_VOICE_SECRET: 'own', BETTER_AUTH_SECRET: 'x' }), 'own');
+  // The same sum in Python: hmac.new(b"x", b"gibbs-voice", "sha256").hexdigest()
+  assert.equal(voiceSecret({ BETTER_AUTH_SECRET: 'x' }), '23440675d8e0a8d1c25cde18f8b4da9fcf6d7ccf5e7d4c27c8ac0cf836b7d766');
+  assert.equal(voiceSecret({ BETTER_AUTH_SECRET: 'x', GIBBS_VOICE_URL: 'https://elsewhere.example' }), '');
+  assert.equal(voiceSecret({}), '');
 });
 await checkAsync('a recording with no words is not a question', async () => {
   const { res, body, models } = await ask('10.0.0.2', [{ text: '' }]);

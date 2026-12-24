@@ -23,11 +23,20 @@ WARM_LINE = "Good question. Let me show you."
 _calls = 0
 
 
+def voice_secret() -> str:
+    """The site's own setting, or the same sum src/lib/server/gibbsVoice.ts does with the sign-in secret."""
+    own = os.environ.get("GIBBS_VOICE_SECRET", "").strip()
+    shared = os.environ.get("BETTER_AUTH_SECRET", "").strip()
+    if own or not shared:
+        return own
+    return hmac.new(shared.encode(), b"gibbs-voice", "sha256").hexdigest()
+
+
 def _refusal(headers) -> tuple[int, str] | None:
     """The public site must have a secret set; a private preview may run without one."""
-    secret = os.environ.get("GIBBS_VOICE_SECRET", "").strip()
+    secret = voice_secret()
     if not secret:
-        return (503, "GIBBS_VOICE_SECRET is not set") if os.environ.get("VERCEL_ENV") == "production" else None
+        return (503, "no voice secret") if os.environ.get("VERCEL_ENV") == "production" else None
     given = headers.get("x-gibbs-voice-secret", "")
     return None if hmac.compare_digest(given.encode(), secret.encode()) else (403, "forbidden")
 
