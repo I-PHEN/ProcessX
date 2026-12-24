@@ -207,8 +207,12 @@ expect('nothing breaks a paused story', refuseLabTool('navigateMode', {}, { allo
   const during = composeGibbsSystemPrompt('BASE', null, null, true, q);
   expect('the open question comes last in the prompt, with the rule', during.trimEnd().endsWith('what to think about.') && during.includes(q.question));
   expect('once answered he may explain it', composeGibbsSystemPrompt('BASE', null, null, false, { ...q, open: false }).includes('say why it happened'));
+  const inCase = { kind: 'case' as const, question: 'Gravel in the casing. The pump crackles.', open: true };
+  const solving = composeGibbsSystemPrompt('BASE', null, null, false, inCase);
+  expect('in a fault case he may not name the culprit, quote a reading or send them to a part', ['Never say or hint what is wrong', 'never quote a reading', 'never say which part to check', 'Hint button'].every((w) => solving.includes(w)));
+  expect('once the culprit is named he helps mend it', composeGibbsSystemPrompt('BASE', null, null, false, { ...inCase, open: false }).includes('Help them do that'));
   for (const lab of ['arena/MachineLab', 'cstr/CstrLabArena', 'heatExchanger/HeatExchangerLabArena', 'lab/DistillationLabArena']) {
-    expect(`${lab} tells him which question is open`, fs.readFileSync(`src/components/${lab}.tsx`, 'utf8').includes('prove: prove.forGibbs'));
+    expect(`${lab} tells him which question is open`, fs.readFileSync(`src/components/${lab}.tsx`, 'utf8').includes('prove: prove.forGibbs ?? fix.forGibbs'));
   }
   for (const lab of ['cstr', 'heatExchanger', 'distillation', 'flash', 'pump']) {
     const src = fs.readFileSync(`src/lib/${lab}/gibbs.ts`, 'utf8');

@@ -18,6 +18,9 @@ import {
 
 const LAPTOP_TIP_KEY = 'processx_laptop_tip_v1';
 const NO_PRESETS: CameraPreset[] = [];
+/** While a fault case is open the student pays to read a part, so nothing else may show it. */
+const NO_READINGS = { telemetrySlot: undefined, drawerBadgeText: null } as const;
+const PLAIN_VIEW: Pick<ArenaPrincipleAidsBarProps, 'colorModeOptions' | 'hasBaseline'> = { colorModeOptions: [{ id: 'realistic', label: 'Real' }], hasBaseline: false };
 const tipListeners = new Set<() => void>();
 
 function readLaptopTipDismissed(): boolean {
@@ -84,6 +87,8 @@ export interface EquipmentArenaShellProps {
   partCard?: ReactNode;
   /** A job is being done with the controls: a phone keeps its goals above them and hides the bars. */
   handsOn?: boolean;
+  /** A fault case is being solved: hide every reading and shortcut that would name the culprit. */
+  mystery?: boolean;
   cameraPresets: CameraPreset[];
   activePresetId: string;
   onSelectPreset: (presetId: string) => void;
@@ -136,6 +141,7 @@ export function EquipmentArenaShell({
   copilotSlot,
   partCard,
   handsOn = false,
+  mystery = false,
   cameraPresets,
   activePresetId,
   onSelectPreset,
@@ -170,18 +176,19 @@ export function EquipmentArenaShell({
       <main className="relative min-h-0 flex-1">
         {stageSlot}
 
-        {!storyMode && <ArenaHeader {...headerProps} onOpenTour={openTour} />}
+        {!storyMode && <ArenaHeader {...headerProps} {...(mystery && NO_READINGS)} onOpenTour={openTour} />}
 
         {!storyMode && (
         <ArenaPrincipleAidsBar
           {...principleAidsProps}
+          {...(mystery && PLAIN_VIEW)}
           drawerOpen={headerProps.drawerOpen}
           lowPower={headerProps.lowPower}
           onToggleLowPower={headerProps.onToggleLowPower}
           onOpenFeedback={headerProps.onOpenFeedback}
           onOpenTour={openTour}
           belowBarSlot={
-            !inspectorOpen && !headerProps.cinemaMode && !storyPlaying ? (
+            !inspectorOpen && !headerProps.cinemaMode && !storyPlaying && !mystery ? (
               <div className="pointer-events-none flex flex-col items-start gap-2">
                 <div className="pointer-events-none flex items-center gap-2">
                   <button
@@ -258,7 +265,7 @@ export function EquipmentArenaShell({
         />
         )}
 
-        {probe?.active && !headerProps.cinemaMode && !talking && (
+        {probe?.active && !mystery && !headerProps.cinemaMode && !talking && (
           <div className="pointer-events-none absolute inset-x-0 top-[188px] z-30 flex justify-center px-3 sm:top-[152px] md:top-[76px]">
             <div
               className={`glass rounded-full px-3.5 py-1.5 text-center text-[12.5px] font-medium ${
@@ -279,7 +286,7 @@ export function EquipmentArenaShell({
         {/* A phone has no room for a sheet and a talk; a desktop keeps its controls within reach. */}
         <div className={`${talking ? 'hidden md:contents' : 'contents'} ${handsOn ? 'max-md:[&>aside]:!top-auto max-md:[&>aside]:!h-[46dvh]' : ''} ${headerProps.mode === 'quiz' ? '[&_[data-break-it]]:hidden' : ''}`}>
           {workbenchSlot}
-          {inspectorSlot}
+          {!mystery && inspectorSlot}
         </div>
 
         <ArenaBottomDock

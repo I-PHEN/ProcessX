@@ -1,10 +1,10 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
-import { BOILER_FAULT_CASES } from '@/data/boiler/faultCases';
 import { BOILER_GUIDE } from '@/data/boiler/guide';
 import overviewAudioManifestJson from '@/data/boiler/overview-audio-manifest.json';
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
+import { BOILER_FIX } from '@/data/boiler/fix';
 import { BOILER_PARTS } from '@/data/boiler/partNotes';
 import { BOILER_PROVE } from '@/data/boiler/prove';
 import provenanceJson from '@/data/boiler/provenance.json';
@@ -35,7 +35,7 @@ const BOILER_LAB = defineMachineLab({
   overview: BOILER_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
   catalog: BOILER_GUIDE,
-  faultCases: BOILER_FAULT_CASES,
+  fix: BOILER_FIX,
   missions: BOILER_MISSIONS,
   model: BOILER_MODEL_ENTRY,
   stage: (r) => ({ boilerState: resultToBoiler3dState(r) }),

@@ -4,7 +4,7 @@
  * code so that every number is the solver's own. Each suspect and clue carries the test that proves
  * or clears it (scripts/validate-decanter.ts).
  */
-import type { DecanterInput, DecanterResult, DecanterWarning } from '@/lib/decanter/schema';
+import type { DecanterInput, DecanterResult } from '@/lib/decanter/schema';
 import { D101, DECANTER_SPEC } from '@/lib/decanter/solver';
 import { SAY, decanterAt } from './say';
 
@@ -456,9 +456,4 @@ export function checkDecanterRecovery(c: DecanterFaultCase, r: DecanterResult): 
     { label: c.recovery.label, value: c.recovery.value(r), ok: c.recovery.ok(r) },
   ];
   return { checks, recovered: checks.every((x) => x.ok) };
-}
-
-/** Until the student has named the culprit, the panel shows which product fails and never why. */
-export function panelAlerts(r: DecanterResult, hideCause: boolean): DecanterWarning[] {
-  return hideCause ? r.warnings.filter((w) => w.code === 'GLYCEROL_CARRYOVER' || w.code === 'OIL_LOSS') : r.warnings;
 }

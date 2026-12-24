@@ -17,7 +17,8 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
    - Write each part's plain note in `src/data/<unit>/partNotes.ts`: the name a person would use, one sentence without numbers, and which live value to read. The parts bar, the card and Gibbs all use it.
    - Give every camera preset except `overview` and `teardown` its `partIds`: the parts its button lights, the one it is named after first. `npm run validate:parts` fails on a missing part, one out of view, a tag or abbreviation in a name, or a reading that breaks in a failure.
    - Write five calls and one job for Prove in `src/data/<unit>/prove.ts` (`src/lib/prove/types.ts`): something changes, the student marks where one gauge settles, once, and the solver answers. Pass every number through `n`; put the reason's claim in `holds`. `npm run validate:prove -- --print` shows each one with its real numbers and fails on a typed number, a false reason, an answer that leaks, or a mark that would score without being moved.
-   - Add the story, camera presets, notes, Prove set and spatial targets to `src/data/labOverviews.ts`. `validate:blocks` fails on any `cameraPresets` or `partIds` entry the lab does not have.
+   - Write the fault cases in `src/data/<unit>/fix.ts` (`src/lib/fix/types.ts`): a story that does not name the culprit, three suspects, and for each innocent one the machine as it would be had they done it (`wouldBe`). The costs, the clues and the expert's route follow from the solver. `npm run validate:fix -- --print` shows them, and fails on a case that cannot be reasoned out, a repair that does not work, or a way to beat the expert.
+   - Add the story, camera presets, notes, Prove and Fix sets and spatial targets to `src/data/labOverviews.ts`. `validate:blocks` fails on any `cameraPresets` or `partIds` entry the lab does not have.
 4. **Describe the lab** in `src/components/<unit>/<Unit>LabArena.tsx` with `defineMachineLab({...})` and render `<MachineLab spec={...} />` (`src/components/arena/MachineLab.tsx`). About 100 lines gives the whole screen: controls, camera, story, Gibbs, probe, sound, missions, fault cases, Prove and part inspector. Never copy another lab's screen.
    - Write the workbench (sliders and charts) and render `<FailureConsequencePanel />` in its Operate tab inside `mode === 'lab'`, importing only that unit's own `<unit>Block.ts` to keep per-route bundles lean.
    - Add the 3D cutaway model under `src/components/three/models/`.
@@ -29,6 +30,7 @@ ProcessX uses the shared `MachineBlockSpec` contract (`src/lib/machine/blockSpec
 npm run validate:blocks
 npm run validate:parts
 npm run validate:prove
+npm run validate:fix
 npm run typecheck
 ```
 

@@ -1,7 +1,11 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { DISTILLATION_FIX } from '@/data/distillation/fix';
+import { useModeMachine } from '@/lib/arena/modeMachine';
+import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
 import { DISTILLATION_PROVE } from '@/data/distillation/prove';
 import { useProve } from '@/lib/prove/useProve';
@@ -31,7 +35,6 @@ import {
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
-import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import {
   buildLiveDemoScript,
   getDirectorScriptForChapter,
@@ -60,8 +63,6 @@ import { buildDistillationSpatialTargets } from '@/lib/three/spatialRegistry';
 import {
   BASELINE_INPUT,
   DEFAULT_TRAY_DESIGN,
-  type AutopsyCase,
-  type AutopsyCasesCatalog,
   type DistillationInput,
   type DistillationResult,
   type GuideChapter,
@@ -81,8 +82,10 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 
-const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
+
+/** Parts that can be checked in Fix, on the machine as designed. */
+const FIX_PART_IDS = buildDistillationSpatialTargets({ explode: 0, stages: BASELINE_INPUT.stages, feedStage: BASELINE_INPUT.feedStage }).map((t) => t.id);
 
 function parseInitialMode(raw: string | null): LabMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -120,9 +123,6 @@ export function DistillationLabArena() {
 
   const [focusedProvenanceId, setFocusedProvenanceId] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState<number>(0);
-  const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
-  const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
-  const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof DistillationInput>>(
@@ -192,6 +192,7 @@ export function DistillationLabArena() {
   );
   const physicsAudio = usePhysicsAudio(physicsAudioParams);
   const probe = useSpatialProbe(displayedResult, sampleDistillationProbe);
+  const { clear: clearProbe } = probe;
   const displayedResultRef = useRef(displayedResult);
   useEffect(() => {
     displayedResultRef.current = displayedResult;
@@ -329,20 +330,6 @@ export function DistillationLabArena() {
     setWorkbenchTab('provenance');
   }, []);
 
-  const handleLoadAutopsyCase = useCallback((ac: AutopsyCase) => {
-    setActiveAutopsyId(ac.id);
-    setBaselineInput(BASELINE_INPUT);
-    setInput(ac.faultyInput);
-    setViewingBaseline(false);
-    setOverlays(DEFAULT_OVERLAYS_3D);
-    setShellMode('cutaway');
-    setColorMode('composition');
-    setSelectedPartId(ac.clues[0]?.focusPart ?? null);
-    setUseTargetCamera(false);
-    setActivePresetId(ac.clues[0]?.presetId ?? 'overview');
-    setFocusNonce((n) => n + 1);
-  }, []);
-
   const animateInputTransition = useCallback(
     (
       targetInput: DistillationInput,
@@ -455,7 +442,7 @@ export function DistillationLabArena() {
   const stageReady = usePersistentStageReady();
   const overview = useLabOverview(DISTILLATION_OVERVIEW, {
     inputRef,
-    mayOffer: !activeAutopsyId,
+    mayOffer: mode !== 'autopsy',
     stageReady,
     applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
     setShellMode,
@@ -635,14 +622,48 @@ export function DistillationLabArena() {
     [applyGuideChapter, bringBack, chapterIndex],
   );
 
+  const { bringBack: showMachine } = spot;
+  const showWhole = useCallback(() => {
+    showMachine();
+    setColorMode('realistic');
+    setBaselineInput(null);
+    setViewingBaseline(false);
+    clearProbe();
+  }, [clearProbe, showMachine]);
+  const keepRef = useRef<(mode: 'lab' | 'autopsy', input: typeof BASELINE_INPUT) => void>(() => {});
+  const fix = useFix({
+    lab: 'distillation',
+    set: DISTILLATION_FIX,
+    notes: DISTILLATION_PARTS,
+    partIds: FIX_PART_IDS,
+    baseline: BASELINE_INPUT,
+    solve: solveDistillation,
+    mode,
+    result: displayedResult,
+    applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
+    keepMachine: (next) => keepRef.current('autopsy', next),
+    showWhole,
+    setWorkbenchOpen: setDrawerOverride,
+    say: sayByHeart,
+  });
+  const { openCase: openFixCase } = fix;
+  const keepMachine = useModeMachine({
+    mode,
+    busy: overview.holdsScreen || director.status !== 'idle' || mode === 'guide',
+    caseOpen: Boolean(fix.open),
+    input,
+    baseline: BASELINE_INPUT,
+    applyInput: (next) => animateInputTransition(next, { keepMode: true, preserveTab: true }),
+  });
+  useEffect(() => {
+    keepRef.current = keepMachine;
+  }, [keepMachine]);
   const prove = useProve({
     lab: 'distillation',
     items: DISTILLATION_PROVE,
     mode,
     stageReady,
     storyOn: overview.holdsScreen,
-    caseId: activeAutopsyId,
-    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_INPUT,
     input,
     result: displayedResult,
@@ -818,17 +839,13 @@ export function DistillationLabArena() {
           if (isMobileRef.current) setInspectorOpen(false);
           setWorkbenchTab('operate');
           if (action.autopsyCaseId) {
-            const ac = autopsyCatalog.cases.find((c) => c.id === action.autopsyCaseId);
-            if (ac) handleLoadAutopsyCase(ac);
+            openFixCase(action.autopsyCaseId);
           }
         } else if (action.mode === 'quiz') {
           setMode('quiz');
         } else {
           handleModeChange('lab');
-          if (action.nextInput) {
-            cancelInputGlide();
-            setInput(action.nextInput);
-          }
+          if (action.nextInput) keepMachine('lab', action.nextInput);
         }
       }
     },
@@ -838,7 +855,6 @@ export function DistillationLabArena() {
       baselineInput,
       chapterIndex,
       director,
-      handleLoadAutopsyCase,
       handleModeChange,
       handleOverviewAction,
       cancelInputGlide,
@@ -866,11 +882,11 @@ export function DistillationLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
-      prove: prove.forGibbs,
+      prove: prove.forGibbs ?? fix.forGibbs,
       chapterIndex,
-      activeAutopsyId,
-      revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
-      autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      activeAutopsyId: fix.phase === 'looking' ? null : (fix.open?.id ?? null),
+      revealedClueCount: 0,
+      autopsySolved: fix.phase === 'done' || fix.phase === 'mending',
       activeDirectorBeat:
         director.script && director.status !== 'idle' && director.activeBeat
           ? {
@@ -907,9 +923,9 @@ export function DistillationLabArena() {
       activePresetId,
       selectedPartId,
       chapterIndex,
-      activeAutopsyId,
-      revealedCluesByCase,
-      autopsySolvedIds,
+      fix.open,
+      fix.phase,
+      fix.forGibbs,
       director.script,
       director.status,
       director.activeBeat,
@@ -952,7 +968,7 @@ export function DistillationLabArena() {
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
+            canReplay={stageReady && mode === 'lab' && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -987,7 +1003,7 @@ export function DistillationLabArena() {
       stageSlot={
         <div className="relative h-full w-full">
           <PersistentStageViewport
-              probeMode={probe.active}
+              probeMode={probe.active && !fix.mystery}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
               probeVolume={DISTILLATION_PROBE_VOLUME}
@@ -1063,7 +1079,11 @@ export function DistillationLabArena() {
         selectedPartId,
         onSelectPart: spot.pickPart,
       }}
+      mystery={fix.mystery}
       workbenchSlot={
+        fix.active && fix.phase !== 'mending' ? (
+          drawerOpen && <FixPanel fix={fix} onClose={() => setDrawerOverride(false)} />
+        ) : (
         <WorkbenchDrawer
           open={drawerOpen}
           onClose={() => setDrawerOverride(false)}
@@ -1108,18 +1128,9 @@ export function DistillationLabArena() {
           onPauseGuidedLab={() => director.pause(false)}
           onResumeGuidedLab={director.resume}
           onReplayGuidedLab={(ch) => handlePlayGuidedLab(ch, 0)}
-          activeAutopsyId={activeAutopsyId}
-          onLoadAutopsyCase={handleLoadAutopsyCase}
-          onClearAutopsyCase={() => setActiveAutopsyId(null)}
-          revealedClueCount={activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0}
-          onRevealAutopsyClue={(cid, nextCount) =>
-            setRevealedCluesByCase((prev) => ({ ...prev, [cid]: nextCount }))
-          }
-          autopsySolvedIds={autopsySolvedIds}
-          onMarkAutopsySolved={(cid) =>
-            setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]))
-          }
+          modeSlot={fix.active ? <FixRepair fix={fix} result={displayedResult} /> : undefined}
         />
+        )
       }
       inspectorSlot={
         <ComponentInspector
@@ -1266,10 +1277,14 @@ export function DistillationLabArena() {
       onSelectPreset={spot.pickView}
       handsOn={prove.onJob && drawerOpen}
       partCard={
-        spot.card ? (
+        fix.mystery && spot.card ? (
+          <FixPartCard fix={fix} part={spot.card} onClose={spot.bringBack} />
+        ) : spot.card ? (
           <PartCard spot={spot} alone={overlays.isolate} />
         ) : prove.active ? (
           <ProveCard prove={prove} result={displayedResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+        ) : fix.active && !drawerOpen && !overview.holdsScreen ? (
+          <FixBar fix={fix} />
         ) : null
       }
     />

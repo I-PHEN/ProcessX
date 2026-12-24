@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { ArenaMode } from '@/lib/arena/types';
 import { recordMissedCheck } from '@/lib/gibbs/learnerMemory';
 import { proveAnswers, proveAnswersServer, recordProve, subscribeProve } from './progress';
-import { machineAfterProve, type FoundMachine } from './restore';
 import { counts, goalMet, markCall, onlyMoved, plainNumber, solveCall, withUnit } from './score';
 import type { ProveSet } from './types';
 
@@ -19,9 +18,6 @@ export interface ProveHost<I, R> {
   stageReady: boolean;
   /** A story or the welcome is over the machine. */
   storyOn: boolean;
-  /** The fault case open in Fix. */
-  caseId: string | null;
-  closeCase: () => void;
   baseline: I;
   input: I;
   result: R;
@@ -81,32 +77,17 @@ export function useProve<I extends object, R>(host: ProveHost<I, R>) {
     [stopTimers],
   );
 
-  // Coming in opens the first item without an answer; going out leaves the machine as it was.
-  const found = useRef<FoundMachine<I> | null>(null);
-  /** The last mode that was not Prove; a direct link to Prove finds a healthy machine, as Explore does. */
-  const cameFrom = useRef<ArenaMode>('lab');
-  useEffect(() => {
-    if (mode !== 'quiz') cameFrom.current = mode;
-  }, [mode]);
+  // Coming in opens the first item without an answer.
   useEffect(() => {
     const h = hostRef.current;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
       if (active) {
-        found.current ??= { input: h.input, mode: cameFrom.current, caseId: h.caseId };
         const next = h.items.findIndex((i) => !answersRef.current[i.id]);
         open(next < 0 ? h.items.length : next);
       } else {
         stopTimers();
-        // A story over Prove comes back to it, so what was found is kept until the mode changes.
-        if (!found.current || h.mode === 'quiz') return;
-        const back = machineAfterProve(found.current, h, h.baseline);
-        found.current = null;
-        if (!back) return;
-        h.applyInput(back);
-        // A healthy machine has no case open on it; the clues found so far are kept.
-        if (h.mode === 'lab' && h.caseId && back === h.baseline) h.closeCase();
       }
     });
     return () => {
@@ -176,7 +157,7 @@ export function useProve<I extends object, R>(host: ProveHost<I, R>) {
 
   const ask = item?.ask ?? '';
   const settled = Boolean(answer) && !running;
-  const forGibbs = useMemo(() => (active && ask ? { question: `${scene} ${ask}`, open: !settled } : null), [active, ask, scene, settled]);
+  const forGibbs = useMemo(() => (active && ask ? { kind: 'call' as const, question: `${scene} ${ask}`, open: !settled } : null), [active, ask, scene, settled]);
 
   return {
     active,

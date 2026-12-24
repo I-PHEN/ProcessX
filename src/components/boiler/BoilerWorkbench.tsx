@@ -1,45 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, ChevronRight, Pin, PinOff, RotateCcw, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
 import type { WorkbenchControls } from '@/components/arena/MachineLab';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
 import { SliderLabel } from '@/components/ui/SliderLabel';
-import type { BoilerFaultCase } from '@/data/boiler/faultCases';
 import provenanceJson from '@/data/boiler/provenance.json';
 import { BOILER_INPUT_LIMITS as LIM, type BoilerInput, type BoilerNumericKey, type BoilerProvenanceCatalog, type BoilerResult } from '@/lib/boiler/schema';
 import { B101 } from '@/lib/boiler/solver';
 import { C } from '@/lib/design/tokens';
 import { BOILER_MACHINE_BLOCK } from '@/lib/machine/blocks/boilerBlock';
-import { BoilerFaultCases, openFaultCase } from './BoilerFaultCases';
 
 export type BoilerWorkbenchTab = 'operate' | 'heat' | 'provenance';
 const provenance = provenanceJson as BoilerProvenanceCatalog;
 const TABS: ReadonlyArray<readonly [BoilerWorkbenchTab, string]> = [['operate', 'Operate'], ['heat', 'Heat & Water'], ['provenance', 'Sources']];
 const n0 = (v: number) => Math.round(v).toLocaleString('en-US');
 
-export type BoilerWorkbenchProps = WorkbenchControls<BoilerInput, BoilerResult, BoilerWorkbenchTab, BoilerFaultCase>;
-
-/**
- * Every mode opens on a healthy boiler, whatever an episode, a fault case or a mission did to it, so it
- * never looks broken for no reason. Prove sets its own machine and, but for Learn, puts back what it found.
- */
-function useCleanStart({ mode, highlighted, faults, onResetToBaseline, onClearBaseline }: BoilerWorkbenchProps) {
-  const before = useRef({ mode, highlighted });
-  useEffect(() => {
-    const was = before.current;
-    before.current = { mode, highlighted };
-    if (was.mode === mode || mode === 'quiz' || (was.mode === 'quiz' && mode !== 'guide')) return;
-    if (was.mode !== 'lab') {
-      faults.onClearAutopsyCase();
-      onClearBaseline();
-    }
-    // New highlights in the same breath: a story or Gibbs is already setting the machine for what comes next.
-    if (was.highlighted === highlighted) onResetToBaseline();
-  });
-}
+export type BoilerWorkbenchProps = WorkbenchControls<BoilerInput, BoilerResult, BoilerWorkbenchTab>;
 
 function Kpi({ label, value, ok = true }: { label: string; value: string; ok?: boolean }) {
   return (
@@ -145,9 +124,8 @@ function TubeLadder({ result }: { result: BoilerResult }) {
 export function BoilerWorkbench(props: BoilerWorkbenchProps) {
   const {
     open, onClose, mode, tab, onTabChange, input, onInputChange, highlighted, onResetToBaseline, result, baselineResult,
-    onPinBaseline, onClearBaseline, focusedProvenanceId, onOpenProvenance, onAskGibbs, modeSlot, faults,
+    onPinBaseline, onClearBaseline, focusedProvenanceId, onOpenProvenance, onAskGibbs, modeSlot,
   } = props;
-  useCleanStart(props);
   const [faultsOpen, setFaultsOpen] = useState(false);
   const report = useMemo(() => BOILER_MACHINE_BLOCK.evaluateFailures(result), [result]);
   if (!open) return null;
@@ -170,10 +148,8 @@ export function BoilerWorkbench(props: BoilerWorkbenchProps) {
   );
   const critical = result.warnings.some((w) => w.severity === 'critical');
   const manual = input.burnerMode === 'manual';
-  const { open: openCase, named } = openFaultCase(faults);
-  /** Until the culprit is named, nothing on this panel may name it: no sliders (below), no alerts, no steel reading. */
-  const unsolved = mode === 'autopsy' && openCase !== null && !named;
-  const showFaults = faultsOpen || (mode === 'autopsy' && named);
+  const mending = mode === 'autopsy';
+  const showFaults = faultsOpen || mending;
   const pill = 'focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium';
 
   return (
@@ -206,11 +182,7 @@ export function BoilerWorkbench(props: BoilerWorkbenchProps) {
         <Kpi label="Pressure" value={`${result.pressureBarG.toFixed(1)} bar`} ok={result.pressureBarG <= B101.highPressureTripBarG} />
         <Kpi label="Steam" value={`${n0(result.steamKgH)} kg/h`} ok={result.trip === null} />
         <Kpi label="Level" value={`${result.levelPct.toFixed(0)} %`} ok={result.levelPct > B101.lowWaterTripPct} />
-        {unsolved ? (
-          <Kpi label="Chimney" value={`${n0(result.stackTempC)} °C`} />
-        ) : (
-          <Kpi label="Tube steel" value={`${n0(result.tubeMetalC)} °C`} ok={result.tubeMetalC <= B101.metalLimitC} />
-        )}
+        <Kpi label="Tube steel" value={`${n0(result.tubeMetalC)} °C`} ok={result.tubeMetalC <= B101.metalLimitC} />
       </div>
 
       {/* On a phone the part sheet slides over the bottom of a lesson: leave room to scroll clear of it. */}
@@ -218,25 +190,7 @@ export function BoilerWorkbench(props: BoilerWorkbenchProps) {
         {tab === 'operate' && (
           <>
             {modeSlot}
-            {mode === 'autopsy' && (
-              <BoilerFaultCases
-                faults={{
-                  ...faults,
-                  onClearAutopsyCase: () => {
-                    faults.onClearAutopsyCase();
-                    onClearBaseline();
-                    onResetToBaseline();
-                  },
-                }}
-                result={result}
-                onClose={onClose}
-              />
-            )}
-          </>
-        )}
-        {tab === 'operate' && (mode !== 'autopsy' || named) && (
-          <>
-            {!openCase && (
+            {!mending && (
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex gap-1.5">
                   <button type="button" onClick={baselineResult ? onClearBaseline : onPinBaseline} className={pill} style={{ borderColor: baselineResult ? C.accentPrimary : C.glassBorder, color: baselineResult ? C.accentPrimary : C.textSecondary }}>
@@ -319,12 +273,8 @@ export function BoilerWorkbench(props: BoilerWorkbenchProps) {
             <p className="text-[11px]" style={{ color: C.textSecondary }}>
               Efficiency {result.efficiencyPct.toFixed(1)} % (higher heating value). Stack {result.stackTempC.toFixed(0)} °C, oxygen {result.o2DryPct.toFixed(1)} %.
             </p>
-            {!unsolved && (
-              <>
-                <SectionTitle>How hot is the steel?</SectionTitle>
-                <TubeLadder result={result} />
-              </>
-            )}
+            <SectionTitle>How hot is the steel?</SectionTitle>
+            <TubeLadder result={result} />
             <SectionTitle>Water and solids</SectionTitle>
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <Kpi label="Feedwater" value={`${n0(result.feedKgH)} kg/h`} />

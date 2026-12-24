@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,17 +14,13 @@ import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePa
 import { MODE_NAME } from '@/lib/arena/modes';
 import { C } from '@/lib/design/tokens';
 import { DISTILLATION_MACHINE_BLOCK } from '@/lib/machine/blocks/distillationBlock';
-import autopsyCatalogJson from '@/data/distillation/autopsy-cases.json';
 import { compareDistillationRuns } from '@/lib/distillation/compare';
 import type { DirectorPlaybackStatus } from '@/lib/arena/directorTypes';
 import type {
-  AutopsyCase,
-  AutopsyCasesCatalog,
   DistillationInput,
   DistillationResult,
   GuideChapter,
 } from '@/lib/distillation/schema';
-import { AutopsyPanel } from './AutopsyPanel';
 import { GuidePanel } from './GuidePanel';
 import { HydraulicWindowChart } from './HydraulicWindowChart';
 import { McCabeThieleChart } from './McCabeThieleChart';
@@ -50,7 +46,6 @@ const DISTILL_WARNING_LABELS: Record<string, string> = {
   SUPERHEATED_FEED: 'Superheated vapour feed',
 };
 
-const autopsyCatalog = autopsyCatalogJson as AutopsyCasesCatalog;
 
 export interface WorkbenchDrawerProps {
   open: boolean;
@@ -84,13 +79,8 @@ export interface WorkbenchDrawerProps {
   onPauseGuidedLab?: () => void;
   onResumeGuidedLab?: () => void;
   onReplayGuidedLab?: (chapter: GuideChapter) => void;
-  activeAutopsyId: string | null;
-  onLoadAutopsyCase: (ac: AutopsyCase) => void;
-  onClearAutopsyCase: () => void;
-  revealedClueCount: number;
-  onRevealAutopsyClue: (caseId: string, nextCount: number) => void;
-  autopsySolvedIds: string[];
-  onMarkAutopsySolved: (caseId: string) => void;
+  /** Shown above the controls while a fault case is being put right. */
+  modeSlot?: ReactNode;
 }
 
 export function WorkbenchDrawer({
@@ -125,13 +115,7 @@ export function WorkbenchDrawer({
   onPauseGuidedLab,
   onResumeGuidedLab,
   onReplayGuidedLab,
-  activeAutopsyId,
-  onLoadAutopsyCase,
-  onClearAutopsyCase,
-  revealedClueCount,
-  onRevealAutopsyClue,
-  autopsySolvedIds,
-  onMarkAutopsySolved,
+  modeSlot,
 }: WorkbenchDrawerProps) {
   const isClient = useSyncExternalStore(
     () => () => {},
@@ -157,7 +141,7 @@ export function WorkbenchDrawer({
         <div className="flex min-w-0 items-center gap-0.5 text-[12px] font-medium">
           {(
             [
-              ['operate', mode === 'lab' || mode === 'quiz' ? 'Operate' : MODE_NAME[mode]],
+              ['operate', mode === 'guide' ? MODE_NAME.guide : 'Operate'],
               ['mccabe', 'McCabe–Thiele'],
               ['hydraulics', 'Hydraulics'],
               ['provenance', 'Sources'],
@@ -247,28 +231,9 @@ export function WorkbenchDrawer({
           />
         )}
 
-        {tab === 'operate' && mode === 'autopsy' && (
-          <AutopsyPanel
-            cases={autopsyCatalog.cases}
-            activeAutopsyId={activeAutopsyId}
-            onLoadCase={onLoadAutopsyCase}
-            onClearCase={onClearAutopsyCase}
-            input={input}
-            onInputChange={onInputChange}
-            onAnimateInput={onAnimateInput}
-            result={result}
-            revealedClueCount={revealedClueCount}
-            onRevealClue={onRevealAutopsyClue}
-            solvedIds={autopsySolvedIds}
-            onMarkSolved={onMarkAutopsySolved}
-            onSelectStagePart={onSelectStagePart}
-            onOpenProvenance={onOpenProvenance}
-            onAskGibbs={onAskGibbs}
-            aiHighlightedFields={aiHighlightedFields}
-          />
-        )}
+        {tab === 'operate' && modeSlot}
 
-        {tab === 'operate' && (mode === 'lab' || mode === 'quiz') && (
+        {tab === 'operate' && mode !== 'guide' && (
           <div className="space-y-4">
             {/* Actions row */}
             <div className="flex flex-wrap items-center justify-between gap-2">

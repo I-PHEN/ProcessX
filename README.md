@@ -25,7 +25,7 @@
 | **R-100** jacketed CSTR | `/lab/cstr` | Propylene oxide hydrolysis to propylene glycol. Energy balance with multiple steady states (van Heerden), a live dynamic mode, spiral-jacket heat removal, agitation and baffling, PSV relief. |
 | **Connected plant** | `/plant` | R-100 → E-100 → T-101 as one train, with one-click scenarios that show an upset in one unit spreading to the next. |
 
-Each unit lab has four modes: **Learn** (a narrated tour), **Explore** (free operation, probe and missions), **Fix** (autopsy cases to diagnose) and **Prove** (say where a gauge will settle, once, then watch the solver answer; the last one is a job). The connected plant has Explore and Fix. There are 20 autopsy cases across the four routes.
+Each unit lab has four modes: **Learn** (a narrated tour), **Explore** (free operation, probe and missions), **Fix** (fault cases: every check, hint and wrong repair costs plant money, and an expert's bill is shown at the end) and **Prove** (say where a gauge will settle, once, then watch the solver answer; the last one is a job). The connected plant has Explore and Fix. There are 20 autopsy cases across the four routes.
 
 ![An E-100 mission: predict, try it, then see why fouling raises the outlet temperature](docs/images/mission.jpg)
 

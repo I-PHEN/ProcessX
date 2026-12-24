@@ -1,7 +1,11 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { HX_FIX } from '@/data/heat-exchanger/fix';
+import { useModeMachine } from '@/lib/arena/modeMachine';
+import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
 import { HX_PROVE } from '@/data/heat-exchanger/prove';
 import { useProve } from '@/lib/prove/useProve';
@@ -23,7 +27,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import autopsyCatalogJson from '@/data/heat-exchanger/autopsy-cases.json';
 import {
   buildHxLiveDemoScript,
   getHxDirectorScriptForChapter,
@@ -51,8 +54,6 @@ import {
   BASELINE_HX_INPUT,
   type HeatExchangerInput,
   type HeatExchangerResult,
-  type HxAutopsyCase,
-  type HxAutopsyCasesCatalog,
   type HxGuideChapter,
   type HxProvenanceCatalog,
 } from '@/lib/heatExchanger/schema';
@@ -73,7 +74,6 @@ const guideAudioManifest: GuideAudioManifest = {
   ...(guideAudioManifestJson as GuideAudioManifest),
   beats: { ...(guideAudioManifestJson as GuideAudioManifest).beats, ...(overviewAudioManifestJson as GuideAudioManifest).beats },
 };
-const autopsyCatalog = autopsyCatalogJson as HxAutopsyCasesCatalog;
 const provenanceCatalog = provenanceCatalogJson as HxProvenanceCatalog;
 
 const HX_COLOR_OPTIONS: ArenaColorOption[] = [
@@ -103,6 +103,9 @@ const HX_QUICK_CHIPS: Record<ArenaMode, string[]> = {
   autopsy: ['Give me a telemetry clue', 'Focus 3D on key suspect', 'Compare to baseline'],
   quiz: ['Give me a hint without spoiling', 'Ask me a bonus question'],
 };
+
+/** Parts that can be checked in Fix, on the machine as designed. */
+const FIX_PART_IDS = buildHeatExchangerSpatialTargets({ explode: 0, baffleCount: BASELINE_HX_INPUT.baffleCount, tubePasses: BASELINE_HX_INPUT.tubePasses }).map((t) => t.id);
 
 function parseInitialMode(raw: string | null): ArenaMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -200,9 +203,6 @@ export function HeatExchangerLabArena() {
 
   const [focusedProvenanceId, setFocusedProvenanceId] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState(0);
-  const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
-  const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
-  const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof HeatExchangerInput>>(
@@ -238,6 +238,7 @@ export function HeatExchangerLabArena() {
   const deferredInput = useDeferredValue(activeInput);
   const liveResult = useMemo(() => solveHeatExchanger(activeInput), [activeInput]);
   const probe = useSpatialProbe(liveResult, sampleHeatExchangerProbe);
+  const { clear: clearProbe } = probe;
   const chartResult = useMemo(() => solveHeatExchanger(deferredInput), [deferredInput]);
   const baselineResult = useMemo(
     () => (baselineInput ? solveHeatExchanger(baselineInput) : null),
@@ -313,7 +314,7 @@ export function HeatExchangerLabArena() {
 
   const overview = useLabOverview(HEAT_EXCHANGER_OVERVIEW, {
     inputRef,
-    mayOffer: !activeAutopsyId,
+    mayOffer: mode !== 'autopsy',
     stageReady,
     applyInput: (next) => {
       setViewingBaseline(false);
@@ -460,14 +461,48 @@ export function HeatExchangerLabArena() {
     setOverlays,
     say: sayByHeart,
   });
+  const { bringBack: showMachine } = spot;
+  const showWhole = useCallback(() => {
+    showMachine();
+    setColorMode('realistic');
+    setBaselineInput(null);
+    setViewingBaseline(false);
+    clearProbe();
+  }, [clearProbe, showMachine]);
+  const keepRef = useRef<(mode: 'lab' | 'autopsy', input: typeof BASELINE_HX_INPUT) => void>(() => {});
+  const fix = useFix({
+    lab: 'heat-exchanger',
+    set: HX_FIX,
+    notes: HX_PARTS,
+    partIds: FIX_PART_IDS,
+    baseline: BASELINE_HX_INPUT,
+    solve: solveHeatExchanger,
+    mode,
+    result: liveResult,
+    applyInput: animateInputsTo,
+    keepMachine: (next) => keepRef.current('autopsy', next),
+    showWhole,
+    setWorkbenchOpen: setDrawerOverride,
+    say: sayByHeart,
+  });
+  const { openCase: openFixCase } = fix;
+  const keepMachine = useModeMachine({
+    mode,
+    busy: overview.holdsScreen || director.status !== 'idle',
+    caseOpen: Boolean(fix.open),
+    input,
+    baseline: BASELINE_HX_INPUT,
+    applyInput: animateInputsTo,
+  });
+  useEffect(() => {
+    keepRef.current = keepMachine;
+  }, [keepMachine]);
   const prove = useProve({
     lab: 'heat-exchanger',
     items: HX_PROVE,
     mode,
     stageReady,
     storyOn: overview.holdsScreen,
-    caseId: activeAutopsyId,
-    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_HX_INPUT,
     input,
     result: liveResult,
@@ -610,11 +645,7 @@ export function HeatExchangerLabArena() {
         setDrawerOverride(true);
         if (act.resetToBaseline) animateInputsTo(BASELINE_HX_INPUT);
         if (act.autopsyCaseId) {
-          const found = autopsyCatalog.cases.find((c) => c.id === act.autopsyCaseId);
-          if (found) {
-            setActiveAutopsyId(found.id);
-            animateInputsTo(found.faultyInput);
-          }
+          openFixCase(act.autopsyCaseId);
         }
         return;
       }
@@ -653,11 +684,11 @@ export function HeatExchangerLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
-      prove: prove.forGibbs,
+      prove: prove.forGibbs ?? fix.forGibbs,
       chapterIndex,
-      activeAutopsyId,
-      revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
-      autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      activeAutopsyId: fix.phase === 'looking' ? null : (fix.open?.id ?? null),
+      revealedClueCount: 0,
+      autopsySolved: fix.phase === 'done' || fix.phase === 'mending',
       activeDirectorBeat:
         director.script && director.activeBeat && director.status !== 'idle'
           ? {
@@ -674,9 +705,10 @@ export function HeatExchangerLabArena() {
     [
       probe.gibbsProbes,
       prove.forGibbs,
-      activeAutopsyId,
+      fix.open,
+      fix.phase,
+      fix.forGibbs,
       activePresetId,
-      autopsySolvedIds,
       baselineInput,
       chapterIndex,
       cinemaMode,
@@ -691,7 +723,6 @@ export function HeatExchangerLabArena() {
       inspectorOpen,
       mode,
       overlays,
-      revealedCluesByCase,
       selectedPartId,
       shellMode,
       viewingBaseline,
@@ -771,7 +802,7 @@ export function HeatExchangerLabArena() {
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
+            canReplay={stageReady && mode === 'lab' && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -806,7 +837,7 @@ export function HeatExchangerLabArena() {
         stageSlot={
           <div className="absolute inset-0">
             <PersistentStageViewport
-              probeMode={probe.active}
+              probeMode={probe.active && !fix.mystery}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
               model={SHELL_AND_TUBE_MODEL_ENTRY}
@@ -876,7 +907,11 @@ export function HeatExchangerLabArena() {
           selectedPartId,
           onSelectPart: spot.pickPart,
         }}
+        mystery={fix.mystery}
         workbenchSlot={
+          fix.active && fix.phase !== 'mending' ? (
+            drawerOpen && <FixPanel fix={fix} onClose={() => setDrawerOverride(false)} />
+          ) : (
           <HeatExchangerWorkbench
             open={drawerOpen}
             onClose={() => setDrawerOverride(false)}
@@ -932,27 +967,9 @@ export function HeatExchangerLabArena() {
             onPlayGuidedLab={handlePlayGuidedLab}
             onPauseGuidedLab={() => director.pause(false)}
             onResumeGuidedLab={director.resume}
-            activeAutopsyId={activeAutopsyId}
-            onLoadAutopsyCase={(ac) => {
-              setActiveAutopsyId(ac.id);
-              setViewingBaseline(false);
-              setBaselineInput(BASELINE_HX_INPUT);
-              animateInputsTo(ac.faultyInput);
-              handleSelectPart(ac.focusPartId);
-            }}
-            onClearAutopsyCase={() => setActiveAutopsyId(null)}
-            revealedClueCount={activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0}
-            onRevealAutopsyClue={(cid, n) => setRevealedCluesByCase((p) => ({ ...p, [cid]: n }))}
-            onFocusAutopsyClue={(cl) => {
-              setShellMode(cl.shellMode);
-              setColorMode(cl.colorMode);
-              handleSelectPart(cl.targetPartId);
-            }}
-            autopsySolvedIds={autopsySolvedIds}
-            onMarkAutopsySolved={(cid) =>
-              setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))
-            }
+            modeSlot={fix.active ? <FixRepair fix={fix} result={liveResult} /> : undefined}
           />
+          )
         }
         inspectorSlot={
           <HeatExchangerInspector
@@ -1012,10 +1029,14 @@ export function HeatExchangerLabArena() {
         }
         handsOn={prove.onJob && drawerOpen}
         partCard={
-          spot.card ? (
+          fix.mystery && spot.card ? (
+            <FixPartCard fix={fix} part={spot.card} onClose={spot.bringBack} />
+          ) : spot.card ? (
             <PartCard spot={spot} alone={overlays.isolate} />
           ) : prove.active ? (
             <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : fix.active && !drawerOpen && !overview.holdsScreen ? (
+            <FixBar fix={fix} />
           ) : null
         }
         cameraPresets={cameraPresets}

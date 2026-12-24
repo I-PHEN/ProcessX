@@ -1,10 +1,10 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
-import { DECANTER_CASES } from '@/data/decanter/autopsyCases';
 import { DECANTER_GUIDE } from '@/data/decanter/guide';
 import overviewAudioManifestJson from '@/data/decanter/overview-audio-manifest.json';
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
+import { DECANTER_FIX } from '@/data/decanter/fix';
 import { DECANTER_PARTS } from '@/data/decanter/partNotes';
 import { DECANTER_PROVE } from '@/data/decanter/prove';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
@@ -41,7 +41,7 @@ const DECANTER_LAB = defineMachineLab({
   overview: DECANTER_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
   catalog: DECANTER_GUIDE,
-  faultCases: DECANTER_CASES,
+  fix: DECANTER_FIX,
   missions: DECANTER_MISSIONS,
   model: DECANTER_MODEL_ENTRY,
   stage: (r) => ({ decanterState: resultToDecanter3dState(r) }),

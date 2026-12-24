@@ -9,7 +9,6 @@ import { readFileSync } from 'node:fs';
 import { LAB_OVERVIEWS } from '../src/data/labOverviews';
 import { strayNumbers } from '../src/lib/arena/narrationNumbers';
 import { keepFirstAnswer, parseProve } from '../src/lib/prove/progress';
-import { machineAfterProve } from '../src/lib/prove/restore';
 import { goalMet, goalWant, markCall, NEAR, onlyMoved, plainNumber, solveCall, verdict, withUnit } from '../src/lib/prove/score';
 import { toSpoken } from '../src/lib/audio/spoken';
 import type { Num } from '../src/lib/prove/types';
@@ -119,23 +118,6 @@ for (const lab of LAB_OVERVIEWS) {
     }
   }
 }
-
-console.log('\nLeaving Prove');
-check('Explore gets back its own machine, never a broken one; an open case gets its own back', () => {
-  const lab = { input: 'mine', mode: 'lab', caseId: null } as const;
-  const broken = { input: 'broken', mode: 'autopsy', caseId: 'c1' } as const;
-  const to = (mode: 'guide' | 'lab' | 'autopsy' | 'quiz', caseId: string | null = null, storyOn = false) => ({ mode, caseId, storyOn });
-  assert.equal(machineAfterProve(lab, to('lab'), 'healthy'), 'mine');
-  assert.equal(machineAfterProve(broken, to('lab', 'c1'), 'healthy'), 'healthy');
-  assert.equal(machineAfterProve({ ...lab, input: 'lesson', mode: 'guide' }, to('lab'), 'healthy'), 'healthy');
-  assert.equal(machineAfterProve(broken, to('autopsy', 'c1'), 'healthy'), 'broken');
-  assert.equal(machineAfterProve({ ...broken, mode: 'lab' }, to('autopsy', 'c1'), 'healthy'), 'broken', 'by way of Explore');
-  assert.equal(machineAfterProve(lab, to('autopsy'), 'healthy'), 'healthy');
-  assert.equal(machineAfterProve(broken, to('autopsy', 'c2'), 'healthy'), null, 'a new case has set the machine itself');
-  assert.equal(machineAfterProve(broken, to('autopsy'), 'healthy'), 'healthy', 'the case was closed on the way in');
-  assert.equal(machineAfterProve(lab, to('guide'), 'healthy'), null);
-  assert.equal(machineAfterProve(lab, to('lab', null, true), 'healthy'), null, 'a story has set it');
-});
 
 console.log('\nNothing gives it away');
 check('the Break-It panel, which names the fix, is hidden in Prove in every lab', () => {

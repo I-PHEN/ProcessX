@@ -84,11 +84,22 @@ These are live solver values at the spots they chose. When they ask "why is this
 }
 
 /** The call or job on the Prove card. While it is open, he must not give it away. */
-export const GibbsProveSchema = z.object({ question: z.string().max(420), open: z.boolean() });
-export type GibbsProve = z.infer<typeof GibbsProveSchema>;
+export const GibbsProveSchema = z.object({
+  question: z.string().max(420),
+  open: z.boolean(),
+  /** A call or job in Prove, or a fault case in Fix. */
+  kind: z.enum(['call', 'case']).default('call'),
+});
+export type GibbsProve = z.input<typeof GibbsProveSchema>;
 
 export function provePromptBlock(prove: GibbsProve | null | undefined): string {
   if (!prove) return '';
+  if (prove.kind === 'case') {
+    if (!prove.open) return `## THEY HAVE FOUND THE CULPRIT (FIX)\n"${prove.question}"\nThey named it and are putting it right with the controls. Help them do that, and say why it went wrong if they ask.`;
+    return `## THEY ARE SOLVING A FAULT CASE (FIX)
+"${prove.question}"
+The machine has a hidden fault, and finding it is their job, so this wins over every rule above. Never say or hint what is wrong, never clear or accuse a suspect, never quote a reading of this machine, and never say which part to check, not even if they ask twice. You may explain how a part works, or what a good reading would mean. Checking a part and asking for a hint cost plant money: if they want to know where to look, tell them the Hint button in the case has one, with its price on it.`;
+  }
   if (!prove.open) return `## THEY HAVE JUST ANSWERED THIS IN PROVE\n"${prove.question}"\nThe machine now shows the answer. If they ask, say why it happened in plain words.`;
   return `## THEY ARE ANSWERING THIS ON THEIR OWN (PROVE)
 "${prove.question}"

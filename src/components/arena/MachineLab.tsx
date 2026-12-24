@@ -13,6 +13,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { EquipmentArenaShell } from '@/components/arena/EquipmentArenaShell';
 import { LabOverviewLayer } from '@/components/arena/LabOverviewLayer';
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
 import { ProveCard } from '@/components/arena/ProveCard';
 import { PartInspector, type InspectedPart } from '@/components/arena/PartInspector';
@@ -33,6 +34,9 @@ import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
+import { useModeMachine } from '@/lib/arena/modeMachine';
+import type { FixSet } from '@/lib/fix/types';
+import { useFix } from '@/lib/fix/useFix';
 import type { MissionDef } from '@/lib/missions/types';
 import type { ProveSet } from '@/lib/prove/types';
 import { useProve } from '@/lib/prove/useProve';
@@ -51,15 +55,8 @@ import type { ProbeSample, ProbeSampler } from '@/lib/three/probe';
 import { useSpatialProbe } from '@/lib/three/useSpatialProbe';
 
 /** A fault case: the machine is already broken and the student finds out why. */
-export interface LabFaultCase<I> {
-  id: string;
-  focusPartId: string;
-  faultyInput: Partial<I>;
-  suspects: Array<{ id: string; correct: boolean }>;
-}
-
 /** Everything a machine's own workbench (its sliders and charts) may need. */
-export interface WorkbenchControls<I, R, T extends string, F> {
+export interface WorkbenchControls<I, R, T extends string> {
   open: boolean;
   onClose: () => void;
   mode: ArenaMode;
@@ -79,21 +76,9 @@ export interface WorkbenchControls<I, R, T extends string, F> {
   onOpenProvenance: (id: string) => void;
   onAskGibbs: (prompt: string) => void;
   modeSlot: ReactNode;
-  faults: {
-    activeAutopsyId: string | null;
-    onLoadAutopsyCase: (c: F) => void;
-    onClearAutopsyCase: () => void;
-    revealedClueCount: number;
-    onRevealAutopsyClue: (caseId: string, count: number) => void;
-    onFocusAutopsyClue: (clue: { targetPartId: string }) => void;
-    suspectPicks: Record<string, string>;
-    onPickSuspect: (caseId: string, suspectId: string) => void;
-    autopsySolvedIds: string[];
-    onMarkAutopsySolved: (caseId: string) => void;
-  };
 }
 
-export interface MachineLabSpec<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string, F extends LabFaultCase<I>> {
+export interface MachineLabSpec<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string> {
   /** Route name; also what Gibbs is told he is looking at. */
   equipment: NonNullable<GibbsVoiceBarProps['equipment']>;
   tag: string;
@@ -106,7 +91,8 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
   narration: GuideAudioManifest;
   /** Chapters and quiz; leave either empty and its mode does not appear. */
   catalog: LabGuideCatalog<I, R, T>;
-  faultCases?: readonly F[];
+  /** Fault cases, and what an hour of lost production is worth. */
+  fix: FixSet<I, R>;
   missions?: Array<MissionDef<I, R>>;
 
   model: ModelEntry;
@@ -132,15 +118,15 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
   strip: (result: R) => { readings: ReactNode; label: string; tone: 'ok' | 'warning' | 'critical' };
   legend?: (result: R, overlays: StageOverlays3D, colorMode: ColorMode3D) => ReactNode;
   tabs: readonly T[];
-  Workbench: ComponentType<WorkbenchControls<I, R, T, F>>;
+  Workbench: ComponentType<WorkbenchControls<I, R, T>>;
 
   sources: Array<{ id: string; label: string }>;
   chips: Record<ArenaMode, string[]>;
 }
 
 /** Lets TypeScript work out a machine's types from its own physics. */
-export function defineMachineLab<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string, F extends LabFaultCase<I> = LabFaultCase<I>>(
-  spec: MachineLabSpec<I, R, T, K, F>,
+export function defineMachineLab<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string>(
+  spec: MachineLabSpec<I, R, T, K>,
 ) {
   return spec;
 }
@@ -175,12 +161,12 @@ const TONE = { ok: C.statusSuccess, warning: C.statusWarning, critical: C.status
 const NO_MISSIONS: never[] = [];
 const noProbe = (): ProbeSample => ({ title: '', readings: [] });
 
-export function MachineLab<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string, F extends LabFaultCase<I>>({
+export function MachineLab<I extends object, R extends { warnings: readonly unknown[] }, T extends string, K extends string>({
   spec,
 }: {
-  spec: MachineLabSpec<I, R, T, K, F>;
+  spec: MachineLabSpec<I, R, T, K>;
 }) {
-  const { solve, baseline, catalog, faultCases, Workbench } = spec;
+  const { solve, baseline, catalog, Workbench } = spec;
   const searchParams = useSearchParams();
   const { isMobile, isConstrained } = useDeviceGraphicsProfile();
 
@@ -188,11 +174,11 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     const has: Record<ArenaMode, boolean> = {
       guide: catalog.chapters.length > 0,
       lab: true,
-      autopsy: Boolean(faultCases?.length),
+      autopsy: spec.fix.cases.length > 0,
       quiz: spec.prove.length > 0,
     };
     return ARENA_MODES.filter((m) => has[m.id]);
-  }, [catalog, faultCases, spec.prove]);
+  }, [catalog, spec.fix, spec.prove]);
   const askedMode = searchParams.get('mode');
   const [mode, setMode] = useState<ArenaMode>(() => modes.find((m) => m.id === askedMode)?.id ?? 'lab');
   const [drawerOverride, setDrawerOverride] = useState<boolean | null>(null);
@@ -215,10 +201,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const [useTargetCamera, setUseTargetCamera] = useState(false);
   const [focusNonce, setFocusNonce] = useState(0);
 
-  const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
-  const [cluesByCase, setCluesByCase] = useState<Record<string, number>>({});
-  const [suspectPicks, setSuspectPicks] = useState<Record<string, string>>({});
-  const [solvedCaseIds, setSolvedCaseIds] = useState<string[]>([]);
 
   const [focusedProvenanceId, setFocusedProvenanceId] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<PendingGibbsPrompt | null>(null);
@@ -261,6 +243,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const physicsAudio = usePhysicsAudio(soundParams);
   const { setEnabled: setAudioEnabled } = physicsAudio;
   const probe = useSpatialProbe<R>(liveResult, spec.probe?.sample ?? noProbe);
+  const { clear: clearProbe } = probe;
 
   const stageState = useMemo(() => spec.stage(liveResult), [liveResult, spec]);
   const part = useMemo(() => spec.part(selectedPartId, liveResult), [liveResult, selectedPartId, spec]);
@@ -312,7 +295,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
 
   const overview = useLabOverview(spec.overview, {
     inputRef,
-    mayOffer: !activeAutopsyId,
+    mayOffer: mode !== 'autopsy',
     stageReady,
     applyInput: (next) => {
       setViewingBaseline(false);
@@ -438,8 +421,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     mode,
     stageReady,
     storyOn: overview.holdsScreen,
-    caseId: activeAutopsyId,
-    closeCase: () => setActiveAutopsyId(null),
     baseline,
     input,
     result: liveResult,
@@ -454,6 +435,35 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     },
     setWorkbenchOpen: setDrawerOverride,
   });
+  const showWhole = useCallback(() => {
+    bringBack();
+    setColorMode('realistic');
+    setBaselineInput(null);
+    setViewingBaseline(false);
+    clearProbe();
+  }, [bringBack, clearProbe]);
+  const partIds = useMemo(() => spec.targets(0, solve(baseline)).map((t) => t.id), [baseline, solve, spec]);
+  // The case needs somewhere to leave its machine, and the rule needs to know a case is open.
+  const keepRef = useRef<(mode: 'lab' | 'autopsy', input: I) => void>(() => {});
+  const fix = useFix({
+    lab: spec.overview.slug,
+    set: spec.fix,
+    notes: spec.notes,
+    partIds,
+    baseline,
+    solve,
+    mode,
+    result: liveResult,
+    applyInput: animateInputsTo,
+    keepMachine: (next) => keepRef.current('autopsy', next),
+    showWhole,
+    setWorkbenchOpen: setDrawerOverride,
+    say: sayByHeart,
+  });
+  const keepMachine = useModeMachine({ mode, busy: overview.holdsScreen || director.status !== 'idle', caseOpen: Boolean(fix.open), input, baseline, applyInput: animateInputsTo });
+  useEffect(() => {
+    keepRef.current = keepMachine;
+  }, [keepMachine]);
   const openSource = useCallback((id: string) => {
     setCinemaMode(false);
     setFocusedProvenanceId(id);
@@ -471,17 +481,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     enabled: Boolean(spec.missions) && mode === 'lab' && !cinemaMode && !overview.holdsScreen,
     onStart: onMissionStart,
   });
-
-  const loadFaultCase = useCallback(
-    (c: F) => {
-      setActiveAutopsyId(c.id);
-      setViewingBaseline(false);
-      setBaselineInput(baseline);
-      animateInputsTo({ ...baseline, ...c.faultyInput });
-      selectPart(c.focusPartId);
-    },
-    [animateInputsTo, baseline, selectPart],
-  );
 
   const { colors } = spec;
   const handleGibbsAction = useCallback(
@@ -539,8 +538,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     [animateInputsTo, baselineInput, bumpFocus, changeMode, clearShown, colors, director, handleOverviewAction, isTab, selectPart, setAudioEnabled, setCinema, storyPaused],
   );
 
-  const activeCase = activeAutopsyId ? faultCases?.find((c) => c.id === activeAutopsyId) : undefined;
-  const revealedClueCount = activeAutopsyId ? (cluesByCase[activeAutopsyId] ?? 0) : 0;
   const gibbsContext = {
     mode,
     workbenchTab,
@@ -562,13 +559,11 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     activePresetId,
     selectedPartId,
     probes: probe.gibbsProbes,
-    prove: prove.forGibbs,
-    ...(faultCases && {
-      activeAutopsyId,
-      revealedClueCount,
-      autopsyDiagnosed: Boolean(activeCase?.suspects.find((s) => s.id === suspectPicks[activeCase.id])?.correct),
-      autopsySolved: activeAutopsyId ? solvedCaseIds.includes(activeAutopsyId) : false,
-    }),
+    prove: prove.forGibbs ?? fix.forGibbs,
+    activeAutopsyId: fix.phase === 'looking' ? null : (fix.open?.id ?? null),
+    revealedClueCount: 0,
+    autopsyDiagnosed: !fix.mystery,
+    autopsySolved: fix.phase === 'done',
     cinemaMode,
     physicsAudio: { enabled: physicsAudio.enabled, signature: physicsAudio.activeSignature, alertLevel: physicsAudio.alertLevel },
     walkthroughStep: walkthroughStepOf(director),
@@ -593,7 +588,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
+            canReplay={stageReady && mode === 'lab' && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -624,7 +619,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
           <div className="absolute inset-0">
             <PersistentStageViewport
               {...stageState}
-              probeMode={probe.active}
+              probeMode={probe.active && !fix.mystery}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
               model={spec.model}
@@ -705,7 +700,11 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
           selectedPartId,
           onSelectPart: spot.pickPart,
         }}
+        mystery={fix.mystery}
         workbenchSlot={
+          fix.active && fix.phase !== 'mending' ? (
+            drawerOpen && <FixPanel fix={fix} onClose={() => setDrawerOverride(false)} />
+          ) : (
           <Workbench
             open={drawerOpen}
             onClose={() => setDrawerOverride(false)}
@@ -734,18 +733,6 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             focusedProvenanceId={focusedProvenanceId}
             onOpenProvenance={openSource}
             onAskGibbs={askGibbs}
-            faults={{
-              activeAutopsyId,
-              onLoadAutopsyCase: loadFaultCase,
-              onClearAutopsyCase: () => setActiveAutopsyId(null),
-              revealedClueCount,
-              onRevealAutopsyClue: (id, n) => setCluesByCase((p) => ({ ...p, [id]: n })),
-              onFocusAutopsyClue: (clue) => selectPart(clue.targetPartId),
-              suspectPicks,
-              onPickSuspect: (id, suspect) => setSuspectPicks((p) => ({ ...p, [id]: suspect })),
-              autopsySolvedIds: solvedCaseIds,
-              onMarkAutopsySolved: (id) => setSolvedCaseIds((p) => (p.includes(id) ? p : [...p, id])),
-            }}
             modeSlot={
               mode === 'guide' ? (
                 <LabGuideCard
@@ -759,9 +746,12 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
                   onPause={() => director.pause(false)}
                   onResume={director.resume}
                 />
+              ) : fix.active ? (
+                <FixRepair fix={fix} result={liveResult} />
               ) : null
             }
           />
+          )
         }
         inspectorSlot={
           <PartInspector
@@ -803,10 +793,14 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
         }
         handsOn={prove.onJob && drawerOpen}
         partCard={
-          spot.card ? (
+          fix.mystery && spot.card ? (
+            <FixPartCard fix={fix} part={spot.card} onClose={spot.bringBack} />
+          ) : spot.card ? (
             <PartCard spot={spot} alone={overlays.isolate} />
           ) : prove.active ? (
             <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : fix.active && !drawerOpen && !overview.holdsScreen ? (
+            <FixBar fix={fix} />
           ) : null
         }
         cameraPresets={spec.views}

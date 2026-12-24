@@ -6,14 +6,11 @@ import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePa
 import type { WorkbenchControls } from '@/components/arena/MachineLab';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { EquationBlock, MathText } from '@/components/ui/MathText';
-import { DECANTER_CASES, panelAlerts, type DecanterFaultCase } from '@/data/decanter/autopsyCases';
 import { DECANTER_PROVENANCE } from '@/lib/decanter/knowledge';
 import type { DecanterInput, DecanterResult, LevelValveState } from '@/lib/decanter/schema';
 import { D101, DECANTER_SPEC, lognormalUndersize } from '@/lib/decanter/solver';
 import { C } from '@/lib/design/tokens';
 import { DECANTER_MACHINE_BLOCK as BLOCK } from '@/lib/machine/blocks/decanterBlock';
-import { DecanterFaultPanel } from './DecanterFaultPanel';
-import { restoresMachine } from './leavingMode';
 
 export type DecanterWorkbenchTab = 'operate' | 'separation' | 'provenance';
 const TABS: ReadonlyArray<readonly [DecanterWorkbenchTab, string]> = [
@@ -127,43 +124,18 @@ export function DecanterWorkbench({
   onOpenProvenance,
   onAskGibbs,
   modeSlot,
-  faults,
-}: WorkbenchControls<DecanterInput, DecanterResult, DecanterWorkbenchTab, DecanterFaultCase>) {
-  const activeCase = faults.activeAutopsyId ? (DECANTER_CASES.find((c) => c.id === faults.activeAutopsyId) ?? null) : null;
-  const diagnosed = Boolean(activeCase?.suspects.find((x) => x.id === faults.suspectPicks[activeCase.id])?.correct);
-  /** The case is open and the student has not named the culprit: the panel must not name it for them. */
-  const hideCause = mode === 'autopsy' && Boolean(activeCase) && !diagnosed;
-
-  const leaveCase = () => {
-    faults.onClearAutopsyCase();
-    onClearBaseline();
-    onResetToBaseline();
-  };
-  // `highlighted` is a new set each time something moves the controls, so a change of mode that brings
-  // a new one has already set the machine.
-  const last = useRef({ mode, highlighted });
-  useEffect(() => {
-    const was = last.current;
-    last.current = { mode, highlighted };
-    if (was.mode === mode) return;
-    if (was.mode === 'autopsy' && faults.activeAutopsyId) {
-      faults.onClearAutopsyCase();
-      onClearBaseline();
-    }
-    if (restoresMachine(was.mode, mode, was.highlighted !== highlighted)) onResetToBaseline();
-  });
-
-  // What a new mode, case or tab has to say is at the top.
+}: WorkbenchControls<DecanterInput, DecanterResult, DecanterWorkbenchTab>) {
+  // What a new mode or tab has to say is at the top.
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
-  }, [mode, tab, faults.activeAutopsyId]);
+  }, [mode, tab]);
 
   const report = useMemo(() => BLOCK.evaluateFailures(result), [result]);
   if (!open) return null;
 
   const spec = DECANTER_SPEC;
-  const alerts = panelAlerts(result, hideCause);
+  const alerts = result.warnings;
   const critical = alerts.some((w) => w.severity === 'critical');
   const sliders = (group: 'operating' | 'fault') =>
     BLOCK.controls
@@ -228,16 +200,6 @@ export function DecanterWorkbench({
         {tab === 'operate' && (
           <>
             {modeSlot}
-            {mode === 'autopsy' && (
-              <DecanterFaultPanel
-                active={activeCase}
-                diagnosed={diagnosed}
-                result={result}
-                faults={faults}
-                onLeaveCase={leaveCase}
-                onFix={(c) => onInputChange({ ...input, ...c.fixInput })}
-              />
-            )}
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -292,41 +254,37 @@ export function DecanterWorkbench({
 
             <SectionTitle>Run it</SectionTitle>
             <div className="space-y-2.5">{sliders('operating')}</div>
-            {!hideCause && (
-              <>
-                <SectionTitle>{activeCase ? 'Put it right' : 'Upset it'}</SectionTitle>
-                <div className="space-y-2.5">{sliders('fault')}</div>
-                <div>
-                  <div className="mb-1 text-[11.5px]" style={{ color: C.textSecondary }}>
-                    {valve.label}
-                  </div>
-                  <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={valve.label}>
-                    {valve.options!.map((o) => {
-                      const on = input.levelValve === o.value;
-                      const tone = o.value === 'auto' ? C.accentPrimary : C.statusError;
-                      return (
-                        <button
-                          key={o.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={on}
-                          onClick={() => onInputChange({ ...input, levelValve: o.value as LevelValveState })}
-                          className="focus-ring rounded-full border py-1 text-[11px] font-medium"
-                          style={{
-                            borderColor: on ? tone : C.glassBorder,
-                            backgroundColor: on ? C.chipBg : C.bgElevated,
-                            color: on ? tone : C.textPrimary,
-                            outline: on && highlighted.has('levelValve') ? `2px solid ${C.accentPrimary}` : undefined,
-                          }}
-                        >
-                          {o.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
+            <SectionTitle>{mode === 'autopsy' ? 'Put it right' : 'Upset it'}</SectionTitle>
+            <div className="space-y-2.5">{sliders('fault')}</div>
+            <div>
+              <div className="mb-1 text-[11.5px]" style={{ color: C.textSecondary }}>
+                {valve.label}
+              </div>
+              <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={valve.label}>
+                {valve.options!.map((o) => {
+                  const on = input.levelValve === o.value;
+                  const tone = o.value === 'auto' ? C.accentPrimary : C.statusError;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => onInputChange({ ...input, levelValve: o.value as LevelValveState })}
+                      className="focus-ring rounded-full border py-1 text-[11px] font-medium"
+                      style={{
+                        borderColor: on ? tone : C.glassBorder,
+                        backgroundColor: on ? C.chipBg : C.bgElevated,
+                        color: on ? tone : C.textPrimary,
+                        outline: on && highlighted.has('levelValve') ? `2px solid ${C.accentPrimary}` : undefined,
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {alerts.length > 0 && (
               <div

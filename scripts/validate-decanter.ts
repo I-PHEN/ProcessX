@@ -10,10 +10,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import componentsJson from '../src/data/decanter/components.json';
 import provenanceJson from '../src/data/decanter/provenance.json';
-import { DECANTER_CASES, checkDecanterRecovery, panelAlerts } from '../src/data/decanter/autopsyCases';
+import { DECANTER_CASES, checkDecanterRecovery } from '../src/data/decanter/autopsyCases';
 import { DECANTER_EPISODE_CLAIMS, DECANTER_GUIDE } from '../src/data/decanter/guide';
 import { SAY } from '../src/data/decanter/say';
-import { restoresMachine } from '../src/components/decanter/leavingMode';
 import { strayNumbers } from '../src/lib/arena/narrationNumbers';
 import { splitIntoNetflixCues } from '../src/lib/audio/subtitleCues';
 import { getDecanterComponentRecord, resultToDecanter3dState } from '../src/lib/decanter/knowledge';
@@ -303,8 +302,6 @@ check('every clue is a real reading at a real part, and no alarm or first look n
     }
     assert.ok(partIds.has(c.focusPartId), c.id);
     sound(c.id, [c.title, c.symptomHeadline, c.symptomSummary, c.faultLabel, c.faultDiagnosis, c.recommendedFix, ...c.clues.flatMap((x) => [x.title, x.detail]), ...c.suspects.flatMap((s) => [s.label, s.why])], ...states);
-    assert.ok(panelAlerts(now, true).every((w) => ['GLYCEROL_CARRYOVER', 'OIL_LOSS'].includes(w.code)), c.id);
-    assert.deepEqual(panelAlerts(now, false), now.warnings, c.id);
   }
 });
 
@@ -327,16 +324,6 @@ check('four missions: the right prediction is what the solver does, and each can
     sound(m.id, texts, solveDecanter(start), solveDecanter(end), base, ...(DECANTER_MISSION_ASIDES[m.id] ?? []).map((p) => solve(p)));
     for (const k of m.metrics) assert.ok(Number.isFinite(k.read(solveDecanter(end))), `${m.id}/${k.key}`);
   }
-});
-
-check('leaving a lesson or a fault case puts the machine right, unless something else has just set it', () => {
-  for (const from of ['guide', 'autopsy'] as const) {
-    assert.ok(restoresMachine(from, 'lab', false), from);
-    assert.ok(!restoresMachine(from, 'lab', true), `${from}: Gibbs, or a story has just set it`);
-    assert.ok(!restoresMachine(from, from, false), from);
-  }
-  for (const to of ['guide', 'autopsy', 'quiz'] as const) assert.ok(!restoresMachine('lab', to, false), `lab to ${to} keeps the student's settings`);
-  for (const to of ['guide', 'lab', 'autopsy'] as const) assert.ok(!restoresMachine('quiz', to, false), 'Prove puts its own machine back');
 });
 
 console.log(`\n${passed} decanter checks passed.`);

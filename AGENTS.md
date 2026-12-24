@@ -44,7 +44,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 Run the relevant checks before every commit:
 - Typecheck & lint: `npm run typecheck`, `npx eslint <changed-files>`
 - Core validators (22 suites in `scripts/validate-*.ts`):
-  - `npm run validate:blocks`, `npm run validate:parts`, `npm run validate:prove`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
+  - `npm run validate:blocks`, `npm run validate:parts`, `npm run validate:prove`, `npm run validate:fix`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
   - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`, `npm run validate:decanter`, `npm run validate:boiler`, `npm run validate:overviews`
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`

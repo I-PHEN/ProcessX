@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,7 +20,6 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import autopsyCatalogJson from '@/data/cstr/autopsy-cases.json';
 import guideCatalogJson from '@/data/cstr/guide-chapters.json';
 import provenanceCatalogJson from '@/data/cstr/provenance.json';
 import { FailureConsequencePanel } from '@/components/arena/FailureConsequencePanel';
@@ -68,7 +67,6 @@ const CSTR_WARNING_META: Record<CstrWarningCode, { label: string; severity: 'cri
 
 export type CstrWorkbenchTab = 'operate' | 'van_heerden' | 'trends' | 'provenance';
 
-const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const guideCatalog = guideCatalogJson as CstrGuideChaptersCatalog;
 const provenanceCatalog = provenanceCatalogJson as CstrProvenanceCatalog;
 
@@ -181,14 +179,8 @@ export interface CstrWorkbenchProps {
   onPlayGuidedLab?: (chapter: CstrGuideChapter, beatIdx?: number) => void;
   onPauseGuidedLab?: () => void;
   onResumeGuidedLab?: () => void;
-  activeAutopsyId: string | null;
-  onLoadAutopsyCase: (ac: CstrAutopsyCase) => void;
-  onClearAutopsyCase: () => void;
-  revealedClueCount: number;
-  onRevealAutopsyClue: (caseId: string, nextCount: number) => void;
-  onFocusAutopsyClue: (clue: CstrAutopsyCase['clues'][number]) => void;
-  autopsySolvedIds: string[];
-  onMarkAutopsySolved: (caseId: string) => void;
+  /** Shown above the controls while a fault case is being put right. */
+  modeSlot?: ReactNode;
 }
 
 export function CstrWorkbench({
@@ -227,14 +219,7 @@ export function CstrWorkbench({
   onPlayGuidedLab,
   onPauseGuidedLab,
   onResumeGuidedLab,
-  activeAutopsyId,
-  onLoadAutopsyCase,
-  onClearAutopsyCase,
-  revealedClueCount,
-  onRevealAutopsyClue,
-  onFocusAutopsyClue,
-  autopsySolvedIds,
-  onMarkAutopsySolved,
+  modeSlot,
 }: CstrWorkbenchProps) {
 
   const comparison = useMemo(
@@ -248,10 +233,6 @@ export function CstrWorkbench({
 
   if (!open) return null;
 
-  const activeAutopsy = activeAutopsyId
-    ? autopsyCatalog.cases.find((c) => c.id === activeAutopsyId) ?? null
-    : null;
-  const recoveryCheck = activeAutopsy ? checkCstrAutopsyRecovery(activeAutopsy, result) : null;
 
   const patchInput = <K extends keyof CstrInput>(key: K, val: CstrInput[K]) => {
     onInputChange({ ...input, [key]: val });
@@ -347,7 +328,7 @@ export function CstrWorkbench({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {tab === 'operate' && (
           <>
-            {/* Mode-Specific Cards: Guide / Autopsy */}
+            {modeSlot}
             {mode === 'guide' && (
               <div
                 className="space-y-2 rounded-[16px] border p-2.5"
@@ -440,153 +421,6 @@ export function CstrWorkbench({
               </div>
             )}
 
-            {mode === 'autopsy' && (
-              <div
-                className="space-y-2.5 rounded-[16px] border p-2.5"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgBase }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-extrabold tracking-wider" style={{ color: C.statusWarning }}>
-                    R-100 autopsy ({autopsySolvedIds.length}/{autopsyCatalog.cases.length})
-                  </span>
-                  {activeAutopsy && (
-                    <button
-                      type="button"
-                      onClick={onClearAutopsyCase}
-                      className="focus-ring text-[12px] font-medium"
-                      style={{ color: C.textMuted }}
-                    >
-                      All cases
-                    </button>
-                  )}
-                </div>
-
-                {!activeAutopsy ? (
-                  <div className="space-y-1.5">
-                    {autopsyCatalog.cases.map((ac) => {
-                      const solved = autopsySolvedIds.includes(ac.id);
-                      return (
-                        <button
-                          key={ac.id}
-                          type="button"
-                          onClick={() => onLoadAutopsyCase(ac)}
-                          className="focus-ring hover-band flex w-full items-start justify-between gap-2 rounded-xl border p-2.5 text-left"
-                          style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated }}
-                        >
-                          <div>
-                            <div
-                              className="flex items-center gap-1.5 text-[12px] font-medium"
-                              style={{ color: solved ? C.statusSuccess : C.statusWarning }}
-                            >
-                              <span>{ac.caseNumber}</span>
-                              {ac.recommendedDynamicMode && (
-                                <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[10px]">Live ODE</span>
-                              )}
-                              {solved && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
-                            </div>
-                            <div className="text-[12.5px] font-bold" style={{ color: C.textPrimary }}>
-                              {ac.title}
-                            </div>
-                            <div className="mt-0.5 text-[11px]" style={{ color: C.textSecondary }}>
-                              {ac.symptomHeadline}
-                            </div>
-                          </div>
-                          <ChevronRight className="mt-1 h-4 w-4 shrink-0" style={{ color: C.textMuted }} aria-hidden="true" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div
-                      className="rounded-xl border p-2"
-                      style={{ borderColor: C.statusWarning, backgroundColor: 'rgba(245,158,11,0.08)' }}
-                    >
-                      <div className="text-[12px] font-medium" style={{ color: C.statusWarning }}>
-                        {activeAutopsy.caseNumber} · {activeAutopsy.title}
-                      </div>
-                      <p className="mt-0.5 text-[11.5px]" style={{ color: C.textPrimary }}>
-                        {activeAutopsy.symptomSummary}
-                      </p>
-                    </div>
-
-                    {recoveryCheck && (
-                      <div className="space-y-1">
-                        {recoveryCheck.checks.map((chk) => (
-                          <div
-                            key={chk.label}
-                            className="flex items-center justify-between rounded-lg border px-2 py-1 font-mono text-[10px]"
-                            style={{ borderColor: chk.ok ? C.statusSuccess : C.glassBorder, backgroundColor: C.bgElevated }}
-                          >
-                            <span style={{ color: C.textSecondary }}>
-                              <MathText text={chk.label} />
-                            </span>
-                            <strong style={{ color: chk.ok ? C.statusSuccess : C.statusError }}>{chk.value}</strong>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="space-y-1">
-                      {activeAutopsy.clues.slice(0, revealedClueCount).map((cl) => (
-                        <button
-                          key={cl.id}
-                          type="button"
-                          onClick={() => onFocusAutopsyClue(cl)}
-                          className="focus-ring w-full rounded-xl border p-2 text-left"
-                          style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated }}
-                        >
-                          <div className="flex items-center justify-between text-[12px] font-medium" style={{ color: C.accentPrimary }}>
-                            <span>Clue · {cl.title}</span>
-                            <Compass className="h-3 w-3" aria-hidden="true" />
-                          </div>
-                          <p className="mt-0.5 text-[11px]" style={{ color: C.textSecondary }}>
-                            {cl.hint}
-                          </p>
-                        </button>
-                      ))}
-                      {revealedClueCount < activeAutopsy.clues.length && (
-                        <button
-                          type="button"
-                          onClick={() => onRevealAutopsyClue(activeAutopsy.id, revealedClueCount + 1)}
-                          className="focus-ring hover-band inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium"
-                          style={{ borderColor: C.glassBorder, color: C.textPrimary }}
-                        >
-                          <Eye className="h-3 w-3" aria-hidden="true" />
-                          Reveal clue ({revealedClueCount + 1}/{activeAutopsy.clues.length})
-                        </button>
-                      )}
-                    </div>
-
-                    {recoveryCheck?.passed && !autopsySolvedIds.includes(activeAutopsy.id) && (
-                      <button
-                        type="button"
-                        onClick={() => onMarkAutopsySolved(activeAutopsy.id)}
-                        className="focus-ring flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 font-mono text-[10.5px] font-extrabold"
-                        style={{ backgroundColor: C.statusSuccess, color: '#ffffff' }}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Verify the rescue
-                      </button>
-                    )}
-
-                    {autopsySolvedIds.includes(activeAutopsy.id) && (
-                      <div
-                        className="rounded-xl border p-2 text-[11px]"
-                        style={{ borderColor: C.statusSuccess, backgroundColor: 'rgba(22,163,74,0.1)' }}
-                      >
-                        <div className="text-[12px] font-medium" style={{ color: C.statusSuccess }}>
-                          Solved · {activeAutopsy.faultLabel}
-                        </div>
-                        <p className="mt-0.5" style={{ color: C.textPrimary }}>
-                          {activeAutopsy.faultDiagnosis}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* Dynamic RK4 ODE Engine Toggle & Upset Injectors */}
             <div

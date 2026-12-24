@@ -1,10 +1,10 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
-import autopsyCatalogJson from '@/data/pump/autopsy-cases.json';
 import { PUMP_GUIDE } from '@/data/pump/guide';
 import overviewAudioManifestJson from '@/data/pump/overview-audio-manifest.json';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
+import { PUMP_FIX } from '@/data/pump/fix';
 import { PUMP_PARTS } from '@/data/pump/partNotes';
 import { PUMP_PROVE } from '@/data/pump/prove';
 import provenanceCatalogJson from '@/data/pump/provenance.json';
@@ -45,7 +45,7 @@ const PUMP_LAB = defineMachineLab({
   overview: PUMP_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
   catalog: PUMP_GUIDE,
-  faultCases: (autopsyCatalogJson as PumpAutopsyCatalog).cases,
+  fix: PUMP_FIX,
   missions: PUMP_MISSIONS,
   model: PUMP_MODEL_ENTRY,
   stage: (r) => ({ pumpState: resultToPump3dState(r) }),
@@ -124,7 +124,7 @@ const PUMP_LAB = defineMachineLab({
     );
   },
   tabs: TABS,
-  Workbench: ({ highlighted, faults, ...c }) => <PumpWorkbench {...c} {...faults} aiHighlightedFields={highlighted} />,
+  Workbench: ({ highlighted, ...c }) => <PumpWorkbench {...c} aiHighlightedFields={highlighted} />,
   sources: provenanceCatalogJson.entries,
   chips: {
     guide: ['Why does the volute make pressure?', 'Show me where it could cavitate', 'Pause and explain this step'],

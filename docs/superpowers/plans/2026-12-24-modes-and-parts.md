@@ -56,7 +56,12 @@ Learn it, play with it, fix it, prove it. Same four in every lab, same order, wi
 
 **Decided 2026-12-24:** Prove replaces multiple choice. Built for all seven labs: five calls and one job each (`src/data/*/prove.ts`, `src/lib/prove/`, `ProveCard.tsx`). The first answer is kept in the browser, not yet in the account. Leaving Prove puts the machine back. The boiler and decanter lessons are merged (pieces B and C). Still open: the column repeats its own missions and cases in five Prove items, and the exchanger, pump and flash drum in two each.
 
-**Decide:** (c) whether Fix shows money running out.
+**Decided 2026-12-24:** in Fix, money follows what the student does, not a clock. Built for all seven labs (`src/lib/fix/`, `src/data/*/fix.ts`, `FixPanel.tsx`), 41 cases:
+- Reading a part takes 10 minutes, opening the machine 3 hours, a hint 1 hour, each at the lab's hourly loss (a stated estimate). Changing a good part costs the repair and downtime its machine block gives. Naming the culprit without clearing the others sends the crew to clear them, at half as much again.
+- A part clears a suspect when it moved another way from a good day (higher, lower, the same) than it would have, had they done it. Both come from the solver. The expert's route is the cheapest set of parts that clears everyone else, and `validate:fix` proves that no way of playing beats it.
+- The first case in each lab is free. Solved cases and best cost are kept in the browser, not yet in the account.
+- Every mode has its own machine (`src/lib/arena/modeMachine.ts`), which replaced three separate rules.
+- The connected plant's four cases still use their old panel.
 
 ## The parts bar (agreed problem: "I don't know what I am looking at")
 

@@ -1,7 +1,11 @@
 'use client';
 
 import { MissionPanel } from '@/components/arena/MissionPanel';
+import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
+import { CSTR_FIX } from '@/data/cstr/fix';
+import { useModeMachine } from '@/lib/arena/modeMachine';
+import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
 import { CSTR_PROVE } from '@/data/cstr/prove';
 import { useProve } from '@/lib/prove/useProve';
@@ -23,7 +27,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import autopsyCatalogJson from '@/data/cstr/autopsy-cases.json';
 import {
   buildCstrLiveDemoScript,
   getCstrDirectorScriptForChapter,
@@ -48,8 +51,6 @@ import {
 import { getCstrPresets } from '@/lib/cstr/presets';
 import {
   BASELINE_CSTR_INPUT,
-  type CstrAutopsyCase,
-  type CstrAutopsyCasesCatalog,
   type CstrDynamicPoint,
   type CstrDynamicState,
   type CstrGuideChapter,
@@ -84,7 +85,6 @@ const guideAudioManifest: GuideAudioManifest = {
   ...(guideAudioManifestJson as GuideAudioManifest),
   beats: { ...(guideAudioManifestJson as GuideAudioManifest).beats, ...(overviewAudioManifestJson as GuideAudioManifest).beats },
 };
-const autopsyCatalog = autopsyCatalogJson as CstrAutopsyCasesCatalog;
 const provenanceCatalog = provenanceCatalogJson as CstrProvenanceCatalog;
 
 const CSTR_COLOR_OPTIONS: ArenaColorOption[] = [
@@ -115,6 +115,9 @@ const CSTR_QUICK_CHIPS: Record<ArenaMode, string[]> = {
   autopsy: ['Give me a diagnostic clue', 'Focus 3D on prime suspect', 'Compare against baseline'],
   quiz: ['Give me a hint without spoiling', 'Ask me a bonus question'],
 };
+
+/** Parts that can be checked in Fix, on the machine as designed. */
+const FIX_PART_IDS = buildCstrSpatialTargets({ explode: 0 }).map((t) => t.id);
 
 function parseInitialMode(raw: string | null): ArenaMode {
   if (raw === 'guide' || raw === 'lab' || raw === 'autopsy' || raw === 'quiz') {
@@ -241,9 +244,6 @@ export function CstrLabArena() {
 
   const [focusedProvenanceId, setFocusedProvenanceId] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState(0);
-  const [activeAutopsyId, setActiveAutopsyId] = useState<string | null>(null);
-  const [revealedCluesByCase, setRevealedCluesByCase] = useState<Record<string, number>>({});
-  const [autopsySolvedIds, setAutopsySolvedIds] = useState<string[]>([]);
 
   const [pendingGibbsPrompt, setPendingGibbsPrompt] = useState<PendingGibbsPrompt | null>(null);
   const [aiHighlightedFields, setAiHighlightedFields] = useState<Set<keyof CstrInput>>(
@@ -300,6 +300,7 @@ export function CstrLabArena() {
     [baselineInput],
   );
   const probe = useSpatialProbe(liveResult, sampleCstrProbe);
+  const { clear: clearProbe } = probe;
 
   const previewTrendPoints = useMemo(() => {
     if (dynamicMode) return trendHistory;
@@ -495,7 +496,7 @@ export function CstrLabArena() {
 
   const overview = useLabOverview(CSTR_OVERVIEW, {
     inputRef,
-    mayOffer: !activeAutopsyId,
+    mayOffer: mode !== 'autopsy',
     stageReady,
     applyInput: (next) => {
       setDynamicMode(false);
@@ -639,14 +640,61 @@ export function CstrLabArena() {
     setOverlays,
     say: sayByHeart,
   });
+  const { bringBack: showMachine } = spot;
+  const showWhole = useCallback(() => {
+    showMachine();
+    setColorMode('realistic');
+    setBaselineInput(null);
+    setViewingBaseline(false);
+    clearProbe();
+  }, [clearProbe, showMachine]);
+  const keepRef = useRef<(mode: 'lab' | 'autopsy', input: typeof BASELINE_CSTR_INPUT) => void>(() => {});
+  const fix = useFix({
+    lab: 'cstr',
+    set: CSTR_FIX,
+    notes: CSTR_PARTS,
+    partIds: FIX_PART_IDS,
+    baseline: BASELINE_CSTR_INPUT,
+    solve: solveCstrSteadyState,
+    mode,
+    result: steadyResult,
+    applyInput: (next) => {
+      setDynamicMode(false);
+      animateInputsTo(next);
+    },
+    keepMachine: (next) => keepRef.current('autopsy', next),
+    showWhole,
+    setWorkbenchOpen: setDrawerOverride,
+    say: sayByHeart,
+    onOpenCase: (caseId) => {
+      // This one is about a temperature that will not hold still, so it has to be seen moving.
+      if (caseId !== 'case_06_pid_oscillation') return;
+      const swinging = CSTR_FIX.cases.find((c) => c.id === caseId)!;
+      startDynamicFromResult(solveCstrSteadyState({ ...BASELINE_CSTR_INPUT, ...swinging.fault }), 2.5);
+      setSimSpeed(30);
+    },
+  });
+  const { openCase: openFixCase } = fix;
+  const keepMachine = useModeMachine({
+    mode,
+    busy: overview.holdsScreen || director.status !== 'idle',
+    caseOpen: Boolean(fix.open),
+    input,
+    baseline: BASELINE_CSTR_INPUT,
+    applyInput: (next) => {
+      setDynamicMode(false);
+      animateInputsTo(next);
+    },
+  });
+  useEffect(() => {
+    keepRef.current = keepMachine;
+  }, [keepMachine]);
   const prove = useProve({
     lab: 'cstr',
     items: CSTR_PROVE,
     mode,
     stageReady,
     storyOn: overview.holdsScreen,
-    caseId: activeAutopsyId,
-    closeCase: () => setActiveAutopsyId(null),
     baseline: BASELINE_CSTR_INPUT,
     input,
     result: liveResult,
@@ -730,32 +778,6 @@ export function CstrLabArena() {
     onStart: handleMissionStart,
   });
 
-  const handleLoadAutopsyCase = useCallback(
-    (ac: CstrAutopsyCase) => {
-      setActiveAutopsyId(ac.id);
-      setViewingBaseline(false);
-      setBaselineInput(BASELINE_CSTR_INPUT);
-      if (ac.recommendedDynamicMode) {
-        if (ac.id === 'case_06_pid_oscillation') {
-          const steadyPid = solveCstrSteadyState(ac.faultInput);
-          setInput(ac.faultInput);
-          startDynamicFromResult(steadyPid, 2.5);
-        } else {
-          // Runaway evolves live from baseline ignited state
-          const baseSteady = solveCstrSteadyState(BASELINE_CSTR_INPUT);
-          setInput(ac.faultInput);
-          startDynamicFromResult(baseSteady, 0);
-        }
-        setSimSpeed(30);
-      } else {
-        setDynamicMode(false);
-        animateInputsTo(ac.faultInput);
-      }
-      handleSelectPart(ac.focusPartId);
-    },
-    [animateInputsTo, handleSelectPart, startDynamicFromResult],
-  );
-
   const handleExecuteGibbsAction = useCallback(
     (act: CstrGibbsClientAction) => {
       if (handleOverviewAction(act, director)) return;
@@ -834,8 +856,7 @@ export function CstrLabArena() {
           animateInputsTo(BASELINE_CSTR_INPUT);
         }
         if (act.autopsyCaseId) {
-          const found = autopsyCatalog.cases.find((c) => c.id === act.autopsyCaseId);
-          if (found) handleLoadAutopsyCase(found);
+          openFixCase(act.autopsyCaseId);
         }
         return;
       }
@@ -852,7 +873,6 @@ export function CstrLabArena() {
       animateInputsTo,
       baselineInput,
       director,
-      handleLoadAutopsyCase,
       handleToggleDynamicMode,
       endOverview,
       handleOverviewAction,
@@ -913,11 +933,11 @@ export function CstrLabArena() {
       activePresetId,
       selectedPartId,
       probes: probe.gibbsProbes,
-      prove: prove.forGibbs,
+      prove: prove.forGibbs ?? fix.forGibbs,
       chapterIndex,
-      activeAutopsyId,
-      revealedClueCount: activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0,
-      autopsySolved: activeAutopsyId ? autopsySolvedIds.includes(activeAutopsyId) : false,
+      activeAutopsyId: fix.phase === 'looking' ? null : (fix.open?.id ?? null),
+      revealedClueCount: 0,
+      autopsySolved: fix.phase === 'done' || fix.phase === 'mending',
       activeDirectorBeat:
         director.script && director.activeBeat && director.status !== 'idle'
           ? {
@@ -939,9 +959,10 @@ export function CstrLabArena() {
     [
       probe.gibbsProbes,
       prove.forGibbs,
-      activeAutopsyId,
+      fix.open,
+      fix.phase,
+      fix.forGibbs,
       activePresetId,
-      autopsySolvedIds,
       baselineInput,
       chapterIndex,
       cinemaMode,
@@ -961,7 +982,6 @@ export function CstrLabArena() {
       physicsAudio.activeSignature,
       physicsAudio.alertLevel,
       physicsAudio.enabled,
-      revealedCluesByCase,
       selectedPartId,
       shellMode,
       simSpeed,
@@ -1051,7 +1071,7 @@ export function CstrLabArena() {
             drawerOpen={drawerOpen}
             muted={voiceMuted}
             onMutedChange={setVoiceMuted}
-            canReplay={stageReady && mode === 'lab' && !activeAutopsyId && director.status === 'idle' && !cinemaMode && !spot.card}
+            canReplay={stageReady && mode === 'lab' && director.status === 'idle' && !cinemaMode && !spot.card}
           />
         }
         missions={
@@ -1086,7 +1106,7 @@ export function CstrLabArena() {
         stageSlot={
           <div className="absolute inset-0">
             <PersistentStageViewport
-              probeMode={probe.active}
+              probeMode={probe.active && !fix.mystery}
               probePins={probe.pins}
               onProbeEvent={probe.onProbeEvent}
               probeVolume={CSTR_PROBE_VOLUME}
@@ -1162,7 +1182,11 @@ export function CstrLabArena() {
           selectedPartId,
           onSelectPart: spot.pickPart,
         }}
+        mystery={fix.mystery}
         workbenchSlot={
+          fix.active && fix.phase !== 'mending' ? (
+            drawerOpen && <FixPanel fix={fix} onClose={() => setDrawerOverride(false)} />
+          ) : (
           <CstrWorkbench
             open={drawerOpen}
             onClose={() => setDrawerOverride(false)}
@@ -1226,24 +1250,9 @@ export function CstrLabArena() {
             onPlayGuidedLab={handlePlayGuidedLab}
             onPauseGuidedLab={() => director.pause(false)}
             onResumeGuidedLab={director.resume}
-            activeAutopsyId={activeAutopsyId}
-            onLoadAutopsyCase={handleLoadAutopsyCase}
-            onClearAutopsyCase={() => {
-              setActiveAutopsyId(null);
-              setDynamicMode(false);
-            }}
-            revealedClueCount={activeAutopsyId ? revealedCluesByCase[activeAutopsyId] ?? 0 : 0}
-            onRevealAutopsyClue={(cid, n) => setRevealedCluesByCase((p) => ({ ...p, [cid]: n }))}
-            onFocusAutopsyClue={(cl) => {
-              setShellMode(cl.shellMode);
-              setColorMode(cl.colorMode);
-              handleSelectPart(cl.targetPartId);
-            }}
-            autopsySolvedIds={autopsySolvedIds}
-            onMarkAutopsySolved={(cid) =>
-              setAutopsySolvedIds((p) => (p.includes(cid) ? p : [...p, cid]))
-            }
+            modeSlot={fix.active ? <FixRepair fix={fix} result={steadyResult} /> : undefined}
           />
+          )
         }
         inspectorSlot={
           <CstrInspector
@@ -1303,10 +1312,14 @@ export function CstrLabArena() {
         }
         handsOn={prove.onJob && drawerOpen}
         partCard={
-          spot.card ? (
+          fix.mystery && spot.card ? (
+            <FixPartCard fix={fix} part={spot.card} onClose={spot.bringBack} />
+          ) : spot.card ? (
             <PartCard spot={spot} alone={overlays.isolate} />
           ) : prove.active ? (
             <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
+          ) : fix.active && !drawerOpen && !overview.holdsScreen ? (
+            <FixBar fix={fix} />
           ) : null
         }
         cameraPresets={cameraPresets}

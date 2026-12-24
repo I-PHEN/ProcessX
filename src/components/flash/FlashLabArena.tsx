@@ -1,10 +1,10 @@
 'use client';
 
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
-import autopsyCatalogJson from '@/data/flash/autopsy-cases.json';
 import { FLASH_GUIDE } from '@/data/flash/guide';
 import overviewAudioManifestJson from '@/data/flash/overview-audio-manifest.json';
 import { FLASH_OVERVIEW } from '@/data/flash/overview';
+import { FLASH_FIX } from '@/data/flash/fix';
 import { FLASH_PARTS } from '@/data/flash/partNotes';
 import { FLASH_PROVE } from '@/data/flash/prove';
 import provenanceCatalogJson from '@/data/flash/provenance.json';
@@ -38,7 +38,7 @@ const FLASH_LAB = defineMachineLab({
   overview: FLASH_OVERVIEW,
   narration: overviewAudioManifestJson as GuideAudioManifest,
   catalog: FLASH_GUIDE,
-  faultCases: (autopsyCatalogJson as FlashAutopsyCatalog).cases,
+  fix: FLASH_FIX,
   missions: FLASH_MISSIONS,
   model: FLASH_MODEL_ENTRY,
   stage: (r) => ({ flashState: resultToFlash3dState(r) }),
@@ -117,7 +117,7 @@ const FLASH_LAB = defineMachineLab({
     );
   },
   tabs: TABS,
-  Workbench: ({ highlighted, faults, ...c }) => <FlashWorkbench {...c} {...faults} aiHighlightedFields={highlighted} />,
+  Workbench: ({ highlighted, ...c }) => <FlashWorkbench {...c} aiHighlightedFields={highlighted} />,
   sources: provenanceCatalogJson.entries,
   chips: {
     guide: ['Why does the drum cool as it flashes?', 'What does the mesh pad catch?', 'Pause and explain this step'],
