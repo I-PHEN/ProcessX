@@ -140,6 +140,9 @@ const METHODS = [
   'Souders–Brown',
 ];
 
+/** Six machines that show the range; every other lab, however many there are, is behind one card. */
+const COVER_LABS: readonly string[] = ['pump', 'cstr', 'heat-exchanger', 'distillation', 'boiler', 'compressor'];
+
 /**
  * Pre-rendered frames of the live stage. They are CSS backgrounds so only the
  * frame for the current theme and screen shape is downloaded (see globals.css).
@@ -431,6 +434,8 @@ export function ProcessXCover({ stats, showcase }: { stats: CoverStats; showcase
   };
 
   const labs = liveLabs();
+  const coverLabs = COVER_LABS.flatMap((slug) => labs.filter((l) => l.slug === slug));
+  const moreLabs = labs.filter((l) => !COVER_LABS.includes(l.slug));
 
   return (
     <div className="relative min-h-dvh" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
@@ -677,10 +682,10 @@ export function ProcessXCover({ stats, showcase }: { stats: CoverStats; showcase
                 Pick a unit. <span className="italic" style={{ color: C.accentPrimary }}>Open it up.</span>
               </h2>
             </div>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Link
                 href="/plant"
-                className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px] sm:col-span-2 sm:aspect-[21/8] lg:col-span-4"
+                className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px] sm:col-span-2 sm:aspect-[21/8] lg:col-span-3"
               >
                 <span
                   className={`px-card-art absolute inset-0 ${postersArmed ? 'px-poster-overview' : ''}`}
@@ -699,9 +704,39 @@ export function ProcessXCover({ stats, showcase }: { stats: CoverStats; showcase
                   </span>
                 </span>
               </Link>
-              {labs.map((lab) => (
+              {coverLabs.map((lab) => (
                 <LabCard key={lab.id} lab={lab} armed={postersArmed} />
               ))}
+              {moreLabs.length > 0 && (
+                <Link
+                  href="/labs"
+                  className="px-lab-card focus-ring px-reveal group flex min-w-0 flex-row items-center justify-between gap-4 rounded-[22px] px-5 py-4 sm:col-span-2 lg:col-span-3"
+                >
+                  <span className="flex min-w-0 items-center gap-4">
+                    <span className="hidden shrink-0 -space-x-4 sm:flex" aria-hidden="true">
+                      {moreLabs.slice(0, 3).map((lab) => (
+                        <span
+                          key={lab.id}
+                          className={`px-card-art px-lab-art h-14 w-[72px] rounded-xl border-2 ${postersArmed ? `px-lab-art-${lab.slug}` : ''}`}
+                          style={{ borderColor: C.bgBase }}
+                        />
+                      ))}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[16px] font-semibold">
+                        {moreLabs.length} more {moreLabs.length === 1 ? 'lab' : 'labs'}, and new ones on the way
+                      </span>
+                      <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: C.textSecondary }}>
+                        {moreLabs.slice(0, 3).map((l) => l.shortTitle).join(', ')}
+                        {moreLabs.length > 3 ? ` and ${moreLabs.length - 3} others` : ''}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="px-icon-btn h-10 w-10 shrink-0" style={{ color: C.textPrimary }}>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </Link>
+              )}
             </div>
           </div>
         </section>
