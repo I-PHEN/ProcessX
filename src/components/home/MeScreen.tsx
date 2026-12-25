@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Download, MessageSquare, PlayCircle, UserRound } from 'lucide-react';
+import { ChevronRight, Download, MessageSquare, UserRound } from 'lucide-react';
 import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
 import {
@@ -66,11 +66,6 @@ export function MeScreen() {
               <ChevronRight className="h-4 w-4" style={{ color: C.textMuted }} aria-hidden="true" />
             </button>
           )}
-          <Link href="/?intro=1" className={rowClass} style={{ backgroundColor: C.bgElevated }}>
-            <PlayCircle className="h-5 w-5" style={{ color: C.accentPrimary }} aria-hidden="true" />
-            <span className="flex-1">Watch the intro</span>
-            <ChevronRight className="h-4 w-4" style={{ color: C.textMuted }} aria-hidden="true" />
-          </Link>
           <button type="button" className={rowClass} style={{ backgroundColor: C.bgElevated }} onClick={() => setFeedbackOpen(true)}>
             <MessageSquare className="h-5 w-5" style={{ color: C.accentPrimary }} aria-hidden="true" />
             <span className="flex-1">Send feedback</span>

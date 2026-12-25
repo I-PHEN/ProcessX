@@ -16,6 +16,15 @@ export function getPlantPresets(): CameraPreset[] {
       fov: 44,
     },
     {
+      id: 'p100',
+      label: 'P-100 Feed Pump',
+      // From the front right, over the bund wall: both pumps, the suction header and the way out.
+      position: [-8.7, 2.7, 2.6],
+      target: [-10.0, 0.9, -1.9],
+      fov: 40,
+      portraitSwing: false,
+    },
+    {
       id: 'r100',
       label: 'R-100 Reactor',
       // From the front and above: the open wedge faces the camera.

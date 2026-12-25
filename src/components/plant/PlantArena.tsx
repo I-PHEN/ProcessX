@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flame, Layers, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { ArenaHeader } from '@/components/arena/ArenaHeader';
@@ -29,7 +28,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { FOCUS_TANK_EVENT, OPEN_LAB_EVENT, type FocusTankDetail, type OpenLabDetail } from '@/lib/arena/events';
+import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
 import { C } from '@/lib/design/tokens';
@@ -37,6 +36,7 @@ import { plantResultToAudioParams } from '@/lib/audio/physicsAudioParams';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import type { PlantGibbsClientAction, PlantGibbsUiContext } from '@/lib/plant/gibbs';
 import { plantTanksForGibbs } from '@/lib/plant/tanksForGibbs';
+import { isPlantMachine } from '@/lib/plant/machineCards';
 import { PLANT_KNOWLEDGE_TOPICS } from '@/lib/plant/rag';
 import { markTourSeen, PLANT_TOUR_ID } from '@/lib/tour/progress';
 import { getPlantPresets } from '@/lib/plant/presets';
@@ -73,6 +73,7 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import { AwayReportCard, ShiftHud, ShiftOfTheDayCard } from './LivingPlantCards';
+import { PlantMachineCard } from './PlantMachineCard';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
 
@@ -419,10 +420,11 @@ export function PlantArena() {
 
   const openTank: TankId | null = activePresetId === 't100' || activePresetId === 't102' ? activePresetId : null;
   const openV102 = activePresetId === 'v102';
+  const openP100 = activePresetId === 'p100';
 
   const plant3dState = useMemo(
-    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: runner.state, productCooler: runner, openTank, openV102 }),
-    [result, focusedUnit, runner, openTank, openV102],
+    () => ({ ...resultToPlant3dStates(result, focusedUnit), tankSim: runner.state, productCooler: runner, openTank, openV102, openP100 }),
+    [result, focusedUnit, runner, openTank, openV102, openP100],
   );
 
   const particleBudget = chemicalParticleBudget({ isMobile, isConstrained: lowPower, viewportWidth });
@@ -436,18 +438,6 @@ export function PlantArena() {
   // Gibbs reads the tank farm when a question is sent (see resolveGibbsContext below). Subscribing
   // here re-rendered the whole page, 3D stage included, every few seconds as the tanks ticked:
   // 80-90 ms on a laptop GPU, a visible stutter while panning.
-
-  // The 3D plant asks for a unit's own lab (P-100 has no focus view here).
-  const router = useRouter();
-  useEffect(() => {
-    const onOpenLab = (e: Event) => {
-      const slug = (e as CustomEvent<OpenLabDetail>).detail?.slug;
-      if (slug === 'pump') router.push('/lab/pump');
-      else if (slug === 'flash-drum') router.push('/lab/flash-drum');
-    };
-    window.addEventListener(OPEN_LAB_EVENT, onOpenLab);
-    return () => window.removeEventListener(OPEN_LAB_EVENT, onOpenLab);
-  }, [router]);
 
   const handleFocusUnit = useCallback((unit: PlantFocusId) => {
     setFocusedUnit(unit);
@@ -472,8 +462,8 @@ export function PlantArena() {
         if (presetId !== 'overview') {
           setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
         }
-      } else if (presetId === 't100' || presetId === 't102' || presetId === 'v102') {
-        // A tank view opens the tank; the process units rest in silhouette.
+      } else if (isPlantMachine(presetId)) {
+        // The tanks, the pump and the drum open up on their own; the process units rest in silhouette.
         setFocusedUnit('overview');
         setShellMode((prev) => (prev === 'assembled' ? 'cutaway' : prev));
       }
@@ -560,18 +550,15 @@ export function PlantArena() {
     [handleSelectPreset],
   );
 
-  // Clicking a tank in the 3D flies to it and opens its controls.
+  // Tapping the pump, the drum or a tank in the 3D: closer, and its card, like every other machine.
   useEffect(() => {
-    const onFocusTank = (e: Event) => {
-      const tank = (e as CustomEvent<FocusTankDetail>).detail?.tank;
-      if (tank === 't100' || tank === 't102') {
-        handleViewTank(tank);
-        if (!isMobile) setDrawerOverride(true);
-      }
+    const onFocusMachine = (e: Event) => {
+      const machine = (e as CustomEvent<FocusMachineDetail>).detail?.machine;
+      if (machine) handleSelectPreset(machine);
     };
-    window.addEventListener(FOCUS_TANK_EVENT, onFocusTank);
-    return () => window.removeEventListener(FOCUS_TANK_EVENT, onFocusTank);
-  }, [handleViewTank, isMobile]);
+    window.addEventListener(FOCUS_MACHINE_EVENT, onFocusMachine);
+    return () => window.removeEventListener(FOCUS_MACHINE_EVENT, onFocusMachine);
+  }, [handleSelectPreset]);
 
   const handleTriggerScenario = useCallback(
     (id: 'baseline' | 'foul_flood' | 'quench_po' | 'runaway') => {
@@ -779,6 +766,10 @@ export function PlantArena() {
 
   // Watched like the labs' stories: everything steps aside, and comes back when they stop to ask.
   const storyOn = (director.status === 'playing' || director.status === 'paused') && Boolean(director.script && director.activeBeat);
+  /** The story shows the plant running: the flow is on for it, whatever the Flow button says. */
+  const stageOverlays = useMemo(() => (storyOn ? { ...overlays, flowPath: true } : overlays), [storyOn, overlays]);
+  /** The machine they are looking at, named on a card. */
+  const machineShown = !storyOn && !yourTurnPhase && !inviteOpen && isPlantMachine(activePresetId) ? activePresetId : null;
   const storyMode = storyOn ? (director.pausedByBargeIn ? 'asking' : 'watching') : null;
 
   const pausedDirectorSummary =
@@ -798,7 +789,7 @@ export function PlantArena() {
             shellMode={shellMode}
             colorMode={colorMode}
             plantState={plant3dState}
-            overlays={overlays}
+            overlays={stageOverlays}
             lowPower={lowPower}
             highlightedPartId={highlightedPartId}
             stageLabels={stageLabels}
@@ -1064,7 +1055,7 @@ export function PlantArena() {
           />
         )}
 
-        {!talking && !gibbsPanelOpen && !walkthroughActive && !inviteOpen && stageReady && mode === 'lab' && !activeAutopsyId && (
+        {!talking && !gibbsPanelOpen && !walkthroughActive && !inviteOpen && !machineShown && stageReady && mode === 'lab' && !activeAutopsyId && (
           <button
             type="button"
             onClick={startWalkthrough}
@@ -1094,6 +1085,20 @@ export function PlantArena() {
           cameraPresets={storyMode ? NO_PRESETS : plantPresets}
           activePresetId={activePresetId}
           onSelectPreset={handleSelectPreset}
+          partCard={
+            machineShown && (
+              <PlantMachineCard
+                machine={machineShown}
+                result={result}
+                runner={runner}
+                onClose={() => handleSelectPreset('overview')}
+                onOpenControls={() => {
+                  setWorkbenchTab('tanks');
+                  setDrawerOverride(true);
+                }}
+              />
+            )
+          }
           copilotSlot={
             <GibbsVoiceBar<PlantGibbsUiContext, PlantGibbsClientAction>
               equipment="plant"

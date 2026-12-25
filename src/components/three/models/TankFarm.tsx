@@ -16,7 +16,7 @@
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { FOCUS_TANK_EVENT, type FocusTankDetail } from '@/lib/arena/events';
+import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 import type { IndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
@@ -488,9 +488,9 @@ const StorageTank = memo(function StorageTank({
 
   const focus = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
-    window.dispatchEvent(new CustomEvent<FocusTankDetail>(FOCUS_TANK_EVENT, { detail: { tank: id } }));
+    window.dispatchEvent(new CustomEvent<FocusMachineDetail>(FOCUS_MACHINE_EVENT, { detail: { machine: id } }));
   };
-  const label = `${TANK_SPECS[id].tag} ${TANK_SPECS[id].service} · Click to inspect`;
+  const label = id === 't100' ? 'The feed tank' : 'The product tank';
 
   return (
     <group

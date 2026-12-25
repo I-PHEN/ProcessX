@@ -402,6 +402,7 @@ export function plantToolStatusLabel(name: string, args: Record<string, unknown>
   if (name === 'focus_plant_unit') {
     const unit = String(args.focusedUnit ?? 'overview').toLowerCase();
     const labelMap: Record<string, string> = {
+      p100: 'Looking at the feed pump…',
       r100: 'Looking at R-100…',
       e100: 'Looking at E-100…',
       v102: 'Looking at V-102…',
@@ -524,7 +525,7 @@ export const PLANT_FUNCTION_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         narration: { type: 'STRING' },
-        focusedUnit: { type: 'STRING', description: 'overview, r100, e100, t101, v102, t100, or t102' },
+        focusedUnit: { type: 'STRING', description: 'overview, r100, e100, t101, p100 (the feed pump), v102, t100, or t102' },
         shellMode: { type: 'STRING', description: 'assembled, cutaway, or glass' },
         colorMode: { type: 'STRING', description: 'realistic, temperature, composition, or flooding' },
         pointAt: { type: 'STRING', description: 'Optional plant part id such as r100:cooling_jacket or t101:feed_nozzle' },
@@ -713,7 +714,7 @@ export function executePlantToolCall(
         ? rawUnit
         : 'overview';
     const cameraPreset =
-      rawUnit === 'v102' || rawUnit === 't100' || rawUnit === 't102' || rawUnit === 'rack'
+      rawUnit === 'p100' || rawUnit === 'v102' || rawUnit === 't100' || rawUnit === 't102' || rawUnit === 'rack'
         ? rawUnit
         : focusedUnit;
     if (focusedUnit !== 'overview') state.touchedUnits.push(focusedUnit);

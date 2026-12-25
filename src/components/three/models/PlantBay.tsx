@@ -14,14 +14,12 @@
  *   any neighbor smoothly focuses it.
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { useFrame } from '@react-three/fiber';
-import { OPEN_LAB_EVENT } from '@/lib/arena/events';
+import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import { V102_PLANT_ORIGIN } from '@/lib/flash/layout';
 import { PLANT_UNIT_PLACEMENT } from '@/lib/plant/stageAnchors';
-import { approach } from '@/lib/three/motion';
 import { createIndustrialMaterialSet } from '@/lib/three/pbr';
 import { HandwheelValve, PressureGauge } from '@/lib/three/pipeBuilder';
 import { getPipingMaterials } from '@/lib/three/pipingKit';
@@ -39,14 +37,11 @@ import {
   R100_PLANT_ROUTES,
   RACK,
   S1_SPEC,
-  S2_POINTS,
   S2_SPEC,
   S3_BASE,
   S3_BLOCK_A,
   S3_BLOCK_B,
   S3_CV,
-  S3_POINTS,
-  S3_RISER_POINTS,
   S3_RISER_SPEC,
   S3_TI300_AT,
   S7_SPEC,
@@ -66,48 +61,20 @@ import { CentrifugalPumpModel } from './CentrifugalPump';
 import { CstrReactorModel } from './CstrReactor';
 import { FlashDrumModel } from './FlashDrum';
 import { ControlValve, PipeLine, PipeRack, controlValveLength, gateValveLength } from './Piping';
+import { PlantFlowArrows } from './PlantFlowArrows';
 import { DistillationColumnModel } from './DistillationColumn';
 import { TankFarm } from './TankFarm';
 import { ShellAndTubeModel } from './ShellAndTube';
 
 const NO_RAYCAST = () => null;
-const CHEVRON_COUNT = 20;
+/** The home page tour shows only the two lines between its machines. */
+const TOUR_LINES: ReadonlySet<string> = new Set(['s2', 's3']);
+const FLASHING_LINES: ReadonlySet<string> = new Set(['s3']);
+/** Vapour share above which S-3 counts as boiling in the pipe. */
+const FLASHING = 0.005;
 
-function buildFilletedCurvePath(
-  points: ReadonlyArray<[number, number, number]>,
-  bendRadius = 0.09,
-): THREE.CurvePath<THREE.Vector3> {
-  const vecs = points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
-  const path = new THREE.CurvePath<THREE.Vector3>();
-  let cursor = vecs[0].clone();
-
-  for (let i = 1; i < vecs.length - 1; i++) {
-    const prev = vecs[i - 1];
-    const curr = vecs[i];
-    const next = vecs[i + 1];
-    const vIn = new THREE.Vector3().subVectors(curr, prev);
-    const vOut = new THREE.Vector3().subVectors(next, curr);
-    const lIn = vIn.length();
-    const lOut = vOut.length();
-    if (lIn < 1e-4 || lOut < 1e-4) continue;
-    vIn.normalize();
-    vOut.normalize();
-    const d = Math.min(bendRadius, lIn * 0.42, lOut * 0.42);
-    const pEnter = curr.clone().addScaledVector(vIn, -d);
-    const pExit = curr.clone().addScaledVector(vOut, d);
-    if (cursor.distanceTo(pEnter) > 1e-4) {
-      path.add(new THREE.LineCurve3(cursor, pEnter));
-    }
-    path.add(new THREE.QuadraticBezierCurve3(pEnter, curr.clone(), pExit));
-    cursor = pExit;
-  }
-
-  const end = vecs[vecs.length - 1];
-  if (cursor.distanceTo(end) > 1e-4) {
-    path.add(new THREE.LineCurve3(cursor, end));
-  }
-  return path;
-}
+const focusMachine = (machine: FocusMachineDetail['machine']) =>
+  window.dispatchEvent(new CustomEvent<FocusMachineDetail>(FOCUS_MACHINE_EVENT, { detail: { machine } }));
 
 const PUMP_ALARMS = new Set(['DEADHEAD', 'NO_FLOW', 'CAVITATION', 'GAS_LOCK', 'REVERSE_ROTATION', 'MOTOR_OVERLOAD']);
 
@@ -121,14 +88,6 @@ function statusToHex(status: 'in_spec' | 'warning' | 'alarm'): string {
   if (status === 'alarm') return '#ef4444';
   if (status === 'warning') return '#f59e0b';
   return '#10b981';
-}
-
-function tempToStreamHex(tempC: number, vaporFrac = 0): string {
-  if (vaporFrac > 0.005) return '#fbbf24';
-  const t = Math.max(0, Math.min(1, (tempC - 25) / 85));
-  if (t < 0.45) return '#38bdf8';
-  if (t < 0.75) return '#f59e0b';
-  return '#ef4444';
 }
 
 export interface PlantBayModelProps {
@@ -260,76 +219,6 @@ export const PlantBayModel = memo(function PlantBayModel({
   const mats = useMemo(() => createIndustrialMaterialSet(dark), [dark]);
   useSafeDispose(mats, (m) => m.dispose());
 
-  const s2PipeMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#d97706',
-        roughness: 0.34,
-        metalness: 0.48,
-      }),
-    [],
-  );
-  const s3PipeMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#10b981',
-        roughness: 0.34,
-        metalness: 0.45,
-      }),
-    [],
-  );
-  const s1PipeMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: 0.38, metalness: 0.45 }),
-    [],
-  );
-  useSafeDispose(s1PipeMat, (m) => m.dispose());
-  useSafeDispose(s2PipeMat, (m) => m.dispose());
-  useSafeDispose(s3PipeMat, (m) => m.dispose());
-
-  const chevronGeo = useMemo(() => new THREE.ConeGeometry(0.036, 0.095, 10), []);
-  const s2ChevronMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#f59e0b',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-      }),
-    [],
-  );
-  const s3ChevronMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#38bdf8',
-        emissive: '#38bdf8',
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-      }),
-    [],
-  );
-  useSafeDispose(chevronGeo, (g) => g.dispose());
-  useSafeDispose(s2ChevronMat, (m) => m.dispose());
-  useSafeDispose(s3ChevronMat, (m) => m.dispose());
-
-  const s2Path = useMemo(() => buildFilletedCurvePath(S2_POINTS, 0.09), []);
-  const s3Path = useMemo(() => buildFilletedCurvePath([...S3_POINTS, ...S3_RISER_POINTS.slice(1)], 0.09), []);
-
-  const s2ChevronsRef = useRef<THREE.InstancedMesh>(null);
-  const s3ChevronsRef = useRef<THREE.InstancedMesh>(null);
-  const clockRef = useRef(0);
-
-  // Pre-allocated scratch math objects (zero allocations in useFrame)
-  const scratch = useMemo(
-    () => ({
-      pos: new THREE.Vector3(),
-      tan: new THREE.Vector3(),
-      up: new THREE.Vector3(0, 1, 0),
-      quat: new THREE.Quaternion(),
-      dummy: new THREE.Object3D(),
-    }),
-    [],
-  );
-
   const kit = getPipingMaterials(dark);
   const tubePasses = plantState?.hxState?.tubePasses ?? 2;
   const e100Cwr = useMemo(() => e100CwrSpec(tubePasses), [tubePasses]);
@@ -337,75 +226,13 @@ export const PlantBayModel = memo(function PlantBayModel({
   const fv300Opening = Math.max(5, Math.min(100, 18 + 42 * ((plantState?.s3MassFlowKgS ?? 3.75) / 3.75)));
 
   const focused = plantState?.focusedUnit ?? 'overview';
-  const s2TempC = plantState?.s2TempC ?? 74.6;
   const s3TempC = plantState?.s3TempC ?? 52.0;
   const s3VaporFrac = plantState?.s3VaporFrac ?? 0;
 
-  useEffect(() => {
-    s2PipeMat.color.set(tempToStreamHex(s2TempC, 0));
-    s2ChevronMat.color.set(tempToStreamHex(s2TempC, 0));
-    s2ChevronMat.emissive.set(tempToStreamHex(s2TempC, 0));
-
-    const s3Hex = tempToStreamHex(s3TempC, s3VaporFrac);
-    s3PipeMat.color.set(s3VaporFrac > 0.005 ? '#f59e0b' : '#10b981');
-    s3ChevronMat.color.set(s3Hex);
-    s3ChevronMat.emissive.set(s3Hex);
-  }, [s2TempC, s3TempC, s3VaporFrac, s2PipeMat, s3PipeMat, s2ChevronMat, s3ChevronMat]);
-
-  const chevronMotionRef = useRef({ s2: 0.15, s3: 0.15, s2Phase: 0, s3Phase: 0 });
-  const s2Speed = 0.08 + Math.min(0.22, (plantState?.s2MassFlowKgS ?? 3.75) * 0.025);
-  const s3Speed = 0.08 + Math.min(0.24, (plantState?.s3MassFlowKgS ?? 3.75) * 0.025 + s3VaporFrac * 0.45);
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    clockRef.current += dt;
-    const t = clockRef.current;
-    // Chevrons ride integrated phases at eased speeds, so a flow change never jumps them
-    const mo = chevronMotionRef.current;
-    mo.s2 = approach(mo.s2, s2Speed, 0.6, dt);
-    mo.s3 = approach(mo.s3, s3Speed, 0.6, dt);
-    mo.s2Phase = (mo.s2Phase + mo.s2 * dt) % 1;
-    mo.s3Phase = (mo.s3Phase + mo.s3 * dt) % 1;
-
-    if (s3VaporFrac > 0.005) {
-      s3ChevronMat.emissiveIntensity = 1.15 + 0.55 * Math.sin(t * 7.5);
-    } else {
-      s3ChevronMat.emissiveIntensity = 0.85;
-    }
-
-    const updateMesh = (
-      mesh: THREE.InstancedMesh | null,
-      curve: THREE.CurvePath<THREE.Vector3>,
-      phase: number,
-      pulseScale: number,
-    ) => {
-      if (!mesh) return;
-      for (let i = 0; i < CHEVRON_COUNT; i++) {
-        const u = (i / CHEVRON_COUNT + phase) % 1;
-        curve.getPointAt(u, scratch.pos);
-        curve.getTangentAt(u, scratch.tan);
-        if (scratch.tan.lengthSq() < 1e-8) scratch.tan.set(1, 0, 0);
-        scratch.tan.normalize();
-        scratch.quat.setFromUnitVectors(scratch.up, scratch.tan);
-        scratch.dummy.position.copy(scratch.pos);
-        scratch.dummy.quaternion.copy(scratch.quat);
-        const s = pulseScale;
-        scratch.dummy.scale.set(s, s, s);
-        scratch.dummy.updateMatrix();
-        mesh.setMatrixAt(i, scratch.dummy.matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-    };
-
-    // Flow markers are a teaching overlay: real pipe shows nothing of its flow. They appear with
-    // the Flow overlay (or a flashing S-3), and cost nothing while hidden.
-    const showS2 = Boolean(overlays.flowPath);
-    const showS3 = showS2 || s3VaporFrac > 0.005;
-    if (s2ChevronsRef.current) s2ChevronsRef.current.visible = showS2;
-    if (s3ChevronsRef.current) s3ChevronsRef.current.visible = showS3;
-    if (showS2) updateMesh(s2ChevronsRef.current, s2Path, mo.s2Phase, 1.15);
-    if (showS3) updateMesh(s3ChevronsRef.current, s3Path, mo.s3Phase, s3VaporFrac > 0.005 ? 1.25 : 1.15);
-  });
+  const s3Flashing = s3VaporFrac > FLASHING;
+  // The Flow view draws its arrows round the outside of the lines, so the steel stays steel. Only the
+  // home page tour, which looks along two of them from close by, sees through the pipe.
+  const seeThrough = s3Flashing || (preview && overlays.flowPath);
 
   const handleNeighborSelect =
     (unit: 'r100' | 'e100' | 't101') => (partId: string | null) => {
@@ -419,7 +246,7 @@ export const PlantBayModel = memo(function PlantBayModel({
   const handleNeighborHover =
     (unit: 'r100' | 'e100' | 't101', tag: string) =>
     (part: { id: string; label: string } | null) => {
-      onPartHover?.(part ? { id: unit, label: `FOCUS ${tag} · Click to inspect` } : null);
+      onPartHover?.(part ? { id: unit, label: tag } : null);
     };
 
   const onTankHover = useCallback(
@@ -451,7 +278,7 @@ export const PlantBayModel = memo(function PlantBayModel({
           selectedPartId={r100Focused ? selectedPartId : null}
           highlightedPartId={r100Focused ? highlightedPartId : null}
           onPartSelect={r100Focused ? onPartSelect : handleNeighborSelect('r100')}
-          onPartHover={r100Focused ? onPartHover : handleNeighborHover('r100', 'R-100 Jacketed CSTR')}
+          onPartHover={r100Focused ? onPartHover : handleNeighborHover('r100', 'The reactor')}
           utilityRoutes={R100_PLANT_ROUTES}
         />
       </group>
@@ -468,7 +295,7 @@ export const PlantBayModel = memo(function PlantBayModel({
           selectedPartId={e100Focused ? selectedPartId : null}
           highlightedPartId={e100Focused ? highlightedPartId : null}
           onPartSelect={e100Focused ? onPartSelect : handleNeighborSelect('e100')}
-          onPartHover={e100Focused ? onPartHover : handleNeighborHover('e100', 'E-100 Cooler')}
+          onPartHover={e100Focused ? onPartHover : handleNeighborHover('e100', 'The heat exchanger')}
         />
       </group>
 
@@ -485,15 +312,15 @@ export const PlantBayModel = memo(function PlantBayModel({
           selectedPartId={t101Focused ? selectedPartId : null}
           highlightedPartId={t101Focused ? highlightedPartId : null}
           onPartSelect={t101Focused ? onPartSelect : handleNeighborSelect('t101')}
-          onPartHover={t101Focused ? onPartHover : handleNeighborHover('t101', 'T-101 Recovery Column')}
+          onPartHover={t101Focused ? onPartHover : handleNeighborHover('t101', 'The column')}
         />
       </group>
 
-      {/* P-100 feed pump skid in the tank farm: always a neighbour here; clicking it opens the pump's own lab. */}
+      {/* P-100 feed pump skid in the tank farm. */}
       <group position={P100_ORIGIN} rotation={[0, P100_YAW, 0]} scale={P100_PLANT_SCALE}>
         <CentrifugalPumpModel
           variant="plant"
-          shellMode="assembled"
+          shellMode={plantState?.openP100 ? shellMode : 'assembled'}
           colorMode="realistic"
           pumpState={plantState?.pumpState}
           preview={preview}
@@ -504,22 +331,23 @@ export const PlantBayModel = memo(function PlantBayModel({
               onPartSelect?.(null);
               return;
             }
-            window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'pump' } }));
+            focusMachine('p100');
           }}
           onPartHover={(part) =>
-            onPartHover?.(part ? { id: 'p100', label: 'P-100 Feed Pump · Click to open its lab' } : null)
+            onPartHover?.(part ? { id: 'p100', label: 'The feed pump' } : null)
           }
         />
       </group>
 
-      {/* V-102 vacuum flash drum between E-100 and T-101: always a neighbour here; clicking it opens its own lab. */}
+      {/* V-102 vacuum flash drum between E-100 and T-101. */}
       <FlashDrumModel
         variant="plant"
         origin={V102_PLANT_ORIGIN}
         mats={mats}
         dark={dark}
         flashState={plantState?.flashState}
-        shellMode={plantState?.openV102 && shellMode !== 'assembled' ? shellMode : 'assembled'}
+        shellMode={plantState?.openV102 ? shellMode : 'assembled'}
+        overlays={plantState?.openV102 ? overlays : DEFAULT_OVERLAYS_3D}
         preview={preview}
         lowPower
         onPartSelect={(partId) => {
@@ -527,10 +355,10 @@ export const PlantBayModel = memo(function PlantBayModel({
             onPartSelect?.(null);
             return;
           }
-          window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'flash-drum' } }));
+          focusMachine('v102');
         }}
         onPartHover={(part) =>
-          onPartHover?.(part ? { id: 'v102', label: 'V-102 Flash Drum · Click to open its lab' } : null)
+          onPartHover?.(part ? { id: 'v102', label: 'The flash drum' } : null)
         }
       />
 
@@ -565,12 +393,12 @@ export const PlantBayModel = memo(function PlantBayModel({
 
       {/* 3. Process lines S-1, S-2, S-3 and the cooling-water mains, built like site piping */}
       <PipeLine spec={S1_SPEC} mats={mats} dark={dark} />
-      <PipeLine spec={S2_SPEC} mats={mats} dark={dark} xray={overlays.flowPath || s3VaporFrac > 0.005} />
+      <PipeLine spec={S2_SPEC} mats={mats} dark={dark} xray={seeThrough} />
       <PipeLine
         spec={S3_BASE}
         mats={mats}
         dark={dark}
-        xray={overlays.flowPath || s3VaporFrac > 0.005}
+        xray={seeThrough}
         inline={[
           {
             at: S3_BLOCK_A,
@@ -591,8 +419,8 @@ export const PlantBayModel = memo(function PlantBayModel({
           },
         ]}
       />
-      <PipeLine spec={S3_RISER_SPEC} mats={mats} dark={dark} xray={overlays.flowPath || s3VaporFrac > 0.005} />
-      <PipeLine spec={S7_SPEC} mats={mats} dark={dark} xray={overlays.flowPath} />
+      <PipeLine spec={S3_RISER_SPEC} mats={mats} dark={dark} xray={seeThrough} />
+      <PipeLine spec={S7_SPEC} mats={mats} dark={dark} />
       <PipeLine spec={CWS_HEADER} mats={mats} dark={dark} />
       <PipeLine spec={CWR_HEADER} mats={mats} dark={dark} />
       <PipeLine spec={E100_CWS} mats={mats} dark={dark} />
@@ -609,18 +437,12 @@ export const PlantBayModel = memo(function PlantBayModel({
         mats={mats}
       />
 
-      {/* 4. Allocation-Free Instanced Directional Stream Chevrons */}
-      <instancedMesh
-        ref={s2ChevronsRef}
-        args={[chevronGeo, s2ChevronMat, CHEVRON_COUNT]}
-        frustumCulled={false}
-        raycast={NO_RAYCAST}
-      />
-      <instancedMesh
-        ref={s3ChevronsRef}
-        args={[chevronGeo, s3ChevronMat, CHEVRON_COUNT]}
-        frustumCulled={false}
-        raycast={NO_RAYCAST}
+      {/* 4. The Flow view: arrows along every line, feed tank to product tank */}
+      <PlantFlowArrows
+        state={plantState}
+        on={overlays.flowPath || s3Flashing}
+        inside={preview}
+        only={overlays.flowPath ? (preview ? TOUR_LINES : undefined) : FLASHING_LINES}
       />
 
       {/* 5. Floor Bay Health Status Perimeter Strips */}
@@ -632,7 +454,7 @@ export const PlantBayModel = memo(function PlantBayModel({
         focused={r100Focused}
         label="R-100"
         onClick={() => onFocusUnit?.('r100')}
-        onHover={(h) => onPartHover?.(h ? { id: 'r100', label: 'FOCUS R-100 · Exothermic CSTR' } : null)}
+        onHover={(h) => onPartHover?.(h ? { id: 'r100', label: 'The reactor' } : null)}
       />
       <BayStatusPad
         x={P100_PAD_CENTER[0]}
@@ -640,10 +462,10 @@ export const PlantBayModel = memo(function PlantBayModel({
         width={3.3 * P100_PLANT_SCALE}
         depth={2.0 * P100_PLANT_SCALE}
         status={pumpStatus(plantState?.pumpState?.warnings)}
-        focused={false}
+        focused={Boolean(plantState?.openP100)}
         label="P-100"
-        onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'pump' } }))}
-        onHover={(h) => onPartHover?.(h ? { id: 'p100', label: 'P-100 Feed Pump · Click to open its lab' } : null)}
+        onClick={() => focusMachine('p100')}
+        onHover={(h) => onPartHover?.(h ? { id: 'p100', label: 'The feed pump' } : null)}
       />
       <BayStatusPad
         x={-0.5}
@@ -653,7 +475,7 @@ export const PlantBayModel = memo(function PlantBayModel({
         focused={e100Focused}
         label="E-100"
         onClick={() => onFocusUnit?.('e100')}
-        onHover={(h) => onPartHover?.(h ? { id: 'e100', label: 'FOCUS E-100 · Effluent Cooler' } : null)}
+        onHover={(h) => onPartHover?.(h ? { id: 'e100', label: 'The heat exchanger' } : null)}
       />
       <BayStatusPad
         x={V102_PLANT_ORIGIN[0]}
@@ -661,10 +483,10 @@ export const PlantBayModel = memo(function PlantBayModel({
         width={2.0}
         depth={2.0}
         status={plantState?.v102Status ?? 'in_spec'}
-        focused={false}
+        focused={Boolean(plantState?.openV102)}
         label="V-102"
-        onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LAB_EVENT, { detail: { slug: 'flash-drum' } }))}
-        onHover={(h) => onPartHover?.(h ? { id: 'v102', label: 'V-102 Flash Drum · Click to open its lab' } : null)}
+        onClick={() => focusMachine('v102')}
+        onHover={(h) => onPartHover?.(h ? { id: 'v102', label: 'The flash drum' } : null)}
       />
       <BayStatusPad
         x={5.2}
@@ -674,7 +496,7 @@ export const PlantBayModel = memo(function PlantBayModel({
         focused={t101Focused}
         label="T-101"
         onClick={() => onFocusUnit?.('t101')}
-        onHover={(h) => onPartHover?.(h ? { id: 't101', label: 'FOCUS T-101 · Recovery Column' } : null)}
+        onHover={(h) => onPartHover?.(h ? { id: 't101', label: 'The column' } : null)}
       />
     </group>
   );

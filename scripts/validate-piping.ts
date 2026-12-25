@@ -71,6 +71,13 @@ import {
   TANK_PLACEMENTS,
   TANK_RADIUS,
 } from '../src/lib/plant/tankLayout';
+import { EQUIPMENT_REGISTRY } from '../src/lib/arena/equipmentRegistry';
+import { plantFlowRoutes, shownSpeed } from '../src/lib/plant/flowRoutes';
+import { plantFlows } from '../src/lib/plant/flows';
+import { PLANT_MACHINES, plantMachineCard } from '../src/lib/plant/machineCards';
+import { getPlantPresets } from '../src/lib/plant/presets';
+import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
+import { solvePlant } from '../src/lib/plant/solver';
 import { TANK_SPECS } from '../src/lib/plant/tanks';
 import {
   buildPipeLine,
@@ -311,6 +318,54 @@ for (const [name, spec, items] of [
   const s = lineDistanceAt(S3_BASE.points, S3_BASE.radius, [0.42, 0.22, 1.0]);
   const p = pipePointAt(s3Path, s).pos;
   check('lineDistanceAt round-trips a point on the line', p.distanceTo(new THREE.Vector3(0.42, 0.22, 1.0)) < 1e-6);
+}
+
+// 8. The Flow view runs from the feed tank to the product tank: every line picks up where the last
+//    left off, give or take the machine between them, and moves with the solved flow.
+{
+  const t101 = BASELINE_PLANT_INPUT.t101;
+  const routes = new Map(plantFlowRoutes({ stages: t101.stages, feedStage: t101.feedStage, tubePasses: 2 }).map((r) => [r.id, r]));
+  const get = (id: string) => {
+    const r = routes.get(id);
+    if (!r) throw new Error(`no flow route ${id}`);
+    return r;
+  };
+  // [from, to, the most that may lie between them (m): the machine the liquid goes through]
+  const train: Array<[string, string, number]> = [
+    ['fill', 'suction', 3.4], ['suction', 'discharge', 1], ['discharge', 's1', 0.12], ['s1', 'reactor_out', 3.1], ['reactor_out', 's2', 0.2],
+    ['s2', 's3', 2.2], ['s3', 's7', 3.6], ['s7', 'column_feed', 0.6], ['column_feed', 'column_bottoms', 4], ['column_bottoms', 's5_hot', 0.1],
+    ['s5_hot', 's5_cooled', 2.6], ['s5_cooled', 'product_out', 3.2], ['product_out', 'sendout', 0.6],
+    ['column_feed', 'column_overhead', 4], ['column_overhead', 'column_distillate', 1.6], ['s3', 's6', 3],
+  ];
+  for (const [a, b, most] of train) {
+    const end = new THREE.Vector3(...get(a).points[get(a).points.length - 1]);
+    const start = new THREE.Vector3(...get(b).points[0]);
+    check(`flow goes on from ${a} to ${b}`, end.distanceTo(start) <= most, `${end.distanceTo(start).toFixed(2)} m apart`);
+  }
+  const design = plantFlows(solvePlant(BASELINE_PLANT_INPUT));
+  for (const [kind, now] of Object.entries(design)) check(`${kind} flows at the design point`, now.m3s > 0 && Number.isFinite(now.tempC));
+  const slow = structuredClone(BASELINE_PLANT_INPUT);
+  slow.r100.feedFlowM3s *= 0.7;
+  slow.e100.mColdKgS *= 0.5;
+  const less = plantFlows(solvePlant(slow));
+  const speed = (f: typeof design, k: 's1' | 'cw_e100', id: string) => shownSpeed(f[k].m3s, get(id).radius);
+  check('less feed moves slower', speed(less, 's1', 's1') < speed(design, 's1', 's1'));
+  check('half the cooling water moves half as fast', Math.abs(speed(less, 'cw_e100', 'cws_e100') / speed(design, 'cw_e100', 'cws_e100') - 0.5) < 0.01);
+  check('nothing moves in an empty line', shownSpeed(0, 0.03) === 0);
+  check('the vapour line is marked as vapour', design.s6.vapour && !design.s1.vapour);
+}
+
+// 9. A tap on any machine has somewhere to go: a camera view, a card with a number, and a real lab.
+{
+  const views = new Set(getPlantPresets().map((v) => v.id));
+  const r = solvePlant(BASELINE_PLANT_INPUT);
+  for (const id of PLANT_MACHINES) {
+    const card = plantMachineCard(id, r, '60 % full');
+    check(`${id} has a view`, views.has(id));
+    check(`${id} card reads a number`, /\d/.test(card.reading.value), card.reading.value);
+    const tank = id === 't100' || id === 't102';
+    check(`${id} opens ${tank ? 'its controls' : 'a real lab'}`, tank ? card.lab === null : EQUIPMENT_REGISTRY.some((e) => `/lab/${e.slug}` === card.lab));
+  }
 }
 
 if (failed) {

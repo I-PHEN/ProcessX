@@ -59,6 +59,7 @@ import type { StageProbeHit } from '@/lib/three/probe';
 import { LitMaterials } from '@/lib/three/litMaterials';
 import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { FEED_LINE_SPEC, PRODUCT_DISCHARGE_SPEC, PRODUCT_SUCTION_SPEC } from '@/lib/cstr/lines';
 import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
 import { ControlValve, PipeLine, controlValveLength } from './Piping';
 
@@ -103,48 +104,7 @@ const CW_RETURN_BASE: Omit<PipeLineSpec, 'points'> = {
   labelSide: [1, 0, 0],
 };
 
-/** S-1 from the skid battery limit up the riser and into the top head. */
-const FEED_LINE_SPEC: PipeLineSpec = {
-  points: [
-    [-1.78, 0.42, 0.02],
-    [-1.22, 0.42, 0.02],
-    [-1.22, 3.3, 0.02],
-    [-0.46, 3.3, 0.02],
-  ],
-  radius: 0.0302,
-  service: 'flammable',
-  label: 'S-1  2"-P-1001',
-  markers: [1.0, 2.55],
-};
 const FEED_VALVE_AT = lineDistanceAt(FEED_LINE_SPEC.points, FEED_LINE_SPEC.radius, [-1.22, 1.56, 0.02]);
-
-/** Bottom outlet down to the P-103 suction, square to the floor. */
-const PRODUCT_SUCTION_SPEC: PipeLineSpec = {
-  points: [
-    [0, 0.44, 0],
-    [0, 0.24, 0],
-    [0, 0.24, 1.08],
-    [0.2, 0.24, 1.08],
-  ],
-  radius: 0.034,
-  service: 'flammable',
-  label: 'P-103 SUCT',
-  labelSide: [1, 0, 0],
-};
-
-/** P-103 discharge: the start of S-2, insulated (75 °C product). */
-const PRODUCT_DISCHARGE_SPEC: PipeLineSpec = {
-  points: [
-    [0.26, 0.36, 1.08],
-    [0.26, 0.72, 1.08],
-    [1.42, 0.72, 1.08],
-  ],
-  radius: 0.0365,
-  finish: 'insulated',
-  insulation: 0.028,
-  service: 'flammable',
-  label: 'S-2  2½"-P-1002',
-};
 
 // ---- Physical geometry constants (metres, Y-up, floor y = 0.000) ----
 const R_VESSEL_IN = 0.700;
@@ -1860,6 +1820,8 @@ export const CstrReactorModel = memo(function CstrReactorModel({
 
   const isCutaway = mode === 'cutaway';
   const isGlass = mode === 'glass';
+  // In the plant the Flow arrows ride round the outside of every line, so the steel stays steel there.
+  const seeThroughPipes = overlays.flowPath && (preview || !utilityRoutes.headerTieIn);
   const showAllBaffles = !isCutaway || overlays.explode > 0.35;
   // Cutaway stays cut while it comes apart; closing the rings again would hide the inside.
   const showFullSpiral = !isCutaway;
@@ -2596,7 +2558,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           spec={FEED_LINE_SPEC}
           mats={mats}
           dark={dark}
-          xray={overlays.flowPath}
+          xray={seeThroughPipes}
           ghost={ghostFor('feed_valve')}
           inline={[
             {
@@ -2632,7 +2594,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           spec={cwSupplySpec}
           mats={mats}
           dark={dark}
-          xray={overlays.flowPath}
+          xray={seeThroughPipes}
           ghost={ghostFor('coolant_valve')}
           inline={[
             {
@@ -2662,7 +2624,7 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           spec={cwReturnSpec}
           mats={mats}
           dark={dark}
-          xray={overlays.flowPath}
+          xray={seeThroughPipes}
           ghost={ghostFor('coolant_valve')}
         />
 
@@ -2699,14 +2661,14 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           spec={PRODUCT_SUCTION_SPEC}
           mats={mats}
           dark={dark}
-          xray={overlays.flowPath}
+          xray={seeThroughPipes}
           ghost={ghostFor('product_pump')}
         />
         <PipeLine
           spec={PRODUCT_DISCHARGE_SPEC}
           mats={mats}
           dark={dark}
-          xray={overlays.flowPath}
+          xray={seeThroughPipes}
           ghost={ghostFor('product_pump')}
         />
         <group

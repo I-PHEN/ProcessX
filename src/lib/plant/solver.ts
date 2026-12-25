@@ -12,6 +12,7 @@ import {
   type HxResistanceBreakdown,
 } from '@/lib/heatExchanger/schema';
 import type { Distill3dState, HeatExchanger3dState, PlantBay3dState } from '@/lib/three/types';
+import { plantFlows } from './flows';
 import { pumpStateForPlantFeed } from '@/lib/pump/knowledge';
 import { BASELINE_FLASH_INPUT, type FlashResult } from '@/lib/flash/schema';
 import { solveFlashForFeed } from '@/lib/flash/solver';
@@ -1561,5 +1562,6 @@ export function resultToPlant3dStates(
     t101Status: res.unitStatus.t101,
     flashState: res.v102 ? resultToFlash3dState(res.v102, true) : bypassedFlash3dState(),
     v102Status: res.unitStatus.v102,
+    flows: plantFlows(res),
   };
 }

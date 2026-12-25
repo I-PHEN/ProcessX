@@ -2,6 +2,7 @@
  * Shared types for ProcessX's interactive 3D distillation column viewer.
  */
 
+import type { PlantFlows } from '@/lib/plant/flows';
 import type { CoolerResult } from '@/lib/plant/productCooler';
 import type { TankId, TankSimState } from '@/lib/plant/tanks';
 
@@ -376,6 +377,10 @@ export interface PlantBay3dState {
   openTank?: TankId | null;
   /** V-102 view: open the drum in cutaway or glass like a tank view. */
   openV102?: boolean;
+  /** P-100 view: open the feed pump the same way. */
+  openP100?: boolean;
+  /** What moves in each line, for the Flow arrows. */
+  flows?: PlantFlows;
 }
 
 export const PLANT_BAY_MODEL_ENTRY: ModelEntry = {
