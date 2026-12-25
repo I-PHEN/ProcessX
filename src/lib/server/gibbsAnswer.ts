@@ -12,6 +12,7 @@ import { getUniversalGibbsHandler } from '@/lib/machine/registry';
 import { FlashGibbsRequestSchema, streamFlashGibbsTurn } from '@/lib/flash/gibbs';
 import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gibbs';
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
+import { POWER_GIBBS } from '@/lib/power/gibbs';
 import { PumpGibbsRequestSchema, streamPumpGibbsTurn } from '@/lib/pump/gibbs';
 import { extractCompletedSentences } from '@/lib/audio/subtitleCues';
 import { checkRateLimitDurable } from '@/lib/server/rateLimit';
@@ -34,6 +35,11 @@ const HANDLERS: Record<string, UnitHandler> = {
     label: 'connected plant',
     schema: PlantGibbsRequestSchema,
     run: streamPlantGibbsTurn as UnitHandler['run'],
+  },
+  power: {
+    label: 'power station',
+    schema: POWER_GIBBS.schema,
+    run: POWER_GIBBS.run as UnitHandler['run'],
   },
   pump: {
     label: 'P-100',

@@ -34,6 +34,7 @@ const LAB_NAMES: Record<string, string> = {
   generator: 'G-101 generator',
   'cooling-tower': 'CT-101 cooling tower',
   plant: 'connected plant',
+  power: 'steam power station',
 };
 
 /** Prompt section describing the student. Empty when there is nothing worth saying. */

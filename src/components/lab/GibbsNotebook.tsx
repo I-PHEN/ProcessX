@@ -9,8 +9,10 @@ import { getEquipmentBySlug } from '@/lib/arena/equipmentRegistry';
 import { C } from '@/lib/design/tokens';
 import { pagesFor, type NotebookNote } from '@/lib/gibbs/notebook';
 
-const nameOf = (machine: string) => (machine === 'plant' ? 'The plant' : (getEquipmentBySlug(machine)?.shortTitle ?? machine));
-const placeOf = (machine: string) => (machine === 'plant' ? '/plant' : (getEquipmentBySlug(machine)?.href ?? '/labs'));
+/** The whole plants; everything else is a lab. */
+const PLANTS: Readonly<Record<string, { name: string; href: string }>> = { plant: { name: 'The plant', href: '/plant' }, power: { name: 'The power station', href: '/power' } };
+const nameOf = (machine: string) => PLANTS[machine]?.name ?? getEquipmentBySlug(machine)?.shortTitle ?? machine;
+const placeOf = (machine: string) => PLANTS[machine]?.href ?? getEquipmentBySlug(machine)?.href ?? '/labs';
 
 export function GibbsNotebook({
   notes,

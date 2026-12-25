@@ -6,17 +6,24 @@ import Link from 'next/link';
 import { ArrowLeft, BookOpen, Play, Volume2, VolumeX, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { StoryPlayer } from '@/components/arena/StoryPlayer';
+import { GibbsVoiceBar } from '@/components/lab/GibbsVoiceBar';
 import { ProcessXMark } from '@/components/brand/ProcessXMark';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
 import storyAudioJson from '@/data/power/story-audio-manifest.json';
 import { POWER_STOPS, POWER_STORY, SAY } from '@/data/power/story';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { formatReadout } from '@/lib/arena/stageReadouts';
+import type { ArenaMode } from '@/lib/arena/types';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
+import { walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { C } from '@/lib/design/tokens';
+import type { LabStageAction } from '@/lib/gibbs/labStage';
+import { askToTalk, useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import { EVENING_S } from '@/lib/power/evening';
 import { GAME_VIEW, INSIDE_VIEWS, isPowerMachine, POWER_VIEWS, TALL_VIEWS } from '@/lib/power/layout';
 import { createPowerLive, liveFromEvening, liveFromStation, type PowerLive } from '@/lib/power/live';
+import { isPowerReadout, POWER_ASKABLE, POWER_PLACES, POWER_READOUTS } from '@/lib/power/readouts';
 import { EveningRunner, readBest, saveBest } from '@/lib/power/runner';
 import { eveningForDay, lightText, parseEvening } from '@/lib/power/share';
 import { PowerSound, readMuted } from '@/lib/power/sound';
@@ -35,6 +42,25 @@ const onResize = (f: () => void) => {
 };
 type Phase = 'explore' | 'story' | 'playing' | 'over';
 const storyAudio = storyAudioJson as GuideAudioManifest;
+
+/** What Gibbs may do here: move the view, change the fire or the air, point at machines, play a stop of the story. */
+type StationAction =
+  | LabStageAction
+  | { kind: 'machine_view'; narration: string; cameraPreset?: string; selectPartId?: string; flowPath?: boolean }
+  | { kind: 'update_machine_controls'; narration: string; nextInput: StationInput };
+
+const CHIPS: Record<ArenaMode, string[]> = {
+  guide: ['Why is there a cloud over the tower?', 'Where does the heat go?'],
+  lab: ['Make it a very hot day', 'How do I keep the city lit?', 'Why throw so much heat away?'],
+  autopsy: [],
+  quiz: [],
+};
+const NO_PRESETS: never[] = [];
+/** Machines Gibbs pointed at, with the numbers he pinned on the first. */
+interface Shown {
+  machines: string[];
+  readouts: string[];
+}
 
 /** Puts the story's drop into the scene; the 3D reads it on its next frame. */
 function showDrop(live: PowerLive, stop: string | null): void {
@@ -77,7 +103,12 @@ export function PowerArena() {
   }, []);
   useEffect(() => () => sound.current?.dispose(), []);
 
+  const talking = useTalking();
+  const gibbsOpen = useGibbsPanelOpen();
+  const [shown, setShown] = useState<Shown | null>(null);
+
   const goTo = useCallback((id: string) => {
+    setShown(null);
     setView(id);
     setFocusNonce((n) => n + 1);
   }, []);
@@ -107,20 +138,56 @@ export function PowerArena() {
     setPhase('explore');
     goTo('overview');
   };
-  const startStory = () => {
+  const startStory = (from = 0) => {
     setPhase('story');
-    director.playScript(POWER_STORY, 0);
+    director.playScript(POWER_STORY, from);
+  };
+  const askInStory = () => {
+    director.pause(true);
+    askToTalk();
+  };
+
+  const onGibbs = (act: StationAction) => {
+    if (act.kind === 'lab_stage') {
+      const machines = (act.named ?? [{ partId: act.partId }]).map((n) => n.partId).filter(isPowerMachine);
+      if (machines.length === 0) return;
+      goTo(machines.length > 1 ? 'overview' : machines[0]);
+      setShown({ machines, readouts: act.labels.map((l) => l.readout) });
+    } else if (act.kind === 'play_overview_stop') {
+      startStory(Math.max(0, POWER_STORY.beats.findIndex((b) => b.id === act.stopId)));
+    } else if (act.kind === 'update_machine_controls') {
+      setInput(act.nextInput);
+      // What the change did, where they are looking.
+      setShown((s) => s ?? { machines: [isPowerMachine(view) ? view : 'generator'], readouts: ['city'] });
+    } else {
+      if (act.flowPath !== undefined) setFlow(act.flowPath);
+      const to = act.cameraPreset ?? act.selectPartId;
+      if (to && WIDE.some((v) => v.id === to)) goTo(to);
+    }
   };
   useEffect(() => {
     showDrop(live, stop);
     return () => showDrop(live, null);
   }, [live, stop]);
   const stageLabels = useMemo<StageLabel3D[]>(() => {
+    if (shown) {
+      return shown.machines.filter(isPowerMachine).flatMap((id, i): StageLabel3D[] => {
+        const { name, at } = POWER_PLACES[id];
+        const keys = i === 0 ? shown.readouts.filter(isPowerReadout) : [];
+        const position = [...at] as [number, number, number];
+        if (keys.length === 0) return [{ id, position, title: name.charAt(0).toUpperCase() + name.slice(1), value: '' }];
+        return keys.map((k, n) => {
+          const { label, text } = formatReadout(POWER_READOUTS, k, station);
+          return { id: `${id}-${k}`, position, title: label, value: text, side: n === 0 ? ('right' as const) : ('left' as const) };
+        });
+      });
+    }
     const label = stop ? POWER_STOPS[stop]?.label : undefined;
     return label ? [{ id: stop!, position: [...label.at] as [number, number, number], title: label.title, value: SAY[label.read](station), side: label.side }] : [];
-  }, [stop, station]);
+  }, [shown, stop, station]);
 
   const play = useCallback((seed: number) => {
+    setShown(null);
     sound.current ??= new PowerSound(readMuted());
     sound.current.start();
     const demo = new URLSearchParams(window.location.search).get('demo') === '1';
@@ -194,6 +261,15 @@ export function PowerArena() {
   const telling = phase === 'story' && director.script !== null;
   // Overview stops show the loop at work; close up, the drop alone.
   const overlays = useMemo(() => ({ ...DEFAULT_OVERLAYS_3D, flowPath: flow || (telling && view === 'overview') }), [flow, telling, view]);
+  const asking = telling && director.pausedByBargeIn;
+  const gibbsContext = {
+    mode: 'lab' as ArenaMode,
+    input,
+    activePresetId: view,
+    selectedPartId: machineId !== 'overview' && isPowerMachine(machineId) ? machineId : null,
+    overlays: { flowPath: overlays.flowPath, heatPath: false, isolate: false, explode: 0 },
+    walkthroughStep: walkthroughStepOf(director),
+  };
   const pill = 'glass focus-ring hover-band pointer-events-auto inline-flex h-[40px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold';
 
   return (
@@ -253,10 +329,12 @@ export function PowerArena() {
           </div>
         </header>}
 
-        {phase === 'explore' && (
+        {(phase === 'explore' || phase === 'story') && (
           <ArenaBottomDock
+            // Out of sight while the story plays, but still there: his microphone button uses it.
+            hidden={telling && !asking}
             drawerOpen={false}
-            cameraPresets={POWER_VIEWS}
+            cameraPresets={telling ? NO_PRESETS : POWER_VIEWS}
             activePresetId={machine ?? view}
             onSelectPreset={goTo}
             partCard={machine && (
@@ -271,14 +349,16 @@ export function PowerArena() {
                 onClose={() => goTo('overview')}
               />
             )}
-            copilotSlot={ready && !machine ? (
+            copilotSlot={ready ? (
+              <>
+              {phase === 'explore' && !machine && !talking && !gibbsOpen && (
               <div className="pointer-events-auto mb-1 flex flex-col items-center gap-2 text-center">
                 <h1 className="font-display text-[34px] font-medium leading-none tracking-tight sm:text-[44px]" style={{ color: '#fff', textShadow: '0 2px 18px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)' }}>Keep the lights on</h1>
                 <button type="button" onClick={() => play(evening)} data-testid="run-evening" className="px-power-go focus-ring inline-flex h-[58px] items-center gap-3 rounded-full pl-6 pr-7 text-[18px] font-bold" style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}>
                   <Play className="h-5 w-5 fill-current" aria-hidden="true" />
                   Run the evening
                 </button>
-                <button type="button" onClick={startStory} data-testid="start-story" className="glass focus-ring hover-band inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold" style={{ color: '#fff' }}>
+                <button type="button" onClick={() => startStory()} data-testid="start-story" className="glass focus-ring hover-band inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold" style={{ color: '#fff' }}>
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                   See how it works first
                 </button>
@@ -286,12 +366,33 @@ export function PowerArena() {
                   {best !== null ? `Your best tonight: ${lightText(best)} of light` : `${EVENING_S} seconds. Keep the city lit.`}
                 </p>
               </div>
+              )}
+              <GibbsVoiceBar<typeof gibbsContext, StationAction>
+                equipment="power"
+                context={gibbsContext}
+                pendingPrompt={null}
+                askable={() => POWER_ASKABLE}
+                onExecuteAction={onGibbs}
+                onFocusPart={goTo}
+                onOpenProvenance={() => {}}
+                quickChipsByMode={CHIPS}
+                muted={muted}
+                onMutedChange={(m) => {
+                  sound.current?.setMuted(m);
+                  setMuted(m);
+                }}
+                onBargeIn={() => {
+                  if (telling) director.pause(true);
+                }}
+                pausedDirectorInfo={asking && director.script ? { title: director.script.title, beatIndex: director.beatIndex, totalBeats: director.totalBeats } : null}
+                onResumeDirector={director.resume}
+                onDismissPausedDirector={() => endStory()}
+              />
+              </>
             ) : null}
           />
         )}
-        {telling && director.activeBeat && (
-          // Gibbs cannot take questions about this plant yet, so the player's ask button is left out.
-          <div className="contents [&_button[title='Ask_Gibbs']]:hidden">
+        {telling && !talking && director.activeBeat && (
           <StoryPlayer
             director={director}
             muted={muted}
@@ -299,10 +400,9 @@ export function PowerArena() {
               sound.current?.setMuted(m);
               setMuted(m);
             }}
-            onAsk={() => director.pause(false)}
+            onAsk={askInStory}
             onLeave={endStory}
           />
-          </div>
         )}
         {phase === 'playing' && runner && <EveningHud key={runner.seed + String(runner.demo)} runner={runner} />}
         {phase === 'over' && runner?.score && (

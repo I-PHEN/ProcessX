@@ -256,8 +256,11 @@ const PLANT_HALL: HallBounds = {
   frontZ: 60,
   maxEyeY: 45,
 };
-/** The power station: the eye stays over its own bank, with the river and the city ahead. */
-const POWER_HALL: HallBounds = { minEyeY: 0.3, backWallZ: -7.8, halfWidthX: 32, frontZ: 58, maxEyeY: 30 };
+/** The power station: right round it, out over the river as far as the city's own bank, and looking anywhere between. */
+const POWER_HALL: HallBounds = {
+  minEyeY: 0.3, backWallZ: -25.5, halfWidthX: 42, frontZ: 58, maxEyeY: 34,
+  reach: { min: [-20, 0.3, -32], max: [20, 12, 12] },
+};
 /** Hall meshes the camera guard should ignore (lamp lenses, floor paint). */
 const NO_COLLIDE = { noCollide: true };
 
@@ -1761,11 +1764,17 @@ export default function ModelStage({
   // The hover label is for a mouse: a finger has no hover, and while a button is held the student
   // is moving the camera. Read in the capture phase, so it is current before the 3D picking runs.
   const hoverAllowedRef = useRef(true);
+  // A browser sends a click after a drag too, when both ends land on the same thing. Turning the view must never open a
+  // machine, so remember how far the hand went since it came down.
+  const pressRef = useRef({ x: 0, y: 0, dragged: false });
   useEffect(() => {
     const el = stageContainerRef.current;
     if (!el) return;
     const note = (e: PointerEvent) => {
       hoverAllowedRef.current = e.pointerType !== 'touch' && e.buttons === 0;
+      const press = pressRef.current;
+      if (e.type === 'pointerdown') pressRef.current = { x: e.clientX, y: e.clientY, dragged: !e.isPrimary };
+      else if (e.buttons !== 0 && Math.hypot(e.clientX - press.x, e.clientY - press.y) > (e.pointerType === 'mouse' ? 5 : 10)) press.dragged = true;
     };
     el.addEventListener('pointerdown', note, true);
     el.addEventListener('pointermove', note, true);
@@ -1795,6 +1804,7 @@ export default function ModelStage({
 
   const handlePartSelect = useCallback(
     (id: string | null, hit?: StageProbeHit) => {
+      if (pressRef.current.dragged) return;
       if (probeMode) {
         if (hit) onProbeEvent?.({ kind: 'place', hit });
         return;
@@ -1804,6 +1814,13 @@ export default function ModelStage({
     [onPartSelect, onProbeEvent, probeMode],
   );
 
+
+  const handleFocusUnit = useCallback(
+    (unit: 'overview' | 'r100' | 'e100' | 't101') => {
+      if (!pressRef.current.dragged) onPlantFocusUnit?.(unit);
+    },
+    [onPlantFocusUnit],
+  );
 
   const handleSceneReady = useCallback(() => {
     setReadyModelId(model.id);
@@ -1854,7 +1871,7 @@ export default function ModelStage({
           highlightedPartId={highlightedPartId}
           onPartSelect={preview ? undefined : handlePartSelect}
           onPartHover={preview ? undefined : handlePartHover}
-          onFocusUnit={preview ? undefined : onPlantFocusUnit}
+          onFocusUnit={preview ? undefined : handleFocusUnit}
         />
       );
     }

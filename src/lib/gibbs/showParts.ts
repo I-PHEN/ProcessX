@@ -9,6 +9,8 @@ export interface NamedPart {
   id: string;
   /** Every way people say it, from the lab's own spatial targets. */
   aliases: readonly string[];
+  /** In a whole plant "the turbine" is one machine, not a loose word for the thing they stand in. */
+  sure?: boolean;
 }
 
 /** A part they can ask to see, with the name a person would give it. */
@@ -42,7 +44,7 @@ const plain = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, '').replace(
 export function partsAskedFor(said: string, parts: readonly NamedPart[]): AskedPart[] {
   if (!ASKS_TO_SEE.test(said)) return [];
   const ways = parts
-    .flatMap((p) => p.aliases.map((a) => ({ id: p.id, said: a, words: plain(a).trim() })))
+    .flatMap((p) => p.aliases.map((a) => ({ id: p.id, said: a, words: plain(a).trim(), sure: p.sure })))
     .filter((w) => w.words.length > 1)
     // The longest name first, so "discharge valve" is the valve and not the discharge pipe.
     .sort((a, b) => b.words.length - a.words.length);
@@ -52,7 +54,7 @@ export function partsAskedFor(said: string, parts: readonly NamedPart[]): AskedP
     const at = [w.words, `${w.words}s`, `${w.words}es`].map((x) => left.indexOf(` ${x} `)).find((i) => i >= 0);
     if (at === undefined) continue;
     left = `${left.slice(0, at + 1)}${'#'.repeat(w.words.length)}${left.slice(at + 1 + w.words.length)}`;
-    if (!found.some((f) => f.id === w.id)) found.push({ id: w.id, said: w.said, at, loose: LOOSE.has(w.words) });
+    if (!found.some((f) => f.id === w.id)) found.push({ id: w.id, said: w.said, at, loose: !w.sure && LOOSE.has(w.words) });
   }
   const sure = found.filter((f) => !f.loose);
   return sure

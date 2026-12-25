@@ -21,6 +21,11 @@ export interface HallBounds {
    * unset to keep the old behaviour: the eye is simply clamped and the distance shrinks.
    */
   maxEyeY?: number;
+  /**
+   * What the eye may look at, for a scene wider than its machines (the power station and its city). Without it a drag
+   * keeps the look-at point over the machines themselves.
+   */
+  reach?: { min: readonly [number, number, number]; max: readonly [number, number, number] };
 }
 
 /** Stand-off kept between the lens and any solid surface (m). */
@@ -207,7 +212,14 @@ export function guardCameraStep(
 
   // 1. Keep the orbit target over the equipment. A pan moves camera and target together, so the
   //    camera is shifted by the same amount to keep the student's framing.
-  if (bounds) {
+  if (hall.reach) {
+    const { min, max } = hall.reach;
+    _clamped.set(
+      THREE.MathUtils.clamp(target.x, min[0], max[0]),
+      THREE.MathUtils.clamp(target.y, min[1], max[1]),
+      THREE.MathUtils.clamp(target.z, min[2], max[2]),
+    );
+  } else if (bounds) {
     _clamped.set(
       THREE.MathUtils.clamp(target.x, bounds.min.x - TARGET_SLACK_XZ, bounds.max.x + TARGET_SLACK_XZ),
       THREE.MathUtils.clamp(

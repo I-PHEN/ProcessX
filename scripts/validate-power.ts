@@ -8,7 +8,11 @@ import {
 import { eveningForDay, lightText, litStrips, parseEvening, scoreEvening, shareText } from '../src/lib/power/share';
 import { baselineStation, POWER_STOPS, POWER_STORY, SAY, vacuumShare } from '../src/data/power/story';
 import { strayNumbers } from '../src/lib/arena/narrationNumbers';
-import { INSIDE_VIEWS, POWER_VIEWS } from '../src/lib/power/layout';
+import * as THREE from 'three';
+import { partsAskedFor } from '../src/lib/gibbs/showParts';
+import { POWER_GIBBS, POWER_STATION_BLOCK } from '../src/lib/power/gibbs';
+import { INSIDE_VIEWS, POWER_MACHINES, POWER_VIEWS } from '../src/lib/power/layout';
+import { POWER_ASKABLE, POWER_PLACES } from '../src/lib/power/readouts';
 import { condensingC, expansion, solveStation, STATION, STATION_BASELINE, STATION_RANGE } from '../src/lib/power/station';
 
 let passed = 0;
@@ -231,6 +235,45 @@ check('the end card says what happened', () => {
   const over = scoreEvening(play(4, (e) => setFire(e, 1.15)));
   assert.match(over.why, /pressure reached 9\d bar/);
   return lost.why;
+});
+check('Gibbs reads the real station, changes only what the screen can, and leaves the evening alone', () => {
+  const ctx = { mode: 'lab' as const, input: { ...STATION_BASELINE } };
+  const ask = (content: string) => [{ role: 'user' as const, content }];
+  const prompt = POWER_GIBBS.buildSystemPrompt(ctx, ask('hello'));
+  for (const n of [`${(base.cityKW / 1000).toFixed(1)} MW`, `${Math.round(base.steamC)} °C`]) assert.ok(prompt.includes(n), `he is not told ${n}`);
+  // His notes carry no figures: a number there would be one nobody computed.
+  for (const n of POWER_STATION_BLOCK.gibbsDomainNotes!) assert.doesNotMatch(n, /\d/, n);
+  const view = POWER_GIBBS.functionDeclarations.find((f) => f.name === 'focus_machine_view') as { parameters: { properties: object } };
+  assert.deepEqual(Object.keys(view.parameters.properties).sort(), ['cameraPreset', 'flowPath', 'narration', 'selectPartId']);
+  const run = (name: string, args: Record<string, unknown>, allowTryTools: boolean, paused = false) => {
+    const did: Array<Record<string, unknown>> = [];
+    const out = POWER_GIBBS.executeTool(name, args, { workingInput: { ...STATION_BASELINE }, baselineInput: { ...STATION_BASELINE }, allowTryTools, autopsyLocked: false, paused }, (e) => { if (e.type === 'action') did.push(e.action); });
+    return { did, out };
+  };
+  const hot = run('run_stress_test', { presetId: 'hot_day' }, true);
+  assert.deepEqual(hot.did[0].nextInput, { firePct: 100, airC: 38 });
+  assert.equal((hot.out.readouts as Record<string, string>).city, `${(solveStation({ firePct: 100, airC: 38 }).cityKW / 1000).toFixed(1)} MW`);
+  assert.equal(run('run_stress_test', { presetId: 'hot_day' }, false).did.length, 0, 'changes only when asked');
+  assert.equal(run('set_machine_controls', { patch: { firePct: 60 } }, true, true).did.length, 0, 'changes nothing while the story waits');
+  assert.ok(run('set_machine_controls', { patch: { firePct: 400 } }, true).out.error, 'no fire past its range');
+  assert.equal(run('focus_machine_view', { cameraPreset: 'tower-inside', explode: 1 }, false).did[0].explode, undefined);
+  for (const p of POWER_STATION_BLOCK.stressPresets) assert.ok(POWER_STATION_BLOCK.inputSchema.safeParse({ ...STATION_BASELINE, ...p.patch }).success, p.id);
+});
+check('ask to see a machine and that machine is shown, its label in the picture', () => {
+  for (const id of POWER_MACHINES) {
+    assert.deepEqual(partsAskedFor(`show me the ${POWER_PLACES[id].name}`, POWER_ASKABLE).map((p) => p.id), [id]);
+    const v = POWER_VIEWS.find((x) => x.id === id)!;
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const cam = new THREE.PerspectiveCamera(v.fov, aspect, 0.1, 200);
+      const to = new THREE.Vector3(...v.target);
+      // A tall screen stands further back, as the stage does.
+      cam.position.set(...v.position).sub(to).multiplyScalar(aspect < 1 ? 2.3 : 1).add(to);
+      cam.lookAt(to);
+      cam.updateMatrixWorld();
+      const at = new THREE.Vector3(...POWER_PLACES[id].at).project(cam);
+      assert.ok(Math.abs(at.x) < 0.85 && at.y > -0.5 && at.y < 0.85, `${id} at ${aspect.toFixed(2)}: ${at.x.toFixed(2)}, ${at.y.toFixed(2)}`);
+    }
+  }
 });
 check('strips, names, links and days', () => {
   const s = play(4);
