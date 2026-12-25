@@ -19,8 +19,9 @@ function today(): string {
   const day = utcDayKey(now);
   const record = readRecord(day);
   const first = dailyQuestions(day)[0];
+  const template = PREDICT_BANK.find((t) => t.id === first.templateId)!;
   return JSON.stringify({
-    question: PREDICT_BANK.find((t) => t.id === first.templateId)!.change(first.value),
+    question: `${template.change(first.value)} ${template.question}`,
     bands: record?.completedAt != null ? record.bands : null,
     light: readBest(eveningForDay(now)),
     shift: localShiftBest(day)?.score ?? null,

@@ -3,6 +3,8 @@ import { ArrowRight, Lock } from 'lucide-react';
 import type { EquipmentCatalogEntry } from '@/lib/arena/types';
 import { C } from '@/lib/design/tokens';
 
+const SHADE = 'linear-gradient(0deg, var(--bg-base) 6%, color-mix(in srgb, var(--bg-base) 62%, transparent) 38%, transparent 74%)';
+
 /**
  * One lab as a picture card: the unit on its own, its name, and one action.
  * `locked` shows a small lock for labs that open after a free sign-in.
@@ -41,6 +43,8 @@ export function LabCard({
         aria-hidden="true"
       />
       <span className="px-card-shade absolute inset-0" aria-hidden="true" />
+      {/* A short card: the shade has to reach higher for the name to read. */}
+      {small && <span className="absolute inset-0 sm:hidden" style={{ background: SHADE }} aria-hidden="true" />}
       {locked && (
         <span
           className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium backdrop-blur-md"

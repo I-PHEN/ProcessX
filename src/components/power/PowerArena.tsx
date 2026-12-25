@@ -341,6 +341,8 @@ export function PowerArena() {
             activePresetId={machine ?? view}
             onSelectPreset={goTo}
             partCard={machine && (
+              // On a phone his answer takes this room, and what he points at stays in sight.
+              <div className={gibbsOpen ? 'hidden md:contents' : 'contents'}>
               <PowerMachineCard
                 machine={machine}
                 result={station}
@@ -351,6 +353,7 @@ export function PowerArena() {
                 onPlay={() => play(evening)}
                 onClose={() => goTo('overview')}
               />
+              </div>
             )}
             copilotSlot={ready ? (
               <>

@@ -73,7 +73,7 @@ export function LabsScreen({ totals }: { totals: readonly MachineTotals[] }) {
           ))}
         </div>
 
-        <div role="group" aria-label="Show machines from" className="no-scrollbar -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">
+        <div role="group" aria-label="Show machines from" className="no-scrollbar -mx-5 mt-5 flex gap-1.5 overflow-x-auto sm:gap-2 px-5 lg:mx-0 lg:px-0">
           {LAB_FILTERS.map((f) => {
             const on = f.id === filter;
             return (
@@ -82,7 +82,7 @@ export function LabsScreen({ totals }: { totals: readonly MachineTotals[] }) {
                 type="button"
                 onClick={() => choose(f.id)}
                 aria-pressed={on}
-                className="focus-ring h-10 shrink-0 rounded-full border px-4 text-[14px] font-semibold transition-colors"
+                className="focus-ring h-10 shrink-0 rounded-full border px-3 text-[13.5px] font-semibold sm:px-4 sm:text-[14px] transition-colors"
                 style={{ borderColor: on ? C.accentPrimary : C.glassBorder, backgroundColor: on ? C.accentPrimary : 'transparent', color: on ? C.onAccentPrimary : C.textPrimary }}
               >
                 {f.label}
