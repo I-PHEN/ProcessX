@@ -23,9 +23,18 @@
 | **T-101** distillation column | `/lab` | Benzene–toluene separation. Stage-by-stage balances with Peng–Robinson K-values, McCabe–Thiele diagram, and tray hydraulics (Fair flooding, downcomer backup, weeping). |
 | **E-100** shell-and-tube exchanger | `/lab/heat-exchanger` | Toluene cooled by water. Bell–Delaware shell side, tube-side film coefficients, fouling, counter- and co-current flow, 1 or 2 tube passes, axial temperature profile. |
 | **R-100** jacketed CSTR | `/lab/cstr` | Propylene oxide hydrolysis to propylene glycol. Energy balance with multiple steady states (van Heerden), a live dynamic mode, spiral-jacket heat removal, agitation and baffling, PSV relief. |
+| **P-100** centrifugal pump | `/lab/pump` | Two pumps on one line. Pump and system curves, suction pressure and cavitation, valves and standby pump. |
+| **V-102** vacuum flash drum | `/lab/flash-drum` | Leftover propylene oxide flashed out of the product. Vapour–liquid equilibrium, vacuum, level and foaming. |
+| **D-101** gravity decanter | `/lab/decanter` | Glycerol and biodiesel parted by weight alone. Droplet settling, interface level, carry-over and plate fouling. |
+| **B-101** steam boiler | `/lab/boiler` | Water-tube boiler. Combustion and excess air, drum level, blowdown, relief and tubes running dry. |
+| **K-101** gas compressor | `/lab/compressor` | Centrifugal compressor with real-gas properties (Soave–Redlich–Kwong). Surge, stonewall and recycle. |
+| **ST-101** steam turbine | `/lab/turbine` | Blade rows, vacuum, wet steam, the grid and overspeed. |
+| **G-101** generator | `/lab/generator` | Load angle, field current, cooling and loss of grip. |
+| **CT-101** cooling tower | `/lab/cooling-tower` | Evaporative cooling against the wet-bulb limit, salt, drift and frost. |
 | **Connected plant** | `/plant` | R-100 → E-100 → T-101 as one train, with one-click scenarios that show an upset in one unit spreading to the next. |
+| **Power station** | `/power` | Boiler, turbine, generator and cooling tower with a city behind them. "Keep the lights on" is a 100-second evening run on the same physics. |
 
-Each unit lab has four modes: **Learn** (a narrated tour), **Explore** (free operation, probe and missions), **Fix** (fault cases: every check, hint and wrong repair costs plant money, and an expert's bill is shown at the end) and **Prove** (say where a gauge will settle, once, then watch the solver answer; the last one is a job). The connected plant has Explore and Fix. There are 20 autopsy cases across the four routes.
+Each unit lab has four modes: **Learn** (a narrated tour), **Explore** (free operation, probe and missions), **Fix** (fault cases: every check, hint and wrong repair costs plant money, and an expert's bill is shown at the end) and **Prove** (say where a gauge will settle, once, then watch the solver answer; the last one is a job). The connected plant has Explore and Fix. There are 66 fault cases across the machines and the plant.
 
 ![An E-100 mission: predict, try it, then see why fouling raises the outlet temperature](docs/images/mission.jpg)
 
@@ -87,7 +96,7 @@ npm run test:gibbs           # Gibbs engine: tool rounds, number checks, streami
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · React Three Fiber and drei on three.js · KaTeX for equations · zod at the API boundaries.
 
-The four equipment models are procedural: every vessel, tray, tube and nozzle is built in code, so the geometry can respond to the solver (baffle count, tray count, tube passes) without loading meshes. Animation runs in `useFrame` loops with no React re-renders and no per-frame allocations. Visuals follow the solver through short, hardware-like lags so a change reads as the unit settling, not a cut.
+The equipment models are procedural: every vessel, tray, tube and nozzle is built in code, so the geometry can respond to the solver (baffle count, tray count, tube passes) without loading meshes. Animation runs in `useFrame` loops with no React re-renders and no per-frame allocations. Visuals follow the solver through short, hardware-like lags so a change reads as the unit settling, not a cut.
 
 ```
 src/app/                 pages (/, /lab, /lab/[equipment], /plant) and API routes
