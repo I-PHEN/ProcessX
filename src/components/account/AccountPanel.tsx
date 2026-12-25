@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The account panel: sign in (an emailed link or Google; a passkey for those who have one) for visitors; for signed-in people, what their
+ * The account panel: sign in (Google or an emailed link; a passkey for those who have one) for visitors; for signed-in people, what their
  * account holds, their saved plants, download, sign out and delete. Loaded only when opened, so
  * the auth client never weighs on a first visit.
  */
@@ -270,6 +270,31 @@ function SignedOut({
           : 'No password needed. Your missions, saved plants and what Gibbs remembers follow you to any phone or laptop.'}
       </Dialog.Description>
 
+      {GOOGLE_SIGNIN_ENABLED && !sentTo && (
+        <>
+          <button
+            type="button"
+            onClick={google}
+            disabled={busy !== null}
+            className="focus-ring mt-4 inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-black/10 bg-white px-4 text-[15px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 disabled:opacity-60"
+          >
+            {busy === 'google' ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <GoogleMark />
+            )}
+            Continue with Google
+          </button>
+          {EMAIL_SIGNIN_ENABLED && (
+            <div className="mt-4 flex items-center gap-3 text-[12px]" style={{ color: C.textMuted }}>
+              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+              or use your email
+              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+            </div>
+          )}
+        </>
+      )}
+
       {EMAIL_SIGNIN_ENABLED &&
         (sentTo ? (
           <div
@@ -299,7 +324,7 @@ function SignedOut({
           </div>
         ) : (
           <form
-            className="mt-4"
+            className={GOOGLE_SIGNIN_ENABLED ? 'mt-3' : 'mt-4'}
             onSubmit={(e) => {
               e.preventDefault();
               void sendLink();
@@ -323,7 +348,7 @@ function SignedOut({
             <button
               type="submit"
               disabled={busy !== null}
-              className="px-btn-primary focus-ring mt-2 h-11 w-full px-4 text-[14px] disabled:opacity-60"
+              className={`${GOOGLE_SIGNIN_ENABLED ? 'px-btn-secondary' : 'px-btn-primary'} focus-ring mt-2 h-11 w-full px-4 text-[14px] disabled:opacity-60`}
             >
               {busy === 'email' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -334,31 +359,6 @@ function SignedOut({
             </button>
           </form>
         ))}
-
-      {GOOGLE_SIGNIN_ENABLED && !sentTo && (
-        <>
-          {EMAIL_SIGNIN_ENABLED && (
-            <div className="my-3 flex items-center gap-3 text-[12px]" style={{ color: C.textMuted }}>
-              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
-              or
-              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={google}
-            disabled={busy !== null}
-            className={`px-btn-secondary focus-ring h-11 w-full px-4 text-[14px] disabled:opacity-60 ${EMAIL_SIGNIN_ENABLED ? '' : 'mt-4'}`}
-          >
-            {busy === 'google' ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <GoogleMark />
-            )}
-            Continue with Google
-          </button>
-        </>
-      )}
 
       {/* Nobody new is asked for a passkey, but an account made with only one has no other way back in. */}
       {canPasskey && !sentTo && (
