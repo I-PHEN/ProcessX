@@ -1,0 +1,15 @@
+{
+  "entries": [
+    { "id": "round_rotor", "label": "A Magnet Behind One Reactance", "category": "Relation", "citation": "Kundur, P. (1994). Power System Stability and Control. McGraw-Hill, chapters 3 and 5. Fitzgerald, Kingsley & Umans (2003). Electric Machinery, chapter 5.", "equation": "P = \\frac{E V}{X_d}\\sin\\delta, \\quad Q = \\frac{V(E\\cos\\delta - V)}{X_d}", "scope": "A round magnet of 47 MVA with a reactance of 1.7 per unit, tied to a grid that never moves. The iron fills up a little as the field grows." },
+    { "id": "slip", "label": "Losing Its Grip", "category": "Relation", "citation": "Kundur (1994), chapter 13. IEEE C50.13 for the currents a round-rotor machine must survive.", "equation": "I \\approx \\frac{E + V}{X}", "scope": "The worst moment of a slip, when magnet and grid pull opposite ways, through a reactance of 0.32 per unit. An estimate of the size of the rush, not of the damage." },
+    { "id": "heating", "label": "Warm Copper", "category": "Relation", "citation": "IEC 60034-1, Rotating electrical machines: rating and performance (insulation class F, run to class B limits). Montsinger’s rule for ageing.", "equation": "T - T_{air} \\propto I^2", "scope": "Design warming of 48 °C in the coils and 52 °C in the magnet above the air. The air warms 14 °C above the cooling water, more with less water." },
+    { "id": "losses", "label": "Where the Rest Goes", "category": "Data", "citation": "Typical shares for an air-cooled 40 to 50 MW machine: Klempner, G. & Kerszenbaum, I. (2018). Handbook of Large Turbo-Generator Operation and Maintenance. Wiley-IEEE.", "equation": "\\eta = P_{out}/P_{shaft}", "scope": "Friction and fans 330 kW, iron 150 kW, coils 190 kW and magnet 130 kW at the design point: 98.0 % kept." }
+  ],
+  "modelBoundaries": [
+    "The grid is taken as endless: its voltage and speed never move. A small grid would sag with the generator.",
+    "Everything has settled. The swinging before it finds its new lean is left out, so a sudden change could let go a little earlier than the lab says.",
+    "When it slips, the lab gives the size of the current and stops the machine. A real one may slip several times before its switch opens.",
+    "Shorted turns are shared evenly. In life they sit in one place and also make the shaft shake.",
+    "The help it gives the grid is reactive power. The lab shows it as a share of the design value."
+  ]
+}

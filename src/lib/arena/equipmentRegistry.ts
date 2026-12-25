@@ -154,6 +154,23 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'generator',
+    slug: 'generator',
+    job: 'power',
+    tag: 'G-101',
+    name: 'Synchronous Generator',
+    shortTitle: 'Generator',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: 'Two-pole magnet in copper · 47 MVA at 11,000 volts · air cooled',
+    physicsSummary: 'Round-rotor theory: power as an angle, the pull-out limit, support for the grid & heating of coils and magnet',
+    autopsySummary: 'A weakened field, shorted turns, blocked air passages and a closed cooling valve',
+    href: '/lab/generator',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
@@ -161,7 +178,7 @@ export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefi
 }
 
 /** The order feed travels through the plant (pump to column), then the machines outside it. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101', 'ST-101'];
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101', 'ST-101', 'G-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {

@@ -1,3 +1,3 @@
-import { solveTurbine } from '../src/lib/turbine/solver'; import { BASELINE_TURBINE_INPUT as B } from '../src/lib/turbine/schema'; import {TURBINE_PROVE as P} from '../src/data/turbine/prove'; import {TURBINE_MISSIONS as M} from '../src/lib/missions/turbine';
-for (const p of P) { const a=solveTurbine({...B,...p.start}), b=solveTurbine({...B,...p.start,...((p as any).change??(p as any).solution)}); if(p.kind==='call') console.log(p.id,p.gauge.read(a).toFixed(2),p.gauge.read(b).toFixed(2),'holds',p.holds(a,b)); else console.log(p.id,p.goals.map(g=>g.read(a).toFixed(2)+'→'+g.read(b).toFixed(2))); }
-for (const m of M) console.log(m.id, m.verify((x)=>solveTurbine({...B,...m.setup,...x})));
+import { solveGenerator as S } from '../src/lib/generator/solver'; import { BASELINE_GENERATOR_INPUT as B } from '../src/lib/generator/schema'; import {GENERATOR_PROVE as P} from '../src/data/generator/prove'; import {GENERATOR_MISSIONS as M} from '../src/lib/missions/generator';
+for (const p of P) { const a=S({...B,...p.start}), b=S({...B,...p.start,...((p as any).change??(p as any).solution)}); if(p.kind==='call') console.log(p.id,p.gauge.read(a).toFixed(2),p.gauge.read(b).toFixed(2),'holds',p.holds(a,b)); else console.log(p.id,p.goals.map(g=>g.read(a).toFixed(2)+'→'+g.read(b).toFixed(2))); }
+for (const m of M) console.log(m.id, m.verify((x)=>S({...B,...m.setup,...x})));

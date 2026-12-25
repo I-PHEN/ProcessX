@@ -17,6 +17,8 @@ import { PUMP_GUIDE } from '../../src/data/pump/guide';
 import { BOILER_MISSIONS } from '../../src/lib/missions/boiler';
 import { CSTR_MISSIONS, DISTILLATION_MISSIONS, FLASH_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../../src/lib/missions/catalog';
 import { COMPRESSOR_MISSIONS } from '../../src/lib/missions/compressor';
+import { GENERATOR_GUIDE } from '../../src/data/generator/guide';
+import { GENERATOR_MISSIONS } from '../../src/lib/missions/generator';
 import { TURBINE_GUIDE } from '../../src/data/turbine/guide';
 import { TURBINE_MISSIONS } from '../../src/lib/missions/turbine';
 import { DECANTER_MISSIONS } from '../../src/lib/missions/decanter';
@@ -47,6 +49,7 @@ const TAUGHT: Record<string, Taught> = {
   boiler: { scripts: BOILER_GUIDE.scripts, chapters: BOILER_GUIDE.chapters, missions: BOILER_MISSIONS },
   compressor: { scripts: COMPRESSOR_GUIDE.scripts, chapters: COMPRESSOR_GUIDE.chapters, missions: COMPRESSOR_MISSIONS },
   turbine: { scripts: TURBINE_GUIDE.scripts, chapters: TURBINE_GUIDE.chapters, missions: TURBINE_MISSIONS },
+  generator: { scripts: GENERATOR_GUIDE.scripts, chapters: GENERATOR_GUIDE.chapters, missions: GENERATOR_MISSIONS },
 };
 
 export function situationsShown(lab: LabOverviewEntry): Situation[] {

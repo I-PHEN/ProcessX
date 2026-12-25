@@ -5,6 +5,7 @@ import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
 import { BoilerLabArena } from '@/components/boiler/BoilerLabArena';
 import { CompressorLabArena } from '@/components/compressor/CompressorLabArena';
 import { CstrLabArena } from '@/components/cstr/CstrLabArena';
+import { GeneratorLabArena } from '@/components/generator/GeneratorLabArena';
 import { HeatExchangerLabArena } from '@/components/heatExchanger/HeatExchangerLabArena';
 import { DecanterLabArena } from '@/components/decanter/DecanterLabArena';
 import { FlashLabArena } from '@/components/flash/FlashLabArena';
@@ -110,6 +111,14 @@ function arenaFor(entry: EquipmentCatalogEntry) {
     return (
       <Suspense fallback={<StageLoader visible label="Loading the steam turbine lab..." />}>
         <TurbineLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'generator') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading the generator lab..." />}>
+        <GeneratorLabArena />
       </Suspense>
     );
   }
