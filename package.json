@@ -39,6 +39,7 @@
     "validate:cover": "bun scripts/validate-cover.ts",
     "validate:fluids": "bun scripts/validate-fluids.ts",
     "validate:engine": "bun scripts/validate-engine.ts",
+    "validate:power": "bun scripts/validate-power.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",
