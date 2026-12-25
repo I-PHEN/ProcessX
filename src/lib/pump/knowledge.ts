@@ -3,7 +3,7 @@ import provenanceCatalogJson from '@/data/pump/provenance.json';
 import { buildPumpSpatialTargets } from '@/lib/three/pumpSpatial';
 import { resolveSpatialAlias } from '@/lib/three/spatialRegistry';
 import type { Pump3dState } from '@/lib/three/types';
-import { BASELINE_PUMP_INPUT } from './schema';
+import { BASELINE_PUMP_INPUT, onSpare } from './schema';
 import { solvePump, solvePumpFlow } from './solver';
 import type {
   PumpComponentRecord,
@@ -29,7 +29,6 @@ export function getPumpComponentsCatalog(): PumpComponentsCatalog {
 export function normalizePumpComponentId(rawId: string): string {
   const trimmed = rawId.trim().toLowerCase();
   if (!trimmed) return trimmed;
-  if (trimmed === 'discharge_line') return 'fv100';
   return resolveSpatialAlias(trimmed, DEFAULT_PUMP_TARGETS)?.id ?? trimmed;
 }
 
@@ -50,8 +49,9 @@ export function resultToPump3dState(res: PumpResult): Pump3dState {
   const inp = res.inputs;
   const sign = inp.reverseRotation ? -1 : 1;
   return {
-    speedRpmA: inp.speedRpm * sign,
-    speedRpmB: inp.pumpsRunning === 2 ? inp.speedRpm * sign : 0,
+    speedRpmA: onSpare(inp) ? 0 : inp.speedRpm * sign,
+    // A wired-backwards motor is A's fault; the spare always turns the right way.
+    speedRpmB: onSpare(inp) ? inp.speedRpm : inp.pumpsRunning === 2 ? inp.speedRpm * sign : 0,
     impellerDiaMm: inp.impellerDiaMm,
     flowM3h: res.flowM3h,
     bepRatio: res.bepRatio,
@@ -73,6 +73,7 @@ export function resultToPump3dState(res: PumpResult): Pump3dState {
     strainerBlockagePct: inp.strainerBlockagePct,
     wearRingClearanceMm: inp.wearRingClearanceMm,
     pumpsRunning: inp.pumpsRunning,
+    onSpare: onSpare(inp),
     motorLoadPct: res.motorLoadPct,
     liquidTempC: inp.liquidTempC,
     temperatureRiseC: res.temperatureRiseC,
@@ -161,6 +162,12 @@ function buildLiveTelemetry(id: string, r?: PumpResult): Record<string, string |
         suctionFrictionM: r2(r.suctionFrictionM),
         velocityMs: r2(r.suctionVelocityMs),
       };
+    case 'discharge_line':
+      return {
+        dischargeBarG: r2(r.dischargePressureBarG),
+        velocityMs: r2(r.dischargeVelocityMs),
+        dischargeFrictionM: r2(r.dischargeFrictionM),
+      };
     case 'pi101':
       return {
         suctionBarG: r2(r.suctionPressureBarG),
@@ -192,7 +199,8 @@ function buildLiveTelemetry(id: string, r?: PumpResult): Record<string, string |
     case 'p100b':
       return {
         pumpsRunning: inp.pumpsRunning,
-        flowPerPumpM3h: r1(r.flowPerPumpM3h),
+        // Nothing goes through a spare that is standing by.
+        flowPerPumpM3h: inp.pumpsRunning === 2 || onSpare(inp) ? r1(r.flowPerPumpM3h) : 0,
         totalFlowM3h: r1(r.flowM3h),
       };
     default:

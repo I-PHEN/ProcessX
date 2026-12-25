@@ -192,6 +192,8 @@ export interface Pump3dState {
   strainerBlockagePct: number;
   wearRingClearanceMm: number;
   pumpsRunning: 1 | 2;
+  /** Only the spare is working. */
+  onSpare?: boolean;
   motorLoadPct: number;
   liquidTempC: number;
   /** Steady liquid temperature rise through the pump (°C). */

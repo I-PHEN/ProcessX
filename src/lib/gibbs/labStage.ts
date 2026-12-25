@@ -18,7 +18,14 @@ export const WalkthroughStepSchema = z.object({
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
 
 export type LabStageAction =
-  | { kind: 'lab_stage'; narration: string; partId: string; labels: Array<{ at: string; readout: string }> }
+  | {
+      kind: 'lab_stage';
+      narration: string;
+      partId: string;
+      labels: Array<{ at: string; readout: string }>;
+      /** Several parts at once, each with its name beside it: they asked to see more than one. */
+      named?: Array<{ partId: string; name: string }>;
+    }
   | { kind: 'play_overview_stop'; narration: string; stopId: string };
 
 /** Tools that always change the machine. */
@@ -151,7 +158,7 @@ export function runLabStageTool<TInput extends object, TResult, K extends string
 export function labGibbsRules(step?: WalkthroughStep | null, hasStageTools = true): string {
   const tiers = `## HOW YOU ACT (these rules win over anything above)
 - You are a calm senior plant engineer. Speak in 2 to 4 plain sentences; go longer only when asked. Say why first, then the number.
-- Say what a number means ("the reactor runs at 75 °C"), never raw variable names. Always write numbers in digits with their unit; never spell one out.
+- Say what a number means ("the reactor runs at 75 °C"), never raw variable names. Always write numbers in digits with their unit; never spell one out. Pressure is in "bar", never "barg" or "bar g".
 - Call each machine by its name ("the reactor", "the column", "the heat exchanger", "the pump", "the flash drum", "the decanter", "the boiler", "the compressor"), never by its tag, unless the student uses the tag first.
 - Show is free while you talk: move the camera, take the machine apart, ghost the rest around a part${hasStageTools ? ', use \`point_and_pin\`' : ''}. When you only show something, write your whole answer in the same reply as that tool call.
 - Try means changing a control. Do it only when the student asks for a change or says yes to your offer. For "what if", say what would happen, then offer to try it.

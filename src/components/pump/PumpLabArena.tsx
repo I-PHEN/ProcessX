@@ -1,6 +1,6 @@
 'use client';
 
-import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
+import { defineMachineLab, MachineLab, type PartAction, StageLegend } from '@/components/arena/MachineLab';
 import { PUMP_GUIDE } from '@/data/pump/guide';
 import overviewAudioManifestJson from '@/data/pump/overview-audio-manifest.json';
 import { PUMP_OVERVIEW } from '@/data/pump/overview';
@@ -15,7 +15,7 @@ import { getPumpComponentRecord, resultToPump3dState } from '@/lib/pump/knowledg
 import { PUMP_TELEMETRY_LABELS } from '@/lib/pump/partLabels';
 import { getPumpPresets } from '@/lib/pump/presets';
 import { samplePumpProbe } from '@/lib/pump/probe';
-import { BASELINE_PUMP_INPUT, type PumpAutopsyCatalog, type PumpResult } from '@/lib/pump/schema';
+import { BASELINE_PUMP_INPUT, onSpare, type PumpAutopsyCatalog, type PumpInput, type PumpResult } from '@/lib/pump/schema';
 import { solvePump } from '@/lib/pump/solver';
 import { C } from '@/lib/design/tokens';
 import { PUMP_MISSIONS } from '@/lib/missions/catalog';
@@ -34,6 +34,23 @@ function pumpStatus(r: PumpResult): { label: string; tone: 'ok' | 'warning' | 'c
 const KIND = { core: 'Pump and drive', hydraulic: 'Piping and valves', instrumentation: 'Instruments' } as const;
 const TABS: readonly PumpWorkbenchTab[] = ['operate', 'curves', 'energy', 'provenance'];
 const num = (v: string | number | boolean) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
+
+/** Tap a valve to work it, or a pump to choose which one runs. */
+function pumpActions(partId: string, i: PumpInput): PartAction<PumpInput>[] {
+  const valve = (key: 'valveOpeningPct' | 'suctionValveOpeningPct', steps: Array<[string, number]>) =>
+    steps.map(([label, pct]) => ({ label, patch: { [key]: pct }, on: i[key] === pct }));
+  if (partId === 'fv100') return valve('valveOpeningPct', [['Shut it', 0], ['As designed', BASELINE_PUMP_INPUT.valveOpeningPct], ['Open it fully', 100]]);
+  // The model needs a trickle: a gate valve is never tested fully shut on a running pump.
+  if (partId === 'hv101') return valve('suctionValveOpeningPct', [['Nearly shut', 2], ['Half open', 50], ['Open it fully', 100]]);
+  if (partId === 'casing' || partId === 'impeller' || partId === 'motor' || partId === 'p100b') {
+    return [
+      { label: 'Run pump A', patch: { pumpsRunning: 1, dutyPump: 'A' }, on: i.pumpsRunning === 1 && !onSpare(i) },
+      { label: 'Run the spare', patch: { pumpsRunning: 1, dutyPump: 'B' }, on: onSpare(i) },
+      { label: 'Run both', patch: { pumpsRunning: 2 }, on: i.pumpsRunning === 2 },
+    ];
+  }
+  return [];
+}
 
 const PUMP_LAB = defineMachineLab({
   equipment: 'pump',
@@ -71,8 +88,6 @@ const PUMP_LAB = defineMachineLab({
       { label: 'All apart', value: 1.0 },
     ],
   },
-  // Moving liquid is the point of a pump, so the water shows from the start.
-  startOverlays: { flowPath: true },
   part: (id, r) => {
     const rec = getPumpComponentRecord(id, r);
     return (
@@ -87,6 +102,7 @@ const PUMP_LAB = defineMachineLab({
     title: 'Feed pump',
     hint: 'Tap the volute, the impeller, the strainer, a valve or a gauge to see what each one does and what it reads now.',
   },
+  partActions: pumpActions,
   notes: PUMP_PARTS,
   prove: PUMP_PROVE,
   probe: { sample: samplePumpProbe, hint: 'Click anywhere on the pump to drop a probe: the tank, the suction line, the impeller, the valves.' },

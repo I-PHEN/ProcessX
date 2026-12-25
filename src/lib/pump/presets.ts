@@ -35,6 +35,14 @@ export function getPumpPresets(): CameraPreset[] {
       fov: 38,
     },
     {
+      id: 'outlet',
+      label: 'Outlet pipe',
+      partIds: ['discharge_line'],
+      position: [0.75, 1.75, 3.05],
+      target: [-0.05, 1.2, -0.2],
+      fov: 40,
+    },
+    {
       id: 'discharge',
       label: 'Flow valve',
       partIds: ['fv100'],

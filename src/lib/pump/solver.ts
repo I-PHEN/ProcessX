@@ -22,6 +22,7 @@
  */
 
 import { getPumpFluidProps, waterSaturationTempC } from './properties';
+import { onSpare } from './schema';
 import type {
   CavitationState,
   PumpCurvePoint,
@@ -339,6 +340,13 @@ export function solvePumpFlow(input: PumpInput): number {
 }
 
 export function solvePump(input: PumpInput): PumpResult {
+  if (!onSpare(input)) return solveWorkingPump(input);
+  // The spare is the same machine with none of A's wear, dirt or wiring, and its own inlet valve open.
+  const spare: PumpInput = { ...input, suctionValveOpeningPct: 100, strainerBlockagePct: 0, wearRingClearanceMm: RING_CLEARANCE_NEW_MM, reverseRotation: false };
+  return { ...solveWorkingPump(spare), inputs: input };
+}
+
+function solveWorkingPump(input: PumpInput): PumpResult {
   const fluid = fluidFor(input);
   const pump = buildPump(input, fluid);
   const healthy = buildPump(input, fluid, true);

@@ -31,6 +31,7 @@ export const PumpBlockInputSchema: z.ZodType<PumpInput> = z.object({
   gasVolPct: z.number().min(0).max(30),
   reverseRotation: z.boolean(),
   pumpsRunning: z.union([z.literal(1), z.literal(2)]),
+  dutyPump: z.enum(['A', 'B']).optional(),
 });
 
 function evaluatePumpFailures(result: PumpResult) {
@@ -294,10 +295,10 @@ export const PUMP_MACHINE_BLOCK: MachineBlockSpec<PumpInput & Record<string, unk
   ],
   partIds: [
     'casing', 'impeller', 'wear_rings', 'mech_seal', 'bearing_frame', 'coupling',
-    'motor', 'vfd', 'baseplate', 't100', 'suction_line', 'strainer',
+    'motor', 'vfd', 'baseplate', 't100', 'suction_line', 'discharge_line', 'strainer',
     'hv101', 'pi101', 'pi102', 'check_valve', 'fv100', 'ft100', 'p100b',
   ],
-  cameraPresets: ['overview', 'impeller', 'suction', 'discharge', 'drive'],
+  cameraPresets: ['overview', 'impeller', 'suction', 'outlet', 'discharge', 'drive'],
   solve: (input) => solvePump(input),
   evaluatePorts: (r) => [
     { portId: 'suction_in', kind: 'material', label: 'Suction Flow', value: r.flowM3h, unit: 'm³/h', display: `${r.flowM3h.toFixed(1)} m³/h @ ${r.suctionPressureBarG.toFixed(2)} barg`, status: r.npshMarginRatio < 1.3 ? 'alarm' : 'normal' },

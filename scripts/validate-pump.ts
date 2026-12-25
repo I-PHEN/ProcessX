@@ -259,6 +259,18 @@ check('every fault case fails its recovery checks, and its fix passes them', () 
   }
 });
 
+check('the spare is the same pump in good order: it cures wear and dirt in A, and changes nothing when A is healthy', () => {
+  const a = solvePump(BASELINE_PUMP_INPUT);
+  const b = solvePump({ ...BASELINE_PUMP_INPUT, dutyPump: 'B' });
+  assert.equal(b.flowM3h, a.flowM3h);
+  assert.equal(b.inputs.dutyPump, 'B');
+  const worn = { ...BASELINE_PUMP_INPUT, wearRingClearanceMm: 1.2, strainerBlockagePct: 90, suctionValveOpeningPct: 10 };
+  assert.ok(solvePump(worn).flowM3h < a.flowM3h - 0.5);
+  assert.equal(solvePump({ ...worn, dutyPump: 'B' }).flowM3h, a.flowM3h);
+  // With both running there is no duty pump to choose.
+  assert.equal(solvePump({ ...BASELINE_PUMP_INPUT, pumpsRunning: 2, dutyPump: 'B' }).flowM3h, solvePump({ ...BASELINE_PUMP_INPUT, pumpsRunning: 2 }).flowM3h);
+});
+
 check('catalogue references resolve: every provenance id cited exists', () => {
   const ids = new Set((provenanceJson as PumpProvenanceCatalog).entries.map((e) => e.id));
   for (const comp of (componentsJson as PumpComponentsCatalog).components) {

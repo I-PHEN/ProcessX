@@ -7,6 +7,7 @@
  *
  * Still on their own screens: the reactor and column (they run in real time) and the heat exchanger.
  */
+import { askableParts } from '@/lib/gibbs/showParts';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -108,6 +109,8 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
 
   part: (partId: string | null, result: R) => InspectedPart | null;
   noPart: { title: string; hint: ReactNode };
+  /** What tapping a part lets them do to it, in Explore. */
+  partActions?: (partId: string, input: I) => PartAction<I>[];
   /** Each part in plain words with one live reading, for the card over the parts bar and for Gibbs. */
   notes: PartNotes<R>;
   /** Five calls and a job, for Prove. */
@@ -122,6 +125,14 @@ export interface MachineLabSpec<I extends object, R extends { warnings: readonly
 
   sources: Array<{ id: string; label: string }>;
   chips: Record<ArenaMode, string[]>;
+}
+
+/** One thing to do to a part: a valve to shut, a pump to start. */
+export interface PartAction<I> {
+  label: string;
+  patch: Partial<I>;
+  /** It is like that already. */
+  on: boolean;
 }
 
 /** Lets TypeScript work out a machine's types from its own physics. */
@@ -403,6 +414,12 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     say: sayByHeart,
   });
   const { bringBack } = spot;
+  /** The student moved a control, in the workbench or on a part's card. */
+  const changeByHand = (next: I) => {
+    stopAnimating();
+    setViewingBaseline(false);
+    setInput(next);
+  };
   const changeMode = useCallback(
     (next: ArenaMode) => {
       const target = modes.some((m) => m.id === next) ? next : 'lab';
@@ -635,7 +652,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
               selectedPartId={selectedPartId}
               storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
-              litPartIds={spot.litPartIds}
+              litPartIds={overview.litPartIds ?? (overview.highlightedPartId ? null : spot.litPartIds)}
               askPart={spot.askPart}
               dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               stageLabels={stageLabels}
@@ -713,11 +730,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             tab={workbenchTab}
             onTabChange={setWorkbenchTab}
             input={input}
-            onInputChange={(next) => {
-              stopAnimating();
-              setViewingBaseline(false);
-              setInput(next);
-            }}
+            onInputChange={changeByHand}
             highlighted={highlighted}
             onResetToBaseline={() => {
               setViewingBaseline(false);
@@ -782,6 +795,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
             equipment={spec.equipment}
             context={gibbsContext}
             pendingPrompt={pendingPrompt}
+            askable={() => askableParts(spatialTargets, spec.notes, liveResult)}
             onExecuteAction={handleGibbsAction}
             onFocusPart={selectPart}
             onOpenProvenance={openSource}
@@ -797,7 +811,15 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
           fix.mystery && spot.card ? (
             <FixPartCard fix={fix} part={spot.card} onClose={spot.bringBack} />
           ) : spot.card ? (
-            <PartCard spot={spot} alone={overlays.isolate} />
+            <PartCard
+              spot={spot}
+              alone={overlays.isolate}
+              actions={
+                mode === 'lab' && selectedPartId && !lookAtPartId
+                  ? spec.partActions?.(selectedPartId, input).map((a) => ({ label: a.label, on: a.on, act: () => changeByHand({ ...input, ...a.patch }) }))
+                  : undefined
+              }
+            />
           ) : prove.active ? (
             <ProveCard prove={prove} result={liveResult} controlsOpen={drawerOpen} onHearWhy={sayByHeart} />
           ) : fix.active && !drawerOpen && !overview.holdsScreen ? (

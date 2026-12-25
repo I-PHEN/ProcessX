@@ -1,5 +1,6 @@
 'use client';
 
+import { askableParts } from '@/lib/gibbs/showParts';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
@@ -1124,7 +1125,7 @@ export function CstrLabArena() {
               selectedPartId={selectedPartId}
               storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
-              litPartIds={spot.litPartIds}
+              litPartIds={overview.litPartIds ?? (overview.highlightedPartId ? null : spot.litPartIds)}
               askPart={spot.askPart}
               dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               stageLabels={stageLabels}
@@ -1290,6 +1291,7 @@ export function CstrLabArena() {
             equipment="cstr"
             context={gibbsContext}
             pendingPrompt={pendingGibbsPrompt}
+            askable={() => askableParts(spatialTargets, CSTR_PARTS, liveResult)}
             onExecuteAction={handleExecuteGibbsAction}
             onFocusPart={handleSelectPart}
             onOpenProvenance={(pid) => {

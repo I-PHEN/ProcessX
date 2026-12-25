@@ -1,5 +1,6 @@
 'use client';
 
+import { askableParts } from '@/lib/gibbs/showParts';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
@@ -1010,7 +1011,7 @@ export function DistillationLabArena() {
             selectedPartId={selectedPartId}
             storyFrame={overview.watching}
             highlightedPartId={overview.highlightedPartId}
-            litPartIds={spot.litPartIds}
+            litPartIds={overview.litPartIds ?? (overview.highlightedPartId ? null : spot.litPartIds)}
             askPart={spot.askPart}
             dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
             stageLabels={stageLabels}
@@ -1238,6 +1239,7 @@ export function DistillationLabArena() {
         <GibbsVoiceBar
           context={gibbsUiContext}
           pendingPrompt={pendingGibbsPrompt}
+            askable={() => askableParts(spatialTargets, DISTILLATION_PARTS, displayedResult)}
           onExecuteAction={handleGibbsAction}
           onFocusPart={(pid) => handleSelectPart(pid)}
           onOpenProvenance={handleOpenProvenance}

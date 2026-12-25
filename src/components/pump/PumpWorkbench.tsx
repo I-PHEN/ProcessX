@@ -33,6 +33,7 @@ import {
   PUMP_SPEC_MIN_FLOW,
   PUMP_SPEC_MIN_NPSH_RATIO,
 } from '@/lib/pump/compare';
+import { onSpare } from '@/lib/pump/schema';
 import type {
   PumpAutopsyCase,
   PumpAutopsyCatalog,
@@ -343,22 +344,29 @@ export function PumpWorkbench({
                 aiHighlighted={hl('impellerDiaMm')}
                 onChange={(v) => patch('impellerDiaMm', Math.round(v))}
               />
-              <div className="grid grid-cols-2 gap-1.5">
-                {([1, 2] as const).map((n) => (
+              <div role="group" aria-label="Which pump runs" className={`grid gap-1.5 ${mode === 'autopsy' ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                {(
+                  [
+                    ['Pump A', { pumpsRunning: 1, dutyPump: 'A' }, input.pumpsRunning === 1 && !onSpare(input)],
+                    // In a case the broken pump has to be mended, not swapped for the spare.
+                    ...(mode === 'autopsy' ? [] : [['Spare pump B', { pumpsRunning: 1, dutyPump: 'B' }, onSpare(input)] as const]),
+                    ['Both', { pumpsRunning: 2 }, input.pumpsRunning === 2],
+                  ] as ReadonlyArray<readonly [string, Partial<PumpInput>, boolean]>
+                ).map(([label, change, on]) => (
                   <button
-                    key={n}
+                    key={label}
                     type="button"
-                    onClick={() => patch('pumpsRunning', n)}
-                    className="focus-ring rounded-full border py-1 text-[11.5px] font-medium"
+                    onClick={() => onInputChange({ ...input, ...change })}
+                    className="focus-ring rounded-full border py-1.5 text-[12px] font-medium"
                     style={{
-                      borderColor: input.pumpsRunning === n ? C.accentPrimary : C.glassBorder,
-                      backgroundColor: input.pumpsRunning === n ? C.chipBg : C.bgElevated,
-                      color: input.pumpsRunning === n ? C.accentPrimary : C.textPrimary,
+                      borderColor: on ? C.accentPrimary : C.glassBorder,
+                      backgroundColor: on ? C.chipBg : C.bgElevated,
+                      color: on ? C.accentPrimary : C.textPrimary,
                       outline: hl('pumpsRunning') ? `2px solid ${C.accentPrimary}` : undefined,
                     }}
-                    aria-pressed={input.pumpsRunning === n}
+                    aria-pressed={on}
                   >
-                    {n === 1 ? 'P-100A only' : 'A + B in parallel'}
+                    {label}
                   </button>
                 ))}
               </div>

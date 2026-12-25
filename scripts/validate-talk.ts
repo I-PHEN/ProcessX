@@ -9,6 +9,11 @@ import { existsSync } from 'node:fs';
 import { voiceSecret } from '../src/lib/server/gibbsVoice';
 import { onlyLooks, pagesFor, withNote } from '../src/lib/gibbs/notebook';
 import { STORY_MORE, STORY_OFFER, storyWish } from '../src/lib/gibbs/backToStory';
+import { PUMP_PARTS } from '../src/data/pump/partNotes';
+import { askableParts, partsAskedFor, shownName } from '../src/lib/gibbs/showParts';
+import { BASELINE_PUMP_INPUT } from '../src/lib/pump/schema';
+import { solvePump } from '../src/lib/pump/solver';
+import { buildPumpSpatialTargets } from '../src/lib/three/pumpSpatial';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd, type SpeechState } from '../src/lib/audio/speechEnd';
 
 let passed = 0;
@@ -144,6 +149,18 @@ check('a real question is never taken for an answer', () => {
 });
 check('his own two lines are recorded', () => {
   for (const line of [STORY_OFFER, STORY_MORE]) assert.ok(existsSync(`public${line.url}`), line.url);
+});
+check('"show me" lights every part they named, in any lab, before the AI says a word', () => {
+  const pump = askableParts(buildPumpSpatialTargets({ explode: 0 }), PUMP_PARTS, solvePump(BASELINE_PUMP_INPUT));
+  const ids = (said: string) => partsAskedFor(said, pump).map((p) => p.id);
+  assert.deepEqual(ids('so they say every pump has two part, the suction and the discharge, can u show me here on this pump'), ['suction_line', 'discharge_line']);
+  assert.deepEqual(ids('Show me the discharge valve.'), ['fv100']);
+  assert.deepEqual(ids('Where is the impeller?'), ['impeller']);
+  assert.deepEqual(ids('point to the inlet valve and the check valve'), ['hv101', 'check_valve']);
+  // Not asking to see a part, or only naming the machine.
+  for (const said of ['Why does the suction matter?', 'Show me how the pump works', 'What is the flow?', 'Show me']) assert.deepEqual(ids(said), [], said);
+  assert.equal(shownName('suction', 'inlet pipe'), 'Suction: the inlet pipe');
+  assert.equal(shownName('impeller', 'impeller'), 'Impeller');
 });
 const { BASELINE_CSTR_INPUT } = await import('../src/lib/cstr/schema');
 const talk = await import('../src/app/api/talk/route');

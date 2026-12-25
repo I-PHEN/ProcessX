@@ -45,6 +45,7 @@ export const PUMP_PART_IDS = [
   'baseplate',
   't100',
   'suction_line',
+  'discharge_line',
   'strainer',
   'hv101',
   'pi101',
@@ -55,7 +56,7 @@ export const PUMP_PART_IDS = [
   'p100b',
 ] as const;
 
-export const PUMP_CAMERA_PRESETS = ['overview', 'impeller', 'suction', 'discharge', 'drive'] as const;
+export const PUMP_CAMERA_PRESETS = ['overview', 'impeller', 'suction', 'outlet', 'discharge', 'drive'] as const;
 export const PUMP_WORKBENCH_TABS = ['operate', 'curves', 'energy', 'provenance'] as const;
 
 /** Which sources back each knowledge note, so citations open the right entries. */
@@ -82,6 +83,7 @@ export const PumpInputSchema = z.object({
   gasVolPct: z.number().min(0).max(30),
   reverseRotation: z.boolean(),
   pumpsRunning: z.union([z.literal(1), z.literal(2)]),
+  dutyPump: z.enum(['A', 'B']).optional(),
 });
 
 export const PumpGibbsUiContextSchema = z.object({
@@ -319,6 +321,7 @@ const PUMP_FUNCTION_DECLARATIONS = [
         gasVolPct: { type: 'NUMBER', description: '0 to 12 %' },
         reverseRotation: { type: 'BOOLEAN' },
         pumpsRunning: { type: 'NUMBER', description: '1 or 2' },
+        dutyPump: { type: 'STRING', description: 'Which pump runs when only one does: A, or B (the spare)' },
         resetToDesign: { type: 'BOOLEAN', description: 'Start from the design point before applying the other changes.' },
       },
       required: ['narration'],
@@ -415,6 +418,10 @@ export function sanitizePumpPatch(base: PumpInput, args: Record<string, unknown>
   if (typeof args.reverseRotation === 'boolean') next.reverseRotation = args.reverseRotation;
   const pr = num('pumpsRunning');
   if (pr !== undefined) next.pumpsRunning = pr >= 1.5 ? 2 : 1;
+  if (args.dutyPump === 'A' || args.dutyPump === 'B') {
+    next.dutyPump = args.dutyPump;
+    if (pr === undefined) next.pumpsRunning = 1;
+  }
   return next;
 }
 

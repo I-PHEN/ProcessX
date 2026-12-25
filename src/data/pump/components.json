@@ -237,6 +237,22 @@
       "liveValues": {}
     },
     {
+      "id": "discharge_line",
+      "tag": "2\" Discharge Line",
+      "title": "Discharge Line to the Reactor",
+      "subsystem": "discharge",
+      "tier": "hydraulic",
+      "summary": "Carries the water away from the pump, at the pressure the impeller gave it, up to the reactor.",
+      "detail": "It can be narrower than the suction line: the water is under pressure here, so a little friction costs power but cannot make it boil.",
+      "equation": "h_f = (f·L/D + ΣK)·v²/(2g) ;  1/√f (Swamee–Jain)",
+      "cameraPreset": "outlet",
+      "provenanceIds": [
+        "darcy_swamee",
+        "crane_410"
+      ],
+      "liveValues": {}
+    },
+    {
       "id": "check_valve",
       "tag": "NRV-100 · Swing Check",
       "title": "Discharge Check Valve",

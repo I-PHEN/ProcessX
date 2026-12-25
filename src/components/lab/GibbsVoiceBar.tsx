@@ -13,6 +13,7 @@
  *   or the button all return to it (backToStory).
  */
 
+import { type AskablePart, partsAskedFor, shownName } from '@/lib/gibbs/showParts';
 import { STORY_MORE, STORY_OFFER, storyWish } from '@/lib/gibbs/backToStory';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -136,6 +137,8 @@ export interface GibbsVoiceBarProps<
   onFocusPart: (partId: string) => void;
   onOpenProvenance: (provenanceId: string) => void;
   provenanceEntries?: Array<{ id: string; label: string }>;
+  /** The parts they can ask to be shown, read when a question is asked. */
+  askable?: () => readonly AskablePart[];
   quickChipsByMode?: Record<ArenaMode, string[]>;
   statusText?: string;
   muted?: boolean;
@@ -176,6 +179,16 @@ const MAX_HEAD_STARTS = 3;
 
 /** Hearing them takes a second or two, and at worst about fifteen on a cold server. */
 const HEARD_BY_MS = 20_000;
+
+function pointAt(asked: ReturnType<typeof partsAskedFor>, parts: readonly AskablePart[]) {
+  const named = asked.map((a) => ({ partId: a.id, name: shownName(a.said, parts.find((p) => p.id === a.id)?.name ?? a.said) }));
+  return { kind: 'lab_stage' as const, narration: '', partId: named[0].partId, labels: [], ...(named.length > 1 ? { named } : {}) };
+}
+
+const isPointing = (a: unknown) => {
+  const { kind, selectPartId, cameraPreset } = a as { kind?: string; selectPartId?: string | null; cameraPreset?: string };
+  return kind === 'lab_stage' || (Boolean(kind?.endsWith('_view')) && Boolean(selectPartId ?? cameraPreset));
+};
 
 const subscribeNoop = () => () => {};
 const getMicSupport = () =>
@@ -218,6 +231,7 @@ export function GibbsVoiceBar<
   onResumeDirector,
   onDismissPausedDirector,
   onLiveCaptionVisibilityChange,
+  askable,
 }: GibbsVoiceBarProps<TContext, TAction>) {
   const micSupported = useSyncExternalStore(subscribeNoop, getMicSupport, getServerMicSupport);
   const quota = useSyncExternalStore(subscribeQuota, getQuotaSnapshot, getServerQuotaSnapshot);
@@ -269,6 +283,7 @@ export function GibbsVoiceBar<
   const micTurnRef = useRef(0);
   /** The recording sent for this turn, perhaps before the student has quite finished. */
   const askedRef = useRef<Asked | null>(null);
+  const askableRef = useRef(askable);
   /** The story waiting behind this talk, if one is, and how to go back to it. */
   const storyRef = useRef<(() => void) | null>(null);
   /** He has asked "Shall we go back to the story?", so a bare yes or no answers that. */
@@ -292,6 +307,7 @@ export function GibbsVoiceBar<
     mutedRef.current = muted;
     onExecuteActionRef.current = onExecuteAction;
     onBargeInRef.current = onBargeIn;
+    askableRef.current = askable;
     storyRef.current = pausedDirectorInfo && onResumeDirector ? onResumeDirector : null;
   });
 
@@ -561,11 +577,17 @@ export function GibbsVoiceBar<
       setThinking(true);
       setStatusLabel(statusText ?? null);
 
+      // They asked to see something they named: light it now, without waiting for his answer.
+      const askableNow = askableRef.current?.() ?? [];
+      const asking = partsAskedFor(userText, askableNow);
+      const pointed = asking.length > 0 ? pointAt(asking, askableNow) : null;
+      if (pointed) onExecuteActionRef.current(pointed as unknown as TAction);
+
       let replyBuffer = '';
       let clipCounter = 0;
       let clipsLeft = 0;
       let streamDone = false;
-      const didThis: TAction[] = [];
+      const didThis: TAction[] = pointed ? [pointed as unknown as TAction] : [];
 
       /** He has said everything: in a talk, listen again. */
       const finishIfSaid = () => {
@@ -680,7 +702,8 @@ export function GibbsVoiceBar<
             if (ev.type === 'status') {
               setStatusLabel(ev.text);
             } else if (ev.type === 'action') {
-              onExecuteActionRef.current(ev.action);
+              // Both parts stay lit: his own pointing at one of them would put the other out.
+              if (!(asking.length > 1 && isPointing(ev.action))) onExecuteActionRef.current(ev.action);
               didThis.push(ev.action);
               setTurns((prev) =>
                 prev.map((t) =>

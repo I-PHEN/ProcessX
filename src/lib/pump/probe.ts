@@ -1,6 +1,6 @@
 import type { ProbeSample, StageProbeHit } from '@/lib/three/probe';
 import { HV101_X, STRAINER_X, SUCTION_FLANGE_X, TANK_BOTTOM_Y, TANK_HEIGHT } from './layout';
-import type { PumpResult } from './schema';
+import { onSpare, type PumpResult } from './schema';
 
 const G = 9.81;
 
@@ -131,8 +131,8 @@ export function samplePumpProbe(hit: StageProbeHit, r: PumpResult): ProbeSample 
   if (hit.partId === 'p100b') {
     return {
       title: 'P-100B',
-      subtitle: inp.pumpsRunning === 2 ? 'running in parallel' : 'standby',
-      readings: [{ key: 'Q', label: 'Flow per pump', value: inp.pumpsRunning === 2 ? r.flowPerPumpM3h : 0, unit: 'm³/h', digits: 1 }],
+      subtitle: onSpare(inp) ? 'running alone' : inp.pumpsRunning === 2 ? 'running in parallel' : 'standby',
+      readings: [{ key: 'Q', label: 'Flow per pump', value: inp.pumpsRunning === 2 || onSpare(inp) ? r.flowPerPumpM3h : 0, unit: 'm³/h', digits: 1 }],
       note: 'Two pumps on one line do not double the flow; the system curve rises to meet them.',
     };
   }

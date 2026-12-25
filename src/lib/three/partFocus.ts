@@ -15,6 +15,6 @@ export function partFocus(
   litPartIds: readonly string[] | null | undefined,
 ): PartFocus {
   const id = highlightedPartId ?? selectedPartId ?? null;
-  const set = id !== null && !highlightedPartId && litPartIds?.includes(id) ? litPartIds : null;
+  const set = id !== null && litPartIds?.includes(id) ? litPartIds : null;
   return { id, has: (partId) => partId === id || Boolean(set?.includes(partId)) };
 }

@@ -43,6 +43,8 @@ interface Shown {
   labels: ReadonlyArray<{ at: string; readout: string }>;
   /** What a person calls the lit part, shown beside it while it is being named. */
   name?: string;
+  /** Parts they asked to see together, each named in the picture. */
+  named?: ReadonlyArray<{ partId: string; name: string }>;
   /** Gibbs pointed at it in answer to a question, so the camera goes to it. A story has its own views. */
   goTo?: boolean;
 }
@@ -172,7 +174,10 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
       const act = action as LabStageAction;
       if (act.kind === 'lab_stage') {
         const inStory = phaseRef.current !== 'idle';
-        setShown({ partId: act.partId, labels: act.labels, goTo: !inStory });
+        const several = (act.named?.length ?? 0) > 1;
+        // Two parts are seen from where the whole machine is in view; one, from close by.
+        if (several && !inStory) hostRef.current.showView('overview');
+        setShown({ partId: act.partId, labels: act.labels, named: act.named, goTo: !inStory && !several });
         if (!inStory) hostRef.current.bumpFocus();
         hostRef.current.setOverlays((prev) => ({ ...prev, ghost: true, isolate: false }));
         return true;
@@ -198,6 +203,12 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
 
   const labelsFor = useCallback(
     (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>): StageLabel3D[] => {
+      if (shown.named) {
+        return shown.named.flatMap((n, i): StageLabel3D[] => {
+          const t = targets.find((x) => x.id === n.partId);
+          return t ? [{ id: `name|${n.partId}`, position: [...t.anchor], title: n.name, value: '', side: i % 2 === 0 ? 'left' : 'right' }] : [];
+        });
+      }
       const lit = shown.name ? targets.find((t) => t.id === shown.partId) : undefined;
       if (lit) return [{ id: `name|${lit.id}`, position: [...lit.anchor], title: shown.name!, value: '', side: 'right' }];
       return buildStageLabels(
@@ -225,6 +236,8 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     holdsScreen: phase !== 'idle' || (mayOffer && !walkthroughOffered(ov.slug)),
     outcome,
     highlightedPartId: shown.partId,
+    /** Every part lit with it, when they asked to see several. */
+    litPartIds: useMemo(() => shown.named?.map((n) => n.partId) ?? null, [shown.named]),
     /** The part the camera should be at, or null when the student's own view stands. */
     lookAtPartId: shown.goTo ? shown.partId : null,
     /** Clears a part Gibbs pointed at; call it when the student picks a part or a view. */

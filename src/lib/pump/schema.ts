@@ -34,8 +34,10 @@ export interface PumpInput {
   gasVolPct: number;
   /** Motor wired backwards: the impeller spins the wrong way. */
   reverseRotation: boolean;
-  /** Pumps on line: 1 (P-100A) or 2 (A and B in parallel). */
+  /** Pumps on line: 1 (see `dutyPump`) or 2 (A and B in parallel). */
   pumpsRunning: 1 | 2;
+  /** Which pump works when only one does. The spare has clean parts and its own inlet valve. Unset means A. */
+  dutyPump?: 'A' | 'B';
 }
 
 export type PumpRegion =
@@ -288,3 +290,6 @@ export const BASELINE_PUMP_INPUT: PumpInput = {
   reverseRotation: false,
   pumpsRunning: 1,
 };
+
+/** The spare is doing the work and P-100A stands still. */
+export const onSpare = (i: Pick<PumpInput, 'pumpsRunning' | 'dutyPump'>): boolean => i.pumpsRunning === 1 && i.dutyPump === 'B';

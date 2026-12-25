@@ -717,12 +717,12 @@ export function CentrifugalPumpModel({
   const cut = shellMode === 'cutaway';
   const casingMat = (partId: string, m: THREE.Material) =>
     glass ? (ghosted(partId) ? mats.ghostAccent : mats.glassShell) : pickOwn(partId, m);
-  // With the flow view on, the lines turn x-ray (as in the plant) so the water inside shows.
-  const flowView = Boolean(overlays.flowPath);
+  // Pipes are steel. The flow view, and the glass one, open them up so the water inside shows.
+  const flowView = Boolean(overlays.flowPath) || (glass && !inPlant);
   // A pipe the student is looking at turns solid and glows; the water shows in the others.
   const pipeMat = (partId: string, own: THREE.Material, seeThrough: boolean): THREE.Material =>
     seeThrough && !(overlays.ghost && focus.has(partId)) ? (ghosted(partId) ? ghostMats : mats).xrayPipeGlass : pickOwn(partId, own);
-  const suctionPipeMat = (partId: string) => pipeMat(partId, own.pipeSuction, glass || flowView);
+  const suctionPipeMat = (partId: string) => pipeMat(partId, own.pipeSuction, flowView);
 
   const partBind = (id: string, label: string) => {
     if (preview) return {};
@@ -808,7 +808,7 @@ export function CentrifugalPumpModel({
     });
   });
 
-  const flowOn = Boolean(overlays.flowPath);
+  const flowOn = flowView;
   const showInterior = cut || glass;
   const flowN = lowPower ? 18 : FLOW_COUNT;
 
@@ -845,7 +845,7 @@ export function CentrifugalPumpModel({
 
     // Zone C/D vibration: a visible (exaggerated) shake of P-100A.
     if (pumpARef.current) {
-      const amp = s.vibrationMmS >= 4.5 ? Math.min(0.004, (s.vibrationMmS - 4) * 0.0006) : 0;
+      const amp = !s.onSpare && s.vibrationMmS >= 4.5 ? Math.min(0.004, (s.vibrationMmS - 4) * 0.0006) : 0;
       const t = state.clock.elapsedTime;
       pumpARef.current.position.set(0, amp * Math.sin(t * 61), amp * 0.7 * Math.sin(t * 47 + 1.3));
     }
@@ -862,7 +862,8 @@ export function CentrifugalPumpModel({
     // when the valve opens, crawl when it is throttled and stand still when the pump is deadheaded.
     // The pipes stay full either way.
     const VIS = 0.55;
-    const two = s.pumpsRunning === 2;
+    const aOn = !s.onSpare;
+    const bOn = s.pumpsRunning === 2 || Boolean(s.onSpare);
     L.phaseS = (L.phaseS + dt * L.vS * VIS) % 4096;
     L.phaseD = (L.phaseD + dt * L.vD * VIS) % 4096;
     const gas = clamp01(s.gasVolPct / 8);
@@ -873,10 +874,11 @@ export function CentrifugalPumpModel({
       m.uniforms.uGas.value = gasAmt;
       m.uniforms.uCav.value = cavAmt;
     };
-    setWater(own.waterSuction, L.phaseS, gas, cav);
-    setWater(own.waterSuctionB, two ? L.phaseS : 0, two ? gas : 0, two ? cav : 0);
+    // The water stands still in the pump that is off. A's lines also carry the header, so they keep moving.
+    setWater(own.waterSuction, L.phaseS, aOn ? gas : 0, aOn ? cav : 0);
+    setWater(own.waterSuctionB, bOn ? L.phaseS : 0, bOn ? gas : 0, bOn ? cav : 0);
     setWater(own.waterDischarge, L.phaseD, 0, 0);
-    setWater(own.waterDischargeB, two ? L.phaseD : 0, 0, 0);
+    setWater(own.waterDischargeB, bOn ? L.phaseD : 0, 0, 0);
 
     // Inside the cutaway: water spirals out through the impeller of P-100A. It turns with the
     // impeller and moves outward as fast as the pump is delivering; with no flow it only churns.
@@ -1562,7 +1564,7 @@ export function CentrifugalPumpModel({
       </group>
 
       {/* Discharge rack: risers, header, FV-100, FT-100, line to R-100 */}
-      <group visible={visibleFor('discharge_line')}>
+      <group visible={visibleFor('discharge_line')} {...partBind('discharge_line', '2" Discharge Line')}>
         <mesh geometry={geo.riserA.geometry} material={dischargeMat('discharge_line')} castShadow />
         <mesh geometry={geo.riserB.geometry} material={dischargeMat('discharge_line')} castShadow />
         <mesh geometry={geo.header.geometry} material={dischargeMat('discharge_line')} castShadow />

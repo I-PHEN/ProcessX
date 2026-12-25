@@ -14,6 +14,7 @@ const NOTES: Record<string, PartNote> = {
   baseplate: { name: 'baseplate', line: 'It keeps the motor and the pump in line, so the shaft runs true.', reads: ['Shaking', 'vibrationMmS', 'mm/s'] },
   t100: { name: 'feed tank', line: 'It feeds the pump, and the depth of water in it helps push liquid into the inlet.', reads: ['Water depth', 'levelM', 'm'] },
   suction_line: { name: 'inlet pipe', line: 'It is short, straight and wide, so the water reaches the pump slowly and evenly.', reads: ['Water speed', 'velocityMs', 'm/s'] },
+  discharge_line: { name: 'outlet pipe', line: 'It carries the water away under pressure, up to the reactor.', reads: ['Pressure', 'dischargeBarG', 'bar'] },
   strainer: { name: 'strainer', line: 'It is a basket that catches grit before it can reach the impeller.', reads: ['Blocked', 'strainerBlockedPct', '%'] },
   hv101: { name: 'inlet valve', line: 'It shuts the water off for repairs, and should be fully open whenever the pump runs.', reads: ['Open', 'hv101Pct', '%'] },
   pi101: { name: 'inlet gauge', line: 'It reads the pressure where the water comes in, and if that falls too low the water starts to boil.', reads: ['Pressure', 'suctionBarG', 'bar'] },
@@ -21,7 +22,7 @@ const NOTES: Record<string, PartNote> = {
   check_valve: { name: 'check valve', line: 'It lets water out but never back, so the pump cannot be spun backwards when it stops.', reads: ['Pressure behind it', 'dischargeBarG', 'bar'] },
   fv100: { name: 'flow valve', line: 'It sets the flow by squeezing the pipe, and wastes some of the work the pump has done.', reads: ['Open', 'openingPct', '%'] },
   ft100: { name: 'flow meter', line: 'It measures how much water goes to the reactor.', reads: ['Flow', 'flowM3h', 'm³/h'] },
-  p100b: { name: 'spare pump', line: 'It is an identical pump, ready to take over or to help.', reads: ['Pumps running', 'pumpsRunning'] },
+  p100b: { name: 'spare pump', line: 'It is an identical pump, ready to take over or to help.', reads: ['Water through it', 'flowPerPumpM3h', 'm³/h'] },
 };
 
 export const PUMP_PARTS = definePartNotes<PumpResult>(

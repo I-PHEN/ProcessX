@@ -1,5 +1,6 @@
 'use client';
 
+import { askableParts } from '@/lib/gibbs/showParts';
 import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
@@ -856,7 +857,7 @@ export function HeatExchangerLabArena() {
               storyFrame={overview.watching}
               highlightedPartId={overview.highlightedPartId}
               stageLabels={stageLabels}
-              litPartIds={spot.litPartIds}
+              litPartIds={overview.litPartIds ?? (overview.highlightedPartId ? null : spot.litPartIds)}
               askPart={spot.askPart}
               dockCard={spot.card ? 'part' : prove.active ? 'prove' : null}
               useTargetCamera={useTargetCamera || Boolean(overview.lookAtPartId)}
@@ -1007,6 +1008,7 @@ export function HeatExchangerLabArena() {
             equipment="heat-exchanger"
             context={gibbsContext}
             pendingPrompt={pendingGibbsPrompt}
+            askable={() => askableParts(spatialTargets, HX_PARTS, liveResult)}
             onExecuteAction={handleExecuteGibbsAction}
             onFocusPart={handleSelectPart}
             onOpenProvenance={(pid) => {
