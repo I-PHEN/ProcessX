@@ -33,7 +33,7 @@ export function HomePlantCard() {
   const [playing, setPlaying] = useState(false);
   const status =
     savedAtMs === null
-      ? 'Open your plant'
+      ? 'Meet every machine with Gibbs, in 3 minutes'
       : `Running for ${fmtAway(Date.now() - savedAtMs)} · ${headline ?? 'see what it did'}`;
   return (
     <Link

@@ -301,6 +301,8 @@ export function CentrifugalPumpModel({
     const npshRing = new THREE.MeshBasicMaterial({ color: '#ef4444', toneMapped: false });
     // Water seen through the x-ray pipes, one material per side so each moves at its own speed.
     const waterSuction = createWaterFlowMaterial();
+    const waterTank = createWaterFlowMaterial();
+    const waterOut = createWaterFlowMaterial();
     const waterSuctionB = createWaterFlowMaterial();
     const waterDischarge = createWaterFlowMaterial();
     const waterDischargeB = createWaterFlowMaterial();
@@ -309,6 +311,8 @@ export function CentrifugalPumpModel({
       npshWater,
       npshRing,
       waterSuction,
+      waterTank,
+      waterOut,
       waterSuctionB,
       waterDischarge,
       waterDischargeB,
@@ -476,7 +480,8 @@ export function CentrifugalPumpModel({
     };
 
     // Water cores: the same routes as the pipes (same bends), a little narrower, so the water sits
-    // inside the x-ray pipe at every elbow. Each side of each pump is one mesh (one draw call).
+    // inside the x-ray pipe at every elbow. What both pumps share (the tank's outlet, the line to the
+    // reactor) is its own piece, so a pump that is off can stand still while the other one runs.
     const coreS = SUCTION_PIPE_R * 0.8;
     const coreD = DISCHARGE_PIPE_R * 0.78;
     const eyeR = PUMP_SUCTION_R * 0.72;
@@ -496,9 +501,9 @@ export function CentrifugalPumpModel({
       [TANK_X + TANK_R - 0.03, SUCTION_Y, TANK_Z],
       [SUCTION_HEADER_X, SUCTION_Y, TANK_Z],
     ];
+    const waterTank = waterCoreGeometry([{ points: tankRun, r: coreS }]);
     const waterSuctionA = waterCoreGeometry([
-      { points: tankRun, r: coreS },
-      { points: suctionRun(0), r: coreS, bend: 0.13 },
+      { points: suctionRun(0), r: coreS, bend: 0.13, startAt: 0.8 },
       { points: eyeRun(0), r: eyeR, bend: 0.02, eye: true },
     ]);
     const waterSuctionB = waterCoreGeometry([
@@ -509,6 +514,14 @@ export function CentrifugalPumpModel({
       {
         points: [
           [CASING_X, AXIS_Y + IMPELLER_R + 0.02, 0],
+          [CASING_X, DISCHARGE_Y, 0],
+        ],
+        r: coreD,
+      },
+    ]);
+    const waterOut = waterCoreGeometry([
+      {
+        points: [
           [CASING_X, DISCHARGE_Y, 0],
           [FV100_X - 0.1, DISCHARGE_Y, 0],
           [LINE_END_X, DISCHARGE_Y, 0],
@@ -558,6 +571,8 @@ export function CentrifugalPumpModel({
       tankShell,
       tankTop: dish(true),
       tankBottom: dish(false),
+      waterTank,
+      waterOut,
       waterSuctionA,
       waterSuctionB,
       waterDischargeA,
@@ -700,8 +715,8 @@ export function CentrifugalPumpModel({
       ws.set('#2f8fd8');
       wd.set('#3aa0e8');
     }
-    (own.waterSuctionB.uniforms.uColor.value as THREE.Color).copy(ws);
-    (own.waterDischargeB.uniforms.uColor.value as THREE.Color).copy(wd);
+    for (const m of [own.waterSuctionB, own.waterTank]) (m.uniforms.uColor.value as THREE.Color).copy(ws);
+    for (const m of [own.waterDischargeB, own.waterOut]) (m.uniforms.uColor.value as THREE.Color).copy(wd);
   }, [colorMode, own, s.suctionPressureBarG, s.dischargePressureBarG, s.downstreamPressureBarG, s.npshMarginRatio]);
 
   /* ---------------------------------------------------------------- selection helpers */
@@ -869,16 +884,19 @@ export function CentrifugalPumpModel({
     const gas = clamp01(s.gasVolPct / 8);
     // At the eye the stream breaks into vapour as NPSH runs out.
     const cav = clamp01(L.cav * 1.2);
-    const setWater = (m: THREE.ShaderMaterial, phase: number, gasAmt: number, cavAmt: number) => {
-      m.uniforms.uPhase.value = phase;
-      m.uniforms.uGas.value = gasAmt;
-      m.uniforms.uCav.value = cavAmt;
+    const setWater = (m: THREE.ShaderMaterial, running: boolean, phase: number, gasAmt: number, cavAmt: number) => {
+      m.uniforms.uIdle.value = approach(m.uniforms.uIdle.value, running ? 0 : 1, 0.35, dt);
+      if (running) m.uniforms.uPhase.value = phase;
+      m.uniforms.uGas.value = running ? gasAmt : 0;
+      m.uniforms.uCav.value = running ? cavAmt : 0;
     };
-    // The water stands still in the pump that is off. A's lines also carry the header, so they keep moving.
-    setWater(own.waterSuction, L.phaseS, aOn ? gas : 0, aOn ? cav : 0);
-    setWater(own.waterSuctionB, bOn ? L.phaseS : 0, bOn ? gas : 0, bOn ? cav : 0);
-    setWater(own.waterDischarge, L.phaseD, 0, 0);
-    setWater(own.waterDischargeB, bOn ? L.phaseD : 0, 0, 0);
+    // The water stands still in the pump that is off; the lines they share keep moving.
+    setWater(own.waterTank, true, L.phaseS, gas, 0);
+    setWater(own.waterOut, true, L.phaseD, 0, 0);
+    setWater(own.waterSuction, aOn, L.phaseS, gas, cav);
+    setWater(own.waterSuctionB, bOn, L.phaseS, gas, cav);
+    setWater(own.waterDischarge, aOn, L.phaseD, 0, 0);
+    setWater(own.waterDischargeB, bOn, L.phaseD, 0, 0);
 
     // Inside the cutaway: water spirals out through the impeller of P-100A. It turns with the
     // impeller and moves outward as fast as the pump is delivering; with no flow it only churns.
@@ -1829,12 +1847,14 @@ export function CentrifugalPumpModel({
         <group>
           {visibleFor('suction_line') && (
             <>
+              <mesh geometry={geo.waterTank} material={own.waterTank} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
               <mesh geometry={geo.waterSuctionA} material={own.waterSuction} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
               <mesh geometry={geo.waterSuctionB} material={own.waterSuctionB} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
             </>
           )}
           {visibleFor('discharge_line') && (
             <>
+              <mesh geometry={geo.waterOut} material={own.waterOut} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
               <mesh geometry={geo.waterDischargeA} material={own.waterDischarge} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
               <mesh geometry={geo.waterDischargeB} material={own.waterDischargeB} renderOrder={2} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
             </>

@@ -5,6 +5,7 @@ import { AccountButton } from '@/components/account/AccountButton';
 import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { CarryOn } from '@/components/home/CarryOn';
+import { Greeting } from '@/components/home/Greeting';
 import { HomePlantCard } from '@/components/home/HomePlantCard';
 import { TodayCard } from '@/components/home/TodayCard';
 import { HomeWeek } from '@/components/week/HomeWeek';
@@ -74,11 +75,11 @@ export function HomeScreen({ totals }: { totals: readonly MachineTotals[] }) {
       </header>
       <main className="mx-auto max-w-md px-5 lg:max-w-[1240px] lg:px-8">
         <div className="lg:mt-6 lg:flex lg:items-end lg:justify-between">
-          <h1 className="mt-3 text-[24px] font-bold tracking-tight lg:mb-4 lg:mt-0 lg:text-[30px] lg:leading-none">{firstName ? `Hi ${firstName}` : 'Hi'}</h1>
+          <Greeting name={firstName} totals={totals} />
           <HomeWeek />
         </div>
         {/* One column on a phone, today first; on a laptop the plant takes the room. */}
-        <div className="grid gap-4 lg:h-[clamp(300px,calc(100dvh-376px),520px)] lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:h-[clamp(304px,calc(100dvh-402px),520px)] lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
           <div className="min-h-0 lg:order-2">
             <TodayCard />
           </div>

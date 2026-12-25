@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { MeScreen } from '@/components/home/MeScreen';
+import { machineTotals } from '@/lib/home/totals';
 
 export const metadata: Metadata = {
   title: 'Me — ProcessX',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function MePage() {
-  return <MeScreen />;
+  return <MeScreen totals={machineTotals()} />;
 }

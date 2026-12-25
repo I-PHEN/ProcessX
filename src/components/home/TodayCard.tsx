@@ -21,7 +21,7 @@ export function TodayCard() {
   const template = PREDICT_BANK.find((t) => t.id === first.templateId)!;
   const bandList = bands.split(',').filter(Boolean);
   return (
-    <section className="flex h-full flex-col rounded-3xl p-5 lg:p-7" style={{ backgroundColor: C.bgElevated }} aria-labelledby="today-title">
+    <section className="flex h-full flex-col rounded-3xl p-5 lg:p-6" style={{ backgroundColor: C.bgElevated }} aria-labelledby="today-title">
       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.accentPrimary }}>
         Today · {TOPIC_LABELS[weekTopic(day)]} · 3 min
       </div>
@@ -37,13 +37,13 @@ export function TodayCard() {
         </>
       ) : (
         <>
-          <h2 id="today-title" className="mt-1.5 text-[19px] font-bold leading-snug lg:mt-3 lg:text-[23px]">{template.change(first.value)}</h2>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed lg:mt-3 lg:text-[15.5px]" style={{ color: C.textSecondary }}>
+          <h2 id="today-title" className="mt-1.5 text-[19px] font-bold leading-snug lg:mt-2.5 lg:text-[21px]">{template.change(first.value)}</h2>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed lg:mt-2 lg:text-[15px]" style={{ color: C.textSecondary }}>
             {template.question}
           </p>
           <Link
             href="/predict"
-            className="focus-ring mt-4 block rounded-full py-3 text-center text-sm font-extrabold lg:mt-auto lg:py-3.5 lg:text-[15px]"
+            className="focus-ring mt-4 block rounded-full py-3 text-center text-sm font-extrabold lg:mt-auto lg:py-3 lg:text-[15px]"
             style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
           >
             Predict
