@@ -6,6 +6,15 @@ import { baselineBoiler3dState, type Boiler3dState } from '@/lib/boiler/state3d'
 import { DISTRICTS, EVENING_S, type Evening, litShare, waterPct } from './evening';
 import type { StationResult } from './station';
 
+/** The story's glowing drop: water, steam, or the spark that goes on to the city. */
+export type DropKind = 'water' | 'steam' | 'spark';
+export interface DropRun {
+  path: ReadonlyArray<readonly [number, number, number]>;
+  kind: DropKind;
+  /** Metres a second along the path; it starts again at the end. */
+  speed: number;
+}
+
 export interface PowerLive {
   /** Heat from the fire, 1 at the design fire. */
   heat: number;
@@ -30,6 +39,8 @@ export interface PowerLive {
   night: number;
   rain: number;
   hot: number;
+  /** Null when no story is playing. */
+  drop: DropRun | null;
   /** B-101's own state object, kept in step. */
   boiler: Boiler3dState;
 }
@@ -39,7 +50,7 @@ const FULL_KGS = 36.8;
 export function createPowerLive(): PowerLive {
   return {
     heat: 1, bar: 80, waterPct: 50, hz: 50, spin: 1, cityKW: 0, steamKgS: FULL_KGS, feedKgS: FULL_KGS, coolingKgS: 1900, evaporatedKgS: 27, exhaustC: 42,
-    relief: 0, lit: new Float32Array(DISTRICTS.length).fill(1), litShare: 1, night: 0.78, rain: 0, hot: 0,
+    relief: 0, lit: new Float32Array(DISTRICTS.length).fill(1), litShare: 1, night: 0.78, rain: 0, hot: 0, drop: null,
     boiler: { ...baselineBoiler3dState() },
   };
 }

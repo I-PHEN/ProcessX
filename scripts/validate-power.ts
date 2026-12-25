@@ -6,6 +6,9 @@ import {
   setFire, startEvening, startSparePump, stepEvening, tableCondC, tableWork, toggleDistrict, waterPct,
 } from '../src/lib/power/evening';
 import { eveningForDay, lightText, litStrips, parseEvening, scoreEvening, shareText } from '../src/lib/power/share';
+import { baselineStation, POWER_STOPS, POWER_STORY, SAY, vacuumShare } from '../src/data/power/story';
+import { strayNumbers } from '../src/lib/arena/narrationNumbers';
+import { INSIDE_VIEWS, POWER_VIEWS } from '../src/lib/power/layout';
 import { condensingC, expansion, solveStation, STATION, STATION_BASELINE, STATION_RANGE } from '../src/lib/power/station';
 
 let passed = 0;
@@ -196,6 +199,24 @@ check('an evening simulates in a blink', () => {
   const ms = performance.now() - t0;
   assert.ok(ms < 250, `${ms} ms`);
   return `${ms.toFixed(1)} ms for ${EVENING_S} s`;
+});
+
+console.log('\nThe story');
+check('every claim holds, every number is live, every stop has a view and a path', () => {
+  const r = baselineStation();
+  const views = new Set([...POWER_VIEWS, ...INSIDE_VIEWS].map((v) => v.id));
+  assert.deepEqual(Object.keys(POWER_STOPS), POWER_STORY.beats.map((b) => b.id));
+  for (const b of POWER_STORY.beats) {
+    const text = b.buildNarration({ result: r, prevResult: null });
+    assert.deepEqual(strayNumbers(text, Object.values(SAY).map((f) => f(r))), [], `${b.id}: a typed number in "${text}"`);
+    assert.ok(text.length < 340 && !/NaN|undefined|—/.test(text), `${b.id}: ${text.length} letters`);
+    assert.ok(views.has(b.cameraPreset!), `${b.id}: no view ${b.cameraPreset}`);
+    const stop = POWER_STOPS[b.id];
+    assert.ok(stop.drop.path.length >= 2 && stop.claims.length > 0);
+    for (const c of stop.claims) assert.ok(c.holds(r), `${b.id}: "${c.says}" is false`);
+  }
+  if (process.argv.includes('--print')) for (const b of POWER_STORY.beats) console.log(`      ${b.title}: ${b.buildNarration({ result: r, prevResult: null })}`);
+  return `${(100 * vacuumShare(r)).toFixed(0)} % of the work below atmospheric pressure`;
 });
 
 console.log('\nScore and sharing');

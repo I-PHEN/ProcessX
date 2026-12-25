@@ -23,6 +23,7 @@ import { PLANT_DIRECTOR_SCRIPTS } from '../src/data/plant/director-scripts';
 import { BASELINE_PLANT_INPUT, type PlantInput, type PlantResult } from '../src/lib/plant/schema';
 import { solvePlant } from '../src/lib/plant/solver';
 import { LAB_OVERVIEWS } from '../src/data/labOverviews';
+import { baselineStation, POWER_STORY } from '../src/data/power/story';
 
 const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
@@ -453,7 +454,7 @@ async function main() {
   const voice = (process.env.GOOGLE_TTS_VOICE ?? DEFAULT_TTS_VOICE).trim() || DEFAULT_TTS_VOICE;
   const apiKey = (process.env.GOOGLE_API_KEY ?? '').trim();
 
-  const storiesOnly = eqArg.startsWith('overview') || eqArg === 'plant';
+  const storiesOnly = eqArg.startsWith('overview') || eqArg === 'plant' || eqArg === 'power';
   if (!manifestOnly && !storiesOnly && !apiKey) {
     throw new Error('GOOGLE_API_KEY is missing in environment / .env.local');
   }
@@ -526,6 +527,17 @@ async function main() {
           return { key: `${script.id}/${beat.id}`, narration, spotlights: [] };
         });
       }),
+      manifestOnly,
+      force,
+    });
+  }
+
+  if (eqArg === 'power' || eqArg === 'all') {
+    recordStory({
+      label: 'Power station',
+      urlDir: 'power',
+      manifestPath: path.resolve('src', 'data', 'power', 'story-audio-manifest.json'),
+      steps: POWER_STORY.beats.map((b) => ({ key: `${POWER_STORY.id}/${b.id}`, narration: b.buildNarration({ result: baselineStation(), prevResult: null }), spotlights: [] })),
       manifestOnly,
       force,
     });

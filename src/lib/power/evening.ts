@@ -42,7 +42,8 @@ export const DT = 0.02;
 export const BOILER_HURRY = 10;
 
 /** A real drum boiler of this size: about 32 t of water and 60 t of hot steel. */
-const WATER_KG = 32_000 / BOILER_HURRY;
+export const LOOP_WATER_KG = 32_000;
+const WATER_KG = LOOP_WATER_KG / BOILER_HURRY;
 const STEEL_KJ_PER_K = (60_000 * 0.5) / BOILER_HURRY;
 /** Water between the normal level and an empty gauge glass. */
 const GLASS_KG = 7_000 / BOILER_HURRY;

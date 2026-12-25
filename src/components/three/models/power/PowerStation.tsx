@@ -19,6 +19,7 @@ import { FlowArrows } from '../FlowArrows';
 import { PipeLine } from '../Piping';
 import { SteamBoilerModel } from '../SteamBoiler';
 import { CityNight } from './CityNight';
+import { StoryDrop } from './StoryDrop';
 import { getPowerGeos, seededQuads } from './powerGeometry';
 import { createDropsMaterial, createPlumeMaterial, createSceneUniforms, createTurbineSteamMaterial, type SceneUniforms } from './powerShaders';
 
@@ -230,6 +231,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
       {pipe(COLD_WATER, PIPES.cooling.r)}
       {pipe(WARM_WATER, PIPES.cooling.r)}
 
+      <StoryDrop live={live} />
       <FlowArrows
         lines={POWER_FLOW_LINES}
         on={flow}
