@@ -390,7 +390,7 @@ Guests get the same tabs. For them `Home` leads to the front page, because the p
 
 ```ts
 await check('Home names one next step for every kind of visitor', () => {
-  const at = (progress: ReturnType<typeof machine>[], metPlant = true) => nextStep({ progress, metPlant, machine: (s) => ({ name: getEquipmentBySlug(s)!.shortTitle, href: `/lab/${s}` }) });
+  const at = (progress: MachineProgress[], metPlant = true) => nextStep({ progress, metPlant, machine: (s) => ({ name: getEquipmentBySlug(s)!.shortTitle, href: `/lab/${s}` }) });
   assert.equal(at([machine('pump', 0, 0, null)], false).href, '/plant');
   assert.equal(at([]).href, '/plant');
   assert.equal(at([machine('pump', 0, 0, null)]).href, '/lab/pump');

@@ -19,7 +19,7 @@ import {
   shouldOfferInstall,
 } from '../src/lib/frontDoor/rules';
 import { getEquipmentBySlug, labsByJob, liveLabs, namesOf } from '../src/lib/arena/equipmentRegistry';
-import { carryLine, progressSum, carryOn } from '../src/lib/home/carryOn';
+import { carryLine, type MachineProgress, progressSum, carryOn } from '../src/lib/home/carryOn';
 import { nextStep } from '../src/lib/home/nextStep';
 import { isLabFilter, LAB_FILTERS, labTiles, PLANT_GROUPS } from '../src/lib/home/labsView';
 import { PLANT_MACHINES, plantMachineCard } from '../src/lib/plant/machineCards';
@@ -108,7 +108,7 @@ await check('All puts what was started first; a plant keeps its own order and it
   assert.equal(power.find((t) => t.lab.slug === 'heat-exchanger')!.note, 'Its condenser');
 });
 await check('Home names one next step for every kind of visitor', () => {
-  const at = (progress: ReturnType<typeof machine>[], metPlant = true) => nextStep({ progress, metPlant, machine: (s) => ({ name: getEquipmentBySlug(s)!.shortTitle, href: `/lab/${s}` }) });
+  const at = (progress: MachineProgress[], metPlant = true) => nextStep({ progress, metPlant, machine: (s) => ({ name: getEquipmentBySlug(s)!.shortTitle, href: `/lab/${s}` }) });
   assert.equal(at([machine('pump', 0, 0, null)], false).href, '/plant');
   assert.equal(at([]).href, '/plant');
   assert.equal(at([machine('pump', 0, 0, null)]).href, '/lab/pump');
