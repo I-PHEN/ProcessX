@@ -87,7 +87,7 @@ const BOILER_LAB = defineMachineLab({
     };
   },
   legend: (_r, o) => (
-    <StageLegend items={[o.flowPath && { color: '#38bdf8', label: 'Water going round' }, o.heatPath && { color: '#fb923c', label: 'Hot gas' }]} />
+    <StageLegend items={[o.flowPath && { color: '#38bdf8', label: 'Water' }, o.flowPath && { color: '#fbbf24', label: 'Steam' }, o.heatPath && { color: '#fb923c', label: 'Hot gas' }]} />
   ),
   tabs: TABS,
   Workbench: BoilerWorkbench,

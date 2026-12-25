@@ -1,5 +1,6 @@
 'use client';
 
+import { FLOW_COLORS, heatColor } from '@/lib/three/flowLines';
 import { defineMachineLab, MachineLab, StageLegend } from '@/components/arena/MachineLab';
 import { FLASH_GUIDE } from '@/data/flash/guide';
 import overviewAudioManifestJson from '@/data/flash/overview-audio-manifest.json';
@@ -108,8 +109,9 @@ const FLASH_LAB = defineMachineLab({
       o.flowPath && (
         <StageLegend
           items={[
-            { color: '#38bdf8', label: 'Flashing feed' },
-            flashing && { color: '#e2e8f0', label: 'Vapour' },
+            { color: heatColor(r.inputs.feedTempC), label: 'Feed' },
+            { color: FLOW_COLORS.liquid, label: 'Liquid' },
+            flashing && { color: FLOW_COLORS.vapour, label: 'Vapour' },
             entrainedKgH > 0.5 && { color: '#0ea5e9', label: 'Droplets' },
           ]}
         />

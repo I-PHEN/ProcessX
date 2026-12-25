@@ -14,7 +14,7 @@
  * solver's vapour velocity and entrainment.
  */
 
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import {
@@ -91,7 +91,10 @@ import {
 } from '@/lib/three/types';
 import { LitMaterials } from '@/lib/three/litMaterials';
 import { partFocus } from '@/lib/three/partFocus';
+import { createFrothMaterial, createVapourMaterial, trayActiveGeometry, vapourGeometry } from '@/lib/three/trayShaders';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { FLOW_COLORS, flowLine, heatColor, shownSpeed } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import { ControlValve, PipeLine } from './Piping';
 import { getEndSuctionPumpGeos } from './TankFarm';
 
@@ -172,7 +175,6 @@ interface DrumMaterials {
   fireproof: THREE.MeshStandardMaterial;
   mesh: THREE.MeshStandardMaterial;
   liquid: THREE.MeshStandardMaterial;
-  froth: THREE.MeshStandardMaterial;
   droplet: THREE.MeshStandardMaterial;
   vapourSpace: THREE.MeshStandardMaterial;
   flagOn: THREE.MeshStandardMaterial;
@@ -196,7 +198,6 @@ function getDrumMaterials(dark: boolean): DrumMaterials {
     fireproof: new THREE.MeshStandardMaterial({ color: dark ? '#8e908a' : '#a9aaa3', roughness: 0.96, metalness: 0 }),
     mesh: new THREE.MeshStandardMaterial({ color: '#9aa3ab', roughness: 0.75, metalness: 0.6 }),
     liquid: new THREE.MeshStandardMaterial({ color: '#6d9f86', roughness: 0.14, metalness: 0.05, transparent: true, opacity: 0.84 }),
-    froth: new THREE.MeshStandardMaterial({ color: '#eef3ef', roughness: 0.9, metalness: 0, transparent: true, opacity: 0.72, depthWrite: false }),
     droplet: new THREE.MeshStandardMaterial({ color: '#9fd3be', roughness: 0.2, metalness: 0.05, emissive: '#2f6f55', emissiveIntensity: 0.35 }),
     vapourSpace: new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.6, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
     flagOn: new THREE.MeshStandardMaterial({ color: '#e8590c', roughness: 0.5, metalness: 0.05 }),
@@ -242,7 +243,6 @@ interface DrumGeos {
   pt: THREE.BufferGeometry;
   liquidHead: THREE.BufferGeometry;
   liquidUnit: THREE.BufferGeometry;
-  frothUnit: THREE.BufferGeometry;
   vapourColumn: THREE.BufferGeometry;
 }
 
@@ -523,7 +523,6 @@ function getDrumGeos(): DrumGeos {
   // Level and froth columns have a top but no bottom: a bottom disc would sit exactly on the face
   // below it (the head's rim, the liquid surface) and the two would fight for the same pixels.
   const liquidUnit = openBottomColumn(SHELL_R - 0.006);
-  const frothUnit = openBottomColumn(SHELL_R - 0.008);
   const vapourColumn = new THREE.CylinderGeometry(SHELL_R - 0.02, SHELL_R - 0.02, 1, SEG, 1, true);
   vapourColumn.translate(0, 0.5, 0);
 
@@ -558,7 +557,6 @@ function getDrumGeos(): DrumGeos {
     pt,
     liquidHead,
     liquidUnit,
-    frothUnit,
     vapourColumn,
   };
   return _drumGeos;
@@ -655,33 +653,6 @@ function stencilMaterial(): THREE.MeshStandardMaterial | null {
   return _stencilMat;
 }
 
-/** Soft round sprite for the rising vapour: faint mist puffs, not hard shapes. */
-let _mistMat: THREE.PointsMaterial | null = null;
-function mistMaterial(): THREE.PointsMaterial {
-  if (_mistMat) return _mistMat;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  _mistMat = new THREE.PointsMaterial({
-    map: tex,
-    color: '#e9f0f6',
-    size: 0.16,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-  });
-  return _mistMat;
-}
-
 let _stencilGeo: THREE.BufferGeometry | null = null;
 function stencilGeometry(): THREE.BufferGeometry {
   if (_stencilGeo) return _stencilGeo;
@@ -703,7 +674,17 @@ function stencilGeometry(): THREE.BufferGeometry {
 
 const DROPS = 90;
 const SPRAY = 48;
-const WISPS = 36;
+const VAPOUR_PUFFS = 26;
+/** Least depth of boiling foam drawn while the drum flashes: below this it reads as still water. */
+const BOIL_M = 0.05;
+
+/** The lab's pipes round the drum; in the plant, the plant draws its own. */
+const DRUM_LINES = [
+  flowLine('feed', LAB_S3_POINTS, S3_R),
+  flowLine('liquid', LAB_S7_POINTS, LIQUID_R),
+  flowLine('pumped', LAB_S7D_POINTS, LAB_S7D_R),
+  flowLine('vapour', s6Spec().points, VAPOUR_R),
+];
 
 function hash(i: number, k: number): number {
   const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
@@ -815,12 +796,13 @@ export const FlashDrumModel = memo(function FlashDrumModel({
 
   /* ------------------------------------------------------------ live refs */
   const liquidRef = useRef<THREE.Mesh>(null);
-  const frothRef = useRef<THREE.Mesh>(null);
+  const frothRef = useRef<THREE.Group>(null);
   const flagRef = useRef<THREE.Mesh>(null);
   const vapourSpaceRef = useRef<THREE.Mesh>(null);
   const dropsRef = useRef<THREE.InstancedMesh>(null);
   const sprayRef = useRef<THREE.InstancedMesh>(null);
-  const wispsRef = useRef<THREE.Points>(null);
+  const vapourRef = useRef<THREE.InstancedMesh>(null);
+  const boilPhase = useRef(0);
   const headRef = useRef<THREE.Group>(null);
   const meshPadRef = useRef<THREE.Group>(null);
   const vaneRef = useRef<THREE.Group>(null);
@@ -840,16 +822,30 @@ export const FlashDrumModel = memo(function FlashDrumModel({
 
   const dropN = lowPower ? 30 : DROPS;
   const sprayN = lowPower ? 16 : SPRAY;
-  const wispN = lowPower ? 12 : WISPS;
+  const boil = useMemo(() => {
+    const froth = createFrothMaterial();
+    froth.uniforms.uScale.value = 20;
+    const vapour = createVapourMaterial();
+    vapour.uniforms.uSize.value = 0.3;
+    return { froth, vapour, frothGeo: trayActiveGeometry(SHELL_R - 0.012, SHELL_R, 11, 56), vapourGeo: vapourGeometry(VAPOUR_PUFFS, 1) };
+  }, []);
+  useSafeDispose(boil, (b) => {
+    b.froth.dispose();
+    b.vapour.dispose();
+    b.frothGeo.dispose();
+    b.vapourGeo.dispose();
+  });
+  // One instance each, where the mesh puts it, tinted once.
+  const single = useCallback((hex: string) => (mesh: THREE.InstancedMesh | null) => {
+    if (!mesh) return;
+    mesh.setMatrixAt(0, new THREE.Matrix4());
+    mesh.setColorAt(0, new THREE.Color(hex));
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
+  const setFroth = useMemo(() => single('#7fd6c2'), [single]);
+  const setVapour = useMemo(() => single('#ffe2ad'), [single]);
   const dropGeo = useMemo(() => new THREE.SphereGeometry(0.014, 6, 4), []);
-  const wispGeo = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(wispN * 3), 3));
-    return g;
-  }, [wispN]);
-  const mistMat = useMemo(() => mistMaterial(), []);
   useSafeDispose(dropGeo, (g) => g.dispose());
-  useSafeDispose(wispGeo, (g) => g.dispose());
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -875,9 +871,9 @@ export const FlashDrumModel = memo(function FlashDrumModel({
       liquidRef.current.scale.y = Math.max(0.001, L.level + slosh);
     }
     if (frothRef.current) {
-      frothRef.current.visible = showInterior && L.froth > 0.01;
+      frothRef.current.visible = showInterior && (L.froth > 0.01 || (s.flashing && s.inService));
       frothRef.current.position.y = surfaceY + slosh;
-      frothRef.current.scale.y = Math.max(0.001, L.froth);
+      frothRef.current.scale.y = Math.max(s.flashing ? BOIL_M : 0.001, L.froth);
     }
     if (flagRef.current) {
       const lvlY = Math.min(BRIDLE_HI_Y, Math.max(BRIDLE_LO_Y + 0.001, surfaceY));
@@ -959,24 +955,17 @@ export const FlashDrumModel = memo(function FlashDrumModel({
     }
 
     // Vapour rising to the outlet, at a pace that follows the solved vapour velocity.
-    const wisps = wispsRef.current;
-    if (wisps) {
-      const on = s.inService && s.flashing && (overlays.flowPath || showInterior);
-      wisps.visible = on;
-      if (on) {
-        const rise = 0.25 + Math.min(1.6, L.v * 0.8);
-        const y0 = surfaceY + L.froth;
-        const span = HEAD_TOP_Y + 0.1 - y0;
-        const pos = wisps.geometry.getAttribute('position') as THREE.BufferAttribute;
-        for (let i = 0; i < wispN; i++) {
-          const ph = (hash(i, 11) + (L.t * rise) / span) % 1;
-          const y = y0 + ph * span;
-          const funnel = y > TTL_Y ? Math.max(0.1, (HEAD_TOP_Y + 0.1 - y) / (HEAD_D + 0.1)) : 1;
-          const r = (SHELL_R - 0.12) * Math.sqrt(hash(i, 12)) * funnel;
-          const a = hash(i, 13) * Math.PI * 2;
-          pos.setXYZ(i, r * Math.sin(a), y, r * Math.cos(a));
-        }
-        pos.needsUpdate = true;
+    const vapour = vapourRef.current;
+    if (vapour) {
+      vapour.visible = showInterior && s.inService && s.flashing;
+      if (vapour.visible) {
+        const y0 = surfaceY + Math.max(BOIL_M, L.froth) * 0.7;
+        const span = TTL_Y + 0.12 - y0;
+        boilPhase.current += (dt * 2.2 * (0.25 + Math.min(1.6, L.v * 0.8))) / Math.max(0.4, span);
+        vapour.position.y = y0;
+        vapour.scale.set(SHELL_R - 0.1, span, SHELL_R - 0.1);
+        boil.vapour.uniforms.uVap.value = boilPhase.current;
+        boil.froth.uniforms.uVap.value += dt * (0.35 + Math.min(1.4, L.v));
       }
     }
 
@@ -1110,12 +1099,24 @@ export const FlashDrumModel = memo(function FlashDrumModel({
               camera orbited. */}
           <mesh ref={liquidRef} geometry={geos.liquidUnit} material={liquidMat} renderOrder={1} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
           <mesh geometry={geos.liquidHead} material={liquidMat} renderOrder={1} raycast={NO_RAYCAST} />
-          <mesh ref={frothRef} geometry={geos.frothUnit} material={dm.froth} renderOrder={2} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
+          <group ref={frothRef}>
+            <instancedMesh ref={setFroth} args={[boil.frothGeo, boil.froth, 1]} renderOrder={2} userData={{ noBatch: true }} frustumCulled={false} raycast={NO_RAYCAST} />
+          </group>
           <mesh ref={vapourSpaceRef} geometry={geos.vapourColumn} material={dm.vapourSpace} renderOrder={4} userData={{ noBatch: true }} raycast={NO_RAYCAST} />
           <instancedMesh ref={dropsRef} args={[dropGeo, dm.droplet, dropN]} frustumCulled={false} raycast={NO_RAYCAST} />
           <instancedMesh ref={sprayRef} args={[dropGeo, dm.liquid, sprayN]} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
         </group>
-        <points ref={wispsRef} geometry={wispGeo} material={mistMat} frustumCulled={false} raycast={NO_RAYCAST} userData={{ precompile: true }} />
+        <instancedMesh
+          ref={(mesh) => {
+            vapourRef.current = mesh;
+            setVapour(mesh);
+          }}
+          args={[boil.vapourGeo, boil.vapour, 1]}
+          renderOrder={5}
+          userData={{ noBatch: true, precompile: true }}
+          frustumCulled={false}
+          raycast={NO_RAYCAST}
+        />
 
         {/* E-106 vacuum condenser and VP-106 liquid-ring pump */}
         <group visible={visibleFor('e106')} {...partBind('e106', 'E-106 / VP-106 · Vacuum Package')}>
@@ -1231,6 +1232,17 @@ export const FlashDrumModel = memo(function FlashDrumModel({
           ]}
         />
       </group>
+      {!inPlant && (
+        <FlowArrows
+          lines={DRUM_LINES}
+          on={overlays.flowPath && showS6 && !overlays.isolate && !(overlays.ghost && focus.id)}
+          read={(i, out) => {
+            const { id, radius } = DRUM_LINES[i];
+            out.speed = s.inService ? shownSpeed(id === 'vapour' ? (s.vapourM3s ?? 0) : id === 'feed' ? (s.feedM3s ?? 0) : s.liquidM3h / 3600, radius) : 0;
+            out.color = id === 'vapour' ? FLOW_COLORS.vapour : id === 'feed' ? heatColor(s.feedTempC) : FLOW_COLORS.liquid;
+          }}
+        />
+      )}
     </group>
   );
 });

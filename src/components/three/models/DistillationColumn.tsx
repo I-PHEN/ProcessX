@@ -23,6 +23,8 @@ import {
   type EaseTimes,
 } from '@/lib/three/motion';
 import { getDistillationPresets, TRAY_START_Y, TRAY_TOP_Y } from '@/lib/distillation/presets';
+import { columnFlows, columnInside, columnPipes, type ColumnStream } from '@/lib/distillation/lines';
+import { FLOW_COLORS, shownSpeed } from '@/lib/three/flowLines';
 import { colorComposition, colorTemperature } from '@/lib/three/colormaps';
 import { mergeStaticParts } from '@/lib/three/geometryMerge';
 import {
@@ -30,10 +32,16 @@ import {
   type HydraulicVisuals,
   computeFeedSplitVisuals,
   computeHydraulicVisuals,
-  createLiquidCascadeMaterial,
   createLiquidPoolMaterial,
-  createPhaseStreamlineMaterial,
 } from '@/lib/three/flowShaders';
+import {
+  createDowncomerMaterial,
+  createFrothMaterial,
+  createVapourMaterial,
+  downcomerGeometry,
+  trayActiveGeometry,
+  vapourGeometry,
+} from '@/lib/three/trayShaders';
 import { createGhostMaterialSet, createIndustrialMaterialSet } from '@/lib/three/pbr';
 import {
   computeDistillationLiveAnchor,
@@ -58,6 +66,8 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import type { StageProbeHit } from '@/lib/three/probe';
+
+import { FlowArrows } from './FlowArrows';
 
 export { getDistillationPresets };
 
@@ -95,6 +105,11 @@ const REB_Y = 0.66;
 const FLANGE_YS = [1.12, 2.38, 3.65, 4.92] as const;
 
 const MAX_TRAYS = 20;
+/** The weir stands here; the bubbling part of a tray is on one side of it, the downcomer on the other. */
+const WEIR_X = 0.24;
+const LIQUID_R = SHELL_R - 0.03;
+/** Top of the reboiler's liquid: its heating tubes sit just below. */
+const KETTLE_LEVEL = REB_Y + 0.1;
 
 export const DISTILLATION_COLUMN_DIMS: [number, number, number] = [5.1, 5.85, 2.1];
 
@@ -464,6 +479,37 @@ const OverheadCondenser = memo(function OverheadCondenser({
   );
 });
 
+/** The reboiler's liquid at a rolling boil, with vapour filling the dome above it. */
+function KettleBoil({ hex, froth, vapour }: { hex: string; froth: THREE.Material; vapour: THREE.Material }) {
+  const frothRef = useRef<THREE.InstancedMesh>(null);
+  const vapourRef = useRef<THREE.InstancedMesh>(null);
+  const frothGeo = useMemo(() => trayActiveGeometry(1, 1, 11, 56), []);
+  const vapourGeo = useMemo(() => vapourGeometry(16, 1), []);
+  useSafeDispose(frothGeo, (g) => g.dispose());
+  useSafeDispose(vapourGeo, (g) => g.dispose());
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color(hex);
+    m.makeScale(0.37, 0.05, 0.18).setPosition(1.67, KETTLE_LEVEL - 0.012, 0);
+    frothRef.current?.setMatrixAt(0, m);
+    frothRef.current?.setColorAt(0, c);
+    m.makeScale(0.24, 0.3, 0.16).setPosition(1.5, KETTLE_LEVEL + 0.01, 0);
+    vapourRef.current?.setMatrixAt(0, m);
+    vapourRef.current?.setColorAt(0, c.lerp(new THREE.Color('#ffd58a'), 0.72));
+    for (const mesh of [frothRef.current, vapourRef.current]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }, [hex]);
+  return (
+    <>
+      <instancedMesh ref={frothRef} args={[frothGeo, froth, 1]} renderOrder={1} frustumCulled={false} raycast={NO_RAYCAST} />
+      <instancedMesh ref={vapourRef} args={[vapourGeo, vapour, 1]} renderOrder={3} frustumCulled={false} raycast={NO_RAYCAST} />
+    </>
+  );
+}
+
 /** TEMA-K Kettle Reboiler E-103 broadside along X at x = 1.08..2.38. */
 const KettleReboiler = memo(function KettleReboiler({
   shellMode,
@@ -475,6 +521,8 @@ const KettleReboiler = memo(function KettleReboiler({
   lgMats,
   bottomsMats,
   ghostedPool = false,
+  frothMat,
+  vapourMat,
 }: {
   shellMode: ShellMode;
   poolMat: THREE.MeshStandardMaterial;
@@ -485,6 +533,8 @@ const KettleReboiler = memo(function KettleReboiler({
   lgMats?: ReturnType<typeof createIndustrialMaterialSet>;
   bottomsMats?: ReturnType<typeof createIndustrialMaterialSet>;
   ghostedPool?: boolean;
+  frothMat: THREE.Material;
+  vapourMat: THREE.Material;
 }) {
   const sMats = steamMats ?? mats;
   const gMats = lgMats ?? mats;
@@ -577,7 +627,13 @@ const KettleReboiler = memo(function KettleReboiler({
       { geometry: frontDish, position: [xHead, REB_Y, 0] },
     ]);
 
-    return { uTubes, saddles, internalsSteel, dishes };
+    // Liquid deep enough to cover the tubes that boil it: a round bar with its top cut flat.
+    const pool = new THREE.CylinderGeometry(neckR * 0.88, neckR * 0.88, 0.94, 28).rotateZ(Math.PI / 2);
+    const pp = pool.getAttribute('position');
+    for (let i = 0; i < pp.count; i++) pp.setY(i, Math.min(pp.getY(i), KETTLE_LEVEL - REB_Y));
+    pool.computeVertexNormals();
+
+    return { uTubes, saddles, internalsSteel, dishes, pool };
   }, [domeCy]);
 
   useSafeDispose(mergedGeos, (g) => {
@@ -585,6 +641,7 @@ const KettleReboiler = memo(function KettleReboiler({
     g.saddles.dispose();
     g.internalsSteel.dispose();
     g.dishes.dispose();
+    g.pool.dispose();
   });
 
   const openCut = shellMode === 'cutaway';
@@ -727,9 +784,10 @@ const KettleReboiler = memo(function KettleReboiler({
       <mesh geometry={mergedGeos.dishes} material={mats.vesselCladding} castShadow raycast={NO_RAYCAST} />
       <mesh geometry={mergedGeos.internalsSteel} material={mats.flangeSteel} raycast={NO_RAYCAST} />
       <mesh geometry={mergedGeos.uTubes} material={mats.copperTube} raycast={NO_RAYCAST} />
-      <mesh position={[1.76, REB_Y - 0.04, 0]} rotation={[0, 0, Math.PI / 2]} material={ghostedPool ? mats.ghostAccent : poolMat} raycast={NO_RAYCAST}>
-        <cylinderGeometry args={[neckR * 0.88, neckR * 0.88, 0.94, 18, 1, false, 0, Math.PI]} />
+      <mesh position={[1.76, REB_Y, 0]} material={ghostedPool ? mats.ghostAccent : poolMat} raycast={NO_RAYCAST}>
+        <primitive object={mergedGeos.pool} attach="geometry" />
       </mesh>
+      {shellMode !== 'assembled' && !ghostedPool && <KettleBoil hex={liquidHex} froth={frothMat} vapour={vapourMat} />}
 
       <FlangedPipe
         points={[
@@ -1037,245 +1095,85 @@ const ProductTakeoffStation = memo(function ProductTakeoffStation({
   );
 });
 
-/** Single-draw-call X-Ray flow markers strictly inside external process piping (0 internal tower clutter). */
-function SightFlowOverlay({
-  visible,
+/** The Flow view: every pipe round the column, liquid zig-zagging down the trays and vapour climbing through them. */
+function ColumnFlow({
+  on,
+  piped,
+  inside,
   feedY,
-  vaporRate,
-  liquidRate,
-  pinched,
-  q,
-  lowPower,
+  trays,
+  spacing,
+  depth,
+  state: st,
 }: {
-  visible: boolean;
+  on: boolean;
+  /** Draw the pipes too; the plant draws them with its own lines. */
+  piped: boolean;
+  inside: boolean;
   feedY: number;
-  vaporRate: number;
-  liquidRate: number;
-  pinched: boolean;
-  q: number;
-  lowPower: boolean;
+  trays: number;
+  spacing: number;
+  depth: number;
+  state?: Distill3dState;
 }) {
-  // 0: Boilup vapor return, 1: Overhead vapor duct, 2: Condensate/reflux, 3: Distillate D, 4: Feed F, 5: Sump/reboiler/bottoms B
-  const STREAM_COUNTS_FULL = [6, 10, 12, 8, 8, 10] as const;
-  const STREAM_COUNTS_ECO = [3, 5, 6, 4, 4, 5] as const;
-  const MAX_STREAMS = 54;
-
-  const flowMeshRef = useRef<THREE.InstancedMesh>(null);
-  const capsuleGeo = useMemo(() => new THREE.CapsuleGeometry(0.011, 0.054, 4, 8), []);
-  const streamMat = useMemo(() => createPhaseStreamlineMaterial(), []);
-  useSafeDispose(capsuleGeo, (g) => g.dispose());
-  useSafeDispose(streamMat, (m) => m.dispose());
-
-  const matRef = useRef(streamMat);
-  useLayoutEffect(() => {
-    matRef.current = streamMat;
-  }, [streamMat]);
-  // Eased stream speeds and their integrated phases (no jumps when rates change)
-  const streamMotionRef = useRef({ v: 0.2, l: 0.2, vPhase: 0, lPhase: 0, shader: 0 });
-
-  const feedSplit = useMemo(() => computeFeedSplitVisuals(q), [q]);
-  const paramsRef = useRef({ visible, vaporRate, liquidRate, pinched, feedSplit, lowPower });
-  useEffect(() => {
-    paramsRef.current = { visible, vaporRate, liquidRate, pinched, feedSplit, lowPower };
-  }, [visible, vaporRate, liquidRate, pinched, feedSplit, lowPower]);
-
-  const staticCurves = useMemo(
-    () => [
-      // 0: Boilup vapor return pipe E-103 -> T-101 (amber)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(1.46, 1.0, 0),
-        new THREE.Vector3(1.46, 1.32, 0),
-        new THREE.Vector3(0.48, 1.32, 0),
-      ]),
-      // 1: Overhead vapor duct T-101 -> Condenser E-102 (amber)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 5.46, 0),
-        new THREE.Vector3(0, 5.76, 0),
-        new THREE.Vector3(RACK_X, 5.76, 0),
-        new THREE.Vector3(RACK_X, COND_Y + 0.185, 0),
-      ]),
-      // 2: Condensate Drain + Reflux Return (cyan)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(RACK_X, COND_Y - 0.185, -0.18),
-        new THREE.Vector3(RACK_X, DRUM_Y + 0.21, -0.18),
-        new THREE.Vector3(RACK_X, DRUM_Y - 0.21, -0.08),
-        new THREE.Vector3(RACK_X, 2.98, -0.08),
-        new THREE.Vector3(1.1, 2.98, 0),
-        new THREE.Vector3(1.1, TRAY_TOP_Y, 0),
-        new THREE.Vector3(SHELL_R, TRAY_TOP_Y, 0),
-      ]),
-      // 3: Distillate Product D (emerald)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(RACK_X + 0.21, DRUM_Y, 0.18),
-        new THREE.Vector3(2.48, DRUM_Y, 0.18),
-        new THREE.Vector3(2.48, 1.15, 0.18),
-        new THREE.Vector3(2.48, 0.38, 0.18),
-        new THREE.Vector3(2.74, 0.38, 0.18),
-      ]),
-      // 5: Column Sump -> Reboiler -> Bottoms B (cobalt blue)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.22, 0.62, 0.28),
-        new THREE.Vector3(0.22, 0.42, 0.28),
-        new THREE.Vector3(1.45, 0.42, 0.28),
-        new THREE.Vector3(1.45, REB_Y - 0.14, 0.16),
-        new THREE.Vector3(1.18, REB_Y - 0.24, 0),
-        new THREE.Vector3(1.18, 0.22, 0),
-        new THREE.Vector3(1.18, 0.22, 0.52),
-        new THREE.Vector3(2.56, 0.22, 0.52),
-      ]),
-    ],
-    [],
-  );
-
-  const feedCurve = useMemo(
+  const pipes = useMemo(() => columnPipes(feedY), [feedY]);
+  const through = useMemo(() => columnInside(trays, spacing, depth), [trays, spacing, depth]);
+  const temps = st?.stageTempC;
+  const topC = temps?.[0] ?? 86;
+  const bottomC = temps?.[temps.length - 1] ?? 120;
+  const topBar = st?.topPressureBar ?? 1.3;
+  const flows = useMemo(
     () =>
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-2.18, 0.22, 0.06),
-        new THREE.Vector3(-1.82, 0.34, 0.06),
-        new THREE.Vector3(-1.02, 0.34, 0.06),
-        new THREE.Vector3(-0.82, 0.34, 0.06),
-        new THREE.Vector3(-0.82, Math.max(0.85, feedY), 0.06),
-        new THREE.Vector3(-SHELL_R, feedY, 0),
-      ]),
-    [feedY],
+      columnFlows({
+        V: st?.V ?? 796,
+        L: st?.L ?? 569,
+        Vbar: st?.Vbar ?? 510,
+        Lbar: st?.Lbar ?? 783,
+        topC,
+        bottomC,
+        topBar,
+        bottomBar: topBar + (st?.columnDeltaPBar ?? 0.15),
+      }),
+    [st, topC, bottomC, topBar],
   );
-
-  const feedCurveRef = useRef(feedCurve);
-  useEffect(() => {
-    feedCurveRef.current = feedCurve;
-  }, [feedCurve]);
-
-  const [scratchInit] = useState(() => ({
-    dummy: new THREE.Object3D(),
-    pt: new THREE.Vector3(),
-    tan: new THREE.Vector3(),
-    up: new THREE.Vector3(0, 1, 0),
-  }));
-  const scratchRef = useRef(scratchInit);
-
-  const prevVisibleRef = useRef(visible);
-  const warmedRef = useRef(false);
-
-  useLayoutEffect(() => {
-    const fm = flowMeshRef.current;
-    if (!fm) return;
-    const c = new THREE.Color();
-    const counts = lowPower ? STREAM_COUNTS_ECO : STREAM_COUNTS_FULL;
-    const feedHex = feedSplit.mode === 'vapor' ? '#fb923c' : '#2dd4bf';
-    const palette = ['#fbbf24', '#fbbf24', '#38bdf8', '#34d399', feedHex, '#60a5fa'];
-
-    let idx = 0;
-    counts.forEach((count, sIdx) => {
-      c.set(palette[sIdx]);
-      for (let k = 0; k < count; k++) fm.setColorAt(idx++, c);
-    });
-    while (idx < MAX_STREAMS) {
-      c.set('#38bdf8');
-      fm.setColorAt(idx++, c);
-    }
-    if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
-
-    if (visible) {
-      fm.count = counts[0] + counts[1] + counts[2] + counts[3] + counts[4] + counts[5];
-    } else {
-      const d = scratchRef.current?.dummy ?? new THREE.Object3D();
-      d.scale.setScalar(0);
-      d.updateMatrix();
-      fm.setMatrixAt(0, d.matrix);
-      fm.instanceMatrix.needsUpdate = true;
-      fm.count = 1;
-    }
-  }, [feedSplit, lowPower, visible]);
-
-  useFrame((_, delta) => {
-    const fm = flowMeshRef.current;
-    if (!fm) return;
-    const p = paramsRef.current;
-    const { dummy, pt, tan, up } = scratchRef.current!;
-
-    if (!p.visible) {
-      if (!warmedRef.current) {
-        warmedRef.current = true;
-        dummy.scale.setScalar(0);
-        dummy.updateMatrix();
-        fm.setMatrixAt(0, dummy.matrix);
-        fm.instanceMatrix.needsUpdate = true;
-        fm.count = 1;
-        fm.visible = true;
-        return;
-      }
-      fm.visible = false;
-      prevVisibleRef.current = false;
-      return;
-    }
-
-    warmedRef.current = true;
-    fm.visible = true;
-    const counts = p.lowPower ? STREAM_COUNTS_ECO : STREAM_COUNTS_FULL;
-    if (!prevVisibleRef.current) {
-      fm.count = counts[0] + counts[1] + counts[2] + counts[3] + counts[4] + counts[5];
-      prevVisibleRef.current = true;
-    }
-
-    const dt = Math.min(0.05, delta);
-    const mo = streamMotionRef.current;
-    mo.v = approach(
-      mo.v,
-      p.pinched ? 0.08 : Math.max(0.14, Math.min(0.45, p.vaporRate / 2800)),
-      0.5,
-      dt,
-    );
-    mo.l = approach(mo.l, Math.max(0.12, Math.min(0.42, p.liquidRate / 2600)), 0.5, dt);
-    mo.vPhase = (mo.vPhase + mo.v * dt) % 1;
-    mo.lPhase = (mo.lPhase + mo.l * dt) % 1;
-    mo.shader = advanceShaderPhase(mo.shader, Math.max(mo.v, mo.l) * 2.8, dt);
-    const feedCurveCurr = feedCurveRef.current;
-
-    const sm = matRef.current;
-    sm.uniforms.uPhase.value = mo.shader;
-    sm.uniforms.uSpeed.value = Math.max(mo.v, mo.l) * 2.8;
-    sm.uniforms.uLowPower.value = p.lowPower ? 1 : 0;
-
-    let idx = 0;
-    for (let s = 0; s < 6; s++) {
-      const count = counts[s];
-      const curve =
-        s === 0
-          ? staticCurves[0]
-          : s === 1
-            ? staticCurves[1]
-            : s === 2
-              ? staticCurves[2]
-              : s === 3
-                ? staticCurves[3]
-                : s === 4
-                  ? feedCurveCurr
-                  : staticCurves[4];
-      const phase = s < 2 || (s === 4 && p.feedSplit.mode === 'vapor') ? mo.vPhase : mo.lPhase;
-      for (let k = 0; k < count; k++) {
-        const u = (k / count + phase) % 1;
-        curve.getPointAt(u, pt);
-        curve.getTangentAt(u, tan);
-        dummy.position.copy(pt);
-        dummy.quaternion.setFromUnitVectors(up, tan.normalize());
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        fm.setMatrixAt(idx++, dummy.matrix);
-      }
-    }
-    fm.instanceMatrix.needsUpdate = true;
-  });
-
+  const feedColor = (st?.q ?? 0.88) <= 0.005 ? FLOW_COLORS.vapour : COLUMN_COLORS.feed;
   return (
-    <instancedMesh
-      ref={flowMeshRef}
-      args={[capsuleGeo, streamMat, MAX_STREAMS]}
-      frustumCulled={false}
-      renderOrder={7}
-      raycast={NO_RAYCAST}
-    />
+    <>
+      <FlowArrows
+        lines={pipes}
+        on={on && piped}
+        inside={inside}
+        spacing={0.5}
+        read={(i, out) => {
+          const { id, radius } = pipes[i];
+          out.speed = shownSpeed(flows[id], radius);
+          out.color = id === 'feed' ? feedColor : COLUMN_COLORS[id];
+        }}
+      />
+      <FlowArrows
+        lines={through}
+        on={on && !inside}
+        spacing={0.52}
+        read={(i, out) => {
+          // Slower than the pipes: a tray is far wider than any pipe that feeds it.
+          out.speed = i === 0 ? 0.34 * Math.min(2, (st?.L ?? 569) / 569) : 0.42 * Math.min(2, (st?.Vbar ?? 510) / 510);
+          out.color = i === 0 ? FLOW_COLORS.liquid : FLOW_COLORS.vapour;
+        }}
+      />
+    </>
   );
 }
+
+const COLUMN_COLORS: Record<ColumnStream, string> = {
+  feed: '#2dd4bf',
+  overhead: FLOW_COLORS.vapour,
+  condensate: FLOW_COLORS.liquid,
+  reflux: FLOW_COLORS.liquid,
+  distillate: '#34d399',
+  sump: FLOW_COLORS.liquid,
+  boilup: FLOW_COLORS.vapour,
+  bottoms: '#60a5fa',
+};
 
 /** Single-draw-call thermal duty trace (Qr steam supply + Qc condenser rejection). */
 function HeatPathOverlay({
@@ -1448,6 +1346,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   onPartSelect,
   onPartHover,
   onAssembliesReady,
+  inPlant = false,
 }: {
   shellMode?: ShellMode;
   colorMode?: ColorMode3D;
@@ -1464,6 +1363,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   onPartSelect?: (partId: string | null, hit?: StageProbeHit) => void;
   onPartHover?: (part: { id: string; label: string } | null) => void;
   onAssembliesReady?: () => void;
+  /** One of the plant's machines: the plant draws the arrows in its pipes. */
+  inPlant?: boolean;
 }) {
   const onAssembliesReadyRef = useRef(onAssembliesReady);
   useEffect(() => {
@@ -1487,20 +1388,9 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   // Shared pooled materials + pre-compiled instanced GLSL shaders (zero runtime recompilations)
   const pools = useMemo(() => {
     const trayLiquidMat = createLiquidPoolMaterial(false);
-    // Standard with no environment light looks like the Lambert this used to be, and shares a shader
-    // the plant already compiles (one less on a first visit).
-    const trayFrothMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 1,
-      metalness: 0,
-      envMapIntensity: 0,
-      emissive: '#3b82b6',
-      emissiveIntensity: 0.18,
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    const trayCurtainMat = createLiquidCascadeMaterial(false);
+    const trayFrothMat = createFrothMaterial();
+    const trayCurtainMat = createDowncomerMaterial();
+    const vapourMat = createVapourMaterial();
     const dcBackupMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.15,
@@ -1577,6 +1467,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       trayLiquidMat,
       trayFrothMat,
       trayCurtainMat,
+      vapourMat,
       dcBackupMat,
       weepRainMat,
       sumpMat,
@@ -1599,6 +1490,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     p.trayLiquidMat.dispose();
     p.trayFrothMat.dispose();
     p.trayCurtainMat.dispose();
+    p.vapourMat.dispose();
     p.dcBackupMat.dispose();
     p.weepRainMat.dispose();
     p.sumpMat.dispose();
@@ -1618,10 +1510,11 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     const sieveDeckGeo = new THREE.CylinderGeometry(SHELL_R - 0.022, SHELL_R - 0.022, 0.012, 24);
     const weirGeo = new THREE.BoxGeometry(0.012, 0.042, SHELL_R * 1.44);
     const apronUnitGeo = new THREE.BoxGeometry(0.012, 1, SHELL_R * 1.44);
-    const liquidPoolGeo = new THREE.CylinderGeometry(SHELL_R - 0.04, SHELL_R - 0.04, 0.024, 24);
-    const frothUnitGeo = new THREE.CylinderGeometry(SHELL_R - 0.05, SHELL_R - 0.05, 1, 20);
-    const curtainUnitGeo = new THREE.BoxGeometry(0.022, 1, SHELL_R * 1.25);
-    const dcBackupUnitGeo = new THREE.BoxGeometry(0.062, 1, 0.34);
+    const liquidPoolGeo = trayActiveGeometry(LIQUID_R, WEIR_X, 1);
+    const frothUnitGeo = trayActiveGeometry(LIQUID_R - 0.004, WEIR_X - 0.004);
+    const curtainUnitGeo = downcomerGeometry(LIQUID_R, WEIR_X + 0.014);
+    const dcBackupUnitGeo = downcomerGeometry(LIQUID_R - 0.012, WEIR_X + 0.02);
+    const vapourGeo = vapourGeometry(13, WEIR_X / LIQUID_R - 0.12);
     const weepRainGeo = new THREE.CylinderGeometry(0.0045, 0.003, 0.048, 5);
     return {
       trayRingGeo,
@@ -1632,6 +1525,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       frothUnitGeo,
       curtainUnitGeo,
       dcBackupUnitGeo,
+      vapourGeo,
       weepRainGeo,
     };
   }, []);
@@ -1645,6 +1539,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     g.frothUnitGeo.dispose();
     g.curtainUnitGeo.dispose();
     g.dcBackupUnitGeo.dispose();
+    g.vapourGeo.dispose();
     g.weepRainGeo.dispose();
   });
 
@@ -1798,7 +1693,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   useSafeDispose(dishBot, (g) => g.dispose());
 
   const sectionBoltGeo = useMemo(() => new THREE.CylinderGeometry(0.011, 0.011, 0.072, 6), []);
-  const bubbleGeo = useMemo(() => new THREE.SphereGeometry(0.0078, 7, 6), []);
+  const bubbleGeo = useMemo(() => new THREE.SphereGeometry(0.013, 8, 6), []);
   const cascadeGeo = useMemo(() => new THREE.CapsuleGeometry(0.006, 0.018, 4, 6), []);
   useSafeDispose(sectionBoltGeo, (g) => g.dispose());
   useSafeDispose(bubbleGeo, (g) => g.dispose());
@@ -1829,6 +1724,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
   const frothInstRef = useRef<THREE.InstancedMesh>(null);
   const curtainInstRef = useRef<THREE.InstancedMesh>(null);
   const dcBackupInstRef = useRef<THREE.InstancedMesh>(null);
+  const vapourInstRef = useRef<THREE.InstancedMesh>(null);
   const weepRainInstRef = useRef<THREE.InstancedMesh>(null);
 
   const lightParticles = preview || lowPower;
@@ -1851,19 +1747,14 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     [floodFrac, downcomerBackupFrac, weepRatio, traySpacing, vbar, pinched],
   );
 
-  // ONE clean rising-vapor system: fine effervescent bubbles off each active sieve deck
-  // (+ F-101 flash vapor when q < 1). Feed slots first so active tray slots stay contiguous.
+  // Vapour flashing off the feed as it enters (when q < 1). The trays' own vapour is drawn on the graphics card.
   const MAX_FEED_BUBBLES = 14;
-  const MAX_BUBBLES_PER_TRAY = 20;
-  const maxBubbleCount = MAX_FEED_BUBBLES + MAX_TRAYS * MAX_BUBBLES_PER_TRAY;
+  const maxBubbleCount = MAX_FEED_BUBBLES;
   const feedBubbles = lightParticles ? 3 : MAX_FEED_BUBBLES;
-  const bubblesPerTray = lightParticles ? 2 : MAX_BUBBLES_PER_TRAY;
-  const activeBubbleCount = feedBubbles + trayCount * bubblesPerTray;
+  const activeBubbleCount = feedBubbles;
   const bubbleRef = useRef<THREE.InstancedMesh>(null);
   const bubbleSeeds = useMemo(() => {
     const out: Array<{
-      kind: 'feed' | 'tray';
-      tray: number;
       x: number;
       z: number;
       size: number;
@@ -1874,8 +1765,6 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       const s = ((k * 61 + 17) % 953) / 953;
       const s2 = ((k * 37 + 29) % 929) / 929;
       out.push({
-        kind: 'feed',
-        tray: 0,
         x: -0.34 + (k / Math.max(1, feedBubbles - 1)) * 0.54,
         z: 0.03 + (s2 - 0.5) * 0.12,
         size: 0.75 + s * 0.5,
@@ -1883,34 +1772,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         phase: (k / feedBubbles + s2 * 0.4) % 1,
       });
     }
-    for (let t = 0; t < MAX_TRAYS; t++) {
-      const flip = t % 2 === 0 ? 1 : -1;
-      for (let k = 0; k < bubblesPerTray; k++) {
-        const s1 = ((t * 47 + k * 61 + 17) % 953) / 953;
-        const s2 = ((t * 79 + k * 31 + 11) % 929) / 929;
-        const s3 = ((t * 23 + k * 97 + 5) % 911) / 911;
-        // Active perforated area only — stays clear of the outlet weir / downcomer (flip * 0.24)
-        let x = flip * (0.18 - s1 * 0.56);
-        let z = (s2 - 0.5) * 0.62;
-        const r = Math.hypot(x, z);
-        const maxR = SHELL_R - 0.1;
-        if (r > maxR) {
-          x *= maxR / r;
-          z *= maxR / r;
-        }
-        out.push({
-          kind: 'tray',
-          tray: t,
-          x,
-          z,
-          size: 0.55 + s3 * 0.6,
-          speed: 0.7 + s1 * 0.6,
-          phase: (k / bubblesPerTray + s3 * 0.35) % 1,
-        });
-      }
-    }
     return out;
-  }, [bubblesPerTray, feedBubbles]);
+  }, [feedBubbles]);
 
   // Liquid inlets only: reflux nozzle onto tray 1 + F-101 sparger liquid (tray-to-tray liquid
   // is shown by the continuous downcomer waterfall shader, not floating pills)
@@ -1996,7 +1859,9 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     const fro = frothInstRef.current;
     const cur = curtainInstRef.current;
     const dc = dcBackupInstRef.current;
+    const vap = vapourInstRef.current;
     const c = new THREE.Color();
+    const warm = new THREE.Color('#ffd58a');
     const foamAlertCol = new THREE.Color('#fbbf24');
     const dcAlertCol = new THREE.Color('#f97316');
 
@@ -2017,6 +1882,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         }
         fro.setColorAt(i, c);
       }
+      if (vap) vap.setColorAt(i, c.set(hex).lerp(warm, 0.72));
       if (dc) {
         c.set(hex);
         if (hydraulicVis.dcFloodAlert > 0.01) {
@@ -2025,6 +1891,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         dc.setColorAt(i, c);
       }
     }
+    if (vap?.instanceColor) vap.instanceColor.needsUpdate = true;
     if (liq?.instanceColor) liq.instanceColor.needsUpdate = true;
     if (cur?.instanceColor) cur.instanceColor.needsUpdate = true;
     if (fro?.instanceColor) fro.instanceColor.needsUpdate = true;
@@ -2061,15 +1928,6 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       if (wr.instanceColor) wr.instanceColor.needsUpdate = true;
     }
 
-    const frothMidHex =
-      hydraulicVis.floodIntensity > 0.35 || pinched
-        ? '#d97706'
-        : (stageColors[Math.floor(trayCount / 2)] ?? '#3b82b6');
-    pr.trayFrothMat.emissive.set(frothMidHex);
-    pr.trayFrothMat.setValues({
-      emissiveIntensity: pinched ? 0.35 : 0.18 + hydraulicVis.floodIntensity * 0.28,
-      opacity: hydraulicVis.frothOpacity,
-    });
     pr.sumpMat.color.set(botHex);
     pr.drumLiquidMat.color.set(topHex);
     pr.kettlePoolMat.color.set(botHex);
@@ -2099,10 +1957,6 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     pr.trayLiquidMat.uniforms.uLowPower.value = ecoFlag;
     pr.trayLiquidMat.uniforms.uFlood.value = hydraulicVis.floodIntensity;
 
-    pr.trayCurtainMat.uniforms.uDark.value = darkFlag;
-    pr.trayCurtainMat.uniforms.uLowPower.value = ecoFlag;
-    pr.trayCurtainMat.uniforms.uWeepThin.value = hydraulicVis.weepIntensity;
-    pr.trayCurtainMat.uniforms.uOpacity.value = hydraulicVis.curtainOpacity;
   }, [
     trayCount,
     stageColors,
@@ -2187,7 +2041,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       const froths = frothInstRef.current;
       const curtains = curtainInstRef.current;
       const dcBackups = dcBackupInstRef.current;
-      if (!rings || !decks || !weirs || !aprons || !poolsInst || !froths || !curtains) return;
+      const vapours = vapourInstRef.current;
+      if (!rings || !decks || !weirs || !aprons || !poolsInst || !froths || !curtains || !vapours) return;
 
       const dummy = getDummy();
       rings.count = trayCountVal;
@@ -2196,6 +2051,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       aprons.count = trayCountVal;
       poolsInst.count = trayCountVal;
       froths.count = trayCountVal;
+      vapours.count = trayCountVal;
       curtains.count = trayCountVal;
       if (dcBackups) {
         if (hydVis.dcBackupVisible) {
@@ -2229,6 +2085,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
           poolsInst.setMatrixAt(i, dummy.matrix);
           froths.setMatrixAt(i, dummy.matrix);
           curtains.setMatrixAt(i, dummy.matrix);
+          vapours.setMatrixAt(i, dummy.matrix);
           if (dcBackups && hydVis.dcBackupVisible) dcBackups.setMatrixAt(i, dummy.matrix);
           continue;
         }
@@ -2238,11 +2095,11 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         const baseY = TRAY_TOP_Y - i * traySpacingVal;
         const fanY = baseY + (midIdx - i) * 0.13 * u3Val;
         const zPos = 0.22 * u3Val + trayExtractZRef.current[i];
-        const weirX = flip * 0.24;
-        const dcX = flip * 0.29;
+        const weirX = flip * WEIR_X;
+        const dcX = flip * (WEIR_X + 0.004);
+        const turn = flip > 0 ? 0 : Math.PI;
         const apronH = traySpacingVal * (isLast ? 0.56 : 0.76);
         const apronY = fanY - traySpacingVal * (isLast ? 0.3 : 0.44);
-        const curtainH = traySpacingVal * (isLast ? 0.54 : 0.74);
 
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, 1);
@@ -2256,22 +2113,32 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         dummy.updateMatrix();
         weirs.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(-flip * 0.07, fanY + 0.018, zPos);
+        // Everything wet keeps the weir on its own +x side; every other tray is turned half round.
+        dummy.rotation.set(0, turn, 0);
+        dummy.position.set(0, fanY + 0.006, zPos);
+        dummy.scale.set(1, 0.024, 1);
         dummy.updateMatrix();
         poolsInst.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(-flip * 0.07, fanY + 0.03 + hydVis.frothH / 2, zPos);
+        dummy.position.set(0, fanY + 0.026, zPos);
         dummy.scale.set(1, hydVis.frothH, 1);
         dummy.updateMatrix();
         froths.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(dcX + flip * 0.03, apronY, zPos);
-        dummy.scale.set(hydVis.curtainScaleX, curtainH, hydVis.curtainScaleZ);
+        dummy.position.set(0, fanY + 0.026 + hydVis.frothH * 0.8, zPos);
+        dummy.scale.set(LIQUID_R, Math.max(0.03, traySpacingVal * 0.97 - hydVis.frothH * 0.8), LIQUID_R);
+        dummy.updateMatrix();
+        vapours.setMatrixAt(i, dummy.matrix);
+
+        // Over the weir and down to the deck below (the last tray's pours into the sump).
+        const fall = traySpacingVal * (isLast ? 0.62 : 0.9);
+        dummy.position.set(flip * (WEIR_X + 0.014), fanY + 0.034 - fall, zPos);
+        dummy.scale.set(hydVis.curtainScaleX, fall, hydVis.curtainScaleZ);
         dummy.updateMatrix();
         curtains.setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(dcX, apronY, zPos);
-        dummy.rotation.set(0, 0, flip * 0.07);
+        dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, apronH, 1);
         dummy.updateMatrix();
         aprons.setMatrixAt(i, dummy.matrix);
@@ -2281,8 +2148,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
           const topLipY = fanY + 0.025;
           const pocketH = Math.max(0.02, topLipY - apronBottom);
           const colH = Math.max(0.01, pocketH * hydVis.dcFillFrac);
-          dummy.position.set(flip * 0.345, apronBottom + colH * 0.5, zPos);
-          dummy.rotation.set(0, 0, flip * 0.05);
+          dummy.position.set(flip * (WEIR_X + 0.02), apronBottom, zPos);
+          dummy.rotation.set(0, turn, 0);
           dummy.scale.set(1, colH, 1);
           dummy.updateMatrix();
           dcBackups.setMatrixAt(i, dummy.matrix);
@@ -2296,6 +2163,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       poolsInst.instanceMatrix.needsUpdate = true;
       froths.instanceMatrix.needsUpdate = true;
       curtains.instanceMatrix.needsUpdate = true;
+      vapours.instanceMatrix.needsUpdate = true;
       if (dcBackups) dcBackups.instanceMatrix.needsUpdate = true;
     },
     [getDummy],
@@ -2573,17 +2441,19 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     );
 
     // Update GPU shader time/flow uniforms (zero allocation, zero CPU instance loop for curtains/pools)
-    if (showInternals) {
+    if (p.shellMode !== 'assembled') {
       pr.trayLiquidMat.uniforms.uTime.value = t;
       pr.trayLiquidMat.uniforms.uPhase.value = mo.poolShader;
       pr.trayLiquidMat.uniforms.uSpeed.value = liqDrive;
       pr.trayLiquidMat.uniforms.uFlood.value = hv.floodIntensity;
 
-      pr.trayCurtainMat.uniforms.uTime.value = t;
-      pr.trayCurtainMat.uniforms.uPhase.value = mo.curtainShader;
-      pr.trayCurtainMat.uniforms.uSpeed.value = liqDrive * (1 - 0.3 * hv.weepIntensity);
-      pr.trayCurtainMat.uniforms.uWeepThin.value = hv.weepIntensity;
+      pr.trayCurtainMat.uniforms.uLiq.value = mo.curtainShader;
       pr.trayCurtainMat.uniforms.uOpacity.value = hv.curtainOpacity;
+      pr.trayFrothMat.uniforms.uLiq.value = mo.poolShader;
+      pr.trayFrothMat.uniforms.uVap.value = mo.vapPhase;
+      pr.trayFrothMat.uniforms.uFlood.value = hv.floodIntensity;
+      pr.vapourMat.uniforms.uVap.value = mo.vapPhase;
+      pr.vapourMat.uniforms.uOpacity.value = Math.min(0.62, (p.pinched ? 0.22 : 0.44) * Math.min(1.25, vaporDrive) + 0.2 * hv.entrainmentIntensity);
     }
 
     const dcm = dcBackupInstRef.current;
@@ -2611,9 +2481,6 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
     if (m) {
       m.visible = showInternals;
       if (runParticles) {
-        const riseSpan = hv.vaporRiseSpan;
-        const entrainBoost = 1 + 0.45 * hv.entrainmentIntensity;
-        const wobbleAmp = 0.011 + 0.014 * hv.entrainmentIntensity;
         const fVapFrac = p.feedSplit.vaporFrac;
         const feedIdxZero = Math.max(0, Math.min(p.trayCount - 1, p.nf - 1));
         const feedFanY =
@@ -2627,7 +2494,7 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         for (let i = 0; i < bCount; i++) {
           const b = bSeeds[i];
           const u = (mo.vapPhase * b.speed + b.phase) % 1;
-          if (b.kind === 'feed') {
+          {
             if (fVapFrac < 0.02) {
               dummy.position.set(0, 0, 0);
               dummy.rotation.set(0, 0, 0);
@@ -2652,22 +2519,6 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
             continue;
           }
 
-          const baseTrayY = TRAY_TOP_Y - b.tray * p.traySpacing;
-          const fanY = baseTrayY + (midIdx - b.tray) * 0.13 * u3;
-          const y = fanY + 0.018 + u * riseSpan;
-          const wobble = Math.sin(t * 5.2 + i) * wobbleAmp;
-          const x = b.x + wobble;
-          const z =
-            b.z +
-            Math.cos(t * 4.2 + i) * wobbleAmp * 0.85 +
-            0.22 * u3 +
-            trayExtractZRef.current[b.tray];
-          const sc = Math.sin(u * Math.PI) * b.size * (p.pinched ? 0.65 : entrainBoost);
-          dummy.position.set(x, y, z);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(sc * 0.85, sc * (1.0 + 0.42 * hv.entrainmentIntensity), sc * 0.85);
-          dummy.updateMatrix();
-          m.setMatrixAt(i, dummy.matrix);
         }
         m.instanceMatrix.needsUpdate = true;
       }
@@ -2833,7 +2684,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       }
     : {};
 
-  const xrayPipes = Boolean(overlays.flowPath && !isolating && !ghosting);
+  // Flow arrows ride round the outside of the pipes, so the steel stays steel; only the home page sees through it.
+  const xrayPipes = preview && Boolean(overlays.flowPath) && !isolating && !ghosting;
   const feedRiserH = Math.max(0.15, feedY - 0.65);
 
   const activeSubsystem = getDistillationSubsystem(activeHighlight);
@@ -3090,7 +2942,18 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
           visible={!traysGhosted}
           args={[undefined, undefined, MAX_TRAYS]}
           geometry={trayGeos.frothUnitGeo}
+          renderOrder={1}
           material={pools.trayFrothMat}
+          frustumCulled={false}
+          raycast={NO_RAYCAST}
+        />
+        <instancedMesh
+          ref={vapourInstRef}
+          visible={!traysGhosted}
+          args={[undefined, undefined, MAX_TRAYS]}
+          geometry={trayGeos.vapourGeo}
+          material={pools.vapourMat}
+          renderOrder={3}
           frustumCulled={false}
           raycast={NO_RAYCAST}
         />
@@ -3292,6 +3155,8 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
         </mesh>
         <KettleReboiler
           shellMode={shellMode}
+          frothMat={pools.trayFrothMat}
+          vapourMat={pools.vapourMat}
           poolMat={pools.kettlePoolMat}
           liquidHex={botHex}
           xrayPipes={xrayPipes}
@@ -3580,14 +3445,15 @@ export const DistillationColumnModel = memo(function DistillationColumnModel({
       </mesh>
 
       {/* 9. CONDITIONAL PROCESS OVERLAYS & CAD TEARDOWN LEADER LINES */}
-      <SightFlowOverlay
-        visible={Boolean(xrayPipes && overlays.explode < 0.06)}
+      <ColumnFlow
+        on={Boolean(overlays.flowPath && !isolating && !ghosting && overlays.explode < 0.04 && shellMode !== 'assembled')}
+        piped={!inPlant}
+        inside={preview}
         feedY={feedY}
-        vaporRate={vaporV}
-        liquidRate={liquidL}
-        pinched={pinched}
-        q={feedQ}
-        lowPower={lightParticles}
+        trays={trayCount}
+        spacing={traySpacing}
+        depth={hydraulicVis.frothH + 0.05}
+        state={distillState}
       />
       {overlays.heatPath && !isolating && (
         <HeatPathOverlay

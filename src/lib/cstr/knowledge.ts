@@ -43,6 +43,8 @@ export function getCstrProvenanceCatalog(): CstrProvenanceCatalog {
 
 export function resultToCstr3dState(res: CstrResult): Cstr3dState {
   return {
+    feedM3s: res.inputs.feedFlowM3s,
+    coolantM3s: res.inputs.coolantFlowKgS / 1000,
     tempC: res.tempC,
     jacketTempC: res.jacketTempC,
     jacketInletTempC: res.inputs.coolantInletTempC,

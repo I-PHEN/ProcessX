@@ -63,6 +63,8 @@ import {
   type StageOverlays3D,
 } from '@/lib/three/types';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { FLOW_COLORS, flowLine, shownSpeed } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import { ControlValve, PipeLine } from './Piping';
 
 const NO_RAYCAST = () => null;
@@ -311,6 +313,14 @@ function hash(i: number, k: number): number {
   return s - Math.floor(s);
 }
 
+/** The three pipes, then the way each liquid takes through the vessel: biodiesel over the weir, glycerol along the floor. */
+const FLOW_LINES = [
+  flowLine('feed', FEED_POINTS, FEED_R),
+  flowLine('biodiesel', BIODIESEL_POINTS, BIODIESEL_R),
+  flowLine('glycerol', GLYCEROL_POINTS, GLYCEROL_R),
+  flowLine('light', [[X_LEFT + 0.75, FLOOR_Y + D101.weirM - 0.12, 0.3], [WEIR_X - 0.1, FLOOR_Y + D101.weirM - 0.04, 0.3]], 0.02),
+  flowLine('heavy', [[X_LEFT + 0.6, FLOOR_Y + 0.09, 0.12], [GLYCEROL_X, FLOOR_Y + 0.09, 0.12]], 0.02),
+];
 const DESIGN_STATE = resultToDecanter3dState(solveDecanter(BASELINE_DECANTER_INPUT));
 
 export interface GravityDecanterModelProps {
@@ -632,6 +642,18 @@ export const GravityDecanterModel = memo(function GravityDecanterModel({
           ghost={overlays.ghost && focus.id ? ghostMats.flangeSteel : undefined}
         />
       </group>
+      <FlowArrows
+        lines={FLOW_LINES}
+        on={overlays.flowPath && pipesJoined && !overlays.isolate && !(overlays.ghost && focus.id)}
+        spacing={0.6}
+        read={(n, out) => {
+          const { id, radius } = FLOW_LINES[n];
+          const m3h = id === 'feed' ? s.feedM3h : id === 'biodiesel' || id === 'light' ? s.biodieselM3h : s.glycerolM3h;
+          // The vessel is far wider than its pipes: the liquids creep through it.
+          out.speed = id === 'light' || id === 'heavy' ? Math.min(0.3, 0.04 * m3h) : shownSpeed(m3h / 3600, radius);
+          out.color = id === 'feed' ? FLOW_COLORS.warm : id === 'biodiesel' || id === 'light' ? '#facc15' : '#b45309';
+        }}
+      />
     </group>
   );
 });

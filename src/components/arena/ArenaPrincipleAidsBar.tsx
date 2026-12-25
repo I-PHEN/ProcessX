@@ -108,6 +108,8 @@ export function ArenaPrincipleAidsBar({
   const [mobilePartsOpen, setMobilePartsOpen] = useState(false);
 
   const toggleOverlay = (key: 'flowPath' | 'heatPath' | 'pidTags') => {
+    // Most of what flows is inside: showing the flow opens a closed machine.
+    if (key === 'flowPath' && !overlays.flowPath && shellMode === 'assembled') onShellModeChange('cutaway');
     onOverlaysChange({ ...overlays, [key]: !overlays[key] });
   };
 

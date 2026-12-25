@@ -20,6 +20,9 @@ export function resultToDecanter3dState(r: DecanterResult): Decanter3dState {
     valveOpeningPct: r.valveOpeningPct,
     plateFoulingPct: r.inputs.plateFoulingPct,
     tempC: r.inputs.tempC,
+    feedM3h: r.streams.feed.volM3h,
+    biodieselM3h: r.streams.light.volM3h,
+    glycerolM3h: r.streams.heavy.volM3h,
   };
 }
 

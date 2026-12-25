@@ -1,5 +1,6 @@
 import { BASELINE_BOILER_INPUT, type BoilerResult } from './schema';
 import { B101, solveBoiler } from './solver';
+import { satProps } from './steam';
 
 /** What the 3D boiler shows. Every field comes from the solver. */
 export interface Boiler3dState {
@@ -18,6 +19,10 @@ export interface Boiler3dState {
   pressureBarG: number;
   feedOpenPct: number;
   stackTempC: number;
+  /** Through each line (m³/s), for the Flow arrows. */
+  steamM3s: number;
+  feedM3s: number;
+  blowdownM3s: number;
 }
 
 export function resultToBoiler3dState(r: BoilerResult): Boiler3dState {
@@ -36,6 +41,9 @@ export function resultToBoiler3dState(r: BoilerResult): Boiler3dState {
     pressureBarG: r.pressureBarG,
     feedOpenPct: Math.min(100, (100 * r.feedKgH) / B101.pumpKgH),
     stackTempC: r.stackTempC,
+    steamM3s: r.steamKgH / 3600 / satProps(r.steamTempC).rhoG,
+    feedM3s: r.feedKgH / 3.6e6,
+    blowdownM3s: r.blowdownKgH / 3.6e6,
   };
 }
 

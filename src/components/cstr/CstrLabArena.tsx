@@ -1040,15 +1040,15 @@ export function CstrLabArena() {
     >
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-amber-500" />
-        Rushton Radial
+        Thrown outward
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-sky-400" />
-        PBT Axial / Jacket CW
+        Pulled down, and cooling water
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-emerald-400" />
-        Feed Plume (N-1)
+        Feed coming in
       </span>
       {cstrState.psvLiftFrac > 0.02 && (
         <span className="inline-flex items-center gap-1.5" style={{ color: C.statusError }}>

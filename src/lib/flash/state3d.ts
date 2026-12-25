@@ -33,6 +33,8 @@ export function resultToFlash3dState(res: FlashResult, inService = true): Flash3
     fv300OpeningPct: fv300OpeningPct(res.feedKgH),
     npshMarginRatio: res.npshMarginRatio,
     liquidM3h: res.liquidM3h,
+    feedM3s: res.liquidKgH > 0 ? (res.liquidM3h / 3600) * (res.feedKgH / res.liquidKgH) : 0,
+    vapourM3s: (res.vapourKmolH * 0.083145 * (res.core.tempC + 273.15)) / (3600 * Math.max(0.02, res.actualPressureBar)),
     warnings: res.warnings.map((w) => w.code),
   };
 }

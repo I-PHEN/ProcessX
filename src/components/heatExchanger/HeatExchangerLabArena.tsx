@@ -775,11 +775,11 @@ export function HeatExchangerLabArena() {
     >
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-orange-500" />
-        Hot Toluene (Shell)
+        Hot toluene, round the tubes
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full bg-sky-400" />
-        Cooling Water ({liveResult.tubeSide.effectivePasses}P Tube)
+        Cooling water, inside the tubes
       </span>
       {hxState.bypassFraction > 0.22 && (
         <span className="inline-flex items-center gap-1.5" style={{ color: C.statusWarning }}>

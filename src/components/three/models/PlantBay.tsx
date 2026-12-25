@@ -288,6 +288,7 @@ export const PlantBayModel = memo(function PlantBayModel({
           shellMode={e100Open ? shellMode : 'assembled'}
           colorMode={e100Open ? colorMode : 'realistic'}
           hxState={plantState?.hxState}
+          inPlant
           overlays={e100Open ? overlays : DEFAULT_OVERLAYS_3D}
           preview={preview}
           lowPower={e100Focused ? lowPower : true}
@@ -306,6 +307,7 @@ export const PlantBayModel = memo(function PlantBayModel({
           distillState={plantState?.distillState}
           overlays={t101Open ? overlays : DEFAULT_OVERLAYS_3D}
           trayExtractEnabled={t101Focused}
+          inPlant={!preview}
           preview={preview}
           lowPower={t101Focused ? lowPower : true}
           dark={dark}

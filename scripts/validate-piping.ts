@@ -71,8 +71,10 @@ import {
   TANK_PLACEMENTS,
   TANK_RADIUS,
 } from '../src/lib/plant/tankLayout';
+import { columnFlows, columnInside } from '../src/lib/distillation/lines';
 import { EQUIPMENT_REGISTRY } from '../src/lib/arena/equipmentRegistry';
-import { plantFlowRoutes, shownSpeed } from '../src/lib/plant/flowRoutes';
+import { plantFlowRoutes } from '../src/lib/plant/flowRoutes';
+import { shownSpeed } from '../src/lib/three/flowLines';
 import { plantFlows } from '../src/lib/plant/flows';
 import { PLANT_MACHINES, plantMachineCard } from '../src/lib/plant/machineCards';
 import { getPlantPresets } from '../src/lib/plant/presets';
@@ -365,6 +367,19 @@ for (const [name, spec, items] of [
     check(`${id} card reads a number`, /\d/.test(card.reading.value), card.reading.value);
     const tank = id === 't100' || id === 't102';
     check(`${id} opens ${tank ? 'its controls' : 'a real lab'}`, tank ? card.lab === null : EQUIPMENT_REGISTRY.some((e) => `/lab/${e.slug}` === card.lab));
+  }
+}
+
+// 10. The column's own arrows: what goes in comes out, and the path through the trays stays in the vessel.
+{
+  const f = columnFlows({ V: 796, L: 569, Vbar: 510, Lbar: 783, topC: 86, bottomC: 120, topBar: 1.3, bottomBar: 1.45 });
+  check('column feed equals its two products', Math.abs(f.feed - f.distillate - f.bottoms) < 1e-9);
+  check('condensate splits into reflux and distillate', Math.abs(f.condensate - f.reflux - f.distillate) < 1e-9);
+  check('vapour fills far more pipe than the liquid it came from', f.overhead > 50 * f.condensate);
+  for (const trays of [5, 12, 19]) {
+    const [liquid, vapour] = columnInside(trays, 3.4 / (trays - 1), 0.1);
+    check(`${trays} trays: the liquid keeps inside the shell`, liquid.points.every(([x, , z]) => Math.hypot(x, z) < 0.45));
+    check(`${trays} trays: liquid goes down, vapour up`, liquid.points[0][1] > liquid.points[liquid.points.length - 1][1] && vapour.points[1][1] > vapour.points[0][1]);
   }
 }
 

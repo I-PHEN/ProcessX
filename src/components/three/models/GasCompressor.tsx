@@ -25,6 +25,8 @@ import type { StageProbeHit } from '@/lib/three/probe';
 import { computeTeardownFactors } from '@/lib/three/spatialRegistry';
 import { type ColorMode3D, DEFAULT_OVERLAYS_3D, type ShellMode, type StageOverlays3D } from '@/lib/three/types';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { FLOW_COLORS, flowLine } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import { ControlValve, PipeLine } from './Piping';
 
 const NO_RAYCAST = () => null;
@@ -421,6 +423,13 @@ export interface GasCompressorModelProps {
   onPartHover?: (part: { id: string; label: string } | null) => void;
 }
 
+const GAS_LINES = [
+  flowLine('suction', SUCTION_LINE, SUCTION_R),
+  flowLine('hot', HOT_LINE, DISCHARGE_R, 0.035),
+  flowLine('out', OUT_LINE, DISCHARGE_R),
+  flowLine('recycle', RECYCLE_LINE, RECYCLE_R),
+];
+
 export const GasCompressorModel = memo(function GasCompressorModel({
   shellMode = 'assembled',
   colorMode = 'realistic',
@@ -572,7 +581,7 @@ export const GasCompressorModel = memo(function GasCompressorModel({
     const outFlow = s.beat ? (s.delivering ? Math.max(0, L.flow) * 0.5 : 0) : Math.max(0, L.flow - L.recycle);
     L.out = (L.out + step(2 * outFlow, tracks.out.length)) % 1;
     L.back = (L.back + step(2.6 * Math.min(1, L.recycle * 1.6 + 0.15), tracks.back.length)) % 1;
-    const put = (i: number, tr: Track, phase: number, size: number, spread: number) => {
+    const put = (i: number, tr: Track, phase: number, size: number) => {
       const n = tr.p.length - 1;
       const q = tr.p[Math.min(n, Math.floor(phase * n))];
       if (q.inside) {
@@ -581,7 +590,8 @@ export const GasCompressorModel = memo(function GasCompressorModel({
         const [x, y, z] = around(q.x, q.y, phi);
         o.position.set(x + (hash(i, 3) - 0.5) * 0.03, y, z);
       } else {
-        o.position.set(q.x + (hash(i, 3) - 0.5) * spread, q.y + (hash(i, 4) - 0.5) * spread, q.z + (hash(i, 5) - 0.5) * spread);
+        // In the pipes the arrows show it.
+        o.position.set(0, -10, 0);
       }
       o.scale.setScalar(size);
       o.updateMatrix();
@@ -589,9 +599,9 @@ export const GasCompressorModel = memo(function GasCompressorModel({
       dots.setColorAt(i, gasColor(L.t1 + (L.t2 - L.t1) * q.heat, c));
     };
     const moving = L.speed > 0.02;
-    for (let i = 0; i < nMain; i++) put(i, tracks.main, (hash(i, 1) + L.main) % 1, moving ? 0.021 : 0, 0.1);
-    for (let i = 0; i < nOut; i++) put(nMain + i, tracks.out, (hash(i, 6) + L.out) % 1, outFlow > 0.01 ? 0.021 : 0, 0.08);
-    for (let i = 0; i < nBack; i++) put(nMain + nOut + i, tracks.back, (hash(i, 7) + L.back) % 1, L.recycle > 0.01 ? 0.021 : 0, 0.05);
+    for (let i = 0; i < nMain; i++) put(i, tracks.main, (hash(i, 1) + L.main) % 1, moving ? 0.03 : 0);
+    for (let i = 0; i < nOut; i++) put(nMain + i, tracks.out, (hash(i, 6) + L.out) % 1, 0);
+    for (let i = 0; i < nBack; i++) put(nMain + nOut + i, tracks.back, (hash(i, 7) + L.back) % 1, 0);
     dots.instanceMatrix.needsUpdate = true;
     if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
   });
@@ -599,7 +609,6 @@ export const GasCompressorModel = memo(function GasCompressorModel({
   // The lines are bolted to the casing, so they leave the picture once it comes apart.
   const piped = overlays.explode < 0.02;
   /** While the gas is shown, the pipes turn to glass so it can be followed all the way round. A lit line does too. */
-  const seeThrough = (id?: string) => overlays.flowPath && inside && (!faded || (id !== undefined && isLit(id)));
   const line = (points: ReadonlyArray<V3>, radius: number, label: string, more: object = {}) => ({ points, radius, service: 'flammable' as const, label, labelSide: [0, 0, 1] as V3, ...more });
   const dialMax = 110;
   const readGauge = useMemo(() => {
@@ -671,8 +680,8 @@ export const GasCompressorModel = memo(function GasCompressorModel({
 
       <group visible={piped}>
         <group visible={!overlays.isolate}>
-          <PipeLine spec={suctionLine} mats={mats} dark={dark} xray={seeThrough()} ghost={faded ? ghostMats.ghostSteel : undefined} />
-          <PipeLine spec={{ ...line(HOT_LINE, DISCHARGE_R, 'NG-102  8"'), finish: 'insulated', insulation: 0.035 }} mats={mats} dark={dark} xray={seeThrough()} ghost={faded ? ghostMats.ghostSteel : undefined} />
+          <PipeLine spec={suctionLine} mats={mats} dark={dark} ghost={faded ? ghostMats.ghostSteel : undefined} />
+          <PipeLine spec={{ ...line(HOT_LINE, DISCHARGE_R, 'NG-102  8"'), finish: 'insulated', insulation: 0.035 }} mats={mats} dark={dark} ghost={faded ? ghostMats.ghostSteel : undefined} />
         </group>
         <group visible={shown('strainer')} {...bind('strainer', 'Suction strainer')}>
           <mesh geometry={g.strainer} material={pick('strainer', kit.paint)} castShadow />
@@ -698,7 +707,7 @@ export const GasCompressorModel = memo(function GasCompressorModel({
         </group>
         <group visible={shown('discharge_valve')} {...bind('discharge_valve', 'Discharge valve')}>
           <PipeLine
-            spec={outLine} mats={mats} dark={dark} xray={seeThrough('discharge_valve')} ghost={lineGhost('discharge_valve')}
+            spec={outLine} mats={mats} dark={dark} ghost={lineGhost('discharge_valve')}
             inline={[{
               at: lineDistanceAt(OUT_LINE, DISCHARGE_R, DISCHARGE_VALVE), length: controlValveLength(0.075),
               render: (pos, dir) => <ControlValve position={pos} flowDir={dir} pipeRadius={0.075} openingPct={s.valvePct} mats={setFor('discharge_valve')} dark={dark} ghost={ghosted('discharge_valve') ? ghostMats.ghostSteel : undefined} />,
@@ -707,7 +716,7 @@ export const GasCompressorModel = memo(function GasCompressorModel({
         </group>
         <group visible={shown('recycle_valve')} {...bind('recycle_valve', 'Recycle valve')}>
           <PipeLine
-            spec={line(RECYCLE_LINE, RECYCLE_R, 'NG-104  6"')} mats={mats} dark={dark} xray={seeThrough('recycle_valve')} ghost={lineGhost('recycle_valve')}
+            spec={line(RECYCLE_LINE, RECYCLE_R, 'NG-104  6"')} mats={mats} dark={dark} ghost={lineGhost('recycle_valve')}
             inline={[{
               at: lineDistanceAt(RECYCLE_LINE, RECYCLE_R, RECYCLE_VALVE), length: controlValveLength(RECYCLE_R),
               render: (pos, dir) => <ControlValve position={pos} flowDir={dir} pipeRadius={RECYCLE_R} openingPct={s.recycleOpenPct} mats={setFor('recycle_valve')} dark={dark} ghost={ghosted('recycle_valve') ? ghostMats.ghostSteel : undefined} />,
@@ -721,6 +730,21 @@ export const GasCompressorModel = memo(function GasCompressorModel({
       </group>
 
       <instancedMesh ref={dotsRef} key={total} args={[g.dot, m.gas, total]} frustumCulled={false} raycast={NO_RAYCAST} />
+      {/* In surge the gas turns back on every beat, and so do its arrows. */}
+      <FlowArrows
+        lines={GAS_LINES}
+        spacing={0.85}
+        settleS={s.beat ? 0.05 : 0.6}
+        on={overlays.flowPath && piped && !faded && !overlays.isolate}
+        read={(n, out) => {
+          const { id } = GAS_LINES[n];
+          const L = live.current;
+          const through = L.speed > 0.02 ? (s.beat ? 1.7 : 1) * L.flow : 0;
+          const outFlow = L.speed > 0.02 ? (s.beat ? (s.delivering ? Math.max(0, L.flow) * 0.5 : 0) : Math.max(0, L.flow - L.recycle)) : 0;
+          out.speed = id === 'out' ? outFlow : id === 'recycle' ? (L.recycle > 0.01 ? 1.3 * Math.min(1, L.recycle * 1.6 + 0.15) : 0) : through;
+          out.color = id === 'hot' ? FLOW_COLORS.warm : FLOW_COLORS.liquid;
+        }}
+      />
     </group>
   );
 });

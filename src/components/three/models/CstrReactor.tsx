@@ -60,6 +60,8 @@ import { LitMaterials } from '@/lib/three/litMaterials';
 import { partFocus } from '@/lib/three/partFocus';
 import { useSafeDispose } from '@/lib/three/useDispose';
 import { FEED_LINE_SPEC, PRODUCT_DISCHARGE_SPEC, PRODUCT_SUCTION_SPEC } from '@/lib/cstr/lines';
+import { FLOW_COLORS, flowLine, heatColor, shownSpeed } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import { lineDistanceAt, type PipeLineSpec, type V3 } from '@/lib/three/pipingKit';
 import { ControlValve, PipeLine, controlValveLength } from './Piping';
 
@@ -142,6 +144,20 @@ const SPIRAL_CUT_END_DEG = 349;
  * True when a particle at (x, z) would sit in the cutaway's open wedge between `startDeg` and
  * `endDeg` (the arc that stays intact), counting its half-length `clearance` at radius r.
  */
+/**
+ * How the stirrer turns the liquid over, drawn on the two cut faces: down the shaft and out from the
+ * upper blades, and round above and below the lower ones, which throw it at the wall.
+ */
+const STIR_LINES = [95, 359].flatMap((deg) => {
+  const a = (deg * Math.PI) / 180;
+  const loop = (id: string, pts: Array<[number, number]>) => flowLine(id, pts.map(([r, y]): V3 => [r * Math.cos(a), y, r * Math.sin(a)]), 0.012);
+  return [
+    loop('axial', [[0.2, 2.3], [0.2, 1.72], [0.56, 1.72], [0.56, 2.3], [0.2, 2.3]]),
+    loop('radial', [[0.24, 1.25], [0.56, 1.25], [0.56, 1.56], [0.24, 1.56]]),
+    loop('radial', [[0.24, 1.2], [0.52, 1.2], [0.52, 1.0], [0.24, 1.0]]),
+  ];
+});
+
 function inOpenCut(x: number, z: number, clearance: number, startDeg: number, endDeg: number): boolean {
   const r = Math.max(0.05, Math.hypot(x, z));
   const deg = ((THREE.MathUtils.radToDeg(Math.atan2(z, x)) % 360) + 360) % 360;
@@ -157,7 +173,7 @@ const MAIN_BOLT_R = 0.768;
 // Few, small tracers so the cutaway reads as calm circulation rather than a swarm.
 const TRACER_COUNT_HI = 72;
 const TRACER_COUNT_LO = 32;
-const TRACER_SCALE = 0.9;
+const TRACER_SCALE = 1.5;
 /** Clearance (m) a tracer keeps from the cut faces and the wall, about half its length. */
 const TRACER_CLEARANCE = 0.06;
 const BOIL_BUBBLE_COUNT_HI = 76;
@@ -1820,8 +1836,18 @@ export const CstrReactorModel = memo(function CstrReactorModel({
 
   const isCutaway = mode === 'cutaway';
   const isGlass = mode === 'glass';
-  // In the plant the Flow arrows ride round the outside of every line, so the steel stays steel there.
-  const seeThroughPipes = overlays.flowPath && (preview || !utilityRoutes.headerTieIn);
+  // The Flow arrows ride round the outside of every line, so the steel stays steel.
+  const flowLines = useMemo(
+    () => [
+      flowLine('feed', FEED_LINE_SPEC.points, FEED_LINE_SPEC.radius),
+      flowLine('out', PRODUCT_SUCTION_SPEC.points, PRODUCT_SUCTION_SPEC.radius),
+      flowLine('pumped', PRODUCT_DISCHARGE_SPEC.points, PRODUCT_DISCHARGE_SPEC.radius, PRODUCT_DISCHARGE_SPEC.insulation),
+      flowLine('water_in', utilityRoutes.cwSupply, CW_SUPPLY_BASE.radius),
+      flowLine('water_out', utilityRoutes.cwReturn, CW_RETURN_BASE.radius),
+    ],
+    [utilityRoutes],
+  );
+  const seeThroughPipes = overlays.flowPath && preview;
   const showAllBaffles = !isCutaway || overlays.explode > 0.35;
   // Cutaway stays cut while it comes apart; closing the rings again would hide the inside.
   const showFullSpiral = !isCutaway;
@@ -2776,6 +2802,33 @@ export const CstrReactorModel = memo(function CstrReactorModel({
           </mesh>
         ))}
       </group>
+
+      {!preview && (
+        <FlowArrows
+          lines={STIR_LINES}
+          on={overlays.flowPath && mode === 'cutaway' && overlays.explode < 0.02 && !overlays.isolate && !(overlays.ghost && activeHighlight)}
+          spacing={0.42}
+          read={(i, out) => {
+            const v = 0.36 * (cs.actualRpm / 120) * (cs.bafflesInstalled ? 1 : 0.3);
+            out.speed = cs.actualRpm < 1 ? 0 : Math.min(1, Math.max(0.05, v));
+            out.color = STIR_LINES[i].id === 'radial' ? FLOW_COLORS.warm : FLOW_COLORS.liquid;
+          }}
+        />
+      )}
+      {/* In the plant, the plant's own arrows cover these lines. */}
+      {!preview && !utilityRoutes.headerTieIn && (
+        <FlowArrows
+          lines={flowLines}
+          on={overlays.flowPath && overlays.explode < 0.02 && !overlays.isolate && !(overlays.ghost && activeHighlight)}
+          spacing={0.6}
+          read={(i, out) => {
+            const { id, radius } = flowLines[i];
+            const water = id === 'water_in' || id === 'water_out';
+            out.speed = shownSpeed((water ? cs.coolantM3s : cs.feedM3s) ?? 0, radius);
+            out.color = id === 'feed' ? '#34d399' : id === 'water_in' ? FLOW_COLORS.waterIn : id === 'water_out' ? FLOW_COLORS.waterOut : heatColor(cs.tempC);
+          }}
+        />
+      )}
 
       {/* Live Spatial Selection Highlight Ring */}
       <LiveCstrSelectionRing activeId={activeHighlight} smoothExplodeRef={smoothExplodeRef} />

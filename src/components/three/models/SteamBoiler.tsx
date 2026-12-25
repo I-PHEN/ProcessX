@@ -25,6 +25,8 @@ import type { StageProbeHit } from '@/lib/three/probe';
 import { computeTeardownFactors } from '@/lib/three/spatialRegistry';
 import { type ColorMode3D, DEFAULT_OVERLAYS_3D, type ShellMode, type StageOverlays3D } from '@/lib/three/types';
 import { useSafeDispose } from '@/lib/three/useDispose';
+import { FLOW_COLORS, flowLine, shownSpeed } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import { ControlValve, PipeLine } from './Piping';
 
 const NO_RAYCAST = () => null;
@@ -103,6 +105,7 @@ function drumParts(d: { y: number; z: number; r: number; halfL: number }, cut: b
   return parts;
 }
 
+const BOILER_LINES = [flowLine('steam', STEAM_LINE, STEAM_R, 0.04), flowLine('feed', FEED_LINE, SMALL_R), flowLine('blowdown', BLOWDOWN_LINE, SMALL_R)];
 const tubeX = (i: number) => -HALF_L + (2 * HALF_L * (i + 0.5)) / WALL_TUBES;
 const wallCurve = () => new THREE.CatmullRomCurve3(WALL_TUBE_PATH.map(([y, z]) => new THREE.Vector3(0, y, z)), false, 'catmullrom', 0.25);
 const CUT_LOW_Y = FURNACE.y0 + 0.22;
@@ -558,7 +561,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
             // Drawn just outside the tube, on the side that faces the viewer.
             o.position.set(x, open ? -10 : p.y + (p.y > 2.6 ? TUBE_R : 0), p.z + (p.y < 2.6 ? TUBE_R : 0));
           }
-          o.scale.setScalar(0.018);
+          o.scale.setScalar(0.034);
           o.updateMatrix();
           dots.setMatrixAt(i, o.matrix);
         }
@@ -710,6 +713,15 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
 
       <instancedMesh ref={waterDotsRef} args={[g.dot, m.waterDot, nWater]} frustumCulled={false} raycast={NO_RAYCAST} />
       <instancedMesh ref={gasDotsRef} args={[g.dot, m.gasDot, nGas]} frustumCulled={false} raycast={NO_RAYCAST} />
+      <FlowArrows
+        lines={BOILER_LINES}
+        on={overlays.flowPath && piped && !overlays.isolate && !(overlays.ghost && focus.id)}
+        read={(n, out) => {
+          const { id, radius } = BOILER_LINES[n];
+          out.speed = shownSpeed(id === 'steam' ? s.steamM3s : id === 'feed' ? s.feedM3s : s.blowdownM3s, radius);
+          out.color = id === 'steam' ? FLOW_COLORS.vapour : id === 'feed' ? FLOW_COLORS.liquid : FLOW_COLORS.waterOut;
+        }}
+      />
     </group>
   );
 });

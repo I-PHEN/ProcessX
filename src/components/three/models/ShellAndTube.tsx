@@ -15,6 +15,8 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { FLOW_COLORS, flowLine } from '@/lib/three/flowLines';
+import { FlowArrows } from './FlowArrows';
 import * as THREE from 'three';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { approach, easeState } from '@/lib/three/motion';
@@ -448,6 +450,20 @@ function LiveHxSelectionRing({
   );
 }
 
+/** In and out at the four nozzles, just outside each flange. */
+function nozzleLines(tubePasses: number) {
+  const headZ = HEAD_FLANGE_OUTER_Z + FRONT_HEAD_Z;
+  const top = AXIS_Y + SHELL_R_OUT;
+  const low = AXIS_Y - SHELL_R_OUT;
+  const outZ = tubePasses === 1 ? -(HEAD_FLANGE_OUTER_Z + REAR_HEAD_LEN * 0.5) : headZ;
+  return [
+    flowLine('hot_in', [[0, top + 0.95, 0.92], [0, top + 0.2, 0.92]], 0.04),
+    flowLine('hot_out', [[0, low - 0.12, -0.92], [0, Math.max(0.04, low - 0.45), -0.92]], 0.04),
+    flowLine('water_in', [[0, Math.max(0.04, low - 0.45), headZ], [0, low - 0.12, headZ]], 0.04),
+    flowLine('water_out', [[0, top + 0.15, outZ], [0, top + 0.9, outZ]], 0.04),
+  ];
+}
+
 export interface ShellAndTubeModelProps {
   shellMode?: ShellMode;
   cutaway?: boolean;
@@ -457,6 +473,8 @@ export interface ShellAndTubeModelProps {
   dark?: boolean;
   lowPower?: boolean;
   preview?: boolean;
+  /** One of the plant's machines: the plant draws the arrows in its pipes. */
+  inPlant?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
   /** The set a bar button lights together; counts while its part is the one selected. */
@@ -474,6 +492,7 @@ export function ShellAndTubeModel({
   dark = false,
   lowPower = false,
   preview = false,
+  inPlant = false,
   selectedPartId = null,
   highlightedPartId = null,
   litPartIds = null,
@@ -1072,6 +1091,7 @@ export function ShellAndTubeModel({
   const foulActive = hxState.foulingFactor > 0.00022;
   const plugActive = hxState.pluggedTubePct > 1.5;
   const flowActive = Boolean(overlays.flowPath);
+  const nozzles = useMemo(() => nozzleLines(hxState.tubePasses), [hxState.tubePasses]);
   const heatActive = Boolean(overlays.heatPath);
   // Keep healthy baseline clean (Fbp ~ 0.31); trigger bypass streaks on wide-baffle / Autopsy faults
   const bypassActive = flowActive && hxState.bypassFraction > 0.38;
@@ -1172,7 +1192,7 @@ export function ShellAndTubeModel({
         if (isWarmup && !flowActive) {
           scratchObj.scale.set(0, 0, 0);
         } else {
-          scratchObj.scale.set(1, 1, 1);
+          scratchObj.scale.setScalar(1.7);
         }
         scratchObj.updateMatrix();
         shellFlowRef.current.setMatrixAt(i, scratchObj.matrix);
@@ -1220,7 +1240,7 @@ export function ShellAndTubeModel({
         if (isWarmup && !flowActive) {
           scratchObj.scale.set(0, 0, 0);
         } else {
-          scratchObj.scale.set(0.95, 0.95, 0.95);
+          scratchObj.scale.setScalar(1.5);
         }
         scratchObj.updateMatrix();
         tubeFlowRef.current.setMatrixAt(i, scratchObj.matrix);
@@ -1798,6 +1818,21 @@ export function ShellAndTubeModel({
         raycast={NO_RAYCAST}
         visible={false}
       />
+
+      {!inPlant && (
+        <FlowArrows
+          lines={nozzles}
+          on={flowActive && overlays.explode < 0.02 && !overlays.isolate && !(overlays.ghost && focus.id)}
+          spacing={0.36}
+          read={(i, out) => {
+            const { id } = nozzles[i];
+            // Twice the shell's or the tubes' own speed: a nozzle is narrower than what it feeds.
+            const v = id === 'hot_in' || id === 'hot_out' ? hxState.vShellMs * 0.8 : hxState.vTubeMs * 0.4;
+            out.speed = v > 0.01 ? Math.min(1.4, Math.max(0.12, v)) : 0;
+            out.color = id === 'hot_in' ? FLOW_COLORS.hot : id === 'hot_out' ? FLOW_COLORS.warm : id === 'water_in' ? FLOW_COLORS.waterIn : FLOW_COLORS.waterOut;
+          }}
+        />
+      )}
 
       {/* Animated Spatial Selection Ring */}
       <LiveHxSelectionRing

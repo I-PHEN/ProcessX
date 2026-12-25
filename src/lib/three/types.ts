@@ -151,6 +151,9 @@ export interface Cstr3dState {
   psvVentKgS: number;
   safetyRegime: string;
   warnings: string[];
+  /** Liquid through the tank and water through the jacket (m³/s), for the Flow arrows. */
+  feedM3s?: number;
+  coolantM3s?: number;
 }
 
 export const PUMP_MODEL_ENTRY: ModelEntry = {
@@ -301,6 +304,9 @@ export interface Flash3dState {
   fv300OpeningPct: number;
   npshMarginRatio: number;
   liquidM3h: number;
+  /** Feed as liquid, and the vapour off the top at drum pressure (m³/s), for the Flow arrows. */
+  feedM3s?: number;
+  vapourM3s?: number;
   warnings: string[];
 }
 
@@ -330,6 +336,10 @@ export interface Decanter3dState {
   valveOpeningPct: number;
   plateFoulingPct: number;
   tempC: number;
+  /** Volumes in and out (m³/h), for the Flow arrows. */
+  feedM3h: number;
+  biodieselM3h: number;
+  glycerolM3h: number;
 }
 
 export const BOILER_MODEL_ENTRY: ModelEntry = {
