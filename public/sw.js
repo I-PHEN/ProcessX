@@ -175,6 +175,19 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'PX_WARM_OFFLINE') {
     event.waitUntil(warmOfflineRoutes());
   }
+  // What the page loaded before this worker took charge of it: on a first visit that includes the 3D engine, which no
+  // page names. Only our own hashed files are kept, whatever is asked.
+  if (event.data && event.data.type === 'PX_KEEP' && Array.isArray(event.data.urls)) {
+    const mine = event.data.urls.slice(0, 200).filter((u) => {
+      try {
+        const url = new URL(u);
+        return url.origin === self.location.origin && url.pathname.startsWith('/_next/static/');
+      } catch {
+        return false;
+      }
+    });
+    event.waitUntil(warmStaticAssets(mine));
+  }
 });
 
 self.addEventListener('fetch', (event) => {

@@ -259,6 +259,15 @@ await check('PX_WARM_OFFLINE caches all 9 routes & extracts/caches /_next/static
   );
 });
 
+await check('PX_KEEP keeps what the first page loaded before the worker took charge, and nothing else', async () => {
+  const engine = `${ORIGIN}/_next/static/chunks/engine.js`;
+  const others = [`${ORIGIN}/api/account`, 'https://elsewhere.example/_next/static/chunks/x.js', 'not a url'];
+  await dispatchEvent('message', { data: { type: 'PX_KEEP', urls: [engine, ...others] } });
+  const kept = (await caches.open('processx-static-v2')).store;
+  assert.ok(kept.has(engine), 'the 3D engine was not kept');
+  for (const u of others) assert.ok(!kept.has(u), `kept ${u}`);
+});
+
 await check('redirected responses and /api/* routes are never cached', async () => {
   await dispatchEvent('fetch', { request: makeNavRequest(`${ORIGIN}/redirected-page`) });
   assert.equal(redirectedHits, 1);
