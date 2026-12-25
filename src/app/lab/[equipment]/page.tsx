@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
 import { LabRoute } from '@/components/lab/LabRoutes';
+import { preloadStageFiles } from '@/components/three/preloadStageFiles';
 import { StageLoader } from '@/components/three/StageLoader';
 import { LabAccessGate } from '@/components/labs/LabAccessGate';
 import { getEquipmentBySlug } from '@/lib/arena/equipmentRegistry';
@@ -30,6 +31,7 @@ export default async function EquipmentLabPage({
   const { equipment } = await params;
   const entry = getEquipmentBySlug(equipment);
   if (!entry) notFound();
+  preloadStageFiles();
   return <LabAccessGate lab={entry}>{arenaFor(entry)}</LabAccessGate>;
 }
 

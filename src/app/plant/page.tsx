@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { PlantArena } from '@/components/plant/PlantArena';
+import { preloadStageFiles } from '@/components/three/preloadStageFiles';
 import { StageLoader } from '@/components/three/StageLoader';
 
 export const metadata: Metadata = {
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function ConnectedPlantPage() {
+  preloadStageFiles();
   return (
     <Suspense fallback={<StageLoader visible label="Warming Connected PG Plant Stage..." />}>
       <PlantArena />

@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
   reactStrictMode: true,
   // "Plants" became "Labs" in December 2026; installed apps and shared links still ask for the old name.
+  // Pictures, voices and the baked light keep their names for weeks: a day without asking again.
+  headers: async () =>
+    ['hero', 'audio', 'env'].map((dir) => ({
+      source: `/${dir}/:file*`,
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+    })),
   redirects: async () => [{ source: "/plants", destination: "/labs", permanent: true }],
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
