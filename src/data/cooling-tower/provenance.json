@@ -1,0 +1,17 @@
+{
+  "entries": [
+    { "id": "merkel", "label": "Water, Air and Packing", "category": "Correlation", "citation": "Braun, J. E., Klein, S. A., & Mitchell, J. W. (1989). Effectiveness models for cooling towers and cooling coils. ASHRAE Transactions, 95(2), 164–174. Kröger, D. G. (2004). Air-Cooled Heat Exchangers and Cooling Towers, vol. 1.", "equation": "\\dot Q = \\varepsilon \\, \\dot m_a (h_{s,hot} - h_{in})", "scope": "Counterflow packing whose size follows (L/G) to the power 0.4, set so that the design day gives water at 27.8 °C." },
+    { "id": "ashrae", "label": "Damp Air", "category": "Property", "citation": "ASHRAE Handbook, Fundamentals (2021), chapter 1. Steam pressure from IAPWS-IF97.", "equation": "h = 1.006\\,T + w(2501 + 1.86\\,T)", "scope": "Ideal damp air at sea level. The wet-bulb temperature is found from the heat balance of a wet thermometer, and checked against the psychrometric chart." },
+    { "id": "draught", "label": "The Wind It Makes Itself", "category": "Relation", "citation": "Chilton, H. (1952). Performance of natural-draught water-cooling towers. Proc. IEE, 99(71), 440–456. Kröger (2004), chapter 7.", "equation": "(\\rho_{out} - \\rho_{in}) g H = K \\rho v^2/2", "scope": "44 m of warm, damp column above the packing. One resistance for legs, packing and rim, set so that the design day draws 1,650 kg/s." },
+    { "id": "salt", "label": "What Stays Behind", "category": "Relation", "citation": "Cooling Technology Institute, water treatment guides. Berman, L. D. (1961). Evaporative Cooling of Circulating Water.", "equation": "C = \\frac{E + D + B}{D + B}", "scope": "The balance is exact once the pool has settled, which takes weeks. Crust begins above 1.7 g of salt a litre; how fast it closes the packing is this lab’s own fit." },
+    { "id": "drift", "label": "Flying Drops", "category": "Data", "citation": "Typical guarantees for modern drift eliminators, 0.002 to 0.01 % of the water going round (CTI ATC-140). Without them about 0.2 %.", "equation": "n/a", "scope": "0.005 % with the catcher, 0.2 % without." },
+    { "id": "turbine", "label": "What the Turbine Notices", "category": "Relation", "citation": "The power station’s own condenser and turbine (IAPWS-IF97), at full steam.", "equation": "T_c = T_{cold} + \\Delta T/(1 - e^{-UA/\\dot m c_p})", "scope": "The condenser and the turbine are the power station’s, held at full steam whatever heat is set here, so that you can compare days." }
+  ],
+  "modelBoundaries": [
+    "Everything has settled. Salt and crust take weeks to get there, and the lab shows the end.",
+    "Wind across the top, which can choke a tower, is left out.",
+    "The wet-bulb temperature is not taken below freezing. On a frosty night the lab only says that ice will form.",
+    "How cloud looks depends on the weather. The amount of water in it is worked out; its shape is not.",
+    "One packing stands for the whole tower. In a real one the edge is colder than the middle, which is where ice begins."
+  ]
+}

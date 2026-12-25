@@ -15,6 +15,8 @@ import { HX_FIX } from '@/data/heat-exchanger/fix';
 import { HX_PROVE } from '@/data/heat-exchanger/prove';
 import { PUMP_FIX } from '@/data/pump/fix';
 import { PUMP_PROVE } from '@/data/pump/prove';
+import { COOLING_TOWER_FIX } from '@/data/cooling-tower/fix';
+import { COOLING_TOWER_PROVE } from '@/data/cooling-tower/prove';
 import { GENERATOR_FIX } from '@/data/generator/fix';
 import { GENERATOR_PROVE } from '@/data/generator/prove';
 import { TURBINE_FIX } from '@/data/turbine/fix';
@@ -32,6 +34,7 @@ const LABS: ReadonlyArray<[slug: string, fix: { cases: readonly unknown[] }, pro
   ['compressor', COMPRESSOR_FIX, COMPRESSOR_PROVE],
   ['turbine', TURBINE_FIX, TURBINE_PROVE],
   ['generator', GENERATOR_FIX, GENERATOR_PROVE],
+  ['cooling-tower', COOLING_TOWER_FIX, COOLING_TOWER_PROVE],
 ];
 
 export const machineTotals = (): MachineTotals[] => LABS.map(([slug, fix, prove]) => ({ slug, cases: fix.cases.length, questions: prove.length }));

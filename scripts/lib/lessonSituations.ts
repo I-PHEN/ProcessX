@@ -17,6 +17,8 @@ import { PUMP_GUIDE } from '../../src/data/pump/guide';
 import { BOILER_MISSIONS } from '../../src/lib/missions/boiler';
 import { CSTR_MISSIONS, DISTILLATION_MISSIONS, FLASH_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../../src/lib/missions/catalog';
 import { COMPRESSOR_MISSIONS } from '../../src/lib/missions/compressor';
+import { COOLING_TOWER_GUIDE } from '../../src/data/cooling-tower/guide';
+import { COOLING_TOWER_MISSIONS } from '../../src/lib/missions/coolingTower';
 import { GENERATOR_GUIDE } from '../../src/data/generator/guide';
 import { GENERATOR_MISSIONS } from '../../src/lib/missions/generator';
 import { TURBINE_GUIDE } from '../../src/data/turbine/guide';
@@ -50,6 +52,7 @@ const TAUGHT: Record<string, Taught> = {
   compressor: { scripts: COMPRESSOR_GUIDE.scripts, chapters: COMPRESSOR_GUIDE.chapters, missions: COMPRESSOR_MISSIONS },
   turbine: { scripts: TURBINE_GUIDE.scripts, chapters: TURBINE_GUIDE.chapters, missions: TURBINE_MISSIONS },
   generator: { scripts: GENERATOR_GUIDE.scripts, chapters: GENERATOR_GUIDE.chapters, missions: GENERATOR_MISSIONS },
+  'cooling-tower': { scripts: COOLING_TOWER_GUIDE.scripts, chapters: COOLING_TOWER_GUIDE.chapters, missions: COOLING_TOWER_MISSIONS },
 };
 
 export function situationsShown(lab: LabOverviewEntry): Situation[] {

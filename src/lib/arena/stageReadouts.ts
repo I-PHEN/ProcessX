@@ -61,7 +61,8 @@ export function formatReadoutValue(value: number | null, unit: ReadoutUnit): str
   let num: string;
   if (unit === 'fraction_pct' || unit === 'pct') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
   else if (unit === 'cm') num = Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
-  else if (unit === 'degC' || unit === 'K' || unit === 'min' || unit === 't_h' || unit === 'per_min' || unit === 'deg' || unit === 'kg_s') num = v.toFixed(0);
+  else if (unit === 'degC' || unit === 'K' || unit === 'min' || unit === 't_h' || unit === 'per_min' || unit === 'deg') num = v.toFixed(0);
+  else if (unit === 'kg_s') num = Math.round(v).toLocaleString('en-US');
   else if (unit === 'rpm') num = Math.round(v).toLocaleString('en-US');
   else num = threeFigures(v);
   return `${num} ${SUFFIX[unit]}`;

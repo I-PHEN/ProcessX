@@ -34,6 +34,9 @@ import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import { PUMP_FIX } from '@/data/pump/fix';
 import { PUMP_PARTS } from '@/data/pump/partNotes';
 import { PUMP_PROVE } from '@/data/pump/prove';
+import { COOLING_TOWER_FIX } from '@/data/cooling-tower/fix';
+import { COOLING_TOWER_OVERVIEW } from '@/data/cooling-tower/overview';
+import { COOLING_TOWER_PROVE } from '@/data/cooling-tower/prove';
 import { GENERATOR_FIX } from '@/data/generator/fix';
 import { GENERATOR_OVERVIEW } from '@/data/generator/overview';
 import { GENERATOR_PROVE } from '@/data/generator/prove';
@@ -64,6 +67,8 @@ import {
   buildHeatExchangerSpatialTargets,
 } from '@/lib/three/spatialRegistry';
 import type { CameraPreset } from '@/lib/three/types';
+import { COOLING_TOWER_PARTS } from '@/lib/coolingTower/parts';
+import { getCoolingTowerPresets } from '@/lib/coolingTower/presets';
 import { GENERATOR_PARTS } from '@/lib/generator/parts';
 import { getGeneratorPresets } from '@/lib/generator/presets';
 import { TURBINE_PARTS } from '@/lib/turbine/parts';
@@ -140,4 +145,5 @@ export const LAB_OVERVIEWS: LabOverviewEntry[] = [
   entry('compressor', COMPRESSOR_OVERVIEW, (explode) => buildCompressorSpatialTargets({ explode }), getCompressorPresets(), COMPRESSOR_PARTS, COMPRESSOR_PROVE, COMPRESSOR_FIX),
   entry('turbine', TURBINE_OVERVIEW, (explode) => TURBINE_PARTS.targets(explode), getTurbinePresets(), TURBINE_PARTS.notes, TURBINE_PROVE, TURBINE_FIX),
   entry('generator', GENERATOR_OVERVIEW, (explode) => GENERATOR_PARTS.targets(explode), getGeneratorPresets(), GENERATOR_PARTS.notes, GENERATOR_PROVE, GENERATOR_FIX),
+  entry('cooling-tower', COOLING_TOWER_OVERVIEW, (explode) => COOLING_TOWER_PARTS.targets(explode), getCoolingTowerPresets(), COOLING_TOWER_PARTS.notes, COOLING_TOWER_PROVE, COOLING_TOWER_FIX),
 ];

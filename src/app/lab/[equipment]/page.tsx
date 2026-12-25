@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { EquipmentPreviewPage } from '@/components/arena/EquipmentPreviewPage';
 import { BoilerLabArena } from '@/components/boiler/BoilerLabArena';
 import { CompressorLabArena } from '@/components/compressor/CompressorLabArena';
+import { CoolingTowerLabArena } from '@/components/coolingTower/CoolingTowerLabArena';
 import { CstrLabArena } from '@/components/cstr/CstrLabArena';
 import { GeneratorLabArena } from '@/components/generator/GeneratorLabArena';
 import { HeatExchangerLabArena } from '@/components/heatExchanger/HeatExchangerLabArena';
@@ -119,6 +120,14 @@ function arenaFor(entry: EquipmentCatalogEntry) {
     return (
       <Suspense fallback={<StageLoader visible label="Loading the generator lab..." />}>
         <GeneratorLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'cooling-tower') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading the cooling tower lab..." />}>
+        <CoolingTowerLabArena />
       </Suspense>
     );
   }

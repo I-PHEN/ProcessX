@@ -171,6 +171,23 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'cooling-tower',
+    slug: 'cooling-tower',
+    job: 'heat',
+    tag: 'CT-101',
+    name: 'Natural-draught Cooling Tower',
+    shortTitle: 'Cooling Tower',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: '55 m concrete shell · 1,900 kg/s of water · no fan anywhere',
+    physicsSummary: 'Damp air and the wet-bulb limit, the wind it makes itself, evaporation & the salt left in the pool',
+    autopsySummary: 'A closed drain, blocked sprays, ice on the packing and missing drop slats',
+    href: '/lab/cooling-tower',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
@@ -178,7 +195,7 @@ export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefi
 }
 
 /** The order feed travels through the plant (pump to column), then the machines outside it. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101', 'ST-101', 'G-101'];
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101', 'ST-101', 'G-101', 'CT-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {
