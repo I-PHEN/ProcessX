@@ -63,6 +63,8 @@ import type { Compressor3dState } from '@/lib/compressor/state3d';
 import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
+import { PowerStationModel } from './models/power/PowerStation';
+import type { PowerLive } from '@/lib/power/live';
 import { ShellAndTubeModel } from './models/ShellAndTube';
 import {
   type ProbePin,
@@ -208,14 +210,14 @@ function StagePerfSampler({ hudRef }: { hudRef: RefObject<HTMLDivElement | null>
   return null;
 }
 
-function StudioEnvironment({ dark }: { dark: boolean }) {
+function StudioEnvironment({ dark, ownSky = false }: { dark: boolean; ownSky?: boolean }) {
   const get = useThree((s) => s.get);
 
   useLayoutEffect(() => {
     const { gl, scene } = get();
     // Every stage stands in the open-air plant yard, so reflections stay subdued at night
     // and steel reads as lit by the floodlight masts rather than by an indoor room.
-    scene.environmentIntensity = dark ? 0.72 : 0.62;
+    scene.environmentIntensity = ownSky ? 0.5 : dark ? 0.72 : 0.62;
     let cancelled = false;
     // Baked once (see studioEnvironment.ts); the shader warm-up waits for it, so nothing is drawn
     // or compiled without it.
@@ -225,14 +227,14 @@ function StudioEnvironment({ dark }: { dark: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [get, dark]);
+  }, [get, dark, ownSky]);
 
   // Outdoors the fog is the sky's horizon colour, so the concrete fades into the distance.
-  const bgHex = (dark ? NIGHT_SKY : DAY_SKY).horizon;
+  const bgHex = ownSky ? '#0b1020' : (dark ? NIGHT_SKY : DAY_SKY).horizon;
   return (
     <>
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[bgHex, 26, 88]} />
+      <fog attach="fog" args={ownSky ? [bgHex, 46, 130] : [bgHex, 26, 88]} />
     </>
   );
 }
@@ -253,6 +255,8 @@ const PLANT_HALL: HallBounds = {
   frontZ: 60,
   maxEyeY: 45,
 };
+/** The power station: the eye stays over its own bank, with the river and the city ahead. */
+const POWER_HALL: HallBounds = { minEyeY: 0.3, backWallZ: -7.8, halfWidthX: 32, frontZ: 58, maxEyeY: 30 };
 /** Hall meshes the camera guard should ignore (lamp lenses, floor paint). */
 const NO_COLLIDE = { noCollide: true };
 
@@ -426,10 +430,12 @@ function StudioLights({
   dark = false,
   castShadows = true,
   plantMode = false,
+  powerMode = false,
 }: {
   dark?: boolean;
   castShadows?: boolean;
   plantMode?: boolean;
+  powerMode?: boolean;
 }) {
   const night = dark;
   return (
@@ -448,10 +454,10 @@ function StudioLights({
         color={night ? '#ffe7c8' : dark ? '#ffffff' : '#fffaf0'}
         castShadow={castShadows}
         shadow-mapSize={plantMode && castShadows ? [1024, 1024] : [512, 512]}
-        shadow-camera-left={plantMode ? -10 : -3.4}
-        shadow-camera-right={plantMode ? 10 : 3.8}
-        shadow-camera-top={plantMode ? 8 : 6.4}
-        shadow-camera-bottom={plantMode ? -1 : -0.4}
+        shadow-camera-left={powerMode ? -16 : plantMode ? -10 : -3.4}
+        shadow-camera-right={powerMode ? 16 : plantMode ? 10 : 3.8}
+        shadow-camera-top={powerMode ? 11 : plantMode ? 8 : 6.4}
+        shadow-camera-bottom={powerMode ? -6 : plantMode ? -1 : -0.4}
         shadow-camera-near={1}
         shadow-camera-far={plantMode ? 36 : 24}
         shadow-bias={-0.0004}
@@ -1441,6 +1447,8 @@ export interface ModelStageProps {
   boilerState?: Boiler3dState;
   compressorState?: Compressor3dState;
   plantState?: PlantBay3dState;
+  /** The power station's live object, written in place by its page and read every frame. */
+  powerLive?: PowerLive;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
   lowPower?: boolean;
@@ -1603,6 +1611,7 @@ export default function ModelStage({
   boilerState,
   compressorState,
   plantState,
+  powerLive,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
   lowPower,
@@ -1639,7 +1648,10 @@ export default function ModelStage({
   frameLongAxis,
   frameAxisMaxDeg,
 }: ModelStageProps) {
-  const theme = useStageTheme();
+  const siteTheme = useStageTheme();
+  const isPower = model.component === 'power-station';
+  // The power station is always night, whatever the site's theme.
+  const theme = useMemo(() => (isPower ? { ...siteTheme, dark: true } : siteTheme), [isPower, siteTheme]);
   const { isConstrained, isMobile, isLowEndMobile } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
   // Constrained devices that cannot hold every display refresh drop to a steady 30 fps,
@@ -1838,6 +1850,9 @@ export default function ModelStage({
           onFocusUnit={preview ? undefined : onPlantFocusUnit}
         />
       );
+    }
+    if (isPower) {
+      return <PowerStationModel live={powerLive} overlays={overlays} lowPower={effectiveLowPower} onPartSelect={preview ? undefined : handlePartSelect} onPartHover={preview ? undefined : handlePartHover} />;
     }
     if (model.component === 'distillation-column') {
       return (
@@ -2082,11 +2097,12 @@ export default function ModelStage({
             {!preview && <PausePickingWhileDragging />}
             <ShadowThrottle enabled={!effectiveLowPower && !preview} motionRef={cameraMotionRef} />
             <ThreeStateBridge stateRef={threeStateRef} />
-            <StudioEnvironment dark={theme.dark} />
+            <StudioEnvironment dark={theme.dark} ownSky={isPower} />
             <StudioLights
               dark={theme.dark}
               castShadows={!effectiveLowPower && !preview}
-              plantMode={isPlantBay}
+              plantMode={isPlantBay || isPower}
+              powerMode={isPower}
             />
 
             <group ref={equipmentRef}>{renderEquipment()}</group>
@@ -2113,12 +2129,14 @@ export default function ModelStage({
               />
             )}
 
-            <PilotBayEnvironment
-              hallRef={hallRef}
-              dark={theme.dark}
-              preview={preview}
-              plantMode={isPlantBay}
-            />
+            {!isPower && (
+              <PilotBayEnvironment
+                hallRef={hallRef}
+                dark={theme.dark}
+                preview={preview}
+                plantMode={isPlantBay}
+              />
+            )}
 
             <OrbitControls
               ref={controlsRef}
@@ -2130,7 +2148,7 @@ export default function ModelStage({
               autoRotate={effectiveSpin}
               autoRotateSpeed={0.65}
               minDistance={0.6}
-              maxDistance={(isPlantBay ? 28 : 16) * (frameContentAspect ? MAX_FIT_FACTOR : 1)}
+              maxDistance={(isPlantBay || isPower ? 28 : 16) * (frameContentAspect ? MAX_FIT_FACTOR : 1)}
               maxPolarAngle={Math.PI / 2 - 0.02}
             />
 
@@ -2162,12 +2180,12 @@ export default function ModelStage({
               equipmentRef={equipmentRef}
               hallRef={hallRef}
               signalRef={guardSignalRef}
-              hall={PLANT_HALL}
+              hall={isPower ? POWER_HALL : PLANT_HALL}
               contentKey={guardContentKey}
             />
 
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
-            {!preview && !isPlantBay && <TapShaders />}
+            {!preview && !isPlantBay && !isPower && <TapShaders />}
             {shadersWarm && <IdleShaderPrecompile key={warmKey} />}
             {shadersWarm && isConstrained && (
               <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} onLowRes={onLowRes} />

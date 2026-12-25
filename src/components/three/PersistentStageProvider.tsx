@@ -74,6 +74,7 @@ function areStagePropsEqual(a: ModelStageProps, b: ModelStageProps): boolean {
     a.boilerState !== b.boilerState ||
     a.compressorState !== b.compressorState ||
     a.plantState !== b.plantState ||
+    a.powerLive !== b.powerLive ||
     a.trayExtractEnabled !== b.trayExtractEnabled ||
     a.lowPower !== b.lowPower ||
     a.preview !== b.preview ||
