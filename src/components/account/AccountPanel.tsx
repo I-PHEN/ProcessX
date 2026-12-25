@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The account panel: sign in (passkey, Google or an emailed link) for visitors; for signed-in people, what their
+ * The account panel: sign in (an emailed link or Google; a passkey for those who have one) for visitors; for signed-in people, what their
  * account holds, their saved plants, download, sign out and delete. Loaded only when opened, so
  * the auth client never weighs on a first visit.
  */
@@ -84,7 +84,7 @@ function friendly(error: { message?: string; code?: string; status?: number } | 
     return 'The passkey request was cancelled. Try again when you are ready.';
   }
   if (msg.includes('not found') || msg.includes('passkey_not_found')) {
-    return 'No ProcessX passkey on this device yet. Create an account below, or sign in with Google.';
+    return 'There is no ProcessX passkey on this device. Use your email instead.';
   }
   if (error?.status === 429) {
     return msg.includes('hour') ? 'Too many sign-in emails to this address. Try again in an hour.' : 'Too many tries. Wait a minute and try again.';
@@ -270,39 +270,6 @@ function SignedOut({
           : 'No password needed. Your missions, saved plants and what Gibbs remembers follow you to any phone or laptop.'}
       </Dialog.Description>
 
-      <div className="mt-4 flex flex-col gap-2">
-        {canPasskey && (
-          <button
-            type="button"
-            onClick={signInWithPasskey}
-            disabled={busy !== null}
-            className="px-btn-primary focus-ring h-11 w-full px-4 text-[14px] disabled:opacity-60"
-          >
-            {busy === 'signin' ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Fingerprint className="h-4 w-4" aria-hidden="true" />
-            )}
-            Sign in with a passkey
-          </button>
-        )}
-        {GOOGLE_SIGNIN_ENABLED && (
-          <button
-            type="button"
-            onClick={google}
-            disabled={busy !== null}
-            className="px-btn-secondary focus-ring h-11 w-full px-4 text-[14px] disabled:opacity-60"
-          >
-            {busy === 'google' ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <GoogleMark />
-            )}
-            Continue with Google
-          </button>
-        )}
-      </div>
-
       {EMAIL_SIGNIN_ENABLED &&
         (sentTo ? (
           <div
@@ -332,19 +299,12 @@ function SignedOut({
           </div>
         ) : (
           <form
-            className="mt-3"
+            className="mt-4"
             onSubmit={(e) => {
               e.preventDefault();
               void sendLink();
             }}
           >
-            {(canPasskey || GOOGLE_SIGNIN_ENABLED) && (
-              <div className="mb-3 flex items-center gap-3 text-[12px]" style={{ color: C.textMuted }}>
-                <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
-                or use your email
-                <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
-              </div>
-            )}
             <label htmlFor="px-account-email" className="sr-only">
               Email address
             </label>
@@ -357,13 +317,13 @@ function SignedOut({
               onChange={(e) => setEmail(e.target.value)}
               maxLength={254}
               placeholder="you@example.com"
-              className="focus-ring h-10 w-full rounded-xl border bg-transparent px-3 text-[14px]"
+              className="focus-ring h-11 w-full rounded-xl border bg-transparent px-3.5 text-[15px]"
               style={{ borderColor: C.glassBorder, color: C.textPrimary }}
             />
             <button
               type="submit"
               disabled={busy !== null}
-              className="px-btn-secondary focus-ring mt-2 h-10 w-full px-4 text-[13.5px] disabled:opacity-60"
+              className="px-btn-primary focus-ring mt-2 h-11 w-full px-4 text-[14px] disabled:opacity-60"
             >
               {busy === 'email' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -375,7 +335,47 @@ function SignedOut({
           </form>
         ))}
 
-      {canPasskey && (
+      {GOOGLE_SIGNIN_ENABLED && !sentTo && (
+        <>
+          {EMAIL_SIGNIN_ENABLED && (
+            <div className="my-3 flex items-center gap-3 text-[12px]" style={{ color: C.textMuted }}>
+              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+              or
+              <span className="h-px flex-1" style={{ background: C.glassBorder }} aria-hidden="true" />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={google}
+            disabled={busy !== null}
+            className={`px-btn-secondary focus-ring h-11 w-full px-4 text-[14px] disabled:opacity-60 ${EMAIL_SIGNIN_ENABLED ? '' : 'mt-4'}`}
+          >
+            {busy === 'google' ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <GoogleMark />
+            )}
+            Continue with Google
+          </button>
+        </>
+      )}
+
+      {/* Nobody new is asked for a passkey, but an account made with only one has no other way back in. */}
+      {canPasskey && !sentTo && (
+        <button
+          type="button"
+          onClick={signInWithPasskey}
+          disabled={busy !== null}
+          className="focus-ring mx-auto mt-4 flex items-center gap-1.5 rounded-md text-[13px] disabled:opacity-60"
+          style={{ color: C.textSecondary }}
+        >
+          {busy === 'signin' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          Already use a passkey?
+          <span className="font-semibold underline underline-offset-2">Sign in</span>
+        </button>
+      )}
+
+      {canPasskey && !GOOGLE_SIGNIN_ENABLED && !EMAIL_SIGNIN_ENABLED && (
         <div className="mt-4 rounded-2xl border p-3" style={{ borderColor: C.glassBorder }}>
           {creating ? (
             <form
@@ -675,7 +675,7 @@ function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
             className="px-btn-secondary focus-ring h-10 w-full px-4 text-[13.5px] disabled:opacity-60"
           >
             <Fingerprint className="h-4 w-4" aria-hidden="true" />
-            Add a passkey for one-tap sign-in
+            Add a passkey (face, fingerprint or screen lock)
           </button>
         )}
         {GOOGLE_SIGNIN_ENABLED && !me.signIn.google && (

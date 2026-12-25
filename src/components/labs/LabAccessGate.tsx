@@ -45,7 +45,7 @@ export function LabAccessGate({ lab, children }: { lab: EquipmentCatalogEntry; c
         </p>
         <h1 className="font-display mt-1 text-[1.9rem] font-medium leading-tight">{lab.shortTitle}</h1>
         <p className="mt-2 text-[14px] leading-relaxed" style={{ color: C.textSecondary }}>
-          {lab.physicsSummary}. Sign up free to open this lab: one tap with a passkey or Google, no password.
+          {lab.physicsSummary}. Sign up free to open this lab: your email or Google, no password.
         </p>
         <button
           type="button"
