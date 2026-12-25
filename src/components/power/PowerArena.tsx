@@ -176,9 +176,12 @@ export function PowerArena() {
         const keys = i === 0 ? shown.readouts.filter(isPowerReadout) : [];
         const position = [...at] as [number, number, number];
         if (keys.length === 0) return [{ id, position, title: name.charAt(0).toUpperCase() + name.slice(1), value: '' }];
+        // A second number hangs below the first, by as much as it needs from where the camera stands.
+        const from = POWER_VIEWS.find((v) => v.id === id)?.position ?? POWER_VIEWS[0].position;
+        const gap = 0.065 * Math.hypot(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
         return keys.map((k, n) => {
           const { label, text } = formatReadout(POWER_READOUTS, k, station);
-          return { id: `${id}-${k}`, position, title: label, value: text, side: n === 0 ? ('right' as const) : ('left' as const) };
+          return { id: `${id}-${k}`, position: [at[0], at[1] - n * gap, at[2]] as [number, number, number], title: label, value: text, side: 'right' as const };
         });
       });
     }
@@ -353,18 +356,20 @@ export function PowerArena() {
               <>
               {phase === 'explore' && !machine && !talking && !gibbsOpen && (
               <div className="pointer-events-auto mb-1 flex flex-col items-center gap-2 text-center">
-                <h1 className="font-display text-[34px] font-medium leading-none tracking-tight sm:text-[44px]" style={{ color: '#fff', textShadow: '0 2px 18px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)' }}>Keep the lights on</h1>
-                <button type="button" onClick={() => play(evening)} data-testid="run-evening" className="px-power-go focus-ring inline-flex h-[58px] items-center gap-3 rounded-full pl-6 pr-7 text-[18px] font-bold" style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}>
-                  <Play className="h-5 w-5 fill-current" aria-hidden="true" />
-                  Run the evening
-                </button>
-                <button type="button" onClick={() => startStory()} data-testid="start-story" className="glass focus-ring hover-band inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold" style={{ color: '#fff' }}>
-                  <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  See how it works first
-                </button>
-                <p className="rounded-full px-3 py-1 text-[13px] font-medium" style={{ backgroundColor: 'rgba(8,11,22,0.78)', color: '#e6eaf5' }}>
+                <h1 className="font-display text-[34px] font-medium leading-none tracking-tight sm:text-[40px]" style={{ color: '#fff', textShadow: '0 2px 18px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)' }}>Keep the lights on</h1>
+                <p className="-mt-0.5 text-[14px] font-medium" style={{ color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.8)' }}>
                   {best !== null ? `Your best tonight: ${lightText(best)} of light` : `${EVENING_S} seconds. Keep the city lit.`}
                 </p>
+                <div className="flex flex-col items-center gap-2 sm:flex-row">
+                  <button type="button" onClick={() => play(evening)} data-testid="run-evening" className="px-power-go focus-ring inline-flex h-[54px] items-center gap-3 rounded-full pl-6 pr-7 text-[17px] font-bold" style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}>
+                    <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+                    Run the evening
+                  </button>
+                  <button type="button" onClick={() => startStory()} data-testid="start-story" className="glass focus-ring hover-band inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold sm:h-[54px] sm:px-6 sm:text-[15px]" style={{ color: '#fff' }}>
+                    <BookOpen className="h-4 w-4" aria-hidden="true" />
+                    See how it works first
+                  </button>
+                </div>
               </div>
               )}
               <GibbsVoiceBar<typeof gibbsContext, StationAction>
