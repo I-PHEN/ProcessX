@@ -35,8 +35,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { haveStage } from '@/components/three/loadStage';
-import * as stageModule from '@/components/three/ModelStage';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
 import {
   buildLiveDemoScript,
@@ -84,9 +82,6 @@ import {
   type ShellMode,
   type StageOverlays3D,
 } from '@/lib/three/types';
-
-// The 3D stage comes with this page's own files, so it arrives with them.
-haveStage(stageModule);
 
 const guideCatalog = guideCatalogJson as GuideChaptersCatalog;
 

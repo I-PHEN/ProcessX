@@ -28,8 +28,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { haveStage } from '@/components/three/loadStage';
-import * as stageModule from '@/components/three/ModelStage';
 import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
@@ -78,9 +76,6 @@ import { AwayReportCard, ShiftHud, ShiftOfTheDayCard } from './LivingPlantCards'
 import { PlantMachineCard } from './PlantMachineCard';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
-
-// The 3D stage comes with this page's own files, so it arrives with them.
-haveStage(stageModule);
 
 const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 
@@ -539,13 +534,13 @@ export function PlantArena() {
     director.playScript(PLANT_COOLING_CHALLENGE.followUp, 0);
   }, [director]);
 
-  // First visit: offer the walkthrough once the stage is up and nothing else holds the screen.
+  // First visit: offer the walkthrough when nothing else holds the screen. Its button waits for the stage.
   useEffect(() => {
-    if (!stageReady || awayReport || shiftRunner || walkthroughActive) return;
+    if (awayReport || shiftRunner || walkthroughActive) return;
     if (skipInviteRef.current || walkthroughOffered('pg')) return;
     const t = window.setTimeout(() => setInviteOpen(true), 300);
     return () => window.clearTimeout(t);
-  }, [stageReady, awayReport, shiftRunner, walkthroughActive]);
+  }, [awayReport, shiftRunner, walkthroughActive]);
 
   const handleViewTank = useCallback(
     (tank: TankId) => {
@@ -1022,6 +1017,7 @@ export function PlantArena() {
             heading="Follow one molecule through the plant."
             blurb="Gibbs walks you through it live. Ask him anything on the way."
             minutes={3}
+            ready={stageReady}
             drawerOpen={drawerOpen}
             onStart={startWalkthrough}
             onSkip={() => {

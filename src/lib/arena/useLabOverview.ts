@@ -191,15 +191,15 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     [start],
   );
 
-  // First visit: one offer, once the stage is up.
+  // First visit: one offer, as soon as the page is awake. Its button waits for the stage.
   const { mayOffer, stageReady } = host;
   useEffect(() => {
-    if (!mayOffer || !stageReady || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
+    if (!mayOffer || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
     const t = window.setTimeout(() => {
       if (phaseRef.current === 'idle') go('invite');
     }, 300);
     return () => window.clearTimeout(t);
-  }, [go, mayOffer, ov.slug, phase, stageReady]);
+  }, [go, mayOffer, ov.slug, phase]);
 
   const labelsFor = useCallback(
     (result: TResult, targets: ReadonlyArray<{ id: string; anchor: readonly [number, number, number] }>): StageLabel3D[] => {
@@ -230,6 +230,8 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     phase,
     /** Being watched: everything but the 3D and the story player steps aside. */
     watching: phase === 'story' || phase === 'watching',
+    /** The 3D is up: the story may start. */
+    stageReady,
     /** From the first stop to the reveal. */
     playing: phase !== 'idle' && phase !== 'invite',
     /** The story is on, or its offer is coming once the 3D is up: the tour and mission list wait. */

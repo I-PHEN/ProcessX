@@ -28,8 +28,6 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { haveStage } from '@/components/three/loadStage';
-import * as stageModule from '@/components/three/ModelStage';
 import {
   buildHxLiveDemoScript,
   getHxDirectorScriptForChapter,
@@ -72,9 +70,6 @@ import {
 } from '@/lib/three/types';
 import { HeatExchangerInspector } from './HeatExchangerInspector';
 import { HeatExchangerWorkbench, type HxWorkbenchTab } from './HeatExchangerWorkbench';
-
-// The 3D stage comes with this page's own files, so it arrives with them.
-haveStage(stageModule);
 
 const guideAudioManifest: GuideAudioManifest = {
   ...(guideAudioManifestJson as GuideAudioManifest),

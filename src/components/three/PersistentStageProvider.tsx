@@ -14,13 +14,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
-import { loadStage } from '@/components/three/loadStage';
 import type { ModelStageProps } from '@/components/three/ModelStage';
 import type { ProbeStageEvent } from '@/lib/three/probe';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
 import { DISTILLATION_MODEL_ENTRY } from '@/lib/three/types';
 
-const ModelStage = dynamic(() => loadStage(), {
+const ModelStage = dynamic(() => import('@/components/three/ModelStage'), {
   ssr: false,
   loading: () => null,
 });

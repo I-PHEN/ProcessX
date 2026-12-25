@@ -53,6 +53,7 @@ export function LabOverviewLayer<TInput extends object, TResult, K extends strin
         heading={ov.invite.heading}
         blurb={ov.invite.blurb}
         minutes={2}
+        ready={ctl.stageReady}
         drawerOpen={drawerOpen}
         onStart={() => ctl.start(director)}
         onSkip={() => {

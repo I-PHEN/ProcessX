@@ -1,6 +1,6 @@
 'use client';
 
-import { Play } from 'lucide-react';
+import { Loader2, Play } from 'lucide-react';
 import { C } from '@/lib/design/tokens';
 
 /**
@@ -12,6 +12,7 @@ export function WalkthroughInvite({
   heading,
   blurb,
   minutes,
+  ready,
   onStart,
   onSkip,
   drawerOpen = false,
@@ -20,6 +21,8 @@ export function WalkthroughInvite({
   heading: string;
   blurb: string;
   minutes: number;
+  /** The machine is on the stage. The card comes before it, so there is something to read meanwhile. */
+  ready: boolean;
   onStart: () => void;
   onSkip: () => void;
   /** On desktop, centre over the stage beside the open workbench drawer (same offset as ArenaBottomDock). */
@@ -44,11 +47,13 @@ export function WalkthroughInvite({
       <button
         type="button"
         onClick={onStart}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold"
+        // Never taken early and played later: a phone only lets his voice start inside the tap itself.
+        disabled={!ready}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-extrabold transition-opacity duration-300 disabled:opacity-60"
         style={{ backgroundColor: C.accentPrimary, color: C.bgBase }}
       >
-        <Play className="h-4 w-4" aria-hidden="true" />
-        Walk me through · {minutes} min
+        {ready ? <Play className="h-4 w-4" aria-hidden="true" /> : <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+        {ready ? `Walk me through · ${minutes} min` : 'Getting it ready…'}
       </button>
       <button
         type="button"
