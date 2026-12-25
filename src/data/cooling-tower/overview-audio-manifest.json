@@ -1,1 +1,444 @@
-{"generatedAt":"","voice":"am_puck","model":"paradee-8m-v1.3","beats":{}}
+{
+  "generatedAt": "2026-12-25T04:30:08.993Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
+  "beats": {
+    "cooling_tower_overview/stop_01_cloud": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_overview/stop_01_cloud.mp3",
+      "durationSec": 18.027,
+      "textHash": "723673e2e8b81ce7",
+      "narration": "You've seen one of these on the news, with sad music under it. The big chimney with the big smoke. Only it isn't a chimney, and that isn't smoke. It's water, 27 kilos a second, going up as cloud. All this concrete has one gentle job. Warm water comes in, and it goes home cool.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.793,
+          "lines": [
+            "You've seen one of these on the news,",
+            "with sad music under it."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.793,
+          "endSec": 6.043,
+          "lines": [
+            "The big chimney with the big smoke."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.043,
+          "endSec": 9.068,
+          "lines": [
+            "Only it isn't a chimney,",
+            "and that isn't smoke."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.068,
+          "endSec": 13.118,
+          "lines": [
+            "It's water, 27 kilos a second,",
+            "going up as cloud."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.118,
+          "endSec": 15.918,
+          "lines": [
+            "All this concrete has one gentle job."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.918,
+          "endSec": 18.027,
+          "lines": [
+            "Warm water comes in,",
+            "and it goes home cool."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_overview/stop_02_inside": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_overview/stop_02_inside.mp3",
+      "durationSec": 17.638,
+      "textHash": "deda8f456e3a9cad",
+      "narration": "Lift it off, and there's hardly anything inside. The sprays let the warm water rain down. The packing breaks the rain into thin films, so the air can touch it. The pool catches what lands. And the shell? It's empty. It's the biggest thing here, and it's only there to make a wind.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.099,
+          "lines": [
+            "Lift it off, and there's",
+            "hardly anything inside."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.099,
+          "endSec": 5.849,
+          "lines": [
+            "The sprays let the warm water rain down."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.849,
+          "endSec": 9.949,
+          "lines": [
+            "The packing breaks the rain into",
+            "thin films, so the air can touch it."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.949,
+          "endSec": 14.799,
+          "lines": [
+            "The pool catches what lands.",
+            "And the shell? It's empty."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.799,
+          "endSec": 17.638,
+          "lines": [
+            "It's the biggest thing here,",
+            "and it's only there to make a wind."
+          ]
+        }
+      ],
+      "spotSec": [
+        3.099,
+        5.849,
+        9.949,
+        12.161
+      ]
+    },
+    "cooling_tower_overview/stop_03_wind": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_overview/stop_03_wind.mp3",
+      "durationSec": 21.024,
+      "textHash": "70af69ba3e0af342",
+      "narration": "Look for the fan. There isn't one. Nothing in here turns. Warm, damp air is lighter than the air outside, so it floats up, and fresh air rushes in between these legs to fill the gap. 1,650 kilos a second, and nobody's pushing. Give it more heat, and it blows harder. It looks after itself.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.947,
+          "lines": [
+            "Look for the fan. There isn't",
+            "one. Nothing in here turns."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.947,
+          "endSec": 8.497,
+          "lines": [
+            "Warm, damp air is lighter than",
+            "the air outside, so it floats up,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.497,
+          "endSec": 12.697,
+          "lines": [
+            "and fresh air rushes in between",
+            "these legs to fill the gap."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.697,
+          "endSec": 17.297,
+          "lines": [
+            "1,650 kilos a second,",
+            "and nobody's pushing."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 17.297,
+          "endSec": 21.024,
+          "lines": [
+            "Give it more heat, and it blows",
+            "harder. It looks after itself."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_overview/stop_04_floor": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_overview/stop_04_floor.mp3",
+      "durationSec": 20.973,
+      "textHash": "8c76984aac2f7862",
+      "narration": "The water comes in at 38 °C and leaves at 28 °C. Could we get it colder? A bit. But never below 23 °C, however big we build. That's a thermometer in a wet sock. It's the chill you feel stepping out of the sea into the wind. Tonight, that's all the cold there is.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 6.084,
+          "lines": [
+            "The water comes in at 38 °C",
+            "and leaves at 28 °C."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 6.084,
+          "endSec": 8.984,
+          "lines": [
+            "Could we get it colder? A bit."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.984,
+          "endSec": 13.459,
+          "lines": [
+            "But never below 23 °C,",
+            "however big we build."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 13.459,
+          "endSec": 15.809,
+          "lines": [
+            "That's a thermometer in a wet sock."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 15.809,
+          "endSec": 19.334,
+          "lines": [
+            "It's the chill you feel stepping",
+            "out of the sea into the wind."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 19.334,
+          "endSec": 20.973,
+          "lines": [
+            "Tonight, that's all the cold there is."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_overview/stop_05_risk": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_overview/stop_05_risk.mp3",
+      "durationSec": 19.617,
+      "textHash": "f8f1ea4f2d8765b2",
+      "narration": "Now the smallest pipe on the site. It lets good water run away, 7 kilos a second, day and night. What leaves as cloud is pure. The salt stays behind, and this is its only way out. But all somebody sees is waste. So they shut it, to save water. Come back in a few weeks. You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.297,
+          "lines": [
+            "Now the smallest pipe on the site."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.297,
+          "endSec": 6.897,
+          "lines": [
+            "It lets good water run away,",
+            "7 kilos a second, day and night."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.897,
+          "endSec": 9.022,
+          "lines": [
+            "What leaves as cloud is pure."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.022,
+          "endSec": 12.472,
+          "lines": [
+            "The salt stays behind,",
+            "and this is its only way out."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.472,
+          "endSec": 16.847,
+          "lines": [
+            "But all somebody sees is waste.",
+            "So they shut it, to save water."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.847,
+          "endSec": 19.617,
+          "lines": [
+            "Come back in a few weeks. You call it."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_your_turn/beat_01_brine": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_your_turn/beat_01_brine.mp3",
+      "durationSec": 18.82,
+      "textHash": "93586204598f471d",
+      "narration": "From outside it looks wonderful. Same cloud, same quiet rain. But taste the pool. No, don't. It's 1.75 times as salty as the sea, and it started as river water. Every drop that flew off left its bit of salt behind. There was one door out of here, and somebody locked it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.308,
+          "lines": [
+            "From outside it looks wonderful.",
+            "Same cloud, same quiet rain."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.308,
+          "endSec": 7.208,
+          "lines": [
+            "But taste the pool. No, don't."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.208,
+          "endSec": 12.933,
+          "lines": [
+            "It's 1.75 times as salty as the sea,",
+            "and it started as river water."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.933,
+          "endSec": 16.483,
+          "lines": [
+            "Every drop that flew off",
+            "left its bit of salt behind."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 16.483,
+          "endSec": 18.82,
+          "lines": [
+            "There was one door out of here,",
+            "and somebody locked it."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_your_turn/beat_02_stone": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_your_turn/beat_02_stone.mp3",
+      "durationSec": 20.678,
+      "textHash": "692650731cda1d45",
+      "narration": "And water that salty can't hold on to it. It lets go right here. The films dried into crust, and 70 % of the packing is stone now. The air can't get through, so the water goes home at 38 °C, not 28 °C. And that stone gets heavier every day. It'll come down in slabs.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.542,
+          "lines": [
+            "And water that salty can't hold",
+            "on to it. It lets go right here."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.542,
+          "endSec": 9.342,
+          "lines": [
+            "The films dried into crust,",
+            "and 70 % of the packing is stone now."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.342,
+          "endSec": 16.717,
+          "lines": [
+            "The air can't get through, so the water",
+            "goes home at 38 °C, not 28 °C."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 16.717,
+          "endSec": 20.678,
+          "lines": [
+            "And that stone gets heavier every",
+            "day. It'll come down in slabs."
+          ]
+        }
+      ]
+    },
+    "cooling_tower_your_turn/beat_03_saved": {
+      "audioUrl": "/audio/am_puck/cooling-tower/cooling_tower_your_turn/beat_03_saved.mp3",
+      "durationSec": 18.151,
+      "textHash": "3761f9c4dd2bb31d",
+      "narration": "So how much water did it save? The tower took 34 kilos a second before. Now it takes 26 kilos a second. Because nearly all of it was always going up in the cloud. That little trickle was never the waste. It was the tower breathing out. Open it again, before you need a new inside.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.058,
+          "lines": [
+            "So how much water did it save?"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.058,
+          "endSec": 8.033,
+          "lines": [
+            "The tower took 34 kilos a second",
+            "before. Now it takes 26 kilos a second."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.033,
+          "endSec": 11.533,
+          "lines": [
+            "Because nearly all of it was",
+            "always going up in the cloud."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.533,
+          "endSec": 16.033,
+          "lines": [
+            "That little trickle was never the waste.",
+            "It was the tower breathing out."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 16.033,
+          "endSec": 18.151,
+          "lines": [
+            "Open it again,",
+            "before you need a new inside."
+          ]
+        }
+      ]
+    }
+  }
+}

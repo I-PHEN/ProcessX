@@ -71,22 +71,25 @@ export function PowerMachineCard({ machine, result, atDesign, inside, onInput, o
           {card.reading.label}{' '}
           <strong className="whitespace-nowrap text-[15px] tabular-nums" style={{ color: C.textPrimary }}>{card.reading.value}</strong>
         </p>
-        {card.lab ? (
-          <Link href={card.lab} className={GO} style={primary}>
-            Open its lab
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        ) : card.inside ? (
-          <button type="button" onClick={() => onInside(inside ? null : card.inside)} aria-pressed={inside} className={GO} style={primary}>
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            {inside ? 'Step back' : 'Look inside'}
-          </button>
-        ) : (
-          <button type="button" onClick={onPlay} className={GO} style={primary}>
-            Run the evening
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          {card.inside && (
+            <button type="button" onClick={() => onInside(inside ? null : card.inside)} aria-pressed={inside} className={`${GO} hover-band border`} style={{ borderColor: C.glassBorder, color: C.textPrimary }}>
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              {inside ? 'Step back' : 'Look inside'}
+            </button>
+          )}
+          {card.lab ? (
+            <Link href={card.lab} className={GO} style={primary}>
+              Open its lab
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          ) : (
+            <button type="button" onClick={onPlay} className={GO} style={primary}>
+              Run the evening
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

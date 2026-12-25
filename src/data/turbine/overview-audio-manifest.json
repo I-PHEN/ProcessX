@@ -1,1 +1,483 @@
-{"generatedAt":"","voice":"am_puck","model":"paradee-8m-v1.3","beats":{}}
+{
+  "generatedAt": "2026-12-25T04:27:45.081Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
+  "beats": {
+    "turbine_overview/stop_01_job": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_overview/stop_01_job.mp3",
+      "durationSec": 19.511,
+      "textHash": "96e85c9c9a68a6ac",
+      "narration": "Steam only wants one thing: out. This machine lets it, and makes it work on the way. 39.6 MW, from hot water in a hurry. Most of the light you've ever switched on came from something like this. It'll run for months without a rest. Hard work doesn't scare it. What scares it is having nothing to do.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.361,
+          "lines": [
+            "Steam only wants one thing: out."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.361,
+          "endSec": 5.386,
+          "lines": [
+            "This machine lets it,",
+            "and makes it work on the way."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.386,
+          "endSec": 9.236,
+          "lines": [
+            "39.6 MW, from hot water in a hurry."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.236,
+          "endSec": 13.361,
+          "lines": [
+            "Most of the light you've ever switched",
+            "on came from something like this."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.361,
+          "endSec": 17.686,
+          "lines": [
+            "It'll run for months without",
+            "a rest. Hard work doesn't scare it."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.686,
+          "endSec": 19.511,
+          "lines": [
+            "What scares it is having nothing to do."
+          ]
+        }
+      ]
+    },
+    "turbine_overview/stop_02_inside": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_overview/stop_02_inside.mp3",
+      "durationSec": 17.963,
+      "textHash": "98d16614d35c889c",
+      "narration": "Lift the lid. The moving blades catch the steam and get shoved round. The still blades sit in between, and turn it to face the next row. The shaft carries all that push away. And up on top, the governor valve. It's the one part in here that knows how to say stop. Remember it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.508,
+          "lines": [
+            "Lift the lid."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.508,
+          "endSec": 4.783,
+          "lines": [
+            "The moving blades catch",
+            "the steam and get shoved round."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 4.783,
+          "endSec": 8.983,
+          "lines": [
+            "The still blades sit in between,",
+            "and turn it to face the next row."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.983,
+          "endSec": 13.733,
+          "lines": [
+            "The shaft carries all that push away.",
+            "And up on top, the governor valve."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.733,
+          "endSec": 17.108,
+          "lines": [
+            "It's the one part in here",
+            "that knows how to say stop."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.108,
+          "endSec": 17.963,
+          "lines": [
+            "Remember it."
+          ]
+        }
+      ],
+      "spotSec": [
+        1.508,
+        4.783,
+        8.983,
+        12.07
+      ]
+    },
+    "turbine_overview/stop_03_blades": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_overview/stop_03_blades.mp3",
+      "durationSec": 21.985,
+      "textHash": "e56e3b254738402f",
+      "narration": "See how the rows get bigger? The steam does too. By the end it fills 339 times the room it came in with. So the last blades are giants, and their tips fly round at 333 m/s, about as fast as sound. Each one is trying to tear itself loose with 23.8 tonnes of pull. All day.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.675,
+          "lines": [
+            "See how the rows get",
+            "bigger? The steam does too."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.675,
+          "endSec": 8.35,
+          "lines": [
+            "By the end it fills 339 times",
+            "the room it came in with."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.35,
+          "endSec": 13.775,
+          "lines": [
+            "So the last blades are giants,",
+            "and their tips fly round at 333 m/s,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 13.775,
+          "endSec": 16.375,
+          "lines": [
+            "about as fast as sound."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 16.375,
+          "endSec": 21.3,
+          "lines": [
+            "Each one is trying to tear itself",
+            "loose with 23.8 tonnes of pull."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 21.3,
+          "endSec": 21.985,
+          "lines": [
+            "All day."
+          ]
+        }
+      ]
+    },
+    "turbine_overview/stop_04_grid": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_overview/stop_04_grid.mp3",
+      "durationSec": 17.814,
+      "textHash": "e69940a7b0f203ea",
+      "narration": "So why doesn't it just spin faster and faster? Because of who's on the other end of this shaft. Every fridge, every fan, every train, all pulling back at once. They hold it at 3,000 turns a minute, and it can't budge. Push harder and it doesn't speed up. It just carries more.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.108,
+          "lines": [
+            "So why doesn't it just",
+            "spin faster and faster?"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.108,
+          "endSec": 5.933,
+          "lines": [
+            "Because of who's on the other",
+            "end of this shaft."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.933,
+          "endSec": 10.433,
+          "lines": [
+            "Every fridge, every fan, every train,",
+            "all pulling back at once."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.433,
+          "endSec": 14.283,
+          "lines": [
+            "They hold it at 3,000 turns a minute,",
+            "and it can't budge."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.283,
+          "endSec": 17.814,
+          "lines": [
+            "Push harder and it doesn't",
+            "speed up. It just carries more."
+          ]
+        }
+      ]
+    },
+    "turbine_overview/stop_05_risk": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_overview/stop_05_risk.mp3",
+      "durationSec": 18.881,
+      "textHash": "9a26fe4f8bef02fc",
+      "narration": "Now the bad dream. A storm, a broken line, and all those people are gone in one instant. The steam is still pushing, and nothing pushes back. This valve has about a third of a second to shut. But there's salt on its stem, and it hasn't moved since spring. The line breaks now. You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.744,
+          "lines": [
+            "Now the bad dream."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.744,
+          "endSec": 6.344,
+          "lines": [
+            "A storm, a broken line, and all those",
+            "people are gone in one instant."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.344,
+          "endSec": 9.594,
+          "lines": [
+            "The steam is still pushing,",
+            "and nothing pushes back."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.594,
+          "endSec": 12.644,
+          "lines": [
+            "This valve has about a third",
+            "of a second to shut."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.644,
+          "endSec": 16.394,
+          "lines": [
+            "But there's salt on its stem,",
+            "and it hasn't moved since spring."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.394,
+          "endSec": 18.881,
+          "lines": [
+            "The line breaks now. You call it."
+          ]
+        }
+      ]
+    },
+    "turbine_your_turn/beat_01_run": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_your_turn/beat_01_run.mp3",
+      "durationSec": 18.88,
+      "textHash": "37efb6dc87028cb3",
+      "narration": "It ran. All that push had nowhere to go but into the shaft. 2.3 s, that's all it took, and it was doing 3,385 turns a minute. Nobody ran to a button. There wasn't time to turn your head. And the valve that should have shut just sat there, wide open, feeding it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.413,
+          "lines": [
+            "It ran."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.413,
+          "endSec": 4.613,
+          "lines": [
+            "All that push had nowhere",
+            "to go but into the shaft."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 4.613,
+          "endSec": 11.363,
+          "lines": [
+            "2.3 s, that's all it took,",
+            "and it was doing 3,385 turns a minute."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.363,
+          "endSec": 13.288,
+          "lines": [
+            "Nobody ran to a button."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.288,
+          "endSec": 15.513,
+          "lines": [
+            "There wasn't time to turn your head."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.513,
+          "endSec": 18.88,
+          "lines": [
+            "And the valve that should have shut",
+            "just sat there, wide open, feeding it."
+          ]
+        }
+      ]
+    },
+    "turbine_your_turn/beat_02_pull": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_your_turn/beat_02_pull.mp3",
+      "durationSec": 18.273,
+      "textHash": "82554e03917bb6d8",
+      "narration": "A little faster doesn't sound so bad. But pull grows with the square of speed. A moment ago each of these held on against 23.8 tonnes. Then it was 30.3 tonnes. If one lets go up there, it doesn't fall off. It goes through the wall. That's happened, in real stations.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.719,
+          "lines": [
+            "A little faster doesn't sound so bad."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.719,
+          "endSec": 5.269,
+          "lines": [
+            "But pull grows with the square of speed."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.269,
+          "endSec": 9.569,
+          "lines": [
+            "A moment ago each of these",
+            "held on against 23.8 tonnes."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.569,
+          "endSec": 11.869,
+          "lines": [
+            "Then it was 30.3 tonnes."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 11.869,
+          "endSec": 14.819,
+          "lines": [
+            "If one lets go up there,",
+            "it doesn't fall off."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.819,
+          "endSec": 18.273,
+          "lines": [
+            "It goes through the wall. That's",
+            "happened, in real stations."
+          ]
+        }
+      ]
+    },
+    "turbine_your_turn/beat_03_last": {
+      "audioUrl": "/audio/am_puck/turbine/turbine_your_turn/beat_03_last.mp3",
+      "durationSec": 18.637,
+      "textHash": "d17350109e0d2419",
+      "narration": "This is what saved it. A second valve, with a trigger of its own. It does nothing its whole life but wait for this one night. So the turbine's still here. But it's stopped, the city's dark, and every blade has to come out and be looked at. All because nobody moved a valve in months. Go and free it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.842,
+          "lines": [
+            "This is what saved it."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.842,
+          "endSec": 4.442,
+          "lines": [
+            "A second valve, with a trigger of its own."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 4.442,
+          "endSec": 7.892,
+          "lines": [
+            "It does nothing its whole life",
+            "but wait for this one night."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 7.892,
+          "endSec": 11.567,
+          "lines": [
+            "So the turbine's still here. But",
+            "it's stopped, the city's dark,"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 11.567,
+          "endSec": 14.967,
+          "lines": [
+            "and every blade has to come",
+            "out and be looked at."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.967,
+          "endSec": 18.637,
+          "lines": [
+            "All because nobody moved a valve",
+            "in months. Go and free it."
+          ]
+        }
+      ]
+    }
+  }
+}

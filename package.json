@@ -40,6 +40,7 @@
     "validate:fluids": "bun scripts/validate-fluids.ts",
     "validate:engine": "bun scripts/validate-engine.ts",
     "validate:power": "bun scripts/validate-power.ts",
+    "validate:power-labs": "bun scripts/validate-power-labs.ts",
     "validate:blocks": "bun scripts/validate-machine-blocks.ts",
     "validate:offline": "bun scripts/validate-offline.ts",
     "validate:week": "bun scripts/validate-week.ts",

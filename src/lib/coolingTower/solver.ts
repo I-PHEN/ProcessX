@@ -4,7 +4,7 @@
  * the heat it can carry depends on the air. Salt stays behind when water leaves as cloud. Pure TypeScript.
  */
 import { saturationBar } from '@/lib/fluids/water';
-import { humidity, saturatedHumidity, solveTower } from '@/lib/power/air';
+import { airEnthalpy, humidity, saturatedHumidity, solveTower } from '@/lib/power/air';
 import { expansion, STATION } from '@/lib/power/station';
 import type { CoolingTowerInput, CoolingTowerResult, TowerWarning } from './schema';
 
@@ -63,28 +63,41 @@ export function solveCoolingTower(input: CoolingTowerInput): CoolingTowerResult 
   const outside = airDensity(input.airC, wIn);
   const driftKgS = input.waterKgS * (input.catcher === 'missing' ? CT101.driftBare : CT101.drift);
 
-  // Crust, air and heat depend on each other: go round until they agree.
+  // The more air climbs, the cooler it leaves and the weaker its pull: exactly one flow satisfies both.
+  const hIn = airEnthalpy(input.airC, wIn);
+  const settle = (block: number): { air: number; outC: number } => {
+    let lo = 0.1;
+    let hi = 95;
+    let air = 0;
+    for (let i = 0; i < 48; i++) {
+      const outC = 0.5 * (lo + hi);
+      const w = saturatedHumidity(outC);
+      const gain = airEnthalpy(outC, w) - hIn;
+      air = gain > 0 ? heatKW / gain : Infinity;
+      if (air > draughtFlow(outside, airDensity(outC, w)) * block) lo = outC;
+      else hi = outC;
+    }
+    return { air, outC: 0.5 * (lo + hi) };
+  };
+  // Salt closes the packing, which slows the air: go round until they agree.
   let air = 1650;
   let crust = 0;
-  let t = solveTower({ waterKgS: input.waterKgS, airKgS: air, ntu: 1.75 }, heatKW, input.airC, input.humidityPct);
   let salt = 0;
   for (let i = 0; i < 40; i++) {
-    const open = Math.max(0.12, (1 - crust / 100) * (1 - input.spraysBlockedPct / 100) ** 0.9);
-    const ntu = CT101.packing * (input.waterKgS / air) ** 0.4 * open;
-    t = solveTower({ waterKgS: input.waterKgS, airKgS: air, ntu }, heatKW, input.airC, input.humidityPct);
-    const inside = airDensity(t.airOutC, saturatedHumidity(t.airOutC));
     // Crust also stands in the way of the air.
-    const next = Math.max(120, draughtFlow(outside, inside) * (1 - 0.0045 * crust) * (1 - input.boardsPct / 100) ** 0.85);
+    const flow = settle((1 - 0.0045 * crust) * (1 - input.boardsPct / 100) ** 0.85);
+    air = flow.air;
     // Salt: what comes in with the top-up must leave with the drain and the flying drops.
     const leaves = input.drainKgS + driftKgS;
-    const evaporated = Math.max(0, t.evaporatedKgS);
+    const evaporated = Math.max(0, air * (saturatedHumidity(flow.outC) - wIn));
     salt = (CT101.riverPpm * (evaporated + leaves)) / Math.max(leaves, 1e-6);
     const crustNext = Math.max(0, Math.min(70, 70 * (1 - Math.exp(-(salt - CT101.crustPpm) / 5200))));
-    const moved = Math.abs(next - air) / air + Math.abs(crustNext - crust) / 100;
-    air += 0.5 * (next - air);
-    crust += 0.6 * (crustNext - crust);
+    const moved = Math.abs(crustNext - crust);
+    crust = crustNext;
     if (moved < 1e-7) break;
   }
+  const open = Math.max(0.12, (1 - crust / 100) * (1 - input.spraysBlockedPct / 100) ** 0.9);
+  const t = solveTower({ waterKgS: input.waterKgS, airKgS: air, ntu: CT101.packing * (input.waterKgS / air) ** 0.4 * open }, heatKW, input.airC, input.humidityPct);
 
   const { mw, bar } = turbineAt(t.coldWaterC, t.hotWaterC - t.coldWaterC, input.waterKgS);
   const warnings: TowerWarning[] = [];

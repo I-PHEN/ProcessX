@@ -1,7 +1,0 @@
-import { solveCoolingTower as S } from '../src/lib/coolingTower/solver'; import { BASELINE_COOLING_TOWER_INPUT as B } from '../src/lib/coolingTower/schema'; import {COOLING_TOWER_PROVE as P} from '../src/data/cooling-tower/prove'; import {COOLING_TOWER_MISSIONS as M} from '../src/lib/missions/coolingTower'; import {COOLING_TOWER_FIX as F} from '../src/data/cooling-tower/fix';
-for (const p of P) { const a=S({...B,...p.start}), b=S({...B,...p.start,...((p as any).change??(p as any).solution)}); if(p.kind==='call') console.log(p.id,p.gauge.read(a).toFixed(2),p.gauge.read(b).toFixed(2),'holds',p.holds(a,b), 'gap',b.gapC.toFixed(1),'wb',b.wetBulbC.toFixed(1)); else console.log(p.id,p.goals.map(g=>g.read(a).toFixed(2)+'→'+g.read(b).toFixed(2))); }
-for (const m of M) console.log(m.id, m.verify((x)=>S({...B,...m.setup,...x})));
-for (const c of F.cases) { const x=S({...B,...c.fault,...c.repair}); console.log(c.id, c.recovery.map(r=>r.ok(x)+':'+r.value(x)).join(' | ')); }
-const w=S({...B,airC:-2,heatMW:85,waterKgS:900}); console.log('ep3 end',w.coldC,w.regime); console.log(S({...B,airC:39,humidityPct:15}).coldC, S({...B,airC:32,humidityPct:92}).coldC, S({...B,airC:1}).turbineMW, S({...B,airC:-12,heatMW:35}).coldC);
-for (const b of [0,50,70,80,85,90]) { const x=S({...B,airC:-11,heatMW:34,boardsPct:b}); console.log(b,x.coldC.toFixed(1),x.hotC.toFixed(1),x.airKgS.toFixed(0),x.regime); }
-{const x=S({...B,airC:-12,heatMW:35,boardsPct:85}); console.log('ep3',x.coldC,x.regime);}

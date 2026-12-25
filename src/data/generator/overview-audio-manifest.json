@@ -1,1 +1,474 @@
-{"generatedAt":"","voice":"am_puck","model":"paradee-8m-v1.3","beats":{}}
+{
+  "generatedAt": "2026-12-25T04:28:42.380Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
+  "beats": {
+    "generator_overview/stop_01_job": {
+      "audioUrl": "/audio/am_puck/generator/generator_overview/stop_01_job.mp3",
+      "durationSec": 20.837,
+      "textHash": "b43f1f680917cc39",
+      "narration": "Nothing burns in here. There's no battery, no fuel, not one drop of anything. Somebody turns the shaft on the left, and 39.2 MW walks out on the right. It hardly wastes a thing: 98 % of the push comes out as electricity. And what joins the two sides is something you can't see. It can snap.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.92,
+          "lines": [
+            "Nothing burns in here."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.92,
+          "endSec": 5.845,
+          "lines": [
+            "There's no battery, no fuel,",
+            "not one drop of anything."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.845,
+          "endSec": 11.52,
+          "lines": [
+            "Somebody turns the shaft on the left,",
+            "and 39.2 MW walks out on the right."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.52,
+          "endSec": 16.745,
+          "lines": [
+            "It hardly wastes a thing:",
+            "98 % of the push comes out as electricity."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 16.745,
+          "endSec": 19.945,
+          "lines": [
+            "And what joins the two sides",
+            "is something you can't see."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 19.945,
+          "endSec": 20.837,
+          "lines": [
+            "It can snap."
+          ]
+        }
+      ]
+    },
+    "generator_overview/stop_02_inside": {
+      "audioUrl": "/audio/am_puck/generator/generator_overview/stop_02_inside.mp3",
+      "durationSec": 17.853,
+      "textHash": "45ec58ec9ad9e18c",
+      "narration": "Open it up. The magnet is the part that spins. All round it sit the copper coils, and they never move at all. The iron core holds them, and leads the magnetism through. And out on the end, the field supply. That small box decides how strong the magnet is. Keep an eye on it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.777,
+          "lines": [
+            "Open it up. The magnet",
+            "is the part that spins."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.777,
+          "endSec": 7.477,
+          "lines": [
+            "All round it sit the copper coils,",
+            "and they never move at all."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.477,
+          "endSec": 11.252,
+          "lines": [
+            "The iron core holds them,",
+            "and leads the magnetism through."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.252,
+          "endSec": 13.627,
+          "lines": [
+            "And out on the end, the field supply."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.627,
+          "endSec": 16.852,
+          "lines": [
+            "That small box decides",
+            "how strong the magnet is."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.852,
+          "endSec": 17.853,
+          "lines": [
+            "Keep an eye on it."
+          ]
+        }
+      ],
+      "spotSec": [
+        1.427,
+        4.465,
+        7.477,
+        11.889
+      ]
+    },
+    "generator_overview/stop_03_push": {
+      "audioUrl": "/audio/am_puck/generator/generator_overview/stop_03_push.mp3",
+      "durationSec": 18.541,
+      "textHash": "c0e9ad0b047b2518",
+      "narration": "3,000 turns a minute, this magnet sweeps past the copper, and every sweep shoves the electricity along the wire. But the electricity shoves back. It grabs the magnet and tries to stop it. Every kettle that goes on out there makes this shaft a little heavier to turn. Nobody gets it for free.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.534,
+          "lines": [
+            "3,000 turns a minute,",
+            "this magnet sweeps past the copper,"
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.534,
+          "endSec": 7.459,
+          "lines": [
+            "and every sweep shoves",
+            "the electricity along the wire."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.459,
+          "endSec": 9.709,
+          "lines": [
+            "But the electricity shoves back."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.709,
+          "endSec": 12.609,
+          "lines": [
+            "It grabs the magnet and tries to stop it."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.609,
+          "endSec": 17.184,
+          "lines": [
+            "Every kettle that goes on out there makes",
+            "this shaft a little heavier to turn."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.184,
+          "endSec": 18.541,
+          "lines": [
+            "Nobody gets it for free."
+          ]
+        }
+      ]
+    },
+    "generator_overview/stop_04_band": {
+      "audioUrl": "/audio/am_puck/generator/generator_overview/stop_04_band.mp3",
+      "durationSec": 17.218,
+      "textHash": "d30debd50575b621",
+      "narration": "So here's the invisible part. The grid holds on to that magnet like a rubber band. It can't fall behind, and it can't run ahead. It can only lean. Right now it leans 37 degrees. Push harder, and it leans further. At ninety, the band has nothing left to give.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.21,
+          "lines": [
+            "So here's the invisible part."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.21,
+          "endSec": 5.56,
+          "lines": [
+            "The grid holds on to that",
+            "magnet like a rubber band."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.56,
+          "endSec": 8.46,
+          "lines": [
+            "It can't fall behind,",
+            "and it can't run ahead."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.46,
+          "endSec": 12.685,
+          "lines": [
+            "It can only lean. Right",
+            "now it leans 37 degrees."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.685,
+          "endSec": 14.96,
+          "lines": [
+            "Push harder, and it leans further."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.96,
+          "endSec": 17.218,
+          "lines": [
+            "At ninety, the band has",
+            "nothing left to give."
+          ]
+        }
+      ]
+    },
+    "generator_overview/stop_05_risk": {
+      "audioUrl": "/audio/am_puck/generator/generator_overview/stop_05_risk.mp3",
+      "durationSec": 19.509,
+      "textHash": "e8e7f45d9547ff33",
+      "narration": "How strong is the band? This box decides. Right now the magnet could hold 65.9 MW, far more than it needs. That much magnetism makes heat, and tonight somebody wants to save some. The turbine keeps pushing just as hard, and they turn the field down to half. You call it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.742,
+          "lines": [
+            "How strong is the band? This box decides."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.742,
+          "endSec": 9.167,
+          "lines": [
+            "Right now the magnet could hold 65.9 MW,",
+            "far more than it needs."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 9.167,
+          "endSec": 13.842,
+          "lines": [
+            "That much magnetism makes heat,",
+            "and tonight somebody wants to save some."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 13.842,
+          "endSec": 18.692,
+          "lines": [
+            "The turbine keeps pushing just as hard,",
+            "and they turn the field down to half."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 18.692,
+          "endSec": 19.509,
+          "lines": [
+            "You call it."
+          ]
+        }
+      ]
+    },
+    "generator_your_turn/beat_01_snap": {
+      "audioUrl": "/audio/am_puck/generator/generator_your_turn/beat_01_snap.mp3",
+      "durationSec": 17.913,
+      "textHash": "c9cbbc9656592f7c",
+      "narration": "It snapped. The magnet could only hold 34.6 MW now, and the turbine was giving it 40 MW. So it tore loose and ran ahead. And then the grid caught it again, the wrong way round, north where south should be. For a moment, two giants pulled in opposite directions.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.298,
+          "lines": [
+            "It snapped."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.298,
+          "endSec": 8.323,
+          "lines": [
+            "The magnet could only hold 34.6 MW now,",
+            "and the turbine was giving it 40 MW."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.323,
+          "endSec": 10.548,
+          "lines": [
+            "So it tore loose and ran ahead."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.548,
+          "endSec": 12.923,
+          "lines": [
+            "And then the grid caught it again,",
+            "the wrong way round,"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.923,
+          "endSec": 15.098,
+          "lines": [
+            "north where south should be."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.098,
+          "endSec": 17.913,
+          "lines": [
+            "For a moment, two giants",
+            "pulled in opposite directions."
+          ]
+        }
+      ]
+    },
+    "generator_your_turn/beat_02_kick": {
+      "audioUrl": "/audio/am_puck/generator/generator_your_turn/beat_02_kick.mp3",
+      "durationSec": 18.123,
+      "textHash": "11dd54c745e4f56d",
+      "narration": "10.8 thousand amps through these bars. On a good day they carry 2.46 thousand amps. Copper with that much current in it jumps, like a hose when you open the tap too fast. The bolts on the shaft felt it as well. It was over before anyone could shout. It didn't need any longer.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.922,
+          "lines": [
+            "10.8 thousand amps through these bars."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.922,
+          "endSec": 6.472,
+          "lines": [
+            "On a good day they carry",
+            "2.46 thousand amps."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.472,
+          "endSec": 8.622,
+          "lines": [
+            "Copper with that much current in it jumps,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.622,
+          "endSec": 11.872,
+          "lines": [
+            "like a hose when you",
+            "open the tap too fast."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 11.872,
+          "endSec": 14.372,
+          "lines": [
+            "The bolts on the shaft felt it as well."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.372,
+          "endSec": 18.123,
+          "lines": [
+            "It was over before anyone could",
+            "shout. It didn't need any longer."
+          ]
+        }
+      ]
+    },
+    "generator_your_turn/beat_03_grip": {
+      "audioUrl": "/audio/am_puck/generator/generator_your_turn/beat_03_grip.mp3",
+      "durationSec": 17.09,
+      "textHash": "538493759eb7a419",
+      "narration": "And all that to keep one coil a little cooler. That's the trap with this box. What it does looks like waste, because you can feel the heat and you can't see the band. But the field was never a cost. It's the grip. Turn it back up, and next time somebody wants to save it, show them this.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.965,
+          "lines": [
+            "And all that to keep one",
+            "coil a little cooler."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.965,
+          "endSec": 6.44,
+          "lines": [
+            "That's the trap with this box.",
+            "What it does looks like waste,"
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 6.44,
+          "endSec": 9.89,
+          "lines": [
+            "because you can feel the heat",
+            "and you can't see the band."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.89,
+          "endSec": 13.44,
+          "lines": [
+            "But the field was never",
+            "a cost. It's the grip."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.44,
+          "endSec": 17.09,
+          "lines": [
+            "Turn it back up, and next time somebody",
+            "wants to save it, show them this."
+          ]
+        }
+      ]
+    }
+  }
+}
