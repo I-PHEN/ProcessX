@@ -28,9 +28,9 @@ export const COLD_GAUGE: V3 = [2.75, 0.78, 1.7];
 export const STATION: V3 = [3.35, 0, 0.2];
 /** Air: in at the feet, up through the packing, out at the top. */
 export const AIR_LINES: ReadonlyArray<ReadonlyArray<V3>> = [
-  [[3.4, 0.45, 2.0], [1.5, 0.45, 0.9], [0.65, 0.75, 0.35], [0.5, 2.6, 0.2], [0.4, 5.3, 0.1]],
-  [[-3.3, 0.45, 2.4], [-1.4, 0.45, 1.0], [-0.6, 0.75, 0.4], [-0.45, 2.6, 0.2], [-0.35, 5.3, 0.1]],
-  [[0.2, 0.45, 3.9], [0.1, 0.45, 1.8], [0.05, 0.8, 0.8], [0, 2.6, 0.35], [0, 5.3, 0.15]],
+  [[3.4, 0.45, 2.0], [1.5, 0.45, 0.9]],
+  [[-3.3, 0.45, 2.4], [-1.4, 0.45, 1.0]],
+  [[0.2, 0.45, 3.9], [0.1, 0.45, 1.8]],
 ];
 /** Teardown: the shell lifts straight up, then the drop catcher and sprays, then the packing comes forward. */
 export const APART = { shell: [0, 1.9, -0.4], sprays: [0, 0.75, 0], packing: [0, 0.2, 1.9] } as const satisfies Record<string, V3>;

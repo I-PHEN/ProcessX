@@ -45,7 +45,7 @@ const story: Script = {
     },
     {
       id: 'stop_03_push', title: 'It pushes back', audioKey: `${STORY}/stop_03_push`, cameraPreset: 'magnet', targetPartId: 'magnet', viewMode: 'ghost', ...LOOK,
-      labels: [{ at: 'magnet', readout: 'speed' }, { at: 'magnet_coil', readout: 'current' }],
+      labels: [{ at: 'magnet', readout: 'speed' }],
       buildNarration: ({ result }) =>
         `${say('speed', result)}, this magnet sweeps past the copper, and every sweep shoves the electricity along the wire. But the electricity shoves back. It grabs the magnet and tries to stop it. Every kettle that goes on out there makes this shaft a little heavier to turn. Nobody gets it for free.`,
     },
@@ -70,7 +70,7 @@ const followUp: Script = {
   beats: [
     {
       id: 'beat_01_snap', title: 'It let go', audioKey: `${FOLLOW}/beat_01_snap`, cameraPreset: 'magnet', targetPartId: 'magnet', viewMode: 'ghost', ...LOOK,
-      labels: [{ at: 'magnet', readout: 'grip' }, { at: 'magnet_coil', readout: 'push' }], inputPatch: PATCH,
+      labels: [{ at: 'magnet', readout: 'grip' }], inputPatch: PATCH,
       buildNarration: ({ result }) =>
         `It snapped. The magnet could only hold ${say('grip', result)} now, and the turbine was giving it ${say('push', result)}. So it tore loose and ran ahead. And then the grid caught it again, the wrong way round, north where south should be. For a moment, two giants pulled in opposite directions.`,
     },

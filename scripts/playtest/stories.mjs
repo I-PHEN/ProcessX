@@ -7,12 +7,12 @@ await pool([...LABS,'plant'].filter(l=>!process.env.ONLY||process.env.ONLY.split
     await page.evaluate(()=>{ window.__ends=0; window.__fails=[]; const P=HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play=function(){ this.addEventListener('ended',()=>window.__ends++,{once:true}); const r=P.call(this); r?.catch(e=>window.__fails.push(e.name)); return r; }; });
     await page.locator('[role=dialog][aria-label=Welcome]').waitFor({timeout:60000}); o.push('welcome '+s()+'s');
     await page.getByRole('button',{name:/Walk me through/}).click(); const t1=Date.now();
-    const subs=new Set(); let shot=false, stuck=0, lastSub='', lastAt=Date.now(), longest=0, longestAt='';
+    const subs=new Set(); let pictured=false, lastSub='', lastAt=Date.now(), longest=0, longestAt='';
     for(;;){
       if (await page.locator('#your-turn-heading').count()) break;
       const sub=await page.locator('[data-testid=story-subtitle]').first().innerText({timeout:300}).catch(()=> '');
       if(sub&&sub!==lastSub){ subs.add(sub); lastSub=sub; lastAt=Date.now(); } else if(Date.now()-lastAt>longest){longest=Date.now()-lastAt; longestAt=lastSub.slice(0,50);}
-      const el=(Date.now()-t1)/1000; if(!shot&&el>45){ shot=true; await page.screenshot({path:shot(`story-${lab}`)}); }
+      const el=(Date.now()-t1)/1000; if(!pictured&&el>45){ pictured=true; await page.screenshot({path:shot(`story-${lab}`)}); }
       if(el>330){ o.push('STORY DID NOT END'); break; }
       await page.waitForTimeout(400);
     }

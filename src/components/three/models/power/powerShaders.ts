@@ -352,11 +352,11 @@ export function createPulseMaterial(u: SceneUniforms, travel: { value: number })
 }
 
 /** Cloud off the cooling tower, or steam off the relief valve: soft billows that swell and lean with the wind. */
-export function createPlumeMaterial(u: SceneUniforms, p: { rise: { value: number }; amount: { value: number } }, o: { height: number; spread: number; size: number; lean: [number, number]; warm: number }): THREE.ShaderMaterial {
+export function createPlumeMaterial(u: SceneUniforms, p: { rise: { value: number }; amount: { value: number } }, o: { height: number; spread: number; size: number; lean: [number, number]; warm: number; /** 1 under a daylight sky, where a cloud is white. */ day?: { value: number } }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...u, uRise: p.rise, uAmount: p.amount,
-      uHeight: { value: o.height }, uSpread: { value: o.spread }, uSize: { value: o.size }, uLean: { value: new THREE.Vector2(...o.lean) }, uWarm: { value: o.warm },
+      uHeight: { value: o.height }, uSpread: { value: o.spread }, uSize: { value: o.size }, uLean: { value: new THREE.Vector2(...o.lean) }, uWarm: { value: o.warm }, uDay: o.day ?? { value: 0 },
     },
     transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `
@@ -380,7 +380,7 @@ export function createPlumeMaterial(u: SceneUniforms, p: { rise: { value: number
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uNight; uniform float uFlash; uniform float uCity; uniform float uWarm;
+      uniform float uNight; uniform float uFlash; uniform float uCity; uniform float uWarm; uniform float uDay;
       varying vec2 vUv; varying float vFade; varying float vAge; varying float vTurn;
       ${HASH}
       void main() {
@@ -396,8 +396,9 @@ export function createPlumeMaterial(u: SceneUniforms, p: { rise: { value: number
         vec3 lamp = vec3(0.95, 0.66, 0.40) * exp(-vAge * 5.0) * uWarm;
         vec3 sky = mix(vec3(0.17, 0.20, 0.29), vec3(0.62, 0.36, 0.33), 1.0 - uNight);
         vec3 col = (lamp + sky * (0.6 + 0.6 * smoothstep(-0.6, 0.8, vUv.y))) * (0.62 + 0.6 * billow);
+        col = mix(col, vec3(0.80, 0.84, 0.90) + 0.55 * (vUv.y * 0.35 + billow - 0.35), uDay);
         col += vec3(0.5, 0.55, 0.7) * uFlash;
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(col, a * (1.0 + 0.7 * uDay));
         ${OUT}
       }
     `,

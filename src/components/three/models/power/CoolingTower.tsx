@@ -122,7 +122,7 @@ const getGeos = () => (_geos ??= buildGeos());
 function makeMaterials() {
   const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p);
   const v = (value = 0) => ({ value });
-  const live = { rise: v(), cloud: v(1), fall: v(), rain: v(1), up: v(), mist: v(1) };
+  const live = { day: v(), rise: v(), cloud: v(1), fall: v(), rain: v(1), up: v(), mist: v(1) };
   const u = createSceneUniforms();
   return {
     live, u,
@@ -141,8 +141,8 @@ function makeMaterials() {
     red: new THREE.MeshBasicMaterial({ color: '#e5342b' }),
     sock: std({ color: '#7fb9dd', roughness: 0.95, metalness: 0 }),
     small: std({ color: '#e0862c', roughness: 0.6, metalness: 0.1 }),
-    plume: createPlumeMaterial(u, { rise: live.rise, amount: live.cloud }, { height: 4.6, spread: 1.0, size: 1.15, lean: [0.42, -0.25], warm: 0.5 }),
-    mist: createPlumeMaterial(u, { rise: live.up, amount: live.mist }, { height: 2.6, spread: 0.95, size: 0.42, lean: [0, 0], warm: 0.4 }),
+    plume: createPlumeMaterial(u, { rise: live.rise, amount: live.cloud }, { height: 4.6, spread: 1.0, size: 1.15, lean: [0.42, -0.25], warm: 0.5, day: live.day }),
+    mist: createPlumeMaterial(u, { rise: live.up, amount: live.mist }, { height: 2.6, spread: 0.95, size: 0.42, lean: [0, 0], warm: 0.4, day: live.day }),
     drops: createDropsMaterial(u, live.fall, live.rain, { box: [1.5, SPRAY_Y - 0.2, 1.5], size: [0.016, 0.15], color: '#8fd3ff', alpha: 0.85 }),
   };
 }
@@ -195,6 +195,7 @@ export const CoolingTowerModel = memo(function CoolingTowerModel(props: LabModel
     const w = m.live;
     m.u.uTime.value = (m.u.uTime.value + dt) % 3600;
     m.u.uNight.value = dark ? 0.85 : 0.15;
+    w.day.value = dark ? 0 : 1;
     m.u.uCity.value = 0;
     L.air = toward(L.air, r.airKgS / 1650, 0.8, dt);
     // Cold damp air shows more of the same cloud, dry hot air hides it.

@@ -18,11 +18,11 @@ const SHOTS = path.join(tmpdir(), 'processx-playtest');
 mkdirSync(SHOTS, { recursive: true });
 export const shot = (name) => path.join(SHOTS, `${name}.png`);
 export const BASE = process.env.BASE ?? 'http://localhost:3000';
-export const LABS = ['pump','cstr','heat-exchanger','flash-drum','distillation','decanter','boiler','compressor'];
+export const LABS = ['pump','cstr','heat-exchanger','flash-drum','distillation','decanter','boiler','compressor','turbine','generator','cooling-tower'];
 export const launch = (extra=[]) => chromium.launch({ channel:'chromium', args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu','--autoplay-policy=no-user-gesture-required','--mute-audio',...extra] });
 export async function open(browser, path, { ai=false, seen=false, viewport={width:390,height:844}, permissions=[], dpr=1 }={}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor:dpr, isMobile:viewport.width<700, hasTouch:viewport.width<700, permissions });
-  if (seen) await ctx.addInitScript(() => { const t=Date.now(); localStorage.setItem('processx.walkthrough.v1', JSON.stringify(Object.fromEntries(['pg','pump','cstr','heat-exchanger','flash-drum','distillation','decanter','boiler','compressor'].map(k=>[k,t])))); });
+  if (seen) await ctx.addInitScript(() => { const t=Date.now(); localStorage.setItem('processx.walkthrough.v1', JSON.stringify(Object.fromEntries(['pg','pump','cstr','heat-exchanger','flash-drum','distillation','decanter','boiler','compressor','turbine','generator','cooling-tower'].map(k=>[k,t])))); });
   await ctx.route('**/api/events**', r => r.fulfill({ status:204, body:'' }));
   if (!ai) for (const p of ['talk','tts','tutor']) await ctx.route(`**/api/${p}**`, r => r.fulfill({ status:204, body:'' }));
   const page = await ctx.newPage(); const errs=[]; const audio=[];
