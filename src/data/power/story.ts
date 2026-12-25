@@ -105,7 +105,7 @@ export const POWER_STOPS: Readonly<Record<string, StoryStop>> = {
     claims: [{ says: 'it goes well past boiling', holds: (r) => r.steamC > boilingAt(r.steamBar, 0).tempC + 150 }],
   },
   stop_04_blades: {
-    label: { at: [0.95, 2.75, 1.75], title: 'The steam has swollen', read: 'swell' },
+    label: { at: [1.2, 3.9, 1.72], title: 'The steam has swollen', read: 'swell', side: 'right' },
     drop: { path: blades, kind: 'steam', speed: 1.1 },
     claims: [{ says: 'it swells hundreds of times', holds: (r) => swell(r) > 200 && swell(r) < 600 }, { says: 'the blades grow', holds: () => STAGES[8].tip > 2 * STAGES[0].tip }],
   },
