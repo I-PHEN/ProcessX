@@ -1,9 +1,10 @@
-import type { EquipmentCatalogEntry } from './types';
+import type { EquipmentCatalogEntry, MachineJob } from './types';
 
 export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'distillation',
     slug: 'distillation',
+    job: 'separate',
     tag: 'T-101',
     name: 'Sieve-Tray Distillation Column',
     shortTitle: 'Distillation Column',
@@ -20,9 +21,10 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'heat-exchanger',
     slug: 'heat-exchanger',
+    job: 'heat',
     tag: 'E-100',
     name: 'Shell & Tube Heat Exchanger',
-    shortTitle: 'Shell & Tube Exchanger',
+    shortTitle: 'Heat Exchanger',
     status: 'live',
     statusLabel: 'LIVE',
     versionLabel: 'LIVE',
@@ -36,6 +38,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'pump',
     slug: 'pump',
+    job: 'move',
     tag: 'P-100',
     name: 'Centrifugal Feed Pump',
     shortTitle: 'Centrifugal Pump',
@@ -52,9 +55,10 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'cstr',
     slug: 'cstr',
+    job: 'react',
     tag: 'R-100',
     name: 'Jacketed Exothermic CSTR',
-    shortTitle: 'Jacketed CSTR',
+    shortTitle: 'Stirred Reactor',
     status: 'live',
     statusLabel: 'LIVE',
     versionLabel: 'LIVE',
@@ -68,6 +72,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'flash-drum',
     slug: 'flash-drum',
+    job: 'separate',
     tag: 'V-102',
     name: 'Vacuum Flash Drum',
     shortTitle: 'Flash Drum',
@@ -84,9 +89,10 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'decanter',
     slug: 'decanter',
+    job: 'separate',
     tag: 'D-101',
     name: 'Gravity Decanter',
-    shortTitle: 'Gravity Decanter',
+    shortTitle: 'Decanter',
     status: 'live',
     statusLabel: 'LIVE',
     versionLabel: 'NEW',
@@ -100,6 +106,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'boiler',
     slug: 'boiler',
+    job: 'heat',
     tag: 'B-101',
     name: 'Industrial Steam Boiler',
     shortTitle: 'Steam Boiler',
@@ -116,6 +123,7 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
   {
     id: 'compressor',
     slug: 'compressor',
+    job: 'move',
     tag: 'K-101',
     name: 'Centrifugal Gas Compressor',
     shortTitle: 'Gas Compressor',
@@ -143,4 +151,34 @@ export function liveLabs(): EquipmentCatalogEntry[] {
   return EQUIPMENT_REGISTRY.filter((e) => e.status === 'live').sort(
     (a, b) => LAB_PROCESS_ORDER.indexOf(a.tag) - LAB_PROCESS_ORDER.indexOf(b.tag),
   );
+}
+
+/**
+ * What a machine is for, in plain words. The labs are shown by these, a few at a time, so the pages stay
+ * the same size however many machines there are. A new machine names its job in the registry and lands in
+ * its group; a new job (making power, say) is one more line here.
+ */
+export const MACHINE_JOBS: ReadonlyArray<{ id: MachineJob; title: string }> = [
+  { id: 'move', title: 'Move things' },
+  { id: 'heat', title: 'Heat and cool' },
+  { id: 'react', title: 'Make it react' },
+  { id: 'separate', title: 'Pull it apart' },
+];
+
+export interface JobGroup {
+  id: MachineJob;
+  title: string;
+  labs: EquipmentCatalogEntry[];
+}
+
+/** The live labs by what they do; jobs with no machine yet are left out. */
+export function labsByJob(labs: readonly EquipmentCatalogEntry[] = liveLabs()): JobGroup[] {
+  return MACHINE_JOBS.map((j) => ({ ...j, labs: labs.filter((l) => l.job === j.id) })).filter((g) => g.labs.length > 0);
+}
+
+/** "Pump, Compressor", or "Pump, Compressor and 4 more" once the names would run on. */
+export function namesOf(labs: readonly EquipmentCatalogEntry[], show = 3): string {
+  const names = labs.slice(0, show).map((l) => l.shortTitle);
+  const more = labs.length - names.length;
+  return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ');
 }

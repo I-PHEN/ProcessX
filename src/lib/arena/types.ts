@@ -28,9 +28,13 @@ export interface ArenaTeardownConfig {
 
 export type EquipmentStatus = 'live' | 'next' | 'roadmap';
 
+/** What a machine is for: how the labs are grouped wherever they are listed. */
+export type MachineJob = 'move' | 'heat' | 'react' | 'separate';
+
 export interface EquipmentCatalogEntry {
   id: string;
   slug: string;
+  job: MachineJob;
   tag: string;
   name: string;
   shortTitle: string;

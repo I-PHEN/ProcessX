@@ -7,6 +7,7 @@ import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AccountButton } from '@/components/account/AccountButton';
 import { EQUIPMENT_REGISTRY } from '@/lib/arena/equipmentRegistry';
+import { LabSwitcher } from './LabSwitcher';
 import { ARENA_MODES, type ArenaModeTab } from '@/lib/arena/modes';
 import type { ArenaMode } from '@/lib/arena/types';
 import type { PhysicsAudioControl } from '@/lib/audio/usePhysicsAudio';
@@ -78,7 +79,7 @@ export function ArenaHeader({
             type="button"
             onClick={() => setSwitcherOpen((v) => !v)}
             aria-expanded={switcherOpen}
-            aria-label="Switch live lab equipment unit"
+            aria-label="Go to another machine"
             className="focus-ring hover-band inline-flex items-center gap-1 rounded-full px-1 py-0.5 font-mono text-[9.5px] font-bold tracking-[0.08em] sm:border sm:px-2"
             style={{
               borderColor: switcherOpen ? C.accentPrimary : C.glassBorder,
@@ -99,78 +100,7 @@ export function ArenaHeader({
         </div>
 
         {switcherOpen && (
-          <div
-            className="glass-strong pointer-events-auto absolute left-0 top-[44px] z-50 w-[252px] rounded-[16px] p-1.5 shadow-lg"
-            role="menu"
-            aria-label="Available 3D equipment labs"
-          >
-            <div className="px-2 py-1 font-mono text-[10px] font-bold tracking-[0.12em]" style={{ color: C.textMuted }}>
-              CONNECTED TRAIN
-            </div>
-            <Link
-              href="/plant"
-              onClick={() => setSwitcherOpen(false)}
-              role="menuitem"
-              className="focus-ring hover-band mt-0.5 flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-left"
-              style={{
-                borderColor: isPlantPage ? C.accentPrimary : C.chipBorder,
-                backgroundColor: isPlantPage ? C.bgElevated : 'transparent',
-                color: C.accentPrimary,
-              }}
-            >
-              <div>
-                <div className="font-mono text-[10px] font-extrabold">PLANT · PG TRAIN</div>
-                <div className="text-[11px]" style={{ color: C.textSecondary }}>
-                  Connected R-100 → E-100 → T-101
-                </div>
-              </div>
-              <span
-                className="rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                style={{
-                  borderColor: C.accentPrimary,
-                  color: C.accentPrimary,
-                }}
-              >
-                {isPlantPage ? 'ACTIVE' : 'OPEN'}
-              </span>
-            </Link>
-
-            <div className="mt-1.5 px-2 py-1 font-mono text-[10px] font-bold tracking-[0.12em]" style={{ color: C.textMuted }}>
-              UNIT OPERATIONS LABS
-            </div>
-            {liveUnits.map((u) => {
-              const current = !isPlantPage && equipmentTag.startsWith(u.tag);
-              return (
-                <Link
-                  key={u.id}
-                  href={u.href}
-                  onClick={() => setSwitcherOpen(false)}
-                  role="menuitem"
-                  className="focus-ring hover-band mt-0.5 flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left"
-                  style={{
-                    backgroundColor: current ? C.bgElevated : 'transparent',
-                    color: current ? C.accentPrimary : C.textPrimary,
-                  }}
-                >
-                  <div>
-                    <div className="font-mono text-[10px] font-extrabold">{u.tag}</div>
-                    <div className="text-[11px]" style={{ color: C.textSecondary }}>
-                      {u.shortTitle}
-                    </div>
-                  </div>
-                  <span
-                    className="rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                    style={{
-                      borderColor: current ? C.accentPrimary : C.glassBorder,
-                      color: current ? C.accentPrimary : C.textMuted,
-                    }}
-                  >
-                    {current ? 'ACTIVE' : 'OPEN'}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
+          <LabSwitcher plantPage={isPlantPage} current={liveUnits.find((u) => !isPlantPage && equipmentTag.startsWith(u.tag))} onClose={() => setSwitcherOpen(false)} />
         )}
 
         {!isPlantPage && (

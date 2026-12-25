@@ -5,11 +5,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { AccountButton } from '@/components/account/AccountButton';
 import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
-import { LabCard } from '@/components/labs/LabCard';
-import { ACCOUNTS_ENABLED, accountHint, accountHintServer, subscribeAccountHint } from '@/lib/account/state';
-import { liveLabs } from '@/lib/arena/equipmentRegistry';
+import { MachinePicker } from '@/components/labs/MachinePicker';
 import { C } from '@/lib/design/tokens';
 import { walkthroughOffered } from '@/lib/arena/walkthroughSeen';
+import type { MachineTotals } from '@/lib/home/carryOn';
 import { fmtAway, useLivingPeek } from '@/lib/plant/useLivingPeek';
 
 const noopSubscribe = () => () => undefined;
@@ -22,11 +21,9 @@ const WHOLE_PLANTS = [
   { id: 'pg', href: '/plant', name: 'Propylene glycol plant', poster: 'px-poster-overview', tag: null as string | null },
 ];
 
-export function PlantsScreen() {
-  const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
+export function PlantsScreen({ totals }: { totals: readonly MachineTotals[] }) {
   const offered = useSyncExternalStore(noopSubscribe, () => walkthroughOffered('pg'), () => true);
   const { savedAtMs } = useLivingPeek();
-  const labs = liveLabs();
 
   return (
     <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
@@ -38,9 +35,7 @@ export function PlantsScreen() {
         </span>
       </header>
       <main className="mx-auto max-w-3xl px-5 lg:max-w-[1240px] lg:px-8">
-        <h2 className="mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.textMuted }}>
-          Whole plants
-        </h2>
+        <h2 className="mt-3 text-[17px] font-bold">{WHOLE_PLANTS.length > 1 ? 'Whole plants' : 'The whole plant'}</h2>
         <div className={`mt-2 grid gap-3 ${WHOLE_PLANTS.length > 1 ? 'sm:grid-cols-2' : ''}`}>
           {WHOLE_PLANTS.map((p) => (
             <Link
@@ -82,13 +77,8 @@ export function PlantsScreen() {
           ))}
         </div>
 
-        <h2 className="mt-7 font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: C.textMuted }}>
-          Machines
-        </h2>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {labs.map((lab) => (
-            <LabCard key={lab.id} lab={lab} locked={ACCOUNTS_ENABLED && !hint && lab.access === 'account'} />
-          ))}
+        <div className="mt-7">
+          <MachinePicker totals={totals} />
         </div>
       </main>
       <AppTabBar active="plants" />

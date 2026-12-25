@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PlantsScreen } from '@/components/home/PlantsScreen';
+import { machineTotals } from '@/lib/home/totals';
 
 export const metadata: Metadata = {
   title: 'Plants and labs — ProcessX',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function PlantsPage() {
-  return <PlantsScreen />;
+  return <PlantsScreen totals={machineTotals()} />;
 }

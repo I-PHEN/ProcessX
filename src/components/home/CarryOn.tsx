@@ -1,37 +1,18 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { liveLabs } from '@/lib/arena/equipmentRegistry';
-import { walkthroughOfferedAt } from '@/lib/arena/walkthroughSeen';
 import { C } from '@/lib/design/tokens';
-import { solvedCases } from '@/lib/fix/progress';
-import { anyStarted, carryLine, carryOn, carryState, type MachineProgress, type MachineTotals } from '@/lib/home/carryOn';
-import { proveAnswers } from '@/lib/prove/progress';
+import { anyStarted, carryLine, carryOn, carryState, type MachineTotals } from '@/lib/home/carryOn';
+import { useMachineProgress } from '@/lib/home/useMachineProgress';
 
 const SHADE = 'linear-gradient(0deg, var(--bg-base) 8%, color-mix(in srgb, var(--bg-base) 74%, transparent) 42%, transparent 82%)';
 
-const noopSubscribe = () => () => undefined;
-
 /** Wide screens only: three machines to go back to, or start with, and the way to the rest. */
 export function CarryOn({ totals }: { totals: readonly MachineTotals[] }) {
-  // As a string, so an unchanged answer is the same value each time React asks.
-  const saved = useSyncExternalStore(
-    noopSubscribe,
-    () =>
-      JSON.stringify(
-        totals.map((t): MachineProgress => ({
-          ...t,
-          solved: Object.keys(solvedCases(t.slug)).length,
-          answered: Object.keys(proveAnswers(t.slug)).length,
-          openedAt: walkthroughOfferedAt(t.slug),
-        })),
-      ),
-    () => null,
-  );
   const labs = liveLabs();
-  const all = saved ? (JSON.parse(saved) as MachineProgress[]) : [];
+  const all = useMachineProgress(totals) ?? [];
   const picks = carryOn(all, 3);
   return (
     <section aria-labelledby="carry-title" className="mt-6 hidden lg:block">

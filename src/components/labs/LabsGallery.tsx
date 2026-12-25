@@ -1,22 +1,16 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { AccountButton } from '@/components/account/AccountButton';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { ACCOUNTS_ENABLED, accountHint, accountHintServer, subscribeAccountHint } from '@/lib/account/state';
-import { liveLabs } from '@/lib/arena/equipmentRegistry';
 import { C } from '@/lib/design/tokens';
-import { LabCard } from './LabCard';
+import type { MachineTotals } from '@/lib/home/carryOn';
+import { MachinePicker } from './MachinePicker';
 
-/** Every lab, in the order the feed travels through the plant. */
-export function LabsGallery() {
-  const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
-  const labs = liveLabs();
-  const lockedCount = ACCOUNTS_ENABLED && !hint ? labs.filter((l) => l.access === 'account').length : 0;
-
+/** Every machine: a few to start with, the rest by what they do. */
+export function LabsGallery({ totals }: { totals: readonly MachineTotals[] }) {
   return (
     <div className="relative min-h-dvh" style={{ backgroundColor: C.bgBase, color: C.textPrimary }}>
       <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between px-5 py-4 sm:px-8">
@@ -40,39 +34,23 @@ export function LabsGallery() {
       </header>
 
       <main className="mx-auto w-full max-w-[1320px] px-5 pb-20 pt-6 sm:px-8">
-        <p className="px-kicker">All labs</p>
-        <h1 className="px-h2">
-          Every unit, <span className="italic" style={{ color: C.accentPrimary }}>on its own.</span>
+        <h1 className="px-h2 !mt-0">
+          Pick a <span className="italic" style={{ color: C.accentPrimary }}>machine.</span>
         </h1>
-        <p className="mt-3 max-w-[620px] text-[15px] leading-relaxed" style={{ color: C.textSecondary }}>
-          Open any unit by itself: cut it open, run its physics and break it on
-          purpose with Gibbs beside you.
-          {lockedCount > 0 && ` ${lockedCount} of them open after a free sign-in.`}
+        <p className="mb-8 mt-3 max-w-[560px] text-[15px] leading-relaxed" style={{ color: C.textSecondary }}>
+          Cut it open, run its physics and break it on purpose, with Gibbs beside you.
         </p>
-
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {labs.map((lab) => (
-            <LabCard key={lab.id} lab={lab} locked={ACCOUNTS_ENABLED && !hint && lab.access === 'account'} />
-          ))}
-          <Link
-            href="/plant"
-            className="px-lab-card focus-ring group relative flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-[22px] p-5"
-          >
-            <span className="px-card-art absolute inset-0 px-poster-overview" aria-hidden="true" />
-            <span className="px-card-shade absolute inset-0" aria-hidden="true" />
-            <span className="relative flex items-end justify-between gap-3">
-              <span>
-                <span className="font-mono text-[11px] font-semibold tracking-[0.14em]" style={{ color: C.accentPrimary }}>
-                  ALL UNITS
-                </span>
-                <span className="font-display mt-1 block text-[1.5rem] font-medium leading-tight">The connected plant</span>
-              </span>
-              <span className="px-icon-btn h-10 w-10" style={{ color: C.textPrimary }}>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </span>
+        <MachinePicker totals={totals} />
+        <Link href="/plant" className="focus-ring hover-band mt-8 flex items-center gap-4 rounded-[20px] border p-2.5 pr-5" style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated }}>
+          <span className="px-card-art px-poster-overview h-16 w-24 shrink-0 rounded-xl" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold leading-tight">See them work together</span>
+            <span className="mt-1 block text-[13.5px] leading-snug" style={{ color: C.textSecondary }}>
+              A whole plant, from feed tank to product
             </span>
-          </Link>
-        </div>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0" style={{ color: C.accentPrimary }} aria-hidden="true" />
+        </Link>
       </main>
     </div>
   );

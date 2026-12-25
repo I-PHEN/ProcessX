@@ -17,7 +17,7 @@ import {
   shouldAskSignInAfterWin,
   shouldOfferInstall,
 } from '../src/lib/frontDoor/rules';
-import { liveLabs } from '../src/lib/arena/equipmentRegistry';
+import { labsByJob, liveLabs, namesOf } from '../src/lib/arena/equipmentRegistry';
 import { carryLine, carryOn } from '../src/lib/home/carryOn';
 import { machineTotals } from '../src/lib/home/totals';
 
@@ -43,6 +43,21 @@ await check('Home knows every lab that is live, and its real number of cases and
   const totals = machineTotals();
   assert.deepEqual(totals.map((t) => t.slug).sort(), liveLabs().map((l) => l.slug).sort());
   for (const t of totals) assert.ok(t.cases >= 4 && t.questions >= 5, t.slug);
+});
+
+await check('every machine is in exactly one group, and twenty-four take no more room than eight', () => {
+  const live = liveLabs();
+  const groups = labsByJob(live);
+  assert.deepEqual(groups.flatMap((g) => g.labs.map((l) => l.slug)).sort(), live.map((l) => l.slug).sort());
+  const many = Array.from({ length: 24 }, (_, i) => ({ ...live[i % live.length], id: `m${i}`, slug: `m${i}` }));
+  assert.equal(labsByJob(many).length, groups.length);
+  for (const g of labsByJob(many)) {
+    assert.ok(namesOf(g.labs).length <= 70, namesOf(g.labs));
+    if (g.labs.length > 3) assert.match(namesOf(g.labs), new RegExp(`and ${g.labs.length - 3} more$`));
+  }
+});
+await check('machines go by name, never by code', () => {
+  for (const l of liveLabs()) assert.doesNotMatch(l.shortTitle, /[A-Z]-\d|CSTR/);
 });
 
 const q = (s = '') => new URLSearchParams(s);
