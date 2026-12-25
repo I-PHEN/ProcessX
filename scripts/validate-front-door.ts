@@ -18,7 +18,7 @@ import {
   shouldOfferInstall,
 } from '../src/lib/frontDoor/rules';
 import { labsByJob, liveLabs, namesOf } from '../src/lib/arena/equipmentRegistry';
-import { carryLine, carryOn } from '../src/lib/home/carryOn';
+import { carryLine, nextLine, progressSum, carryOn } from '../src/lib/home/carryOn';
 import { machineTotals } from '../src/lib/home/totals';
 
 let passed = 0;
@@ -45,6 +45,15 @@ await check('Home knows every lab that is live, and its real number of cases and
   for (const t of totals) assert.ok(t.cases >= 4 && t.questions >= 5, t.slug);
 });
 
+await check('the line under the greeting names the one next thing, and the totals add up', () => {
+  const name = (s: string) => `Big ${s}`;
+  assert.equal(nextLine([machine('pump', 5, 0, 1), machine('boiler', 0, 0, null)], name), 'Your big pump has 1 case left to solve.');
+  assert.equal(nextLine([machine('pump', 6, 4, 1)], name), 'Your big pump is fixed. 2 questions to prove it.');
+  assert.equal(nextLine([machine('pump', 0, 0, 1)], name), 'You opened the big pump. Its first case is waiting.');
+  assert.equal(nextLine([machine('pump', 0, 0, null)], name), 'Pick a machine and open it up.');
+  const s = progressSum([machine('pump', 6, 4, 1), machine('boiler', 0, 0, null)]);
+  assert.deepEqual([s.solved, s.cases, s.answered, s.questions, s.opened, s.machines], [6, 12, 4, 12, 1, 2]);
+});
 await check('every machine is in exactly one group, and twenty-four take no more room than eight', () => {
   const live = liveLabs();
   const groups = labsByJob(live);

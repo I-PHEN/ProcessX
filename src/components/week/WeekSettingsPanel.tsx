@@ -113,7 +113,7 @@ export function WeekSettingsPanel() {
   };
 
   return (
-    <section className="mt-6 rounded-3xl p-4" style={{ backgroundColor: C.bgElevated }} aria-labelledby="week-settings-title">
+    <section className="rounded-3xl p-4" style={{ backgroundColor: C.bgElevated }} aria-labelledby="week-settings-title">
       <h2 id="week-settings-title" className="px-1 text-[15px] font-bold">
         Your week
       </h2>

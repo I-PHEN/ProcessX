@@ -2,7 +2,7 @@
 
 import { Fragment, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Lock } from 'lucide-react';
+import { ChevronDown, ChevronRight, LayoutGrid, Lock, Rows3 } from 'lucide-react';
 import { ACCOUNTS_ENABLED, accountHint, accountHintServer, subscribeAccountHint } from '@/lib/account/state';
 import { labsByJob, liveLabs, namesOf } from '@/lib/arena/equipmentRegistry';
 import type { EquipmentCatalogEntry, MachineJob } from '@/lib/arena/types';
@@ -13,6 +13,8 @@ import { LabCard } from './LabCard';
 
 /** The group left open, kept for this visit: coming back from a lab finds the page as it was. */
 const OPEN_KEY = 'processx.machines.open';
+/** What OPEN_KEY holds while every machine is shown at once. */
+const EVERYTHING = 'all';
 const listeners = new Set<() => void>();
 const readOpen = (): string | null => {
   try {
@@ -21,9 +23,9 @@ const readOpen = (): string | null => {
     return null;
   }
 };
-function writeOpen(job: MachineJob | null) {
+function writeOpen(open: MachineJob | typeof EVERYTHING | null) {
   try {
-    if (job) sessionStorage.setItem(OPEN_KEY, job);
+    if (open) sessionStorage.setItem(OPEN_KEY, open);
     else sessionStorage.removeItem(OPEN_KEY);
   } catch {
     // Private mode without storage: the groups still open, they just are not remembered.
@@ -44,9 +46,9 @@ function bringUp(id: string) {
 }
 
 /** A machine on a phone: a small picture and its name on one line. */
-function MachineRow({ lab, note, locked }: { lab: EquipmentCatalogEntry; note?: string; locked: boolean }) {
+export function MachineRow({ lab, note, locked }: { lab: EquipmentCatalogEntry; note?: string; locked: boolean }) {
   return (
-    <Link href={lab.href} className="focus-ring hover-band flex items-center gap-3.5 rounded-2xl p-2 sm:hidden">
+    <Link href={lab.href} className="focus-ring hover-band flex items-center gap-3.5 rounded-2xl p-2">
       <span className={`px-card-art px-lab-art h-14 w-[74px] shrink-0 rounded-xl px-lab-art-${lab.slug}`} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-bold leading-tight">{lab.shortTitle}</span>
@@ -69,12 +71,37 @@ function Machines({ labs, notes, wide }: { labs: readonly EquipmentCatalogEntry[
         const locked = ACCOUNTS_ENABLED && !hint && lab.access === 'account';
         return (
           <Fragment key={lab.id}>
-            <MachineRow lab={lab} note={notes.get(lab.slug)} locked={locked} />
+            <div className="sm:hidden">
+              <MachineRow lab={lab} note={notes.get(lab.slug)} locked={locked} />
+            </div>
             <LabCard lab={lab} note={notes.get(lab.slug)} locked={locked} arrives={false} className="!hidden sm:!flex" />
           </Fragment>
         );
       })}
     </div>
+  );
+}
+
+/** Every machine on one screen: small pictures with their names, still in the order of what they do. */
+function Wall({ labs, notes }: { labs: readonly EquipmentCatalogEntry[]; notes: ReadonlyMap<string, string> }) {
+  return (
+    <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-4 sm:gap-x-3 lg:grid-cols-6 xl:grid-cols-8">
+      {labs.map((lab) => (
+        <li key={lab.id}>
+          <Link href={lab.href} className="focus-ring group block rounded-2xl">
+            <span className="block overflow-hidden rounded-2xl border" style={{ borderColor: C.glassBorder }}>
+              <span className={`px-card-art px-lab-art block aspect-square transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none px-lab-art-${lab.slug}`} aria-hidden="true" />
+            </span>
+            <span className="mt-1.5 block px-0.5 text-[13px] font-semibold leading-tight sm:text-[14px]">{lab.shortTitle}</span>
+            {notes.has(lab.slug) && (
+              <span className="mt-0.5 hidden px-0.5 text-[12.5px] leading-tight sm:block" style={{ color: C.textSecondary }}>
+                {notes.get(lab.slug)}
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -84,6 +111,7 @@ function Machines({ labs, notes, wide }: { labs: readonly EquipmentCatalogEntry[
  */
 export function MachinePicker({ totals }: { totals: readonly MachineTotals[] }) {
   const open = useSyncExternalStore(subscribeOpen, readOpen, () => null);
+  const everything = open === EVERYTHING;
   const progress = useMachineProgress(totals);
   const labs = liveLabs();
   const groups = labsByJob(labs);
@@ -102,11 +130,24 @@ export function MachinePicker({ totals }: { totals: readonly MachineTotals[] }) 
       </section>
 
       <section aria-labelledby="jobs-title" className="mt-8 sm:mt-10">
-        <h2 id="jobs-title" className="mb-2 text-[17px] font-bold sm:mb-3">
-          All {labs.length} machines, by what they do
-        </h2>
+        <div className="mb-2 flex items-center justify-between gap-3 sm:mb-3">
+          <h2 id="jobs-title" className="text-[17px] font-bold">
+            {everything ? `All ${labs.length} machines` : 'By what they do'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => writeOpen(everything ? null : EVERYTHING)}
+            aria-pressed={everything}
+            className="focus-ring hover-band inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13.5px] font-semibold"
+            style={{ borderColor: C.glassBorder, color: C.accentPrimary }}
+          >
+            {everything ? <Rows3 className="h-4 w-4" aria-hidden="true" /> : <LayoutGrid className="h-4 w-4" aria-hidden="true" />}
+            {everything ? 'By what they do' : `See all ${labs.length}`}
+          </button>
+        </div>
+        {everything && <Wall labs={groups.flatMap((g) => g.labs)} notes={notes} />}
         {/* On a phone a group opens right under its own button; on wider screens under the whole row. */}
-        <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        <div className={everything ? 'hidden' : 'grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4'}>
           {groups.map((g) => {
             const isOpen = open === g.id;
             return (

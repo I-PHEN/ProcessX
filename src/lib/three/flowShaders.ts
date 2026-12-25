@@ -250,6 +250,7 @@ export function createWaterFlowMaterial(): THREE.ShaderMaterial {
       uOpacity: { value: 0.78 },
       uGas: { value: 0 },
       uCav: { value: 0 },
+      uIdle: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -274,6 +275,7 @@ export function createWaterFlowMaterial(): THREE.ShaderMaterial {
       uniform float uOpacity;
       uniform float uGas;
       uniform float uCav;
+      uniform float uIdle;
       varying vec2 vUv;
       varying float vRim;
       varying float vEye;
@@ -287,10 +289,11 @@ export function createWaterFlowMaterial(): THREE.ShaderMaterial {
         float f = fract(s);
         float streak = smoothstep(0.0, 0.18, f) * (1.0 - smoothstep(0.18, 0.62, f));
         float laneEdge = abs(fract(vUv.y * 6.0) - 0.5) * 2.0;
-        streak *= 1.0 - laneEdge * laneEdge;
+        // A line whose pump is off stays full, but its water is dark and nothing in it moves.
+        streak *= (1.0 - laneEdge * laneEdge) * (1.0 - uIdle);
 
-        vec3 col = uColor * (0.72 + 0.55 * streak) + vec3(0.18) * vRim;
-        float a = uOpacity * (0.55 + 0.3 * streak + 0.25 * vRim);
+        vec3 col = uColor * (0.72 + 0.55 * streak) * (1.0 - 0.72 * uIdle) + vec3(0.18 - 0.1 * uIdle) * vRim;
+        float a = uOpacity * (0.55 + 0.3 * streak + 0.25 * vRim) * (1.0 - 0.45 * uIdle);
 
         // Gas anywhere, vapour only at the eye: white flecks riding the stream.
         float bubbles = max(uGas, uCav * vEye);

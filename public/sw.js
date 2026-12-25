@@ -30,6 +30,7 @@ const CORE_ASSETS = [
 const WARM_ROUTES = [
   '/labs',
   '/plant',
+  '/power',
   '/plants',
   '/predict',
   '/lab/distillation',

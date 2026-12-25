@@ -22,6 +22,9 @@ export function LabSwitcher({ plantPage, current, onClose }: { plantPage: boolea
       <Link href="/plant" onClick={onClose} aria-current={plantPage ? 'page' : undefined} className={`${ROW} text-[14px] font-bold`} style={{ color: plantPage ? C.accentPrimary : C.textPrimary }}>
         The whole plant
       </Link>
+      <Link href="/power" onClick={onClose} className={`${ROW} text-[14px] font-bold`}>
+        The power station
+      </Link>
       <div className="mx-3 my-1 border-t" style={{ borderColor: C.glassBorder }} />
       {labsByJob().map((g) => {
         const isOpen = open === g.id;

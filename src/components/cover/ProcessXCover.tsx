@@ -704,6 +704,24 @@ export function ProcessXCover({ stats, showcase }: { stats: CoverStats; showcase
                   </span>
                 </span>
               </Link>
+              <Link
+                href="/power"
+                className="px-lab-card focus-ring px-reveal group relative aspect-[4/3] overflow-hidden rounded-[22px] sm:col-span-2 sm:aspect-[21/8] lg:col-span-3"
+              >
+                <span className={`px-card-art absolute inset-0 ${postersArmed ? 'px-poster-power' : ''}`} aria-hidden="true" />
+                <span className="px-card-shade absolute inset-0" aria-hidden="true" />
+                <span className="relative mt-auto flex flex-wrap items-end justify-between gap-3 p-5 sm:p-7">
+                  <span>
+                    <span className="font-display block text-[1.9rem] font-medium leading-tight sm:text-[2.4rem]">Keep the lights on</span>
+                    <span className="mt-1 block text-[15px]" style={{ color: C.textSecondary }}>
+                      One power station. One city. 100 seconds.
+                    </span>
+                  </span>
+                  <span className="px-btn-primary px-5 py-2.5 text-[14px]">
+                    Run the evening <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </span>
+              </Link>
               {coverLabs.map((lab) => (
                 <LabCard key={lab.id} lab={lab} armed={postersArmed} />
               ))}

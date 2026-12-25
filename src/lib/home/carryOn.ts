@@ -45,4 +45,45 @@ export function carryOn(all: readonly MachineProgress[], count: number): Machine
     .slice(0, count);
 }
 
+/** One plain sentence under the greeting: the most useful thing left to do. */
+export function nextLine(all: readonly MachineProgress[], nameOf: (slug: string) => string): string {
+  const next = carryOn(all, 1)[0];
+  if (!next) return 'Pick a machine and open it up.';
+  const name = nameOf(next.slug).toLowerCase();
+  const cases = next.cases - next.solved;
+  const questions = next.questions - next.answered;
+  switch (carryState(next)) {
+    case 'going':
+      if (cases > 0) return `Your ${name} has ${cases} ${cases === 1 ? 'case' : 'cases'} left to solve.`;
+      return `Your ${name} is fixed. ${questions} ${questions === 1 ? 'question' : 'questions'} to prove it.`;
+    case 'opened':
+      return `You opened the ${name}. Its first case is waiting.`;
+    case 'finished':
+      return 'Every machine is solved. Can you do one for less money?';
+    case 'new':
+      return 'Pick a machine and open it up.';
+  }
+}
+
+export interface ProgressSum {
+  solved: number;
+  cases: number;
+  answered: number;
+  questions: number;
+  opened: number;
+  machines: number;
+}
+
+export function progressSum(all: readonly MachineProgress[]): ProgressSum {
+  const add = (f: (p: MachineProgress) => number) => all.reduce((t, p) => t + f(p), 0);
+  return {
+    solved: add((p) => Math.min(p.solved, p.cases)),
+    cases: add((p) => p.cases),
+    answered: add((p) => Math.min(p.answered, p.questions)),
+    questions: add((p) => p.questions),
+    opened: add((p) => (carryState(p) === 'new' ? 0 : 1)),
+    machines: all.length,
+  };
+}
+
 export const anyStarted = (all: readonly MachineProgress[]) => all.some((p) => carryState(p) !== 'new');

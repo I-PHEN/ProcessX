@@ -33,7 +33,7 @@ export function HomePlantCard() {
   const [playing, setPlaying] = useState(false);
   const status =
     savedAtMs === null
-      ? 'Open your plant'
+      ? 'Meet every machine with Gibbs, in 3 minutes'
       : `Running for ${fmtAway(Date.now() - savedAtMs)} · ${headline ?? 'see what it did'}`;
   return (
     <Link
@@ -69,6 +69,23 @@ export function HomePlantCard() {
         >
           <ArrowRight className="h-4 w-4 lg:h-5 lg:w-5" aria-hidden="true" />
         </span>
+      </span>
+    </Link>
+  );
+}
+
+/** The second plant: one evening, the same for everyone that day. */
+export function HomePowerCard() {
+  return (
+    <Link
+      href="/power"
+      className="px-lab-card focus-ring group relative flex aspect-[16/9] flex-col justify-end overflow-hidden rounded-3xl p-4 lg:aspect-auto lg:h-full lg:p-6"
+    >
+      <span className="px-card-art px-poster-power absolute inset-0" aria-hidden="true" />
+      <span className="px-card-shade absolute inset-0" aria-hidden="true" />
+      <span className="relative block text-[16px] font-bold lg:text-[21px] lg:leading-tight">Keep the lights on</span>
+      <span className="relative mt-0.5 block text-[12.5px] lg:mt-1 lg:text-[14.5px]" style={{ color: C.textSecondary }}>
+        A city, an evening, one fire
       </span>
     </Link>
   );
