@@ -3,21 +3,26 @@
 /** "Keep the lights on": look round a steam power station, then run it for one evening. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Play, Volume2, VolumeX, Wind } from 'lucide-react';
+import { ArrowLeft, BookOpen, Play, Volume2, VolumeX, Wind } from 'lucide-react';
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
+import { StoryPlayer } from '@/components/arena/StoryPlayer';
 import { ProcessXMark } from '@/components/brand/ProcessXMark';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import storyAudioJson from '@/data/power/story-audio-manifest.json';
+import { POWER_STOPS, POWER_STORY, SAY } from '@/data/power/story';
+import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
+import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { C } from '@/lib/design/tokens';
 import { EVENING_S } from '@/lib/power/evening';
 import { GAME_VIEW, INSIDE_VIEWS, isPowerMachine, POWER_VIEWS, TALL_VIEWS } from '@/lib/power/layout';
-import { createPowerLive, liveFromEvening, liveFromStation } from '@/lib/power/live';
+import { createPowerLive, liveFromEvening, liveFromStation, type PowerLive } from '@/lib/power/live';
 import { EveningRunner, readBest, saveBest } from '@/lib/power/runner';
 import { eveningForDay, lightText, parseEvening } from '@/lib/power/share';
 import { PowerSound, readMuted } from '@/lib/power/sound';
-import { solveStation, STATION_BASELINE, type StationInput } from '@/lib/power/station';
+import { solveStation, STATION_BASELINE, type StationInput, type StationResult } from '@/lib/power/station';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
-import { DEFAULT_OVERLAYS_3D, POWER_STATION_MODEL_ENTRY } from '@/lib/three/types';
+import { DEFAULT_OVERLAYS_3D, POWER_STATION_MODEL_ENTRY, type StageLabel3D } from '@/lib/three/types';
 import { EveningEnd } from './EveningEnd';
 import { EveningHud } from './EveningHud';
 import { PowerMachineCard } from './PowerMachineCard';
@@ -28,7 +33,13 @@ const onResize = (f: () => void) => {
   window.addEventListener('resize', f);
   return () => window.removeEventListener('resize', f);
 };
-type Phase = 'explore' | 'playing' | 'over';
+type Phase = 'explore' | 'story' | 'playing' | 'over';
+const storyAudio = storyAudioJson as GuideAudioManifest;
+
+/** Puts the story's drop into the scene; the 3D reads it on its next frame. */
+function showDrop(live: PowerLive, stop: string | null): void {
+  live.drop = stop ? (POWER_STOPS[stop]?.drop ?? null) : null;
+}
 
 export function PowerArena() {
   const persistentReady = usePersistentStageReady();
@@ -71,10 +82,43 @@ export function PowerArena() {
     setFocusNonce((n) => n + 1);
   }, []);
 
-  // While exploring, the 3D shows the steady station.
+  // While exploring, and in the story, the 3D shows the steady station.
   useEffect(() => {
-    if (phase === 'explore') liveFromStation(live, station);
+    if (phase === 'explore' || phase === 'story') liveFromStation(live, station);
   }, [phase, live, station]);
+
+  // The story: one drop round the loop. The scene follows each stop; the numbers come from the solved station.
+  const [stop, setStop] = useState<string | null>(null);
+  const director = useDirectorEngine<StationInput, StationResult>({
+    manifest: storyAudio,
+    solve: solveStation,
+    getCurrentInput: () => STATION_BASELINE,
+    muted,
+    onApplyBeat: ({ beat, resolvedInput }) => {
+      setInput(resolvedInput);
+      setStop(beat.id);
+      if (beat.cameraPreset) goTo(beat.cameraPreset);
+    },
+    onComplete: () => endStory(),
+  });
+  const endStory = () => {
+    director.stop();
+    setStop(null);
+    setPhase('explore');
+    goTo('overview');
+  };
+  const startStory = () => {
+    setPhase('story');
+    director.playScript(POWER_STORY, 0);
+  };
+  useEffect(() => {
+    showDrop(live, stop);
+    return () => showDrop(live, null);
+  }, [live, stop]);
+  const stageLabels = useMemo<StageLabel3D[]>(() => {
+    const label = stop ? POWER_STOPS[stop]?.label : undefined;
+    return label ? [{ id: stop!, position: [...label.at] as [number, number, number], title: label.title, value: SAY[label.read](station), side: label.side }] : [];
+  }, [stop, station]);
 
   const play = useCallback((seed: number) => {
     sound.current ??= new PowerSound(readMuted());
@@ -134,7 +178,7 @@ export function PowerArena() {
   }, [goTo]);
 
   const pick = useCallback((id: string | null) => {
-    if (phase === 'over' || id === null) return;
+    if (phase === 'over' || phase === 'story' || id === null) return;
     const district = /^district:(\d)$/.exec(id);
     if (phase === 'playing') {
       // A tap on a dark district lights it again. Cutting one is only on the panel, where it asks first.
@@ -147,7 +191,9 @@ export function PowerArena() {
   const inside = INSIDE_VIEWS.some((v) => v.id === view);
   const machineId = inside ? view.replace('-inside', '') : view;
   const machine = phase === 'explore' && isPowerMachine(machineId) ? machineId : null;
-  const overlays = useMemo(() => ({ ...DEFAULT_OVERLAYS_3D, flowPath: flow }), [flow]);
+  const telling = phase === 'story' && director.script !== null;
+  // Overview stops show the loop at work; close up, the drop alone.
+  const overlays = useMemo(() => ({ ...DEFAULT_OVERLAYS_3D, flowPath: flow || (telling && view === 'overview') }), [flow, telling, view]);
   const pill = 'glass focus-ring hover-band pointer-events-auto inline-flex h-[40px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold';
 
   return (
@@ -165,12 +211,14 @@ export function PowerArena() {
           frameContentAspect={phase === 'explore' ? 1.9 : 1.5}
           frameLongAxis="x"
           frameAxisMaxDeg={60}
+          stageLabels={stageLabels}
+          storyFrame={telling}
           onPartSelect={pick}
         />
         {!ready && <StageLoader visible label="Lighting the boiler..." />}
 
-        <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex items-center justify-between gap-2 sm:inset-x-3 sm:top-3">
-          {phase === 'explore' ? (
+        {!telling && <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex items-center justify-between gap-2 sm:inset-x-3 sm:top-3">
+          {phase === 'explore' || phase === 'story' ? (
             <Link href="/plants" aria-label="Back to the plants" className={`${pill} pl-2`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <ProcessXMark size={20} className="shrink-0" />
@@ -203,7 +251,7 @@ export function PowerArena() {
               </button>
             )}
           </div>
-        </header>
+        </header>}
 
         {phase === 'explore' && (
           <ArenaBottomDock
@@ -230,12 +278,31 @@ export function PowerArena() {
                   <Play className="h-5 w-5 fill-current" aria-hidden="true" />
                   Run the evening
                 </button>
+                <button type="button" onClick={startStory} data-testid="start-story" className="glass focus-ring hover-band inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold" style={{ color: '#fff' }}>
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  See how it works first
+                </button>
                 <p className="rounded-full px-3 py-1 text-[13px] font-medium" style={{ backgroundColor: 'rgba(8,11,22,0.78)', color: '#e6eaf5' }}>
                   {best !== null ? `Your best tonight: ${lightText(best)} of light` : `${EVENING_S} seconds. Keep the city lit.`}
                 </p>
               </div>
             ) : null}
           />
+        )}
+        {telling && director.activeBeat && (
+          // Gibbs cannot take questions about this plant yet, so the player's ask button is left out.
+          <div className="contents [&_button[title='Ask_Gibbs']]:hidden">
+          <StoryPlayer
+            director={director}
+            muted={muted}
+            onMutedChange={(m) => {
+              sound.current?.setMuted(m);
+              setMuted(m);
+            }}
+            onAsk={() => director.pause(false)}
+            onLeave={endStory}
+          />
+          </div>
         )}
         {phase === 'playing' && runner && <EveningHud key={runner.seed + String(runner.demo)} runner={runner} />}
         {phase === 'over' && runner?.score && (

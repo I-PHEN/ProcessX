@@ -1,0 +1,516 @@
+{
+  "generatedAt": "2026-12-25T03:48:01.124Z",
+  "voice": "am_puck",
+  "model": "paradee-8m-v1.3",
+  "beats": {
+    "power_one_drop/stop_01_drop": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_01_drop.mp3",
+      "durationSec": 16.797,
+      "textHash": "ca87e1061656d0af",
+      "narration": "See that spark? It's one drop of water. In the next few minutes it's going to boil, spin a machine and light up a street. And then it'll be right back here, just a drop again. 37 kilos of water run past this spot every second. We'll follow one.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.457,
+          "lines": [
+            "See that spark? It's one drop of water."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.457,
+          "endSec": 8.232,
+          "lines": [
+            "In the next few minutes it's going to",
+            "boil, spin a machine and light up a street."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.232,
+          "endSec": 11.407,
+          "lines": [
+            "And then it'll be right back here,",
+            "just a drop again."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.407,
+          "endSec": 15.832,
+          "lines": [
+            "37 kilos of water run past",
+            "this spot every second."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 15.832,
+          "endSec": 16.797,
+          "lines": [
+            "We'll follow one."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_02_push": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_02_push.mp3",
+      "durationSec": 18.228,
+      "textHash": "9ad4299d770ade54",
+      "narration": "First, a shove. The boiler is packed with steam at 80 bar, and it pushes back. If this pump didn't push harder, our drop would never get in. You'd think that's expensive. It takes 0.4 MW. Water hardly squeezes, so pushing it is cheap. Hold on to that thought.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.639,
+          "lines": [
+            "First, a shove."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.639,
+          "endSec": 5.664,
+          "lines": [
+            "The boiler is packed with steam",
+            "at 80 bar, and it pushes back."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.664,
+          "endSec": 9.564,
+          "lines": [
+            "If this pump didn't push harder,",
+            "our drop would never get in."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.564,
+          "endSec": 14.039,
+          "lines": [
+            "You'd think that's",
+            "expensive. It takes 0.4 MW."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.039,
+          "endSec": 17.114,
+          "lines": [
+            "Water hardly squeezes,",
+            "so pushing it is cheap."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.114,
+          "endSec": 18.228,
+          "lines": [
+            "Hold on to that thought."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_03_fire": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_03_fire.mp3",
+      "durationSec": 17.242,
+      "textHash": "cda6a0bcfbd046ac",
+      "narration": "Now the fire. Our drop climbs a tube with a flame roaring on the other side. It boils. And it doesn't stop there. It gets hotter and hotter, all the way to 510 °C. That's not a drop any more. It's steam, it's angry, and it wants out.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.483,
+          "lines": [
+            "Now the fire."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.483,
+          "endSec": 5.408,
+          "lines": [
+            "Our drop climbs a tube with a flame",
+            "roaring on the other side."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 5.408,
+          "endSec": 8.633,
+          "lines": [
+            "It boils. And it doesn't stop there."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 8.633,
+          "endSec": 13.558,
+          "lines": [
+            "It gets hotter and hotter,",
+            "all the way to 510 °C."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.558,
+          "endSec": 15.508,
+          "lines": [
+            "That's not a drop any more."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 15.508,
+          "endSec": 17.242,
+          "lines": [
+            "It's steam, it's angry, and it wants out."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_04_blades": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_04_blades.mp3",
+      "durationSec": 16.453,
+      "textHash": "090dda8598d861ba",
+      "narration": "There's only one way out, and it's through here. It tears past row after row of blades, and gives every row a push. See how they grow? That's because the steam does. By the last row it takes up 370 times the space it started with, so it needs a bigger door.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 2.672,
+          "lines": [
+            "There's only one way out,",
+            "and it's through here."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 2.672,
+          "endSec": 7.222,
+          "lines": [
+            "It tears past row after row of blades,",
+            "and gives every row a push."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.222,
+          "endSec": 10.722,
+          "lines": [
+            "See how they grow? That's",
+            "because the steam does."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 10.722,
+          "endSec": 14.909,
+          "lines": [
+            "By the last row it takes up 370",
+            "times the space it started with,"
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.909,
+          "endSec": 16.453,
+          "lines": [
+            "so it needs a bigger door."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_05_magnet": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_05_magnet.mp3",
+      "durationSec": 18.063,
+      "textHash": "678ec2651015b950",
+      "narration": "All that pushing turns one shaft, 3,000 times a minute. And on the end of it there's a magnet, spinning inside coils of copper. That's it. That's the whole secret. Move a magnet past a wire, and electricity runs. Move this one, and you get 39.5 MW.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.093,
+          "lines": [
+            "All that pushing turns one shaft,",
+            "3,000 times a minute."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.093,
+          "endSec": 8.443,
+          "lines": [
+            "And on the end of it there's a magnet,",
+            "spinning inside coils of copper."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.443,
+          "endSec": 11.468,
+          "lines": [
+            "That's it. That's the whole secret."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.468,
+          "endSec": 14.918,
+          "lines": [
+            "Move a magnet past a wire,",
+            "and electricity runs."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.918,
+          "endSec": 18.063,
+          "lines": [
+            "Move this one, and you get 39.5 MW."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_06_city": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_06_city.mp3",
+      "durationSec": 16.28,
+      "textHash": "f80489f1bb83d015",
+      "narration": "And it's gone. Over the river, faster than you can blink. Kettles, street lights, the hospital, somebody's homework. 38,700 homes, all living off that fire. But our drop never crossed the river. It's still back there, and it's worn out.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 1.566,
+          "lines": [
+            "And it's gone."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 1.566,
+          "endSec": 4.166,
+          "lines": [
+            "Over the river, faster than you can blink."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 4.166,
+          "endSec": 7.691,
+          "lines": [
+            "Kettles, street lights,",
+            "the hospital, somebody's homework."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 7.691,
+          "endSec": 12.066,
+          "lines": [
+            "38,700 homes, all living off that fire."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 12.066,
+          "endSec": 14.541,
+          "lines": [
+            "But our drop never crossed the river."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 14.541,
+          "endSec": 16.28,
+          "lines": [
+            "It's still back there, and it's worn out."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_07_empty": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_07_empty.mp3",
+      "durationSec": 18.223,
+      "textHash": "4e89b3d673337dcd",
+      "narration": "Here it is, under the turbine. Only 42 °C now. It touches a cold pipe, and it's a drop again. And when steam turns to water it shrinks, so hard that it leaves almost nothing behind. That nothing pulls on the turbine from below. A quarter of all the power comes from it.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.853,
+          "lines": [
+            "Here it is,",
+            "under the turbine. Only 42 °C now."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.853,
+          "endSec": 7.778,
+          "lines": [
+            "It touches a cold pipe,",
+            "and it's a drop again."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.778,
+          "endSec": 9.928,
+          "lines": [
+            "And when steam turns to water it shrinks,"
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 9.928,
+          "endSec": 13.453,
+          "lines": [
+            "so hard that it leaves",
+            "almost nothing behind."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 13.453,
+          "endSec": 16.378,
+          "lines": [
+            "That nothing pulls",
+            "on the turbine from below."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.378,
+          "endSec": 18.223,
+          "lines": [
+            "A quarter of all the power comes from it."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_08_cloud": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_08_cloud.mp3",
+      "durationSec": 19.815,
+      "textHash": "8d9c191c7a155d6d",
+      "narration": "But the cold pipes are warm now, and that heat has to go somewhere. It goes up here. That cloud isn't smoke. It's water, 27 kilos of it a second, carrying off 79.0 MW. About twice what the city gets. That's the price of turning heat into light, and nobody has ever talked it down to nothing.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 4.024,
+          "lines": [
+            "But the cold pipes are warm now,",
+            "and that heat has to go somewhere."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 4.024,
+          "endSec": 7.399,
+          "lines": [
+            "It goes up here. That cloud isn't smoke."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 7.399,
+          "endSec": 12.949,
+          "lines": [
+            "It's water, 27 kilos of it a second,",
+            "carrying off 79.0 MW."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 12.949,
+          "endSec": 15.199,
+          "lines": [
+            "About twice what the city gets."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 15.199,
+          "endSec": 17.299,
+          "lines": [
+            "That's the price of turning",
+            "heat into light,"
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 17.299,
+          "endSec": 19.815,
+          "lines": [
+            "and nobody has ever talked",
+            "it down to nothing."
+          ]
+        }
+      ]
+    },
+    "power_one_drop/stop_09_again": {
+      "audioUrl": "/audio/am_puck/power/power_one_drop/stop_09_again.mp3",
+      "durationSec": 17.705,
+      "textHash": "35fc1ee39d57a24b",
+      "narration": "And our drop? Cool, quiet, back where it started. In about 15 minutes it's done the whole trip, and it never wears out. Fire in, light out, and one drop doing all the running. Only somebody has to mind the fire. It's nearly evening, and people are coming home. You're on.",
+      "cues": [
+        {
+          "id": "cue-0",
+          "startSec": 0,
+          "endSec": 3.841,
+          "lines": [
+            "And our drop? Cool, quiet,",
+            "back where it started."
+          ]
+        },
+        {
+          "id": "cue-1",
+          "startSec": 3.841,
+          "endSec": 8.241,
+          "lines": [
+            "In about 15 minutes it's done the whole",
+            "trip, and it never wears out."
+          ]
+        },
+        {
+          "id": "cue-2",
+          "startSec": 8.241,
+          "endSec": 11.616,
+          "lines": [
+            "Fire in, light out,",
+            "and one drop doing all the running."
+          ]
+        },
+        {
+          "id": "cue-3",
+          "startSec": 11.616,
+          "endSec": 14.066,
+          "lines": [
+            "Only somebody has to mind the fire."
+          ]
+        },
+        {
+          "id": "cue-4",
+          "startSec": 14.066,
+          "endSec": 16.991,
+          "lines": [
+            "It's nearly evening,",
+            "and people are coming home."
+          ]
+        },
+        {
+          "id": "cue-5",
+          "startSec": 16.991,
+          "endSec": 17.705,
+          "lines": [
+            "You're on."
+          ]
+        }
+      ]
+    }
+  }
+}
