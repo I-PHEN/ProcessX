@@ -82,9 +82,7 @@ export function shareText(score: EveningScore): string {
   return `I kept the city lit for ${lightText(score.litMin)}. Can you beat it?`;
 }
 
-/** Everyone gets the same evening on the same day (UTC), so scores compare. */
-export const EPOCH_DAY = 20_811; // 24 December 2026
-export const eveningForDay = (ms: number): number => Math.max(1, Math.floor(ms / 86_400_000) - EPOCH_DAY);
+export { EPOCH_DAY, eveningForDay } from './best';
 
 /** An evening number from a link, or null. */
 export function parseEvening(raw: string | null): number | null {

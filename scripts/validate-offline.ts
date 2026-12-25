@@ -102,7 +102,6 @@ let redirectedHits = 0;
 const WARM_ROUTES = [
   '/labs',
   '/plant',
-  '/plants',
   '/predict',
   '/lab/distillation',
   '/lab/heat-exchanger',

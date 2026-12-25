@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
-import { LabsGallery } from '@/components/labs/LabsGallery';
+import { LabsScreen } from '@/components/labs/LabsScreen';
 import { machineTotals } from '@/lib/home/totals';
 
 export const metadata: Metadata = {
-  title: 'All labs — ProcessX',
-  description:
-    'Real process machines as 3D labs, sorted by what they do: pumps and compressors, heat exchangers and boilers, reactors, columns, drums and decanters.',
+  title: 'Labs — ProcessX',
+  description: 'Two whole plants and every machine in them, as 3D labs you can take apart, run and break.',
 };
 
 export default function LabsPage() {
-  return <LabsGallery totals={machineTotals()} />;
+  return <LabsScreen totals={machineTotals()} />;
 }

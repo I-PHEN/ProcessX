@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   },
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
   reactStrictMode: true,
+  // "Plants" became "Labs" in December 2026; installed apps and shared links still ask for the old name.
+  redirects: async () => [{ source: "/plants", destination: "/labs", permanent: true }],
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },

@@ -295,7 +295,7 @@ export function PowerArena() {
 
         {!telling && <header className="pointer-events-none absolute inset-x-2.5 top-2.5 z-30 flex items-center justify-between gap-2 sm:inset-x-3 sm:top-3">
           {phase === 'explore' || phase === 'story' ? (
-            <Link href="/plants" aria-label="Back to the plants" className={`${pill} pl-2`}>
+            <Link href="/labs" aria-label="Back to the labs" className={`${pill} pl-2`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <ProcessXMark size={20} className="shrink-0" />
               <span>Power station</span>

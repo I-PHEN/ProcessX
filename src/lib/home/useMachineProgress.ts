@@ -15,12 +15,16 @@ export function useMachineProgress(totals: readonly MachineTotals[]): MachinePro
     noopSubscribe,
     () =>
       JSON.stringify(
-        totals.map((t): MachineProgress => ({
-          ...t,
-          solved: Object.keys(solvedCases(t.slug)).length,
-          answered: Object.keys(proveAnswers(t.slug)).length,
-          openedAt: walkthroughOfferedAt(t.slug),
-        })),
+        totals.map(({ caseList, ...t }): MachineProgress => {
+          const solved = solvedCases(t.slug);
+          return {
+            ...t,
+            solved: Object.keys(solved).length,
+            answered: Object.keys(proveAnswers(t.slug)).length,
+            openedAt: walkthroughOfferedAt(t.slug),
+            nextCase: caseList?.find((c) => !(c.id in solved)),
+          };
+        }),
       ),
     () => null,
   );

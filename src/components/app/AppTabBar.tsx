@@ -8,7 +8,7 @@ import { C } from '@/lib/design/tokens';
 
 const TABS = [
   { id: 'home', href: '/home', label: 'Home', Icon: Home },
-  { id: 'plants', href: '/plants', label: 'Plants', Icon: LayoutGrid },
+  { id: 'labs', href: '/labs', label: 'Labs', Icon: LayoutGrid },
   { id: 'me', href: '/me', label: 'Me', Icon: CircleUser },
 ] as const;
 
@@ -49,7 +49,7 @@ export function AppHeader({ active }: { active: AppTab }) {
   );
 }
 
-/** Home · Plants · Me: the three places a signed-in student moves between. */
+/** Home · Labs · Me: the three places a student moves between. */
 export function AppTabBar({ active }: { active: AppTab }) {
   return (
     <nav

@@ -4,10 +4,10 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AccountButton } from '@/components/account/AccountButton';
 import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
-import { CarryOn } from '@/components/home/CarryOn';
 import { Greeting } from '@/components/home/Greeting';
-import { HomePlantCard, HomePowerCard } from '@/components/home/HomePlantCard';
-import { TodayCard } from '@/components/home/TodayCard';
+import { NextStepCard } from '@/components/home/NextStepCard';
+import { TodayStrip } from '@/components/home/TodayStrip';
+import { WhileAway } from '@/components/home/WhileAway';
 import { HomeWeek } from '@/components/week/HomeWeek';
 import {
   ACCOUNTS_ENABLED,
@@ -22,7 +22,7 @@ import { C } from '@/lib/design/tokens';
 import type { MachineTotals } from '@/lib/home/carryOn';
 
 /**
- * Home for someone signed in: today's one thing, and their plant. The cookie that brought them
+ * Home for someone signed in: the one thing to do now, and what today holds. The cookie that brought them
  * here is only a hint, so the real session is checked once; an expired one goes back to the cover.
  */
 export function HomeScreen({ totals }: { totals: readonly MachineTotals[] }) {
@@ -75,20 +75,12 @@ export function HomeScreen({ totals }: { totals: readonly MachineTotals[] }) {
       </header>
       <main className="mx-auto max-w-md px-5 lg:max-w-[1240px] lg:px-8">
         <div className="lg:mt-6 lg:flex lg:items-end lg:justify-between">
-          <Greeting name={firstName} totals={totals} />
+          <Greeting name={firstName} />
           <HomeWeek />
         </div>
-        {/* One column on a phone, today first; on a laptop the plant takes the room. */}
-        <div className="grid gap-4 lg:h-[clamp(304px,calc(100dvh-402px),520px)] lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]">
-          <div className="min-h-0 lg:order-2">
-            <TodayCard />
-          </div>
-          <div className="grid min-h-0 gap-4 lg:order-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <HomePlantCard />
-            <HomePowerCard />
-          </div>
-        </div>
-        <CarryOn totals={totals} />
+        <NextStepCard totals={totals} />
+        <TodayStrip />
+        <WhileAway />
       </main>
       <AppTabBar active="home" />
     </div>

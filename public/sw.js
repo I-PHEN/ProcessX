@@ -31,7 +31,6 @@ const WARM_ROUTES = [
   '/labs',
   '/plant',
   '/power',
-  '/plants',
   '/predict',
   '/lab/distillation',
   '/lab/heat-exchanger',

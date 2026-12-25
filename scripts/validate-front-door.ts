@@ -5,6 +5,7 @@
  *   bun scripts/validate-front-door.ts
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   afterSignIn,
   EMPTY_INSTALL_ASK,
@@ -17,8 +18,16 @@ import {
   shouldAskSignInAfterWin,
   shouldOfferInstall,
 } from '../src/lib/frontDoor/rules';
-import { labsByJob, liveLabs, namesOf } from '../src/lib/arena/equipmentRegistry';
-import { carryLine, nextLine, progressSum, carryOn } from '../src/lib/home/carryOn';
+import { getEquipmentBySlug, labsByJob, liveLabs, namesOf } from '../src/lib/arena/equipmentRegistry';
+import { carryLine, progressSum, carryOn } from '../src/lib/home/carryOn';
+import { nextStep } from '../src/lib/home/nextStep';
+import { isLabFilter, LAB_FILTERS, labTiles, PLANT_GROUPS } from '../src/lib/home/labsView';
+import { PLANT_MACHINES, plantMachineCard } from '../src/lib/plant/machineCards';
+import { BASELINE_PLANT_INPUT } from '../src/lib/plant/schema';
+import { solvePlant } from '../src/lib/plant/solver';
+import { powerCard } from '../src/lib/power/cards';
+import { POWER_MACHINES } from '../src/lib/power/layout';
+import { solveStation, STATION_BASELINE } from '../src/lib/power/station';
 import { machineTotals } from '../src/lib/home/totals';
 
 let passed = 0;
@@ -45,16 +54,11 @@ await check('Home knows every lab that is live, and its real number of cases and
   for (const t of totals) assert.ok(t.cases >= 4 && t.questions >= 5, t.slug);
 });
 
-await check('the line under the greeting names the one next thing, and the totals add up', () => {
-  const name = (s: string) => `Big ${s}`;
-  assert.equal(nextLine([machine('pump', 5, 0, 1), machine('boiler', 0, 0, null)], name), 'Your big pump has 1 case left to solve.');
-  assert.equal(nextLine([machine('pump', 6, 4, 1)], name), 'Your big pump is fixed. 2 questions to prove it.');
-  assert.equal(nextLine([machine('pump', 0, 0, 1)], name), 'You opened the big pump. Its first case is waiting.');
-  assert.equal(nextLine([machine('pump', 0, 0, null)], name), 'Pick a machine and open it up.');
+await check('the totals add up', () => {
   const s = progressSum([machine('pump', 6, 4, 1), machine('boiler', 0, 0, null)]);
   assert.deepEqual([s.solved, s.cases, s.answered, s.questions, s.opened, s.machines], [6, 12, 4, 12, 1, 2]);
 });
-await check('every machine is in exactly one group, and twenty-four take no more room than eight', () => {
+await check('the menu inside a lab: every machine in exactly one group, and twenty-four take no more room than eight', () => {
   const live = liveLabs();
   const groups = labsByJob(live);
   assert.deepEqual(groups.flatMap((g) => g.labs.map((l) => l.slug)).sort(), live.map((l) => l.slug).sort());
@@ -67,6 +71,64 @@ await check('every machine is in exactly one group, and twenty-four take no more
 });
 await check('machines go by name, never by code', () => {
   for (const l of liveLabs()) assert.doesNotMatch(l.shortTitle, /[A-Z]-\d|CSTR/);
+});
+
+console.log('\nHome and Labs');
+await check('each plant on Labs holds exactly the machines you can open from inside it', () => {
+  const station = solveStation(STATION_BASELINE);
+  const plant = solvePlant(BASELINE_PLANT_INPUT);
+  const linked = {
+    power: POWER_MACHINES.map((id) => powerCard(id, station).lab),
+    glycol: PLANT_MACHINES.map((id) => plantMachineCard(id, plant, '').lab),
+  };
+  for (const g of PLANT_GROUPS) {
+    const want = [...new Set(linked[g.id].filter((h): h is string => h !== null))].sort();
+    assert.deepEqual(g.machines.map((m) => `/lab/${m.slug}`).sort(), want, g.name);
+  }
+});
+await check('no lab is lost: All shows every one, and each is in a plant or under Others', () => {
+  const labs = liveLabs();
+  const slugs = (f: Parameters<typeof labTiles>[0]) => labTiles(f, labs, null).map((t) => t.lab.slug);
+  assert.deepEqual(slugs('all').sort(), labs.map((l) => l.slug).sort());
+  assert.deepEqual([...new Set([...slugs('power'), ...slugs('glycol'), ...slugs('others')])].sort(), labs.map((l) => l.slug).sort());
+  assert.equal(slugs('others').some((s) => slugs('power').includes(s) || slugs('glycol').includes(s)), false);
+  assert.ok(LAB_FILTERS.every((f) => isLabFilter(f.id) && slugs(f.id).length > 0));
+  assert.equal(isLabFilter('heat'), false);
+});
+await check('All puts what was started first; a plant keeps its own order and its own names', () => {
+  const labs = liveLabs();
+  const progress = labs.map((l) => machine(l.slug, l.slug === 'decanter' ? 3 : 0, 0, l.slug === 'decanter' ? 1 : null));
+  const all = labTiles('all', labs, progress);
+  assert.equal(all[0].lab.slug, 'decanter');
+  assert.equal(all[0].note, '3 of 6 cases solved');
+  assert.equal(all[0].done, 0.25);
+  assert.equal(all[1].note, 'New');
+  const power = labTiles('power', labs, progress);
+  assert.equal(power[0].lab.slug, 'boiler');
+  assert.equal(power.find((t) => t.lab.slug === 'heat-exchanger')!.note, 'Its condenser');
+});
+await check('Home names one next step for every kind of visitor', () => {
+  const at = (progress: ReturnType<typeof machine>[], metPlant = true) => nextStep({ progress, metPlant, machine: (s) => ({ name: getEquipmentBySlug(s)!.shortTitle, href: `/lab/${s}` }) });
+  assert.equal(at([machine('pump', 0, 0, null)], false).href, '/plant');
+  assert.equal(at([]).href, '/plant');
+  assert.equal(at([machine('pump', 0, 0, null)]).href, '/lab/pump');
+  const nextCase = { id: 'x', title: 'Gravel in the casing', headline: 'It sounds as if it is pumping stones.' };
+  const going = at([{ ...machine('pump', 5, 0, 1), nextCase }, machine('boiler', 0, 0, null)]);
+  assert.deepEqual([going.over, going.title, going.href], ['Centrifugal Pump · 1 case left', 'Gravel in the casing', '/lab/pump?mode=autopsy']);
+  assert.equal(at([{ ...machine('pump', 0, 0, 5), nextCase }]).title, 'Gravel in the casing');
+  const proving = at([machine('pump', 6, 4, 1)]);
+  assert.deepEqual([proving.href, proving.line.slice(0, 16)], ['/lab/pump?mode=quiz', '2 questions left']);
+  assert.equal(at([machine('pump', 6, 6, 1)]).action, 'Try for less');
+});
+
+await check('every lab hands Home its cases by name', () => {
+  for (const t of machineTotals()) {
+    assert.equal(t.caseList?.length, t.cases, t.slug);
+    for (const c of t.caseList!) assert.ok(c.id && c.title && c.headline, `${t.slug}/${c.id}`);
+  }
+});
+await check('Home never loads a solver to say what today holds', () => {
+  for (const f of ['src/lib/power/best.ts', 'src/lib/plant/dayKey.ts']) assert.doesNotMatch(readFileSync(f, 'utf8'), /^import/m, f);
 });
 
 const q = (s = '') => new URLSearchParams(s);
@@ -91,10 +153,14 @@ await check('"Watch the intro" shows the cover even when signed in', () => {
   assert.equal(frontDoorRedirect('/', q('intro=1'), true), null);
 });
 await check('other pages are never redirected', () => {
-  for (const p of ['/plant', '/plants', '/me', '/labs', '/lab/cstr']) {
+  for (const p of ['/plant', '/me', '/labs', '/lab/cstr']) {
     assert.equal(frontDoorRedirect(p, q(), true), null);
     assert.equal(frontDoorRedirect(p, q(), false), null);
   }
+});
+await check('the old Plants address still works, and leads to Labs', async () => {
+  const { default: config } = await import('../next.config');
+  assert.deepEqual(await config.redirects!(), [{ source: '/plants', destination: '/labs', permanent: true }]);
 });
 await check('with accounts off, a leftover cookie is ignored: the cover is served, Home goes back to it', () => {
   assert.equal(homeCookieCounts('1', false), false);

@@ -13,6 +13,8 @@ export function LabCard({
   locked = false,
   note,
   arrives = true,
+  small = false,
+  done = 0,
   className = '',
 }: {
   lab: EquipmentCatalogEntry;
@@ -23,6 +25,10 @@ export function LabCard({
   note?: string;
   /** Fades in as it is scrolled to. Off where a tap has just asked for it. */
   arrives?: boolean;
+  /** Two across on a phone: a smaller name and no arrow there. */
+  small?: boolean;
+  /** Share done, 0 to 1: a thin line along the bottom. */
+  done?: number;
   className?: string;
 }) {
   return (
@@ -44,19 +50,22 @@ export function LabCard({
           Free with sign-in
         </span>
       )}
-      <span className="relative mt-auto flex items-end justify-between gap-3 p-5">
-        <span>
-          <span className="font-display block text-[1.5rem] font-medium leading-tight">{lab.shortTitle}</span>
+      <span className={`relative mt-auto flex items-end justify-between gap-3 ${small ? 'p-3 sm:p-5' : 'p-5'}`}>
+        <span className="min-w-0">
+          <span className={`font-display block font-medium leading-tight ${small ? 'text-[16px] sm:text-[1.35rem]' : 'text-[1.5rem]'}`}>{lab.shortTitle}</span>
           {note && (
-            <span className="mt-1 block text-[13.5px]" style={{ color: C.textSecondary }}>
+            <span className={`mt-1 block ${small ? 'text-[12.5px] sm:text-[13.5px]' : 'text-[13.5px]'}`} style={{ color: C.textSecondary }}>
               {note}
             </span>
           )}
         </span>
-        <span className="px-icon-btn h-10 w-10" style={{ color: C.textPrimary }}>
+        <span className={`px-icon-btn h-10 w-10 shrink-0 ${small ? '!hidden sm:!inline-flex' : ''}`} style={{ color: C.textPrimary }}>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </span>
       </span>
+      {done > 0 && (
+        <span className="absolute inset-x-0 bottom-0 h-[3px] origin-left" style={{ backgroundColor: C.accentPrimary, transform: `scaleX(${done})` }} aria-hidden="true" />
+      )}
     </Link>
   );
 }
