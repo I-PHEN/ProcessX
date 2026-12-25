@@ -362,6 +362,8 @@ export interface SteamBoilerModelProps {
   dark?: boolean;
   lowPower?: boolean;
   preview?: boolean;
+  /** Without its steam, feed and blowdown lines: the power station brings its own. */
+  bare?: boolean;
   selectedPartId?: string | null;
   highlightedPartId?: string | null;
   /** The set a bar button lights together; counts while its part is the one selected. */
@@ -378,6 +380,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   dark = false,
   lowPower = false,
   preview = false,
+  bare = false,
   selectedPartId = null,
   highlightedPartId = null,
   litPartIds = null,
@@ -611,7 +614,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
   };
 
   // Steam and feed lines are fixed to the drum, so they leave the picture once it lifts.
-  const piped = overlays.explode < 0.02;
+  const piped = overlays.explode < 0.02 && !bare;
   const readFeed = useMemo(() => () => s.feedOpenPct, [s.feedOpenPct]);
   const line = (points: ReadonlyArray<V3>, radius: number, label: string) => ({ points, radius, service: 'water' as const, label, labelSide: [0, 0, 1] as V3 });
 
@@ -681,7 +684,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
       </group>
       <group visible={shown('fan')} {...bind('fan', 'FD-110 · Forced-draught fan')}>
         <mesh geometry={g.fan} material={pick('fan', m.burner)} castShadow />
-        <mesh geometry={g.duct} material={pick('fan', mats.stainlessShell)} visible={piped} />
+        <mesh geometry={g.duct} material={pick('fan', mats.stainlessShell)} visible={overlays.explode < 0.02} />
       </group>
 
       <group visible={piped && shown('steam_line')} {...bind('steam_line', 'Main steam line')}>
@@ -703,7 +706,7 @@ export const SteamBoilerModel = memo(function SteamBoilerModel({
           }]}
         />
       </group>
-      <group visible={shown('blowdown_valve')} {...bind('blowdown_valve', 'BD-110 · Blowdown valve')}>
+      <group visible={!bare && shown('blowdown_valve')} {...bind('blowdown_valve', 'BD-110 · Blowdown valve')}>
         <PipeLine
           spec={line(BLOWDOWN_LINE, SMALL_R, 'BD-110  2"')}
           mats={mats} dark={dark} ghost={lineGhost('blowdown_valve')}

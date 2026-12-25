@@ -82,7 +82,7 @@ export interface StageLabel3D {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler' | 'gas-compressor';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler' | 'gas-compressor' | 'power-station';
   title: string;
   blurb: string;
   credit: string;
@@ -416,4 +416,15 @@ export const COMPRESSOR_MODEL_ENTRY: ModelEntry = {
   dims: [8.4, 3.6, 2.6],
   cutaway: true,
   cutawayCaption: 'THREE WHEELS · DIFFUSERS · VOLUTE · ANTI-SURGE RECYCLE',
+};
+
+export const POWER_STATION_MODEL_ENTRY: ModelEntry = {
+  id: 'power-station',
+  component: 'power-station',
+  title: 'Steam power station and the city it lights',
+  blurb: 'Fire, steam, spin and light: a 40 MW station with an opened turbine, a cooling tower and a night city across the river.',
+  credit: 'Procedural scene, drawn at about a quarter of real size · live IF97 steam cycle',
+  dims: [28, 9.4, 14],
+  cutaway: true,
+  cutawayCaption: 'BOILER · TURBINE · GENERATOR · CONDENSER · COOLING TOWER · CITY',
 };

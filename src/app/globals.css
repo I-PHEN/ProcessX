@@ -1115,3 +1115,22 @@ html:has(#journey) {
     background-color: color-mix(in srgb, var(--bg-elevated) 97%, transparent);
   }
 }
+
+/* "Keep the lights on": the few things on /power that move by themselves. */
+@keyframes px-power-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+@keyframes px-power-up {
+  from { opacity: 0; transform: translateY(22px); }
+}
+@keyframes px-power-pulse {
+  50% { transform: scale(1.045); }
+}
+.px-power-banner { animation: px-power-in 0.22s ease-out; }
+.px-power-card { animation: px-power-up 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.px-power-alert { animation: px-power-pulse 0.9s ease-in-out infinite; }
+.px-power-go { box-shadow: 0 14px 40px -10px rgba(245, 158, 11, 0.65); transition: transform 0.18s ease; }
+.px-power-go:hover { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) {
+  .px-power-banner, .px-power-card, .px-power-alert { animation: none; }
+}
