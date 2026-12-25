@@ -869,7 +869,7 @@ export function HeatExchangerLabArena() {
               frameLongAxis="z"
               cinemaMode={cinemaMode}
             />
-            {!stageReady && <StageLoader visible label="Warming E-100 3D Exchanger Stage..." />}
+            {!stageReady && <StageLoader visible label="Warming up the heat exchanger..." />}
           </div>
         }
         headerProps={{

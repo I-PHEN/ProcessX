@@ -35,19 +35,19 @@ export default async function EquipmentLabPage({
   return <LabAccessGate lab={entry}>{arenaFor(entry)}</LabAccessGate>;
 }
 
-/** What the loader says while each lab arrives. */
+/** What the loader says while each lab arrives: the lab's own words, so the line never changes under the reader. */
 const LOADING: Record<string, string> = {
-  distillation: 'Loading T-101 Distillation Lab...',
-  'heat-exchanger': 'Loading E-100 Shell & Tube Lab...',
-  pump: 'Loading P-100 Centrifugal Pump Lab...',
-  'flash-drum': 'Loading V-102 Vacuum Flash Drum Lab...',
-  decanter: 'Loading D-101 Gravity Decanter Lab...',
-  cstr: 'Loading R-100 Jacketed CSTR Lab...',
-  boiler: 'Loading B-101 Steam Boiler Lab...',
-  compressor: 'Loading K-101 Gas Compressor Lab...',
-  turbine: 'Loading the steam turbine lab...',
-  generator: 'Loading the generator lab...',
-  'cooling-tower': 'Loading the cooling tower lab...',
+  distillation: 'Warming up the column...',
+  'heat-exchanger': 'Warming up the heat exchanger...',
+  pump: 'Warming up the pump...',
+  'flash-drum': 'Pulling the vacuum...',
+  decanter: 'Filling the decanter...',
+  cstr: 'Warming up the reactor...',
+  boiler: 'Lighting the boiler...',
+  compressor: 'Spinning up the compressor...',
+  turbine: 'Warming the turbine...',
+  generator: 'Waking the magnet...',
+  'cooling-tower': 'Filling the pool...',
 };
 
 function arenaFor(entry: EquipmentCatalogEntry) {

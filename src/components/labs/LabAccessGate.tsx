@@ -26,7 +26,7 @@ export function LabAccessGate({ lab, children }: { lab: EquipmentCatalogEntry; c
   const hint = useSyncExternalStore(subscribeAccountHint, accountHint, accountHintServer);
   if (!ACCOUNTS_ENABLED || lab.access === 'free' || lab.status !== 'live') return <>{children}</>;
   // The sign-in hint lives in this browser only; show the loader until it has been read.
-  if (!hydrated) return <StageLoader visible label={`Loading ${lab.tag} ${lab.shortTitle}...`} />;
+  if (!hydrated) return <StageLoader visible label={`Opening the ${lab.shortTitle.toLowerCase()}...`} />;
   if (hint) return <>{children}</>;
 
   return (

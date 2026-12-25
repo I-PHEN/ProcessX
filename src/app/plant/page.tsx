@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function ConnectedPlantPage() {
   preloadStageFiles();
   return (
-    <Suspense fallback={<StageLoader visible label="Warming Connected PG Plant Stage..." />}>
+    <Suspense fallback={<StageLoader visible label="Warming up the plant..." />}>
       <PlantArena />
     </Suspense>
   );

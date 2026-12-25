@@ -806,7 +806,7 @@ export function PlantArena() {
             cinemaMode={cinemaMode}
             onPlantFocusUnit={handleFocusUnit}
           />
-          {!stageReady && <StageLoader visible label="Warming Connected PG Plant 3D Bay..." />}
+          {!stageReady && <StageLoader visible label="Warming up the plant..." />}
         </div>
 
         {!storyMode && (

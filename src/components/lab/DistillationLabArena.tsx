@@ -1017,7 +1017,7 @@ export function DistillationLabArena() {
             stageLabels={stageLabels}
             onPartSelect={spot.pickPart}
           />
-          <StageLoader visible={!stageReady} label="Initializing 3D Column..." />
+          <StageLoader visible={!stageReady} label="Warming up the column..." />
         </div>
       }
       headerProps={{

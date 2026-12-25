@@ -15,7 +15,7 @@ export interface StageLoaderProps {
 export function StageLoader({ visible, label = 'Loading 3D model...' }: StageLoaderProps) {
   return (
     <div
-      className={`absolute inset-0 z-30 flex flex-col items-center justify-center gap-3.5 transition-opacity duration-300 ${
+      className={`absolute inset-0 z-30 flex flex-col items-center justify-center gap-3.5 transition-opacity max-md:pb-[34vh] duration-300 ${
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
       style={{ background: C.canvas }}

@@ -4,7 +4,7 @@ import { StageLoader } from '@/components/three/StageLoader';
 
 export default function LabPage() {
   return (
-    <Suspense fallback={<StageLoader visible label="Loading ProcessX Lab..." />}>
+    <Suspense fallback={<StageLoader visible label="Warming up the column..." />}>
       <DistillationLabArena />
     </Suspense>
   );

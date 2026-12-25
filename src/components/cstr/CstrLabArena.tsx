@@ -1138,7 +1138,7 @@ export function CstrLabArena() {
               frameContentAspect={1.0}
               cinemaMode={cinemaMode}
             />
-            {!stageReady && <StageLoader visible label="Warming R-100 3D Reactor Stage..." />}
+            {!stageReady && <StageLoader visible label="Warming up the reactor..." />}
           </div>
         }
         headerProps={{
