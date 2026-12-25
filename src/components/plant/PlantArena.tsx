@@ -28,7 +28,8 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { loadStage } from '@/components/three/loadStage';
+import { haveStage } from '@/components/three/loadStage';
+import * as stageModule from '@/components/three/ModelStage';
 import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
@@ -78,8 +79,8 @@ import { PlantMachineCard } from './PlantMachineCard';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
 
-// Asked for as this file arrives, not after the page has started: a second sooner on a phone.
-if (typeof window !== 'undefined') void loadStage(() => import('@/components/three/ModelStage')).catch(() => {});
+// The 3D stage comes with this page's own files, so it arrives with them.
+haveStage(stageModule);
 
 const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 

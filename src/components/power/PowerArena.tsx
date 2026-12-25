@@ -10,7 +10,8 @@ import { GibbsVoiceBar } from '@/components/lab/GibbsVoiceBar';
 import { ProcessXMark } from '@/components/brand/ProcessXMark';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { loadStage } from '@/components/three/loadStage';
+import { haveStage } from '@/components/three/loadStage';
+import * as stageModule from '@/components/three/ModelStage';
 import storyAudioJson from '@/data/power/story-audio-manifest.json';
 import { POWER_STOPS, POWER_STORY, SAY } from '@/data/power/story';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
@@ -35,8 +36,8 @@ import { EveningEnd } from './EveningEnd';
 import { EveningHud } from './EveningHud';
 import { PowerMachineCard } from './PowerMachineCard';
 
-// Asked for as this file arrives, not after the page has started: a second sooner on a phone.
-if (typeof window !== 'undefined') void loadStage(() => import('@/components/three/ModelStage')).catch(() => {});
+// The 3D stage comes with this page's own files, so it arrives with them.
+haveStage(stageModule);
 
 const WIDE = [...POWER_VIEWS, GAME_VIEW, ...INSIDE_VIEWS];
 const TALL = WIDE.map((v) => TALL_VIEWS.find((t) => t.id === v.id) ?? v);

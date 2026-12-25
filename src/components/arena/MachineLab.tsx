@@ -24,7 +24,8 @@ import { LabGuideCard } from '@/components/lab/LabGuideQuizCards';
 import type { ModelStageProps } from '@/components/three/ModelStage';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
-import { loadStage } from '@/components/three/loadStage';
+import { haveStage } from '@/components/three/loadStage';
+import * as stageModule from '@/components/three/ModelStage';
 import { ARENA_MODES } from '@/lib/arena/modes';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import type { LabGuideCatalog } from '@/lib/arena/labGuide';
@@ -56,8 +57,8 @@ import {
 import type { ProbeSample, ProbeSampler } from '@/lib/three/probe';
 import { useSpatialProbe } from '@/lib/three/useSpatialProbe';
 
-// Asked for as this file arrives, not after the page has started: a second sooner on a phone.
-if (typeof window !== 'undefined') void loadStage(() => import('@/components/three/ModelStage')).catch(() => {});
+// The 3D stage comes with this page's own files, so it arrives with them.
+haveStage(stageModule);
 
 /** A fault case: the machine is already broken and the student finds out why. */
 /** Everything a machine's own workbench (its sliders and charts) may need. */

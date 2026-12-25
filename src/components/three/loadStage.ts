@@ -1,17 +1,22 @@
 /**
- * The 3D stage, fetched once. The provider in the root layout asks for it only after the page has
- * started, a second late on a phone, and its copy of the file list includes three.js again. So each
- * 3D page asks first, as its own code arrives: whoever calls first decides which files are used.
+ * The 3D stage, from whoever has it. The provider in the root layout fetches it only after the page
+ * has started, and that copy of the file list brings three.js a second time. A 3D page therefore
+ * carries the stage among its own files, which the browser fetches from the first moment, and hands
+ * it over here. The front page has no such files and still fetches it when it is calm.
  */
 type StageModule = typeof import('./ModelStage');
 
-let loading: Promise<StageModule> | null = null;
+let stage: Promise<StageModule> | null = null;
 
-export function loadStage(load: () => Promise<StageModule> = () => import('./ModelStage')): Promise<StageModule> {
-  loading ??= load().catch((err: unknown) => {
+export function haveStage(module: StageModule): void {
+  stage ??= Promise.resolve(module);
+}
+
+export function loadStage(): Promise<StageModule> {
+  stage ??= import('./ModelStage').catch((err: unknown) => {
     // A dropped connection must not spoil the next try.
-    loading = null;
+    stage = null;
     throw err;
   });
-  return loading;
+  return stage;
 }
