@@ -8,6 +8,7 @@
  * final text passed.
  */
 
+import { limitWords, type Refusal } from './limits';
 import { SHOW_TOOLS } from './labStage';
 import type { LearnerProfile } from './learner';
 
@@ -191,7 +192,7 @@ async function callGemini(
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     console.warn(`[gibbs] ${model} HTTP ${res.status} ${whyRefused(detail)}`);
-    return { ok: false, status: res.status, detail: detail.slice(0, 300) };
+    return { ok: false, status: res.status, detail: whyRefused(detail) };
   }
   const payload = (await res.json()) as {
     candidates?: Array<{ content?: GeminiContent }>;
@@ -613,16 +614,17 @@ export async function runGibbsTurn(
   // Round 1 with model fallback.
   let model = activeModels[0];
   let content: GeminiContent | null = null;
-  let lastError = provider.kind === 'ollama' ? 'No response from Ollama' : 'No response from Gemini';
+  const refusals: Refusal[] = [];
+  /** The student hears why in plain words; the log already has the raw reason. */
+  const sorry = () => ({ error: limitWords(refusals) });
   for (let i = 0; i < activeModels.length; i++) {
     if (signal?.aborted) return { error: 'aborted' };
     try {
       const r = await invokeModel(activeModels[i], opts.contents, true, i < activeModels.length - 1 ? FIRST_CHOICE_WAIT_MS : 20_000);
       if (!r.ok) {
-        const providerLabel = provider.kind === 'ollama' ? 'Ollama' : 'Gemini';
-        lastError = `${providerLabel} (${activeModels[i]}) HTTP ${r.status}: ${r.detail}`;
+        refusals.push(r);
         if ((r.status === 404 || r.status === 429 || r.status >= 500) && i < activeModels.length - 1) continue;
-        return { error: lastError };
+        return sorry();
       }
       if (r.content && r.content.parts.length > 0) {
         model = activeModels[i];
@@ -630,13 +632,17 @@ export async function runGibbsTurn(
         break;
       }
     } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-      if (i === activeModels.length - 1 || signal?.aborted) return { error: lastError };
+      refusals.push({ status: 0, detail: err instanceof Error ? err.message : String(err) });
+      if (signal?.aborted) return { error: 'aborted' };
+      if (i === activeModels.length - 1) {
+        console.warn(`[gibbs] ${activeModels[i]} ${refusals[refusals.length - 1].detail}`);
+        return sorry();
+      }
       restModel(activeModels[i]);
       console.warn(`[gibbs] ${activeModels[i]} did not answer in time; trying ${activeModels[i + 1]}`);
     }
   }
-  if (!content) return { error: lastError };
+  if (!content) return sorry();
 
   const conversation: GeminiContent[] = [...opts.contents];
   const toolsUsed: string[] = [];
@@ -680,8 +686,10 @@ export async function runGibbsTurn(
           model = m;
           break;
         }
+        if (!r.ok) refusals.push(r);
       } catch {
         // Too slow: the next one.
+        refusals.push({ status: 0, detail: 'too slow' });
       }
     }
     if (!content) break;
@@ -692,7 +700,7 @@ export async function runGibbsTurn(
     .join('')
     .trim();
   if (!text) text = opts.fallbackText?.() ?? '';
-  if (!text) return { error: lastError };
+  if (!text) return sorry();
 
   // Number check against everything Gibbs was given.
   const groundText = [systemPrompt, JSON.stringify(toolOutputs), opts.groundingText ?? ''].join('\n');

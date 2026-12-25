@@ -46,7 +46,7 @@ export function WriteLine({
   return (
     <div className="pointer-events-auto flex w-full flex-col gap-2">
       {notice && (
-        <p role="status" className="glass-strong m-0 self-center rounded-full px-3.5 py-1.5 text-[13px] font-medium" style={{ color: C.textPrimary }}>
+        <p role="status" className="glass-strong m-0 self-center rounded-2xl px-3.5 py-1.5 text-center text-[13px] font-medium leading-snug" style={{ color: C.textPrimary }}>
           {notice}
         </p>
       )}

@@ -1,5 +1,6 @@
 /** Turns a spoken question into text. */
 import { whyRefused } from '@/lib/gibbs/engine';
+import { limitFrom, LIMIT_WORDS, type LimitCode, type Refusal } from '@/lib/gibbs/limits';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 /** Never a "lite" model: on 2026-12-24 one heard "Turn the cooling water" and dropped the amount. */
@@ -17,7 +18,7 @@ const STT_PROMPT = [
   'Return ONLY the transcribed text (no quotes, no preamble). If silent or unintelligible, return an empty string.',
 ].join(' ');
 
-export type Heard = { ok: true; transcript: string } | { ok: false; error: string; busy?: boolean };
+export type Heard = { ok: true; transcript: string } | { ok: false; error: string; limit?: LimitCode };
 
 export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Heard> {
   const apiKey = (process.env.GOOGLE_API_KEY ?? '').trim();
@@ -35,7 +36,7 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
     generationConfig: { temperature: 0, maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'MINIMAL' } },
   });
 
-  let busy = false;
+  const refusals: Refusal[] = [];
   for (const model of MODELS) {
     const startedAt = performance.now();
     try {
@@ -46,8 +47,9 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
         signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
       });
       if (!res.ok) {
-        console.warn(`[talk] ${model} HTTP ${res.status} ${whyRefused(await res.text().catch(() => ''))}`);
-        if (res.status === 429) busy = true;
+        const detail = whyRefused(await res.text().catch(() => ''));
+        console.warn(`[talk] ${model} HTTP ${res.status} ${detail}`);
+        refusals.push({ status: res.status, detail });
         continue;
       }
       const payload = (await res.json()) as {
@@ -61,10 +63,12 @@ export async function transcribe(audio: Blob, signal: AbortSignal): Promise<Hear
       return { ok: true, transcript };
     } catch (err) {
       if (signal.aborted) break;
+      // Too slow is not out of questions: he may well hear the next one.
+      refusals.push({ status: 0, detail: 'too slow' });
       console.warn(`[talk] ${model} ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return busy
-    ? { ok: false, busy, error: 'I have reached my limit for spoken questions right now. You can still write to me.' }
-    : { ok: false, error: 'I could not hear that. Try once more.' };
+  const limit = limitFrom(refusals);
+  if (!limit) return { ok: false, error: 'I could not hear that. Try once more.' };
+  return { ok: false, limit, error: limit === 'DAY_LIMIT' ? LIMIT_WORDS.hearDay : LIMIT_WORDS.hearBusy };
 }

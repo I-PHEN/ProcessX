@@ -18,7 +18,7 @@ const DEVICE_COOKIE = 'px_dev';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type GibbsGate =
-  | { ok: true; quotaKey: string; setCookie?: string }
+  | { ok: true; quotaKey: string; setCookie?: string; /** What this question was counted against. */ counted: string[] }
   | { ok: false; response: Response };
 
 function readCookie(req: Request, name: string): string | null {
@@ -37,10 +37,10 @@ function hasSessionCookie(req: Request): boolean {
 export async function gibbsGate(req: Request): Promise<GibbsGate> {
   const address = requestClientKey(req);
   // Accounts off: the original per-address allowance, nothing else.
-  if (!getAuth()) return { ok: true, quotaKey: address };
+  if (!getAuth()) return { ok: true, quotaKey: address, counted: [] };
 
   const user = hasSessionCookie(req) ? await sessionUser(req.headers) : null;
-  if (user) return { ok: true, quotaKey: `user:${user.id}` };
+  if (user) return { ok: true, quotaKey: `user:${user.id}`, counted: [] };
 
   let device = readCookie(req, DEVICE_COOKIE);
   let setCookie: string | undefined;
@@ -50,8 +50,9 @@ export async function gibbsGate(req: Request): Promise<GibbsGate> {
     setCookie = `${DEVICE_COOKIE}=${device}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`;
   }
 
-  const perAddress = await checkRateLimitDurable(`tutor:free:ip:${address}`, FREE_PER_ADDRESS, DAY_MS);
-  const perDevice = await checkRateLimitDurable(`tutor:free:dev:${device}`, FREE_GIBBS_QUESTIONS, DAY_MS);
+  const counted = [`tutor:free:ip:${address}`, `tutor:free:dev:${device}`];
+  const perAddress = await checkRateLimitDurable(counted[0], FREE_PER_ADDRESS, DAY_MS);
+  const perDevice = await checkRateLimitDurable(counted[1], FREE_GIBBS_QUESTIONS, DAY_MS);
   if (!perDevice.allowed || !perAddress.allowed) {
     const headers = new Headers({ 'Cache-Control': 'no-store' });
     if (setCookie) headers.append('Set-Cookie', setCookie);
@@ -66,5 +67,5 @@ export async function gibbsGate(req: Request): Promise<GibbsGate> {
       ),
     };
   }
-  return { ok: true, quotaKey: `dev:${device}`, setCookie };
+  return { ok: true, quotaKey: `dev:${device}`, setCookie, counted };
 }

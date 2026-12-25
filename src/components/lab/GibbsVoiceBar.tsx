@@ -43,20 +43,23 @@ import {
   exhaustTutorQuota,
   getQuotaSnapshot,
   getServerQuotaSnapshot,
-  MAX_TUTOR_TURNS_PER_DAY,
   MAX_VOICE_TURNS_PER_DAY,
   recordTutorTurn,
+  returnTutorTurn,
   subscribeQuota,
 } from '@/lib/audio/voiceQuota';
 import { HEAD_START_MS, SPEECH_END, SpeechEnd } from '@/lib/audio/speechEnd';
 import { GibbsNotebook } from '@/components/lab/GibbsNotebook';
+import { GibbsRestCard } from '@/components/lab/GibbsRestCard';
 import { WriteLine } from '@/components/lab/WriteLine';
+import { backWords, getAiRest, getServerAiRest, restAi, subscribeAiRest } from '@/lib/gibbs/aiRest';
 import { clearNotebook, type NotebookNote, onlyLooks, readNotebook, readServerNotebook, subscribeNotebook, writeNote } from '@/lib/gibbs/notebook';
 import { TalkView } from '@/components/lab/TalkView';
 import type { TalkPhase } from '@/components/lab/AmberLine';
 import { C } from '@/lib/design/tokens';
 import { isTalking, registerPanelCloser, registerTalkStarter, setGibbsPanelOpen, setTalking, useTalking } from '@/lib/gibbs/talkSession';
 import type { CaughtAndRewritten, GroundedMatch } from '@/lib/gibbs/engine';
+import { LIMIT_WORDS, type LimitCode } from '@/lib/gibbs/limits';
 import type {
   GibbsClientAction,
   GibbsUiContext,
@@ -86,7 +89,7 @@ type GenericStreamEvent<TAction extends CaptionActionSummary> =
       caughtAndRewritten?: CaughtAndRewritten;
     }
   | { type: 'done'; modelUsed: string }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; code?: LimitCode; backAt?: number };
 
 interface VoiceTurn<TAction extends CaptionActionSummary> {
   id: string;
@@ -165,7 +168,6 @@ const UNIT_NAME = {
   'cooling-tower': 'the cooling tower',
 } as const;
 
-const NO_QUESTIONS_LEFT = `You have used today's ${MAX_TUTOR_TURNS_PER_DAY} questions. The lab, missions and stories are still open.`;
 const NO_VOICE_LEFT = `You have used today's ${MAX_VOICE_TURNS_PER_DAY} spoken questions. You can still write to me.`;
 
 /** How long the subtitles for this text run. */
@@ -266,6 +268,9 @@ export function GibbsVoiceBar<
   const [historyOpen, setHistoryOpen] = useState(false);
   const [micNotice, setMicNotice] = useState<string | null>(null);
   const [capNotice, setCapNotice] = useState<string | null>(null);
+  /** The card that says he has run out: for everyone, or for this student. */
+  const [outOf, setOutOf] = useState<{ whose: 'everyone' | 'you'; backAt: number } | null>(null);
+  const rest = useSyncExternalStore(subscribeAiRest, getAiRest, getServerAiRest);
 
   const contextRef = useRef(context);
   const resolveContextRef = useRef(resolveContext);
@@ -461,6 +466,17 @@ export function GibbsVoiceBar<
     [interruptAll],
   );
 
+  /** No more answers today: say so once, clearly, instead of taking another question. */
+  const sayOut = useCallback(
+    (whose: 'everyone' | 'you', backAt: number) => {
+      endTalk();
+      setKeyboardOpen(false);
+      setHistoryOpen(false);
+      setOutOf({ whose, backAt });
+    },
+    [endTalk],
+  );
+
   /** The talk is over and the story picks up where it stopped. False when no story is waiting. */
   const backToStory = useCallback((): boolean => {
     const resume = storyRef.current;
@@ -546,8 +562,13 @@ export function GibbsVoiceBar<
 
       const snap = getQuotaSnapshot();
       gibbsVoice.warmUp();
+      const nothing = getAiRest().answersAt;
+      if (nothing > 0) {
+        sayOut('everyone', nothing);
+        return;
+      }
       if (snap.tutorRemaining <= 0) {
-        endTalk(NO_QUESTIONS_LEFT);
+        sayOut('you', snap.resetAt);
         return;
       }
       if (isVoice && snap.voiceRemaining <= 0) {
@@ -608,7 +629,7 @@ export function GibbsVoiceBar<
         listenAgainTimerRef.current = setTimeout(() => {
           setSpeaking(false);
           const left = getQuotaSnapshot();
-          if (left.tutorRemaining <= 0) endTalk(NO_QUESTIONS_LEFT);
+          if (left.tutorRemaining <= 0) sayOut('you', left.resetAt);
           else if (left.voiceRemaining <= 0) endTalk(NO_VOICE_LEFT);
           else if (storyRef.current) {
             offeredRef.current = true;
@@ -663,9 +684,11 @@ export function GibbsVoiceBar<
             | null;
           const msg = errJson?.error ?? `Tutor error (HTTP ${res.status})`;
           if (res.status === 429 && errJson?.code === 'TUTOR_CAP') {
-            exhaustTutorQuota();
-            endTalk(msg);
+            const waitSec = Number(res.headers.get('Retry-After'));
+            sayOut('you', exhaustTutorQuota(waitSec > 0 ? Date.now() + waitSec * 1000 : undefined).resetAt);
+            return;
           }
+          returnTutorTurn(isVoice);
           if (res.status === 401 && errJson?.code === 'SIGN_IN_REQUIRED') {
             // Free questions used up: ask them to sign in, then ask this same question for them.
             endTalk(msg);
@@ -755,6 +778,13 @@ export function GibbsVoiceBar<
               );
             } else if (ev.type === 'error') {
               turnFailed = true;
+              if (!replyBuffer) returnTutorTurn(isVoice);
+              if (ev.code === 'DAY_LIMIT' && !replyBuffer) {
+                const backAt = ev.backAt ?? 0;
+                restAi({ answersAt: backAt });
+                sayOut('everyone', backAt);
+                return;
+              }
               setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: ev.message } : t)));
             }
           }
@@ -791,7 +821,7 @@ export function GibbsVoiceBar<
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [backToStory, buildAsk, endTalk, equipment, interruptAll, sayThenListen, statusText],
+    [backToStory, buildAsk, endTalk, equipment, interruptAll, sayOut, sayThenListen, statusText],
   );
 
   /** One turn of the student's: opens the microphone, and sends when they stop speaking. */
@@ -802,8 +832,13 @@ export function GibbsVoiceBar<
       return;
     }
     const snap = getQuotaSnapshot();
+    const resting = getAiRest();
+    if (resting.answersAt > 0) {
+      sayOut('everyone', resting.answersAt);
+      return;
+    }
     if (snap.tutorRemaining <= 0) {
-      endTalk(NO_QUESTIONS_LEFT);
+      sayOut('you', snap.resetAt);
       return;
     }
     const writeInstead = (notice: string) => {
@@ -813,6 +848,10 @@ export function GibbsVoiceBar<
     };
     if (snap.voiceRemaining <= 0) {
       writeInstead(NO_VOICE_LEFT);
+      return;
+    }
+    if (resting.hearingAt > 0) {
+      writeInstead(LIMIT_WORDS.hearDay);
       return;
     }
     if (!micSupported) {
@@ -857,7 +896,13 @@ export function GibbsVoiceBar<
           // He cannot hear any more for now: the story they were watching needs no hearing.
           if (backToStory()) return;
         }
-        notice = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'I could not hear that. Try once more.';
+        const why = (await res.json().catch(() => null)) as { error?: string; code?: string; backAt?: number } | null;
+        if (why?.code === 'VOICE_DAY') {
+          restAi({ hearingAt: why.backAt ?? 0 });
+          writeInstead(LIMIT_WORDS.hearDay);
+          return;
+        }
+        notice = why?.error ?? 'I could not hear that. Try once more.';
       } catch {
         // Fall through: try the whole recording, or say so. Not again after a stall: that would double the wait.
         if (asked.ctrl.signal.aborted) whole = null;
@@ -1094,7 +1139,9 @@ export function GibbsVoiceBar<
   const asked = new Set(notes.filter((n) => n.machine === equipment).map((n) => n.question.toLowerCase()));
   const suggestions = quickChips.filter((c) => !asked.has(c.toLowerCase())).slice(0, 2);
 
-  const voiceCapped = quota.voiceRemaining <= 0 || quota.tutorRemaining <= 0;
+  const allOut = rest.answersAt > 0 || quota.tutorRemaining <= 0;
+  const showWhyOut = () => (rest.answersAt > 0 ? sayOut('everyone', rest.answersAt) : sayOut('you', quota.resetAt));
+  const writeOnly = !allOut && (quota.voiceRemaining <= 0 || rest.hearingAt > 0);
   const activeLiveCue = liveCueIdx < 0 ? null : (liveCues[liveCueIdx] ?? liveCues[0] ?? null);
 
   if (talking) {
@@ -1218,13 +1265,15 @@ export function GibbsVoiceBar<
         />
       )}
 
+      {outOf && <GibbsRestCard whose={outOf.whose} backAt={outOf.backAt} onClose={() => setOutOf(null)} />}
+
       {capNotice && (
         <div
-          className="glass-strong pointer-events-auto flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[10.5px] font-medium shadow-sm"
+          className="glass-strong pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl px-3.5 py-1.5 text-[13px] font-medium leading-snug shadow-sm"
           role="status"
-          style={{ color: C.statusWarning }}
+          style={{ color: C.textPrimary }}
         >
-          <span className="truncate">{capNotice}</span>
+          <span>{capNotice}</span>
           <button
             type="button"
             onClick={() => setCapNotice(null)}
@@ -1260,16 +1309,16 @@ export function GibbsVoiceBar<
       >
         <button
           type="button"
-          disabled={voiceCapped}
-          onClick={beginTalk}
+          // Never a dead button: when he is out, it says why and when he is back.
+          onClick={allOut ? showWhyOut : beginTalk}
           className="focus-ring inline-flex h-10 items-center gap-2.5 rounded-full px-4 text-[14px] font-semibold transition-colors disabled:opacity-50"
           style={{ backgroundColor: C.ctaBg, color: C.ctaText }}
         >
           <svg width="22" height="10" viewBox="0 0 22 10" fill="none" aria-hidden="true">
             <path d="M1 5c2.5 0 2.5-3 5-3s2.5 6 5 6 2.5-6 5-6 2.5 3 5 3" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          {quota.voiceRemaining <= 0 ? 'Voice is used up for today' : captionOpen && byHeart ? 'Ask him more' : 'Talk to Gibbs'}
-          {quota.voiceRemaining > 0 && quota.voiceRemaining <= 3 && (
+          {allOut ? `Gibbs is back ${backWords(rest.answersAt || quota.resetAt)}` : writeOnly ? 'Write to Gibbs' : captionOpen && byHeart ? 'Ask him more' : 'Talk to Gibbs'}
+          {!allOut && !writeOnly && quota.voiceRemaining <= 3 && (
             <span className="text-[12px] font-medium tabular-nums opacity-75">{quota.voiceRemaining} left</span>
           )}
         </button>
@@ -1277,9 +1326,14 @@ export function GibbsVoiceBar<
         <button
           type="button"
           onClick={() => {
+            if (allOut) {
+              showWhyOut();
+              return;
+            }
             onBargeInRef.current?.();
             gibbsVoice.warmUp();
             setHistoryOpen(false);
+            setOutOf(null);
             setKeyboardOpen(true);
           }}
           aria-label="Write to Gibbs"

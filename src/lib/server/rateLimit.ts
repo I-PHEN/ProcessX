@@ -72,6 +72,21 @@ export async function checkRateLimitDurable(
   }
 }
 
+/** Gives one count back: the thing it was counted for never happened. */
+export async function giveBackRateLimit(key: string): Promise<void> {
+  const bucket = buckets.get(key);
+  if (bucket && bucket.count > 0) bucket.count -= 1;
+  const store = durableStore();
+  if (!store) return;
+  await fetch(`${store.url}/pipeline`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${store.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify([['DECR', `px:rl:${key}`]]),
+    signal: AbortSignal.timeout(1500),
+    cache: 'no-store',
+  }).catch(() => {});
+}
+
 export async function deleteRateLimitKey(key: string): Promise<void> {
   buckets.delete(key);
 }

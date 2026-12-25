@@ -517,7 +517,7 @@ function LiveStreamCaptionView({
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-400/35 bg-red-500/15 px-2.5 py-1.5 text-[11px] font-medium text-red-200">
+        <div role="status" className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[13px] font-medium leading-snug text-amber-100">
           {error}
         </div>
       )}

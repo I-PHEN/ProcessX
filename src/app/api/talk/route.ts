@@ -4,7 +4,8 @@
  * question is only counted once it has been heard and the student is still waiting.
  */
 import { storyWish } from '@/lib/gibbs/backToStory';
-import { countQuestion, type GibbsAsk, streamAnswer } from '@/lib/server/gibbsAnswer';
+import { nextAllowanceAt } from '@/lib/gibbs/limits';
+import { countQuestion, type GibbsAsk, giveQuestionBack, streamAnswer } from '@/lib/server/gibbsAnswer';
 import { gibbsGate } from '@/lib/server/gibbsGate';
 import { warmGibbsVoice } from '@/lib/server/gibbsVoice';
 import { checkRateLimit, requestClientKey } from '@/lib/server/rateLimit';
@@ -14,7 +15,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_ASK_CHARS = 64 * 1024;
-const fail = (status: number, error: string, code?: string) => Response.json({ error, code }, { status });
+const fail = (status: number, error: string, code?: string, backAt?: number) => Response.json({ error, code, backAt }, { status });
 
 /** Called as the microphone opens: wakes this server and the voice while the student is speaking. */
 export async function GET(req: Request) {
@@ -46,7 +47,10 @@ export async function POST(req: Request) {
 
   const heard = await transcribe(audio, req.signal);
   if (req.signal.aborted) return new Response(null, { status: 499 });
-  if (!heard.ok) return heard.busy ? fail(429, heard.error, 'VOICE_BUSY') : fail(503, heard.error, 'NOT_HEARD');
+  if (!heard.ok) {
+    if (heard.limit === 'DAY_LIMIT') return fail(429, heard.error, 'VOICE_DAY', nextAllowanceAt());
+    return heard.limit ? fail(429, heard.error, 'VOICE_BUSY') : fail(503, heard.error, 'NOT_HEARD');
+  }
   if (!heard.transcript) return fail(422, 'I did not catch that. Try once more.', 'NOT_HEARD');
   const question = { 'X-Gibbs-Heard': encodeURIComponent(heard.transcript.slice(0, 1500)) };
 
@@ -57,7 +61,9 @@ export async function POST(req: Request) {
   const gate = await gibbsGate(req);
   const refused = gate.ok ? await countQuestion(gate.quotaKey) : gate.response;
   const res =
-    refused ?? streamAnswer(req, { ...ask, messages: [...ask.messages, { role: 'user', content: heard.transcript }] }, question);
+    refused ?? streamAnswer(req, { ...ask, messages: [...ask.messages, { role: 'user', content: heard.transcript }] }, question, async () => {
+      if (gate.ok) await giveQuestionBack(gate);
+    });
   if (refused) res.headers.set('X-Gibbs-Heard', question['X-Gibbs-Heard']);
   if (gate.ok && gate.setCookie) res.headers.append('Set-Cookie', gate.setCookie);
   return res;

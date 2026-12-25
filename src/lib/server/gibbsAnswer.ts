@@ -14,7 +14,8 @@ import { HxGibbsRequestSchema, streamHxGibbsTurn } from '@/lib/heatExchanger/gib
 import { PlantGibbsRequestSchema, streamPlantGibbsTurn } from '@/lib/plant/gibbs';
 import { PumpGibbsRequestSchema, streamPumpGibbsTurn } from '@/lib/pump/gibbs';
 import { extractCompletedSentences } from '@/lib/audio/subtitleCues';
-import { checkRateLimitDurable } from '@/lib/server/rateLimit';
+import { limitCodeOf, nextAllowanceAt } from '@/lib/gibbs/limits';
+import { checkRateLimitDurable, giveBackRateLimit } from '@/lib/server/rateLimit';
 import { speakSentence } from '@/lib/server/replyVoice';
 
 const DAILY_TURNS = 20;
@@ -85,6 +86,11 @@ export async function countQuestion(quotaKey: string): Promise<Response | null> 
   return null;
 }
 
+/** He never answered, so the question does not count against anyone. */
+export async function giveQuestionBack(gate: { quotaKey: string; counted: string[] }): Promise<void> {
+  await Promise.all([`tutor:daily:${gate.quotaKey}`, ...gate.counted].map(giveBackRateLimit));
+}
+
 export interface GibbsAsk {
   equipment?: unknown;
   messages?: unknown;
@@ -135,7 +141,12 @@ function speakAlong(req: Request, emit: Emit) {
 }
 
 /** The reply to an accepted question. Errors after this point arrive inside the stream. */
-export function streamAnswer(req: Request, rawBody: GibbsAsk | null, headers: Record<string, string> = {}): Response {
+export function streamAnswer(
+  req: Request,
+  rawBody: GibbsAsk | null,
+  headers: Record<string, string> = {},
+  onNoAnswer?: () => Promise<void>,
+): Response {
   const equipment = typeof rawBody?.equipment === 'string' ? rawBody.equipment : 'distillation';
   const universalFallback = getUniversalGibbsHandler(equipment);
   const handler: UnitHandler =
@@ -185,19 +196,30 @@ export function streamAnswer(req: Request, rawBody: GibbsAsk | null, headers: Re
       };
 
       const voice = rawBody?.speak === true ? speakAlong(req, emit) : null;
+      let answered = false;
+      let failed = false;
 
       try {
         await handler.run(parsed.data as never, ((ev: StreamEvent) => {
+          if (ev.type === 'delta') answered = true;
+          if (ev.type === 'error') {
+            failed = true;
+            const code = limitCodeOf(ev.message);
+            emit({ ...ev, ...(code && { code }), ...(code === 'DAY_LIMIT' && { backAt: nextAllowanceAt() }) });
+            return;
+          }
           emit(ev);
           voice?.hear(ev);
         }) as never, req.signal, extras);
         await voice?.finish();
       } catch (err) {
+        failed = true;
         emit({
           type: 'error',
           message: err instanceof Error ? err.message : 'Unexpected tutor error',
         });
       } finally {
+        if (failed && !answered) await onNoAnswer?.();
         if (!closed) {
           closed = true;
           try {

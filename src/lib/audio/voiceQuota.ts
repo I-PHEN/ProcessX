@@ -171,6 +171,16 @@ export function recordTutorTurn(isVoice: boolean): GibbsQuotaSnapshot {
   });
 }
 
+/** He never answered: the question goes back. */
+export function returnTutorTurn(isVoice: boolean): GibbsQuotaSnapshot {
+  const cur = ensureActiveWindow(readRawState());
+  return writeRawState({
+    ...cur,
+    tutorUsed: Math.max(0, cur.tutorUsed - 1),
+    voiceUsed: Math.max(0, cur.voiceUsed - (isVoice ? 1 : 0)),
+  });
+}
+
 export function recordHdTtsClip(): GibbsQuotaSnapshot {
   const cur = ensureActiveWindow(readRawState());
   return writeRawState({
@@ -187,10 +197,12 @@ export function exhaustHdTtsQuota(): GibbsQuotaSnapshot {
   });
 }
 
-export function exhaustTutorQuota(): GibbsQuotaSnapshot {
+/** `until` is the server's own time for the next question, so the button and the card agree. */
+export function exhaustTutorQuota(until?: number): GibbsQuotaSnapshot {
   const cur = ensureActiveWindow(readRawState());
   return writeRawState({
     ...cur,
+    resetAt: until ?? cur.resetAt,
     tutorUsed: Math.max(cur.tutorUsed, MAX_TUTOR_TURNS_PER_DAY),
     voiceUsed: Math.max(cur.voiceUsed, MAX_VOICE_TURNS_PER_DAY),
   });

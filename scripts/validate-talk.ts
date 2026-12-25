@@ -6,6 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { backWords } from '../src/lib/gibbs/aiRest';
+import { limitCodeOf, limitFrom, limitWords, LIMIT_WORDS, nextAllowanceAt } from '../src/lib/gibbs/limits';
+import { runGibbsTurn } from '../src/lib/gibbs/engine';
 import { voiceSecret } from '../src/lib/server/gibbsVoice';
 import { onlyLooks, pagesFor, withNote } from '../src/lib/gibbs/notebook';
 import { STORY_MORE, STORY_OFFER, storyWish } from '../src/lib/gibbs/backToStory';
@@ -47,6 +50,43 @@ function hear(pieces: Array<[number, number]>): { state: SpeechState; atMs: numb
 
 const QUIET = 0.002;
 const VOICE = 0.08;
+
+console.log('Out of questions');
+const day = { status: 429, detail: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier 20 41s' };
+const minute = { status: 429, detail: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier 5 20s' };
+check('the day is over only when every model says so', () => {
+  assert.equal(limitFrom([day, day, day]), 'DAY_LIMIT');
+  assert.equal(limitFrom([day, minute]), 'BUSY');
+  assert.equal(limitFrom([day, { status: 0, detail: 'too slow' }]), null);
+  assert.equal(limitFrom([day, { status: 503, detail: '' }]), null);
+  assert.equal(limitFrom([]), null);
+});
+check('a student never reads a raw error', () => {
+  for (const r of [[day], [minute], [{ status: 500, detail: 'INTERNAL' }], [{ status: 0, detail: 'fetch failed' }]]) assert.doesNotMatch(limitWords(r), /HTTP|Gemini|429|quota|FreeTier|fetch/i);
+  assert.equal(limitCodeOf(limitWords([day])), 'DAY_LIMIT');
+  assert.equal(limitCodeOf(limitWords([minute])), 'BUSY');
+  assert.equal(limitCodeOf(LIMIT_WORDS.failed), null);
+});
+check('he is back at midnight in California: 8 am in Ghana in winter, 7 am in summer', () => {
+  assert.equal(new Date(nextAllowanceAt(Date.UTC(2026, 11, 25, 9, 30))).toISOString(), '2026-12-26T08:00:00.000Z');
+  assert.equal(new Date(nextAllowanceAt(Date.UTC(2026, 11, 25, 7, 59, 59))).toISOString(), '2026-12-25T08:00:00.000Z');
+  assert.equal(new Date(nextAllowanceAt(Date.UTC(2026, 6, 1, 12))).toISOString(), '2026-07-02T07:00:00.000Z');
+  // The nights the clocks change there.
+  assert.equal(new Date(nextAllowanceAt(Date.UTC(2027, 2, 14, 9))).toISOString(), '2027-03-15T07:00:00.000Z');
+  assert.equal(new Date(nextAllowanceAt(Date.UTC(2026, 10, 1, 8))).toISOString(), '2026-11-02T08:00:00.000Z');
+});
+check('the time reads like a person would say it', () => {
+  const noon = new Date(2026, 11, 25, 12).getTime();
+  assert.match(backWords(new Date(2026, 11, 25, 20).getTime(), noon, 'en-US'), /^at 8:00\sPM$/);
+  assert.match(backWords(new Date(2026, 11, 26, 8).getTime(), noon, 'en-US'), /^tomorrow at 8:00\sAM$/);
+});
+{
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(`{"error":{"code":429,"details":[{"quotaId":"${day.detail.split(' ')[0]}","quotaValue":"20"}]}}`, { status: 429 })) as unknown as typeof fetch;
+  const t = await runGibbsTurn({ apiKey: 'test', models: ['a', 'b'], systemPrompt: '', functionDeclarations: [], contents: [{ role: 'user', parts: [{ text: 'Why?' }] }], executeTool: () => ({}) });
+  globalThis.fetch = realFetch;
+  check('a real refusal from Google comes out as those words', () => assert.deepEqual(t, { error: LIMIT_WORDS.day }));
+}
 
 console.log('Hearing the end of a question');
 check('a question then silence ends about 1.3 s after the last word', () => {
@@ -229,7 +269,32 @@ await checkAsync('out of allowance: he says so at once, and it is not a question
   form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context }));
   const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, headers: { 'x-forwarded-for': '10.0.0.5' } }));
   globalThis.fetch = realFetch;
-  assert.deepEqual([res.status, (await res.json()).code], [429, 'VOICE_BUSY']);
+  const said = (await res.json()) as { code: string; backAt: number; error: string };
+  assert.deepEqual([res.status, said.code, said.error], [429, 'VOICE_DAY', LIMIT_WORDS.hearDay]);
+  assert.ok(said.backAt > Date.now() && said.backAt <= Date.now() + 25 * 3_600_000);
+});
+await checkAsync('heard, but the day is used up: he says when he is back, and gives every question back', async () => {
+  // More tries than anyone may ask in a day or a minute's burst allows, a minute apart.
+  const realNow = Date.now;
+  for (let i = 0; i < 25; i++) {
+    Date.now = () => realNow() + i * 61_000;
+    let n = 0;
+    globalThis.fetch = (async () => {
+      n += 1;
+      if (n === 1) return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'Why is it hot?' }] } }] }));
+      return new Response('{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}', { status: 429 });
+    }) as unknown as typeof fetch;
+    const form = new FormData();
+    form.append('audio', new Blob([new Uint8Array(900)], { type: 'audio/webm' }), 'question');
+    form.append('ask', JSON.stringify({ equipment: 'cstr', messages: [], context }));
+    const res = await talk.POST(new Request('http://localhost/api/talk', { method: 'POST', body: form, headers: { 'x-forwarded-for': '10.0.0.9' } }));
+    const events = (await res.text()).split('\n').filter((l) => l.startsWith('data:')).map((l) => JSON.parse(l.slice(5)) as { type: string; code?: string; backAt?: number; message?: string });
+    const err = events.find((e) => e.type === 'error');
+    assert.deepEqual([res.status, err?.code, err?.message], [200, 'DAY_LIMIT', LIMIT_WORDS.day], `try ${i + 1}`);
+    assert.ok((err?.backAt ?? 0) > Date.now());
+  }
+  Date.now = realNow;
+  globalThis.fetch = realFetch;
 });
 await checkAsync('"I am fine, go back" while a story waits: one listen, no answer from the AI, no question used up', async () => {
   for (let i = 0; i < 25; i++) {
