@@ -18,6 +18,15 @@ function shouldWarmOffline(): boolean {
   return true;
 }
 
+/** Hands the worker every file this page has loaded so far. Those already kept cost nothing. */
+function keepWhatIsLoaded(): void {
+  const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.includes('/_next/static/'));
+  if (urls.length === 0) return;
+  void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'PX_KEEP', urls })).catch(() => undefined);
+}
+/** The 3D engine arrives a little after the page, on a slow line much later. */
+const KEEP_AT_MS = [2_000, 8_000, 25_000];
+
 /**
  * Registers public/sw.js in production after load, then quietly asks the active worker
  * during browser idle time to warm core lab routes + static JS/CSS chunks for Airplane Mode.
@@ -29,6 +38,11 @@ export function ServiceWorkerRegister() {
     let cancelled = false;
     let idleHandle: number | null = null;
     let timeoutHandle: number | null = null;
+    const keepTimers = KEEP_AT_MS.map((ms) => window.setTimeout(keepWhatIsLoaded, ms));
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') keepWhatIsLoaded();
+    };
+    document.addEventListener('visibilitychange', onHide);
 
     const scheduleWarm = () => {
       if (cancelled || !shouldWarmOffline()) return;
@@ -73,6 +87,8 @@ export function ServiceWorkerRegister() {
     return () => {
       cancelled = true;
       window.removeEventListener('load', register);
+      document.removeEventListener('visibilitychange', onHide);
+      keepTimers.forEach((t) => window.clearTimeout(t));
       if (timeoutHandle !== null) window.clearTimeout(timeoutHandle);
       const win = window as Window & { cancelIdleCallback?: (id: number) => void };
       if (idleHandle !== null && typeof win.cancelIdleCallback === 'function') {
