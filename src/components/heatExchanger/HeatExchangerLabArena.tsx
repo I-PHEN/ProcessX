@@ -28,6 +28,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import { loadStage } from '@/components/three/loadStage';
 import {
   buildHxLiveDemoScript,
   getHxDirectorScriptForChapter,
@@ -70,6 +71,9 @@ import {
 } from '@/lib/three/types';
 import { HeatExchangerInspector } from './HeatExchangerInspector';
 import { HeatExchangerWorkbench, type HxWorkbenchTab } from './HeatExchangerWorkbench';
+
+// Asked for as this file arrives, not after the page has started: a second sooner on a phone.
+if (typeof window !== 'undefined') void loadStage(() => import('@/components/three/ModelStage')).catch(() => {});
 
 const guideAudioManifest: GuideAudioManifest = {
   ...(guideAudioManifestJson as GuideAudioManifest),

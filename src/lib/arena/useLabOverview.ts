@@ -197,7 +197,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     if (!mayOffer || !stageReady || phase !== 'idle' || walkthroughOffered(ov.slug)) return;
     const t = window.setTimeout(() => {
       if (phaseRef.current === 'idle') go('invite');
-    }, 600);
+    }, 300);
     return () => window.clearTimeout(t);
   }, [go, mayOffer, ov.slug, phase, stageReady]);
 

@@ -28,6 +28,7 @@ import {
   usePersistentStageReady,
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
+import { loadStage } from '@/components/three/loadStage';
 import { FOCUS_MACHINE_EVENT, type FocusMachineDetail } from '@/lib/arena/events';
 import type { ArenaMode } from '@/lib/arena/types';
 import { accountHint, openAccountPanel, subscribeAccountHint } from '@/lib/account/state';
@@ -76,6 +77,9 @@ import { AwayReportCard, ShiftHud, ShiftOfTheDayCard } from './LivingPlantCards'
 import { PlantMachineCard } from './PlantMachineCard';
 import { PlantPfdBar } from './PlantPfdBar';
 import { PlantWorkbench, type PlantWorkbenchTab } from './PlantWorkbench';
+
+// Asked for as this file arrives, not after the page has started: a second sooner on a phone.
+if (typeof window !== 'undefined') void loadStage(() => import('@/components/three/ModelStage')).catch(() => {});
 
 const plantGuideManifest = plantGuideManifestJson as GuideAudioManifest;
 
@@ -538,7 +542,7 @@ export function PlantArena() {
   useEffect(() => {
     if (!stageReady || awayReport || shiftRunner || walkthroughActive) return;
     if (skipInviteRef.current || walkthroughOffered('pg')) return;
-    const t = window.setTimeout(() => setInviteOpen(true), 600);
+    const t = window.setTimeout(() => setInviteOpen(true), 300);
     return () => window.clearTimeout(t);
   }, [stageReady, awayReport, shiftRunner, walkthroughActive]);
 
