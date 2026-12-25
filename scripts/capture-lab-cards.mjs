@@ -14,7 +14,7 @@ import sharp from 'sharp';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3001';
 const OUT_DIR = path.resolve('public/hero');
-const LABS = (process.env.LABS ?? 'distillation,heat-exchanger,pump,cstr,flash-drum,decanter,boiler,compressor').split(',');
+const LABS = (process.env.LABS ?? 'distillation,heat-exchanger,pump,cstr,flash-drum,decanter,boiler,compressor,turbine,generator,cooling-tower').split(',');
 const THEMES = (process.env.THEMES ?? 'dark,light').split(',');
 
 let chromium;
