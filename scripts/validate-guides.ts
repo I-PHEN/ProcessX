@@ -220,7 +220,7 @@ check('V-102 set-up: hotter feed recovers more PO but passes the vane limit', ()
 
 check('a student reads "episode" and "step", never the old words', () => {
   const OLD = /[Gg]uided (lab|tour|story|chapter)|GUIDED LAB|[Cc]hapter (\{|\$\{)|CHAPTER|on this chapter|Next chapter|Play tour|BEAT \{|from beat|(Previous|Next) beat|GIBBS DEMO|LIVE DEMO/;
-  const files = ['arena', 'lab', 'cstr', 'heatExchanger', 'pump', 'flash', 'boiler', 'decanter', 'compressor']
+  const files = ['arena', 'lab', 'cstr', 'heatExchanger', 'pump', 'flash', 'boiler', 'decanter', 'compressor', 'turbine', 'generator', 'coolingTower']
     .flatMap((d) => fs.readdirSync(`src/components/${d}`).map((f) => `src/components/${d}/${f}`))
     .concat('src/lib/arena/useLabGuideQuiz.tsx');
   const left = files.flatMap((f) => {

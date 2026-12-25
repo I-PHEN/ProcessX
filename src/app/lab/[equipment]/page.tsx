@@ -10,6 +10,7 @@ import { DecanterLabArena } from '@/components/decanter/DecanterLabArena';
 import { FlashLabArena } from '@/components/flash/FlashLabArena';
 import { DistillationLabArena } from '@/components/lab/DistillationLabArena';
 import { PumpLabArena } from '@/components/pump/PumpLabArena';
+import { TurbineLabArena } from '@/components/turbine/TurbineLabArena';
 import { StageLoader } from '@/components/three/StageLoader';
 import { LabAccessGate } from '@/components/labs/LabAccessGate';
 import { getEquipmentBySlug } from '@/lib/arena/equipmentRegistry';
@@ -101,6 +102,14 @@ function arenaFor(entry: EquipmentCatalogEntry) {
     return (
       <Suspense fallback={<StageLoader visible label="Loading K-101 Gas Compressor Lab..." />}>
         <CompressorLabArena />
+      </Suspense>
+    );
+  }
+
+  if (entry.slug === 'turbine') {
+    return (
+      <Suspense fallback={<StageLoader visible label="Loading the steam turbine lab..." />}>
+        <TurbineLabArena />
       </Suspense>
     );
   }

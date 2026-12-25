@@ -31,7 +31,7 @@ export interface AskedPart {
 const ASKS_TO_SEE = /\b(?:show|point|highlight|light up|where|see|find|locate|identify|look at|which (?:one|part|side|pipe|valve))\b/i;
 /** Names of the whole machine, or too loose to mean one part when a better match is there. */
 const LOOSE = new Set([
-  'pump', 'reactor', 'column', 'tower', 'vessel', 'shell', 'exchanger', 'heat exchanger', 'cooler', 'drum', 'flash drum', 'decanter', 'separator', 'boiler', 'compressor',
+  'pump', 'reactor', 'column', 'tower', 'vessel', 'shell', 'exchanger', 'heat exchanger', 'cooler', 'drum', 'flash drum', 'decanter', 'separator', 'boiler', 'compressor', 'turbine', 'steam turbine', 'cooling tower',
   'machine', 'valve', 'gauge', 'pipe', 'flow', 'speed', 'level', 'pressure', 'temperature', 'drive', 'current', 'vibration', 'rotation', 'clearance', 'leakage', 'alignment', 'inlet', 'outlet',
 ]);
 const MOST = 3;

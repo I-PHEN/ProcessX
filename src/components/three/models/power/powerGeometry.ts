@@ -7,12 +7,12 @@ import { rng } from '@/lib/power/evening';
 import { mergeStaticParts, type MergePart } from '@/lib/three/geometryMerge';
 
 export type P3 = [number, number, number];
-const ALONG_X: P3 = [0, 0, Math.PI / 2];
-const ALONG_Z: P3 = [Math.PI / 2, 0, 0];
-const box = (size: P3, position: P3, rotation?: P3): MergePart => ({ geometry: new THREE.BoxGeometry(...size), position, rotation });
-const cyl = (r: number, len: number, position: P3, rotation?: P3, seg = 20): MergePart => ({ geometry: new THREE.CylinderGeometry(r, r, len, seg), position, rotation });
+export const ALONG_X: P3 = [0, 0, Math.PI / 2];
+export const ALONG_Z: P3 = [Math.PI / 2, 0, 0];
+export const box = (size: P3, position: P3, rotation?: P3): MergePart => ({ geometry: new THREE.BoxGeometry(...size), position, rotation });
+export const cyl = (r: number, len: number, position: P3, rotation?: P3, seg = 20): MergePart => ({ geometry: new THREE.CylinderGeometry(r, r, len, seg), position, rotation });
 /** A straight bar between two points. */
-function bar(a: P3, b: P3, r: number, seg = 5): MergePart {
+export function bar(a: P3, b: P3, r: number, seg = 5): MergePart {
   const from = new THREE.Vector3(...a);
   const to = new THREE.Vector3(...b);
   const mid = from.clone().add(to).multiplyScalar(0.5);
@@ -26,28 +26,28 @@ function bar(a: P3, b: P3, r: number, seg = 5): MergePart {
 // ---------------------------------------------------------------- the turbine and its generator
 
 /** Turned about the shaft from [x, radius] pairs. `open` leaves a window facing the front and up. Angle 0 faces +Z, positive goes down. */
-const OPEN_FROM = -1.75;
-const OPEN_TO = 0.95;
-function turned(line: ReadonlyArray<readonly [number, number]>, open: boolean, seg = 48): MergePart[] {
+export const OPEN_FROM = -1.75;
+export const OPEN_TO = 0.95;
+export function turned(line: ReadonlyArray<readonly [number, number]>, open: boolean, seg = 48, y: number = AXIS.y, z: number = AXIS.z): MergePart[] {
   const [start, sweep] = open ? [OPEN_TO, 2 * Math.PI - (OPEN_TO - OPEN_FROM)] : [0, 2 * Math.PI];
   // One lathe per edge keeps corners crisp.
   return line.slice(0, -1).map(([x, r], i): MergePart => {
     const [x2, r2] = line[i + 1];
-    return { geometry: new THREE.LatheGeometry([new THREE.Vector2(r, x), new THREE.Vector2(r2, x2)], seg, start, sweep), position: [0, AXIS.y, AXIS.z], rotation: [0, 0, -Math.PI / 2] };
+    return { geometry: new THREE.LatheGeometry([new THREE.Vector2(r, x), new THREE.Vector2(r2, x2)], seg, start, sweep), position: [0, y, z], rotation: [0, 0, -Math.PI / 2] };
   });
 }
 /** The cut face where the casing was opened: a flat ribbon between the inner and outer outline. */
-function cutFaces(inner: ReadonlyArray<readonly [number, number]>, outer: ReadonlyArray<readonly [number, number]>): MergePart[] {
+export function cutFaces(inner: ReadonlyArray<readonly [number, number]>, outer: ReadonlyArray<readonly [number, number]>, y: number = AXIS.y, z: number = AXIS.z): MergePart[] {
   const shape = new THREE.Shape([...outer.map(([x, r]) => new THREE.Vector2(r, x)), ...[...inner].reverse().map(([x, r]) => new THREE.Vector2(r, x))]);
   return [OPEN_FROM, OPEN_TO].map((phi) => {
     const s = Math.sin(phi), c = Math.cos(phi);
     const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -s, c), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, c, s));
-    return { geometry: new THREE.ShapeGeometry(shape).applyMatrix4(m), position: [0, AXIS.y, AXIS.z] as P3 };
+    return { geometry: new THREE.ShapeGeometry(shape).applyMatrix4(m), position: [0, y, z] as P3 };
   });
 }
 
 /** One twisted blade standing on its root, pointing along +y. */
-function bladeSheet(hub: number, tip: number, chord: number): THREE.BufferGeometry {
+export function bladeSheet(hub: number, tip: number, chord: number): THREE.BufferGeometry {
   const rows = 4, cols = 4;
   const pos: number[] = [];
   const idx: number[] = [];

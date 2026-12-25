@@ -30,6 +30,9 @@ const LAB_NAMES: Record<string, string> = {
   decanter: 'D-101 gravity decanter',
   boiler: 'B-101 steam boiler',
   compressor: 'K-101 gas compressor',
+  turbine: 'ST-101 steam turbine',
+  generator: 'G-101 generator',
+  'cooling-tower': 'CT-101 cooling tower',
   plant: 'connected plant',
 };
 

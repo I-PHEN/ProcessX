@@ -64,6 +64,7 @@ import { CstrReactorModel } from './models/CstrReactor';
 import { DistillationColumnModel } from './models/DistillationColumn';
 import { PlantBayModel } from './models/PlantBay';
 import { PowerStationModel } from './models/power/PowerStation';
+import { PowerLabModel } from './models/power/PowerLabModel';
 import type { PowerLive } from '@/lib/power/live';
 import { ShellAndTubeModel } from './models/ShellAndTube';
 import {
@@ -265,11 +266,14 @@ function PilotBayEnvironment({
   dark,
   preview = false,
   plantMode = false,
+  bollards = true,
   hallRef,
 }: {
   dark: boolean;
   preview?: boolean;
   plantMode?: boolean;
+  /** Off for machines wider than the pad the posts guard. */
+  bollards?: boolean;
   hallRef?: RefObject<THREE.Group | null>;
 }) {
   const floorTex = useMemo(() => createStudioFloorMaps(dark), [dark]);
@@ -303,14 +307,14 @@ function PilotBayEnvironment({
               eaveY: 11,
               frontZ: 18,
               pad: { cx: padCenterX, halfW, halfD },
-              bollards: true,
+              bollards,
               rackZ: PLANT_BACK_WALL_Z + 2.8,
               openAir: true,
             },
         dark ? HALL_PALETTE_DARK : HALL_PALETTE_LIGHT,
         dark ? SITE_PALETTE_DARK : SITE_PALETTE_LIGHT,
       ),
-    [plantMode, dark, padCenterX, halfW, halfD],
+    [plantMode, bollards, dark, padCenterX, halfW, halfD],
   );
   // Walkway paint carries its colour per vertex, so it draws with the steel's shader.
   const paintGeo = useMemo(() => {
@@ -1449,6 +1453,8 @@ export interface ModelStageProps {
   plantState?: PlantBay3dState;
   /** The power station's live object, written in place by its page and read every frame. */
   powerLive?: PowerLive;
+  /** The solved machine, for the turbine, generator and cooling tower labs. */
+  labResult?: unknown;
   overlays?: StageOverlays3D;
   trayExtractEnabled?: boolean;
   lowPower?: boolean;
@@ -1612,6 +1618,7 @@ export default function ModelStage({
   compressorState,
   plantState,
   powerLive,
+  labResult,
   overlays = DEFAULT_OVERLAYS_3D,
   trayExtractEnabled = true,
   lowPower,
@@ -1999,6 +2006,25 @@ export default function ModelStage({
         />
       );
     }
+    if (model.component === 'steam-turbine' || model.component === 'electric-generator' || model.component === 'cooling-tower') {
+      return (
+        <PowerLabModel
+          machine={model.component}
+          result={labResult}
+          shellMode={effectiveShell}
+          colorMode={colorMode}
+          overlays={overlays}
+          preview={preview}
+          lowPower={effectiveLowPower}
+          dark={theme.dark}
+          selectedPartId={selectedPartId}
+          highlightedPartId={highlightedPartId}
+          litPartIds={litPartIds}
+          onPartSelect={preview ? undefined : handlePartSelect}
+          onPartHover={preview ? undefined : handlePartHover}
+        />
+      );
+    }
     if (model.src) {
       return (
         <Suspense fallback={null}>
@@ -2135,6 +2161,7 @@ export default function ModelStage({
                 dark={theme.dark}
                 preview={preview}
                 plantMode={isPlantBay}
+                bollards={labResult === undefined}
               />
             )}
 

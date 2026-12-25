@@ -137,6 +137,23 @@ export const EQUIPMENT_REGISTRY: EquipmentCatalogEntry[] = [
     availableInLab: true,
     access: 'free',
   },
+  {
+    id: 'turbine',
+    slug: 'turbine',
+    job: 'power',
+    tag: 'ST-101',
+    name: 'Condensing Steam Turbine',
+    shortTitle: 'Steam Turbine',
+    status: 'live',
+    statusLabel: 'LIVE',
+    versionLabel: 'NEW',
+    systemSummary: 'Nine rows · steam at 80 bar and 510 °C · about 40 MW · vacuum exhaust',
+    physicsSummary: 'IF97 steam row by row, Stodola flow, wet-steam losses, blade pull & overspeed when the grid lets go',
+    autopsySummary: 'A stuck governor valve, wet steam, salt on the blades, lost vacuum and a dry bearing',
+    href: '/lab/turbine',
+    availableInLab: true,
+    access: 'free',
+  },
 ];
 
 export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefined {
@@ -144,7 +161,7 @@ export function getEquipmentBySlug(slug: string): EquipmentCatalogEntry | undefi
 }
 
 /** The order feed travels through the plant (pump to column), then the machines outside it. */
-export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101'];
+export const LAB_PROCESS_ORDER = ['P-100', 'R-100', 'E-100', 'V-102', 'T-101', 'D-101', 'B-101', 'K-101', 'ST-101'];
 
 /** Every live lab, in process order. */
 export function liveLabs(): EquipmentCatalogEntry[] {
@@ -163,6 +180,7 @@ export const MACHINE_JOBS: ReadonlyArray<{ id: MachineJob; title: string }> = [
   { id: 'heat', title: 'Heat and cool' },
   { id: 'react', title: 'Make it react' },
   { id: 'separate', title: 'Pull it apart' },
+  { id: 'power', title: 'Make power' },
 ];
 
 export interface JobGroup {

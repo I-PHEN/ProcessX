@@ -1069,6 +1069,25 @@ html:has(#journey) {
 .px-lab-art-boiler { background-image: url(/hero/lab-boiler-light.webp); }
 .dark .px-lab-art-boiler { background-image: url(/hero/lab-boiler-dark.webp); }
 .px-lab-art-compressor { background-image: url(/hero/lab-compressor-light.webp); }
+/* Drawn stand-ins until the cards have captured pictures: growing blades, a magnet in copper, a tower with its cloud. */
+.px-lab-art-turbine {
+  background-image:
+    repeating-conic-gradient(from 0deg at 50% 56%, rgba(255, 255, 255, 0.55) 0 5deg, transparent 5deg 12deg),
+    radial-gradient(circle at 50% 56%, #2d3e50 0 8%, #dfe5ea 8.5% 34%, #4f86a6 34.5% 40%, transparent 41%),
+    linear-gradient(120deg, #f7b34a, #5d86a0 60%, #2d5b80);
+}
+.px-lab-art-generator {
+  background-image:
+    radial-gradient(circle at 50% 54%, #7d8792 0 10%, #d9793a 10.5% 13%, #3b434d 13.5% 24%, #d9793a 24.5% 28%, #5a6fa0 28.5% 36%, transparent 37%),
+    linear-gradient(120deg, #22314f, #5a6fa0);
+}
+.px-lab-art-cooling-tower {
+  background-image:
+    radial-gradient(ellipse 30% 22% at 58% 16%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(ellipse 26% 90% at 16% 70%, #8fb4c9 99%, transparent),
+    radial-gradient(ellipse 26% 90% at 84% 70%, #8fb4c9 99%, transparent),
+    linear-gradient(180deg, #8fb4c9 22%, #cfd3d6 22%, #9aa0a5);
+}
 .dark .px-lab-art-compressor { background-image: url(/hero/lab-compressor-dark.webp); }
 .px-lab-art {
   background-position: 50% 40% !important;

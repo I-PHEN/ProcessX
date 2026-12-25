@@ -17,6 +17,8 @@ import { PUMP_GUIDE } from '../../src/data/pump/guide';
 import { BOILER_MISSIONS } from '../../src/lib/missions/boiler';
 import { CSTR_MISSIONS, DISTILLATION_MISSIONS, FLASH_MISSIONS, HX_MISSIONS, PUMP_MISSIONS } from '../../src/lib/missions/catalog';
 import { COMPRESSOR_MISSIONS } from '../../src/lib/missions/compressor';
+import { TURBINE_GUIDE } from '../../src/data/turbine/guide';
+import { TURBINE_MISSIONS } from '../../src/lib/missions/turbine';
 import { DECANTER_MISSIONS } from '../../src/lib/missions/decanter';
 
 type Input = Record<string, unknown>;
@@ -44,6 +46,7 @@ const TAUGHT: Record<string, Taught> = {
   decanter: { scripts: DECANTER_GUIDE.scripts, chapters: DECANTER_GUIDE.chapters, missions: DECANTER_MISSIONS },
   boiler: { scripts: BOILER_GUIDE.scripts, chapters: BOILER_GUIDE.chapters, missions: BOILER_MISSIONS },
   compressor: { scripts: COMPRESSOR_GUIDE.scripts, chapters: COMPRESSOR_GUIDE.chapters, missions: COMPRESSOR_MISSIONS },
+  turbine: { scripts: TURBINE_GUIDE.scripts, chapters: TURBINE_GUIDE.chapters, missions: TURBINE_MISSIONS },
 };
 
 export function situationsShown(lab: LabOverviewEntry): Situation[] {

@@ -34,6 +34,9 @@ import { PUMP_OVERVIEW } from '@/data/pump/overview';
 import { PUMP_FIX } from '@/data/pump/fix';
 import { PUMP_PARTS } from '@/data/pump/partNotes';
 import { PUMP_PROVE } from '@/data/pump/prove';
+import { TURBINE_FIX } from '@/data/turbine/fix';
+import { TURBINE_OVERVIEW } from '@/data/turbine/overview';
+import { TURBINE_PROVE } from '@/data/turbine/prove';
 import type { LabOverview, OverviewVocabulary } from '@/lib/arena/labOverview';
 import type { PartNotes } from '@/lib/arena/partNotes';
 import { getBoilerPresets } from '@/lib/boiler/presets';
@@ -58,6 +61,8 @@ import {
   buildHeatExchangerSpatialTargets,
 } from '@/lib/three/spatialRegistry';
 import type { CameraPreset } from '@/lib/three/types';
+import { TURBINE_PARTS } from '@/lib/turbine/parts';
+import { getTurbinePresets } from '@/lib/turbine/presets';
 
 /** Labs differ in input and result type; the list only needs what they share. */
 type AnyInput = Record<string, unknown>;
@@ -128,4 +133,5 @@ export const LAB_OVERVIEWS: LabOverviewEntry[] = [
   entry('decanter', DECANTER_OVERVIEW, (explode) => buildDecanterSpatialTargets({ explode }), getDecanterPresets(), DECANTER_PARTS, DECANTER_PROVE, DECANTER_FIX),
   entry('boiler', BOILER_OVERVIEW, (explode) => buildBoilerSpatialTargets({ explode }), getBoilerPresets(), BOILER_PARTS, BOILER_PROVE, BOILER_FIX),
   entry('compressor', COMPRESSOR_OVERVIEW, (explode) => buildCompressorSpatialTargets({ explode }), getCompressorPresets(), COMPRESSOR_PARTS, COMPRESSOR_PROVE, COMPRESSOR_FIX),
+  entry('turbine', TURBINE_OVERVIEW, (explode) => TURBINE_PARTS.targets(explode), getTurbinePresets(), TURBINE_PARTS.notes, TURBINE_PROVE, TURBINE_FIX),
 ];

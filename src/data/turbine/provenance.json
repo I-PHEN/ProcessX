@@ -1,0 +1,18 @@
+{
+  "entries": [
+    { "id": "if97", "label": "Water and Steam (IAPWS-IF97)", "category": "Property", "citation": "IAPWS R7-97(2012), Revised Release on the Industrial Formulation 1997 for the Thermodynamic Properties of Water and Steam.", "equation": "h, s, v = f(p, T)", "scope": "Every state from the boiler to the condenser. The same steam as the power station and the plant engine use." },
+    { "id": "stodola", "label": "Flow Through the Rows", "category": "Correlation", "citation": "Stodola, A. (1927). Steam and Gas Turbines, vol. 1. Cooke, D. H. (1985). On prediction of off-design multistage turbine pressures by Stodola’s ellipse. J. Eng. Gas Turbines Power, 107(3), 596–606.", "equation": "\\dot m = K \\sqrt{p_1^2 - p_2^2}/\\sqrt{T_1}", "scope": "Sized for 36.8 kg/s with the governor valve 80 % open. The valve itself follows the same form, and does no work." },
+    { "id": "baumann", "label": "Wet Steam Costs Work", "category": "Correlation", "citation": "Baumann, K. (1921). Some recent developments in large steam turbine practice. J. IEE, 59(302), 565–623.", "equation": "\\eta = \\eta_{dry}(1 - y)", "scope": "One per cent of droplets costs about one per cent of a row’s work. Above about 12 % the droplets wear the last blades." },
+    { "id": "leaving", "label": "The Speed That Leaves", "category": "Relation", "citation": "El-Wakil, M. M. (1984). Powerplant Technology. McGraw-Hill, chapter 5.", "equation": "\\Delta h = c^2/2", "scope": "Steam leaving the last row still moves. Its speed follows from its volume and the size of the ring. Held at 390 m/s, about the speed of sound in it." },
+    { "id": "blade_pull", "label": "Pull on a Blade", "category": "Relation", "citation": "El-Wakil, M. M. (1984). Powerplant Technology. McGraw-Hill, chapter 5.", "equation": "F = m r \\omega^2", "scope": "A 3.2 kg blade whose middle is 0.74 m from the centre. The sizes are this lab’s own, typical of a machine this big." },
+    { "id": "swing", "label": "When the Grid Lets Go", "category": "Relation", "citation": "Kundur, P. (1994). Power System Stability and Control. McGraw-Hill, chapters 3 and 9.", "equation": "\\tfrac{d}{dt}\\left(\\tfrac12 J \\omega^2\\right) = P_{steam} - P_{friction}", "scope": "Stored energy of 5.5 s of full load. A working governor shuts its valve in about a third of a second. The stop valve trips at 110 % speed." },
+    { "id": "bearing", "label": "Bearing Temperature", "category": "Lab fit", "citation": "Fitted to usual limits for white metal: alarm near 95 °C, trip near 110 °C (API 612 practice).", "equation": "T = 48 + 24/q^{0.75}", "scope": "Shows the direction and the usual limits. It is not a bearing design." }
+  ],
+  "modelBoundaries": [
+    "One turbine with nine rows stands for a real one, which would have more. Real rows differ; here each keeps the same share of its perfect work.",
+    "No steam is taken out between the rows to heat the feedwater, as most real stations do.",
+    "When the grid lets go, the whole drama lasts about two seconds. The lab works out the highest speed and then shows where it ends up.",
+    "The lab does not say whether a blade breaks. It gives the pull, and what an inspection costs.",
+    "Starting up, warming through and the shaking of the shaft are left out."
+  ]
+}

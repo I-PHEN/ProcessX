@@ -82,7 +82,7 @@ export interface StageLabel3D {
 export interface ModelEntry {
   id: string;
   src?: string;
-  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler' | 'gas-compressor' | 'power-station';
+  component?: 'distillation-column' | 'shell-and-tube' | 'cstr-reactor' | 'plant-bay' | 'centrifugal-pump' | 'flash-drum' | 'gravity-decanter' | 'steam-boiler' | 'gas-compressor' | 'power-station' | 'steam-turbine' | 'electric-generator' | 'cooling-tower';
   title: string;
   blurb: string;
   credit: string;
@@ -427,4 +427,37 @@ export const POWER_STATION_MODEL_ENTRY: ModelEntry = {
   dims: [28, 9.4, 14],
   cutaway: true,
   cutawayCaption: 'BOILER · TURBINE · GENERATOR · CONDENSER · COOLING TOWER · CITY',
+};
+
+export const STEAM_TURBINE_MODEL_ENTRY: ModelEntry = {
+  id: 'steam-turbine',
+  component: 'steam-turbine',
+  title: 'Condensing Steam Turbine (ST-101)',
+  blurb: 'A 40 MW steam turbine opened at the front: nine growing rows of blades, governor and stop valves, bearings and a vacuum exhaust.',
+  credit: 'Procedural PBR turbine · live IF97 expansion, Stodola flow and overspeed solver',
+  dims: [8, 3.6, 3],
+  cutaway: true,
+  cutawayCaption: 'NINE ROWS · GOVERNOR VALVE · STOP VALVE · VACUUM EXHAUST',
+};
+
+export const GENERATOR_MODEL_ENTRY: ModelEntry = {
+  id: 'electric-generator',
+  component: 'electric-generator',
+  title: 'Synchronous Generator (G-101)',
+  blurb: 'A two-pole generator opened at the front: a spinning magnet inside coils of copper, its field supply, its air coolers and the switch to the grid.',
+  credit: 'Procedural PBR generator · live round-rotor, stability and heating solver',
+  dims: [6.4, 3.2, 2.8],
+  cutaway: true,
+  cutawayCaption: 'MAGNET · COPPER COILS · AIR COOLERS · GRID SWITCH',
+};
+
+export const COOLING_TOWER_MODEL_ENTRY: ModelEntry = {
+  id: 'cooling-tower',
+  component: 'cooling-tower',
+  title: 'Natural-draught Cooling Tower (CT-101)',
+  blurb: 'A waisted concrete shell with its lower front opened: spray pipes, packing, falling water and the pool below, with no fan anywhere.',
+  credit: 'Procedural PBR tower, drawn at about a tenth of real size · live psychrometric, draught and salt solver',
+  dims: [6, 6.2, 5],
+  cutaway: true,
+  cutawayCaption: 'SPRAYS · PACKING · POOL · RISING CLOUD',
 };

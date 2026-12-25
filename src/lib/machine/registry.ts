@@ -9,6 +9,7 @@
 import { DECANTER_OVERVIEW } from '@/data/decanter/overview';
 import { BOILER_OVERVIEW } from '@/data/boiler/overview';
 import { COMPRESSOR_OVERVIEW } from '@/data/compressor/overview';
+import { TURBINE_OVERVIEW } from '@/data/turbine/overview';
 import type { LabOverview } from '@/lib/arena/labOverview';
 import type { AnyMachineBlockSpec } from './blockSpec';
 import { BOILER_MACHINE_BLOCK } from './blocks/boilerBlock';
@@ -19,6 +20,7 @@ import { DISTILLATION_MACHINE_BLOCK } from './blocks/distillationBlock';
 import { FLASH_MACHINE_BLOCK } from './blocks/flashBlock';
 import { HEAT_EXCHANGER_MACHINE_BLOCK } from './blocks/heatExchangerBlock';
 import { PUMP_MACHINE_BLOCK } from './blocks/pumpBlock';
+import { TURBINE_MACHINE_BLOCK } from './blocks/turbineBlock';
 import { createUniversalGibbsHandler } from './gibbsAdapter';
 
 export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
@@ -30,6 +32,7 @@ export const MACHINE_BLOCK_REGISTRY: readonly AnyMachineBlockSpec[] = [
   DECANTER_MACHINE_BLOCK,
   BOILER_MACHINE_BLOCK,
   COMPRESSOR_MACHINE_BLOCK,
+  TURBINE_MACHINE_BLOCK,
 ];
 
 /**
@@ -40,6 +43,7 @@ const STORY_BY_SLUG: Readonly<Record<string, LabOverview<any, any, string>>> = {
   decanter: DECANTER_OVERVIEW,
   boiler: BOILER_OVERVIEW,
   compressor: COMPRESSOR_OVERVIEW,
+  turbine: TURBINE_OVERVIEW,
 };
 
 const BY_KEY = new Map<string, AnyMachineBlockSpec>();
