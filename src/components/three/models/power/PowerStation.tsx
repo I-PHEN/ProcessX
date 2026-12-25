@@ -59,12 +59,13 @@ function makeMaterials(u: SceneUniforms) {
     pylon: std({ color: '#8a95a3', roughness: 0.5, metalness: 0.5 }),
     tower: std({ color: '#ffffff', vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }),
     pools: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    firePool: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     mist: createPlumeMaterial(u, { rise: live.steam, amount: live.mist }, { height: -1.35, spread: 0.62, size: 0.42, lean: [0, 0], warm: 0.25 }),
     fill: std({ color: '#2f9c93', roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide, emissive: '#0c5650', emissiveIntensity: 0.6 }),
     plume: createPlumeMaterial(u, { rise: live.rise, amount: live.cloud }, { height: 10.5, spread: 1.75, size: 2.0, lean: [-0.62, -0.3], warm: 1 }),
     jet: createPlumeMaterial(u, { rise: live.jetRise, amount: live.jet }, { height: 6.5, spread: 0.1, size: 0.62, lean: [-0.25, -0.1], warm: 0.8 }),
     turbineSteam: createTurbineSteamMaterial(u, live.steam, live.steamOn, { x0: -1.3, x1: 1.75, r0: 0.36, r1: 1.02 }),
-    shower: createDropsMaterial(u, live.fall, live.fallOn, { box: [2.6, 1.5, 2.6], size: [0.03, 0.28], color: '#8fd3ff', alpha: 0.75 }),
+    shower: createDropsMaterial(u, live.fall, live.fallOn, { box: [2.4, 2.45, 2.4], size: [0.03, 0.3], color: '#a5dcff', alpha: 0.8 }),
     drip: createDropsMaterial(u, live.drip, live.dripOn, { box: [1.02, 0.95, 1.1], size: [0.03, 0.11], color: '#b5e6ff', alpha: 1 }),
   };
 }
@@ -89,7 +90,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
   });
   const { m, set } = own;
   const quads = useMemo(() => ({
-    plume: seededQuads(lowPower ? 20 : 44), jet: seededQuads(lowPower ? 12 : 22), mist: seededQuads(lowPower ? 10 : 18), steam: seededQuads(lowPower ? 140 : 380, false), shower: seededQuads(lowPower ? 160 : 420, false), drip: seededQuads(lowPower ? 50 : 120, false),
+    plume: seededQuads(lowPower ? 20 : 44), jet: seededQuads(lowPower ? 12 : 22), mist: seededQuads(lowPower ? 10 : 18), steam: seededQuads(lowPower ? 140 : 380, false), shower: seededQuads(lowPower ? 200 : 640, false), drip: seededQuads(lowPower ? 50 : 120, false),
   }), [lowPower]);
   useSafeDispose(quads, (q) => Object.values(q).forEach((x) => x.dispose()));
 
@@ -129,6 +130,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
     w.dripOn.value = Math.min(1, e.steam);
     w.mist.value = 0.75 * Math.min(1, e.steam);
     u.uFire.value += (live.heat - u.uFire.value) * (1 - Math.exp(-dt * 3));
+    m.firePool.color.setScalar(u.uFire.value * (0.94 + 0.06 * Math.sin(u.uTime.value * 17)));
   });
 
   const pipe = (points: ReadonlyArray<V3>, r: number, extra: { insulation?: number; service?: 'water' } = {}): ReactNode => (
@@ -145,6 +147,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
       <mesh geometry={g.ground.pads} material={m.pad} receiveShadow raycast={NO_RAYCAST} userData={{ noCollide: true }} />
       <mesh geometry={g.ground.paint} material={m.paint} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
       <mesh geometry={g.pools} material={m.pools} renderOrder={1} raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.firePool} material={m.firePool} renderOrder={1} raycast={NO_RAYCAST} userData={FREE} />
       <mesh geometry={g.masts} material={m.pylon} raycast={NO_RAYCAST} />
 
       <group position={BOILER.at as [number, number, number]} scale={BOILER.scale} {...bind('boiler', 'Boiler')}>

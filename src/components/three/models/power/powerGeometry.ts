@@ -369,7 +369,7 @@ function groundParts() {
 }
 
 /** Lamp light on the ground: soft discs that fade to nothing at the rim. */
-function poolGeometry(): THREE.BufferGeometry {
+function poolGeometry(fire: boolean): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const c = new THREE.Color();
   const pool = (x: number, z: number, rx: number, rz: number, color: string, a: number, y = 0.115) => {
@@ -385,12 +385,14 @@ function poolGeometry(): THREE.BufferGeometry {
       for (let q = 0; q < 2; q++) { const o = at + 1 + q * 28; idx.push(o + i, o + j, o + 28 + i, o + j, o + 28 + j, o + 28 + i); }
     }
   };
-  pool(-7.2, 3.6, 5.2, 2.6, '#ff7a26', 0.5);
+  if (fire) pool(-7.2, 3.6, 5.2, 2.6, '#ff7a26', 0.5);
+  else {
   pool(-12.6, 3.9, 3.4, 2.4, '#ffcf96', 0.26);
   pool(-3.6, -3.6, 4.4, 3, '#ffcf96', 0.26);
   pool(7.0, 4.2, 4.6, 2.8, '#ffcf96', 0.32);
   pool(1.6, 4.3, 5.4, 2.2, '#ffcf96', 0.28);
   pool(TOWER.x, TOWER.z + 3.2, 5.2, 3.4, '#8fd6e8', 0.16);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -553,7 +555,7 @@ function cityParts(): { city: CityBuild; neon: THREE.BufferGeometry; glows: THRE
     lamp({ at, size: [1.5, 1.5], color: '#cfe6ff', a: 0.6, kind: 0 }, sz > 0);
     lamp({ at, size: [0.5, 0.5], color: '#ffffff', a: 1.0, kind: 0 }, false);
   }
-  lamp({ at: [STADIUM[0], 0.9, STADIUM[2]], size: [6.5, 3.2], color: '#8fd0ff', a: 0.34, kind: 0 }, false);
+  lamp({ at: [STADIUM[0], 0.9, STADIUM[2]], size: [6.2, 3.0], color: '#bfe6d0', a: 0.22, kind: 0 }, false);
 
   // On our side: station lamps, always on, and the fire's glow in front of the furnace.
   for (const [x, y, z] of [[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.0, 6.2, 3.7]] as P3[]) {
@@ -597,9 +599,12 @@ function cityParts(): { city: CityBuild; neon: THREE.BufferGeometry; glows: THRE
   sign([box([1.75, 0.05, 0.08], [0.3, 6.15, -27.45]), box([1.75, 0.05, 0.08], [0.3, 4.55, -27.45]), box([0.05, 1.65, 0.08], [-0.55, 5.35, -27.45]), box([0.05, 1.65, 0.08], [1.15, 5.35, -27.45])], '#dfe9ff', 0.7, 5);
   // Stadium: a glowing bowl, with masts.
   const [sx, , sz] = STADIUM;
-  sign([{ geometry: new THREE.CylinderGeometry(2.5, 2.2, 0.9, 40, 1, true), position: [sx, 0.75, sz], scale: [1, 1, 0.62] }], '#1d62a8', 0.5, 0);
+  sign([{ geometry: new THREE.CylinderGeometry(2.5, 2.2, 0.9, 40, 1, true), position: [sx, 0.75, sz], scale: [1, 1, 0.62] }], '#35506e', 0.45, 0);
+  sign([{ geometry: new THREE.CircleGeometry(2.2, 40).rotateX(-Math.PI / 2), position: [sx, 0.5, sz], scale: [1, 1, 0.62] }], '#2faa4a', 0.75, 0);
+  sign([box([0.05, 0.02, 2.2], [sx, 0.53, sz]), { geometry: new THREE.TorusGeometry(0.42, 0.025, 4, 28), position: [sx, 0.53, sz], rotation: ALONG_Z }], '#eafff0', 0.9, 0);
   sign([{ geometry: new THREE.TorusGeometry(2.55, 0.07, 5, 48), position: [sx, 1.24, sz], rotation: ALONG_Z, scale: [1, 0.62, 1] }, { geometry: new THREE.TorusGeometry(2.3, 0.04, 5, 48), position: [sx, 0.45, sz], rotation: ALONG_Z, scale: [1, 0.62, 1] }], '#6cc4ff', 1.3, 0);
   sign([-1, 1].flatMap((a) => [-1, 1].map((b): MergePart => box([0.6, 0.3, 0.08], [sx + a * 2.5, 3.5, sz + b * 1.5]))), '#ffffff', 1.2, 0);
+  sign([-1, 1].flatMap((a) => [-1, 1].map((b): MergePart => bar([sx + a * 2.5, 0, sz + b * 1.5], [sx + a * 2.5, 3.4, sz + b * 1.5], 0.045))), '#5b6a80', 0.5, 0);
   // Market: signs down the fronts of the towers, and awnings along the street.
   sign([box([0.16, 2.6, 0.08], [-9.7, 4.6, -26.75])], '#ff1f7e', 1.5, 2);
   sign([box([0.16, 1.9, 0.08], [-6.2, 3.6, -26.75])], '#12b9ff', 1.3, 2);
@@ -673,7 +678,7 @@ export function seededQuads(n: number, disc = true): THREE.InstancedBufferGeomet
 function build() {
   return {
     rotor: rotor(), casing: turbineCasing(), generator: generatorParts(), deck: deckParts(), condenser: condenserParts(), pumps: pumpParts(), transformer: transformerParts(),
-    tower: towerParts(), ground: groundParts(), pools: poolGeometry(), pylons: pylonParts(), pulses: pulseGeometry(), ...cityParts(),
+    tower: towerParts(), ground: groundParts(), pools: poolGeometry(false), firePool: poolGeometry(true), pylons: pylonParts(), pulses: pulseGeometry(), ...cityParts(),
     house: new THREE.BoxGeometry(1, 1, 1), river: new THREE.PlaneGeometry(150, BANK_Z - SHORE_Z).rotateX(-Math.PI / 2).translate(0, 0, (BANK_Z + SHORE_Z) / 2),
     masts: mergeStaticParts(([[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.0, 6.2, 3.7]] as P3[]).flatMap(([x, y, z]) => [bar([x, 0, z], [x, y, z], 0.05, 8), box([0.5, 0.07, 0.24], [x, y, z])])),
   };

@@ -367,8 +367,12 @@ export function startSparePump(s: Evening): void {
     s.spareInS = 1.2;
   }
 }
-/** Switch a district off to save the rest, or bring it back. A district that was just dropped needs three seconds. */
-export const canReconnect = (s: Evening, i: number): boolean => !s.done && !s.districts[i].on && s.districts[i].offForS > 3 && s.hz > 49.4;
+/**
+ * Switch a district off to save the rest, or bring it back. Like a real control room, a district may come back only once
+ * the grid is steady and the turbine has room for it, and not in the first three seconds.
+ */
+export const canReconnect = (s: Evening, i: number): boolean =>
+  !s.done && !s.districts[i].on && s.districts[i].offForS > 3 && s.hz > 49.4 && canMakeKW(s) > s.takenKW + 1.2 * DISTRICTS[i].share * s.cityKW;
 export function toggleDistrict(s: Evening, i: number): boolean {
   if (s.done) return false;
   const d = s.districts[i];

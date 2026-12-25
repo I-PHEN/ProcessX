@@ -29,7 +29,7 @@ function makeMaterials(u: SceneUniforms) {
     city: createCityMaterial(u, false, WATER_Y), cityBelow: createCityMaterial(u, true, WATER_Y),
     neon: createNeonMaterial(u, false, WATER_Y), neonBelow: createNeonMaterial(u, true, WATER_Y),
     glow: createGlowMaterial(u), pulse: createPulseMaterial(u, travel),
-    drops: createDropsMaterial(u, fall, rain, { box: [15, 13, 13], size: [0.022, 0.85], color: '#a9c4ea', alpha: 0.3 }),
+    drops: createDropsMaterial(u, fall, rain, { box: [15, 13, 13], size: [0.02, 0.9], color: '#b4cdf2', alpha: 0.36 }),
     hill: new THREE.MeshLambertMaterial({ color: '#0d1220' }),
     wire: new THREE.LineBasicMaterial({ color: '#6d7a92', fog: false }),
     pick: new THREE.MeshBasicMaterial(),
@@ -52,7 +52,7 @@ export function CityNight({ live, uniforms: u, lowPower, onPick, onHover }: {
     geo.setAttribute('aHouse', new THREE.InstancedBufferAttribute(g.city.house, 4));
     return geo;
   }, [g]);
-  const rainGeo = useMemo(() => seededQuads(lowPower ? 260 : 620, false), [lowPower]);
+  const rainGeo = useMemo(() => seededQuads(lowPower ? 380 : 1000, false), [lowPower]);
   useSafeDispose(houseGeo, (x) => x.dispose());
   useSafeDispose(rainGeo, (x) => x.dispose());
   const houses = useRef<THREE.InstancedMesh>(null);

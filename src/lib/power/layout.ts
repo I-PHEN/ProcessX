@@ -91,7 +91,12 @@ export const POWER_VIEWS: CameraPreset[] = [
   { id: 'city', label: 'City', position: [0.5, 5.6, -4.8], target: [-2.4, 3.6, -30], fov: 46, portraitSwing: false },
 ];
 /** The game looks over the station at the city, a little closer in. */
-export const GAME_VIEW: CameraPreset = { id: 'game', label: 'Evening', position: [3.4, 8.6, 21], target: [-0.6, 3.5, -8], fov: 40 };
+export const GAME_VIEW: CameraPreset = { id: 'game', label: 'Evening', position: [2.6, 8.0, 18.2], target: [-0.9, 3.2, -9], fov: 42 };
+/** Tall screens cannot hold the whole station, so they frame what the player works with: the fire, the turbine and the city. */
+export const TALL_VIEWS: CameraPreset[] = [
+  { ...POWER_VIEWS[0], position: [-2.2, 7.6, 15.2], target: [-4.1, 3.5, -5], fov: 46, portraitSwing: false },
+  { ...GAME_VIEW, position: [-2.0, 7.4, 13.4], target: [-4.2, 3.7, -7], fov: 48, portraitSwing: false },
+];
 /** Looking inside: the bottom of the tower, where water falls through rising air. */
 export const INSIDE_VIEWS: CameraPreset[] = [
   { id: 'tower-inside', label: 'Inside the tower', position: [9.7, 2.6, 4.6], target: [11, 1.9, -3], fov: 36, portraitSwing: false },
