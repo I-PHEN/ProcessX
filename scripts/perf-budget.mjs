@@ -11,7 +11,7 @@
  *   npm run perf:budget                  # check against scripts/perf-budget.json
  *   npm run perf:budget -- --write       # record the current numbers as the new budget
  *
- * BASE_URL overrides http://localhost:3001.
+ * BASE_URL overrides http://localhost:3001. ONLY=pump,power measures some routes, and writes only theirs.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -35,8 +35,12 @@ const ROUTES = [
   { id: 'cstr', path: '/lab/cstr', viewport: { width: 1440, height: 900 } },
   { id: 'pump', path: '/lab/pump', viewport: { width: 1440, height: 900 } },
   { id: 'flash-drum', path: '/lab/flash-drum', viewport: { width: 1440, height: 900 } },
+  { id: 'power', path: '/power', viewport: { width: 1440, height: 900 } },
+  { id: 'turbine', path: '/lab/turbine', viewport: { width: 1440, height: 900 } },
+  { id: 'generator', path: '/lab/generator', viewport: { width: 1440, height: 900 } },
+  { id: 'cooling-tower', path: '/lab/cooling-tower', viewport: { width: 1440, height: 900 } },
   { id: 'plant-phone', path: '/plant', viewport: { width: 390, height: 844 }, mobile: true },
-];
+].filter((r) => !process.env.ONLY || process.env.ONLY.split(',').includes(r.id));
 
 async function measure(browser, route) {
   const context = await browser.newContext({
@@ -113,7 +117,7 @@ try {
 }
 
 if (WRITE) {
-  const budget = {};
+  const budget = process.env.ONLY ? JSON.parse(readFileSync(BUDGET_FILE, 'utf8')) : {};
   for (const [id, r] of Object.entries(results)) {
     budget[id] = Object.fromEntries(GATED.map((k) => [k, Math.ceil(r[k] * HEADROOM)]));
   }

@@ -57,3 +57,5 @@ GIBBS_OLLAMA_MODEL=qwen2.5:14b
 ```
 
 Optional: `GIBBS_OLLAMA_API_KEY` for authenticated OpenAI-compatible gateways. When unset, Gibbs defaults to Gemini cloud (`GOOGLE_API_KEY`). Every numeric claim is still deterministically verified against the live TypeScript solver in both modes.
+
+Last, open the lab to visitors: add its arena to `src/components/lab/LabRoutes.tsx` (each lab is its own download) and its loading line to `src/app/lab/[equipment]/page.tsx`. `src/lib/machine/partCatalog.ts` and `src/lib/arena/episodes.ts` write most of the parts and guide for you; `src/lib/coolingTower/` is the newest example.

@@ -44,7 +44,6 @@ const WARM_ROUTES = [
   '/lab/turbine',
   '/lab/generator',
   '/lab/cooling-tower',
-  '/power',
 ];
 
 const STATIC_URL_RE = /\/_next\/static\/(?:chunks|css|media)\/[^"'\s<>\\)]+/g;

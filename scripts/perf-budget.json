@@ -54,5 +54,33 @@
     "programs": 30,
     "geometries": 995,
     "textures": 34
+  },
+  "power": {
+    "peakCalls": 96,
+    "peakTriangles": 137087,
+    "programs": 31,
+    "geometries": 86,
+    "textures": 8
+  },
+  "turbine": {
+    "peakCalls": 44,
+    "peakTriangles": 39354,
+    "programs": 18,
+    "geometries": 44,
+    "textures": 9
+  },
+  "generator": {
+    "peakCalls": 44,
+    "peakTriangles": 22837,
+    "programs": 16,
+    "geometries": 44,
+    "textures": 7
+  },
+  "cooling-tower": {
+    "peakCalls": 48,
+    "peakTriangles": 43074,
+    "programs": 24,
+    "geometries": 44,
+    "textures": 10
   }
 }
