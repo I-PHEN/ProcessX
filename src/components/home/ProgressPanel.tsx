@@ -68,7 +68,7 @@ export function ProgressPanel({ totals }: { totals: readonly MachineTotals[] }) 
           })}
         </ul>
       ) : (
-        <Link href="/plants" className="focus-ring hover-band -mx-2 mt-4 flex items-center justify-between gap-3 rounded-2xl px-2 py-2.5 text-[14.5px] font-semibold" style={{ color: C.accentPrimary }}>
+        <Link href="/labs" className="focus-ring hover-band -mx-2 mt-4 flex items-center justify-between gap-3 rounded-2xl px-2 py-2.5 text-[14.5px] font-semibold" style={{ color: C.accentPrimary }}>
           Open your first machine
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>

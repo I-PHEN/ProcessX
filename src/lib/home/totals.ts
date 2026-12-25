@@ -21,9 +21,9 @@ import { GENERATOR_FIX } from '@/data/generator/fix';
 import { GENERATOR_PROVE } from '@/data/generator/prove';
 import { TURBINE_FIX } from '@/data/turbine/fix';
 import { TURBINE_PROVE } from '@/data/turbine/prove';
-import type { MachineTotals } from './carryOn';
+import type { CaseName, MachineTotals } from './carryOn';
 
-const LABS: ReadonlyArray<[slug: string, fix: { cases: readonly unknown[] }, prove: readonly unknown[]]> = [
+const LABS: ReadonlyArray<[slug: string, fix: { cases: ReadonlyArray<CaseName> }, prove: readonly unknown[]]> = [
   ['pump', PUMP_FIX, PUMP_PROVE],
   ['cstr', CSTR_FIX, CSTR_PROVE],
   ['heat-exchanger', HX_FIX, HX_PROVE],
@@ -37,4 +37,10 @@ const LABS: ReadonlyArray<[slug: string, fix: { cases: readonly unknown[] }, pro
   ['cooling-tower', COOLING_TOWER_FIX, COOLING_TOWER_PROVE],
 ];
 
-export const machineTotals = (): MachineTotals[] => LABS.map(([slug, fix, prove]) => ({ slug, cases: fix.cases.length, questions: prove.length }));
+export const machineTotals = (): MachineTotals[] =>
+  LABS.map(([slug, fix, prove]) => ({
+    slug,
+    cases: fix.cases.length,
+    questions: prove.length,
+    caseList: fix.cases.map(({ id, title, headline }) => ({ id, title, headline })),
+  }));

@@ -163,6 +163,21 @@ check('rising along a limit still stops under solid steel', () => {
   assert.ok(pos.y < 6 - 0.1, `eye at y=${pos.y.toFixed(2)} went through the roof`);
 });
 
+check('a scene wider than its machines may be looked at from end to end, and no further', () => {
+  const hall: HallBounds = { ...HALL, reach: { min: [-20, 0.3, -32], max: [20, 12, 12] } };
+  const bounds = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
+  // Looking at the city, far from the machines: the first drag must not pull the view home.
+  const from = new THREE.Vector3(0.5, 5.6, -4.8);
+  const to = from.clone().add(new THREE.Vector3(0.1, 0, 0.1));
+  const target = new THREE.Vector3(-2.4, 3.6, -30);
+  const pos = to.clone();
+  assert.equal(guardCameraStep(pos, from, target, bounds, [], hall).targetClamped, false);
+  assert.ok(pos.distanceTo(to) < 1e-6, `eye jumped ${pos.distanceTo(to).toFixed(2)} m`);
+  const off = new THREE.Vector3(0, 3, 60);
+  guardCameraStep(new THREE.Vector3(0, 5, 70), new THREE.Vector3(0, 5, 70), off, bounds, [], hall);
+  assert.equal(off.z, 12);
+});
+
 check('panning far away keeps the target over the unit and keeps the framing', () => {
   const root = vessel();
   const from = new THREE.Vector3(0, 1.6, 4);

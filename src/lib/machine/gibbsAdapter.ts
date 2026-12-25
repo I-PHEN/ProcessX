@@ -156,7 +156,10 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
   spec: MachineBlockSpec<TInput, TResult>,
   /** Gives Gibbs the shared stage tools (point at a part, play a stop) for this machine. */
   overview?: AnyLabOverview<TInput, TResult>,
+  /** For a screen that cannot do all a lab can: the view settings it has, besides moving the camera and naming a part. */
+  { viewOptions }: { viewOptions?: readonly string[] } = {},
 ) {
+  const canView = (k: string) => !viewOptions || ['narration', 'cameraPreset', 'selectPartId', ...viewOptions].includes(k);
   const partIds = new Set(spec.partIds);
   const contextSchema = z.object({
     mode: z.enum(['guide', 'lab', 'autopsy', 'quiz']).default('lab'),
@@ -204,10 +207,12 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
   const functionDeclarations = [
     {
       name: 'focus_machine_view',
-      description: `Show-tier view tool for ${spec.id}. Focus camera, select/ghost/isolate a part, adjust teardown explode, switch shell/color/audio overlays.`,
+      description: viewOptions
+        ? `Show-tier view tool for ${spec.id}. Move the camera to a view or to one part${viewOptions.map((o) => `, or set ${o}`).join('')}.`
+        : `Show-tier view tool for ${spec.id}. Focus camera, select/ghost/isolate a part, adjust teardown explode, switch shell/color/audio overlays.`,
       parameters: {
         type: 'OBJECT',
-        properties: {
+        properties: Object.fromEntries(Object.entries({
           narration: { type: 'STRING', description: 'Short plain-English caption for the camera/view action.' },
           cameraPreset: { type: 'STRING', enum: [...spec.cameraPresets] },
           selectPartId: { type: 'STRING', enum: [...spec.partIds] },
@@ -222,7 +227,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
           physicsAudioEnabled: { type: 'BOOLEAN' },
           cinemaMode: { type: 'BOOLEAN' },
           mode: { type: 'STRING', enum: ['guide', 'lab', 'autopsy', 'quiz'], description: MODE_IDS_FOR_GIBBS },
-        },
+        }).filter(([k]) => canView(k))),
         required: ['narration'],
       },
     },
@@ -291,7 +296,7 @@ export function createUniversalGibbsHandler<TInput extends Record<string, unknow
         action.selectPartId = args.selectPartId;
       }
       for (const k of ['shellMode', 'colorMode', 'explode', 'ghost', 'isolate', 'pidTags', 'flowPath', 'heatPath', 'physicsAudioEnabled', 'cinemaMode', 'mode'] as const) {
-        if (args[k] !== undefined) action[k] = args[k];
+        if (args[k] !== undefined && canView(k)) action[k] = args[k];
       }
       emit({ type: 'action', action });
       return { ok: true, applied: action };

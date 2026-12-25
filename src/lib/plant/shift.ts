@@ -131,10 +131,7 @@ export function scenarioById(id: string): ShiftScenario | null {
   return SHIFT_SCENARIOS.find((s) => s.id === id) ?? null;
 }
 
-/** UTC day key, e.g. 2026-12-13. Everyone shares the shift of the UTC day. */
-export function utcDayKey(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
+export { utcDayKey } from './dayKey';
 
 function dayIndex(dayKey: string): number {
   const [y, m, d] = dayKey.split('-').map(Number);
