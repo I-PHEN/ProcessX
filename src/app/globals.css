@@ -842,6 +842,8 @@ html:has(#journey) {
 }
 .px-poster-overview { background-image: url(/hero/plant-overview-light.webp); }
 .dark .px-poster-overview { background-image: url(/hero/plant-overview-dark.webp); }
+/* The power station stands at night in either theme. */
+.px-poster-power { background-image: url(/hero/power-station.webp); background-position: 52% 45%; }
 .px-poster-r100 { background-image: url(/hero/plant-r100-light.webp); }
 .dark .px-poster-r100 { background-image: url(/hero/plant-r100-dark.webp); }
 .px-poster-e100 { background-image: url(/hero/plant-e100-light.webp); }

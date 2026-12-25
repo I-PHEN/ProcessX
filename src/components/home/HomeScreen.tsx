@@ -6,7 +6,7 @@ import { AppHeader, AppTabBar } from '@/components/app/AppTabBar';
 import { ProcessXMark, ProcessXName } from '@/components/brand/ProcessXMark';
 import { CarryOn } from '@/components/home/CarryOn';
 import { Greeting } from '@/components/home/Greeting';
-import { HomePlantCard } from '@/components/home/HomePlantCard';
+import { HomePlantCard, HomePowerCard } from '@/components/home/HomePlantCard';
 import { TodayCard } from '@/components/home/TodayCard';
 import { HomeWeek } from '@/components/week/HomeWeek';
 import {
@@ -79,12 +79,13 @@ export function HomeScreen({ totals }: { totals: readonly MachineTotals[] }) {
           <HomeWeek />
         </div>
         {/* One column on a phone, today first; on a laptop the plant takes the room. */}
-        <div className="grid gap-4 lg:h-[clamp(304px,calc(100dvh-402px),520px)] lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:h-[clamp(304px,calc(100dvh-402px),520px)] lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]">
           <div className="min-h-0 lg:order-2">
             <TodayCard />
           </div>
-          <div className="min-h-0 lg:order-1">
+          <div className="grid min-h-0 gap-4 lg:order-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <HomePlantCard />
+            <HomePowerCard />
           </div>
         </div>
         <CarryOn totals={totals} />

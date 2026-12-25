@@ -13,12 +13,10 @@ import { fmtAway, useLivingPeek } from '@/lib/plant/useLivingPeek';
 
 const noopSubscribe = () => () => undefined;
 
-/**
- * Whole plants first, then single units. A new plant (the hydrogen plant in phase 5) is one more
- * entry in WHOLE_PLANTS, shown with a NEW tag until it has been opened once.
- */
+/** Whole plants first, then single units. A new plant is one more entry here. */
 const WHOLE_PLANTS = [
-  { id: 'pg', href: '/plant', name: 'Propylene glycol plant', poster: 'px-poster-overview', tag: null as string | null },
+  { id: 'pg', href: '/plant', name: 'Propylene glycol plant', poster: 'px-poster-overview', tag: null as string | null, line: null as string | null },
+  { id: 'power', href: '/power', name: 'Keep the lights on', poster: 'px-poster-power', tag: 'NEW', line: 'Run a power station for one evening' },
 ];
 
 export function PlantsScreen({ totals }: { totals: readonly MachineTotals[] }) {
@@ -41,7 +39,7 @@ export function PlantsScreen({ totals }: { totals: readonly MachineTotals[] }) {
             <Link
               key={p.id}
               href={p.href}
-              className="px-lab-card focus-ring group relative flex aspect-[16/10] flex-col justify-end sm:aspect-[21/9] lg:aspect-[21/6] overflow-hidden rounded-3xl p-4"
+              className="px-lab-card focus-ring group relative flex aspect-[16/10] flex-col justify-end sm:aspect-[16/9] lg:aspect-[21/9] overflow-hidden rounded-3xl p-4"
             >
               <span className={`px-card-art absolute inset-0 ${p.poster}`} aria-hidden="true" />
               <span className="px-card-shade absolute inset-0" aria-hidden="true" />
@@ -59,7 +57,7 @@ export function PlantsScreen({ totals }: { totals: readonly MachineTotals[] }) {
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-[12.5px]" style={{ color: C.textSecondary }}>
-                    {!offered
+                    {p.line ? p.line : !offered
                       ? 'Start with Gibbs · 3 min'
                       : savedAtMs !== null
                         ? `Yours · running for ${fmtAway(Date.now() - savedAtMs)}`
