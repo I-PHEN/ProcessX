@@ -127,14 +127,14 @@ export function CityNight({ live, uniforms: u, lowPower, onPick, onHover }: {
 
   return (
     <group>
-      <mesh renderOrder={-1000} frustumCulled={false} raycast={NO_RAYCAST} material={m.sky} userData={FREE}>
-        <sphereGeometry args={[10, 48, 32]} />
+      <mesh renderOrder={20} frustumCulled={false} raycast={NO_RAYCAST} material={m.sky} userData={FREE}>
+        <sphereGeometry args={[10, 48, 96]} />
       </mesh>
-      <mesh geometry={g.hills} material={m.hill} raycast={NO_RAYCAST} userData={FREE} />
-      <instancedMesh ref={houses} args={[houseGeo, m.city, g.city.count]} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
-      <mesh geometry={g.neon} material={m.neon} raycast={NO_RAYCAST} userData={FREE} />
-      <instancedMesh ref={below} args={[houseGeo, m.cityBelow, g.city.count]} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
-      <mesh geometry={g.neon} material={m.neonBelow} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.hills} material={m.hill} renderOrder={12} raycast={NO_RAYCAST} userData={FREE} />
+      <instancedMesh ref={houses} args={[houseGeo, m.city, g.city.count]} renderOrder={8} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.neon} material={m.neon} renderOrder={8} raycast={NO_RAYCAST} userData={FREE} />
+      <instancedMesh ref={below} args={[houseGeo, m.cityBelow, g.city.count]} renderOrder={14} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.neon} material={m.neonBelow} renderOrder={14} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />
       <mesh geometry={g.river} material={m.river} position={[0, WATER_Y, 0]} renderOrder={2} raycast={NO_RAYCAST} userData={FREE} />
       <lineSegments geometry={g.pylons.wire} material={m.wire} raycast={NO_RAYCAST} userData={FREE} />
       <mesh geometry={g.pulses} material={m.pulse} renderOrder={6} frustumCulled={false} raycast={NO_RAYCAST} userData={FREE} />

@@ -93,21 +93,21 @@ export function PowerArena() {
 
   // One loop runs the evening and writes what the 3D reads. Nothing here renders React until the evening is over.
   useEffect(() => {
-    if (!runner || phase === 'explore') return;
+    if (!runner) return;
     let raf = 0;
     let last = performance.now();
     let tick = 0;
     let ended = 0;
+    let shown = false;
     const loop = (now: number) => {
       raf = window.requestAnimationFrame(loop);
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
-      const was = runner.state.done;
       runner.frame(dt);
       liveFromEvening(live, runner.state, dt);
       if ((tick = (tick + 1) % 5) === 0) sound.current?.update(live.hz, live.spin, live.heat, live.relief);
       if (!runner.state.done) return;
-      if (!was) {
+      if (!ended) {
         ended = now;
         if (!runner.demo) {
           const record = saveBest(runner.seed, runner.score!.litMin);
@@ -116,15 +116,15 @@ export function PowerArena() {
         setBest(readBest(runner.seed));
       }
       // Let the city go dark, or glow, before the card covers it.
-      if (ended && now - ended > (runner.state.trip ? 2600 : 1400)) {
-        ended = 0;
+      if (!shown && now - ended > (runner.state.trip ? 2600 : 1400)) {
+        shown = true;
         setPhase('over');
         sound.current?.quiet();
       }
     };
     raf = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(raf);
-  }, [runner, phase, live]);
+  }, [runner, live]);
 
   const explore = useCallback(() => {
     sound.current?.quiet();

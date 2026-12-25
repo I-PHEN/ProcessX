@@ -30,6 +30,8 @@ const DRAWN_TURNS = 0.75;
 
 function makeMaterials(u: SceneUniforms) {
   const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p);
+  /** Large dull surfaces: they fill the screen, so they get the cheap light. */
+  const dull = (p: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(p);
   const v = () => ({ value: 0 });
   const live = { rise: v(), cloud: v(), jetRise: v(), jet: v(), steam: v(), steamOn: v(), fall: v(), fallOn: v(), drip: v(), dripOn: v(), mist: v() };
   return {
@@ -41,12 +43,13 @@ function makeMaterials(u: SceneUniforms) {
     steel: std({ color: '#aeb8c1', roughness: 0.3, metalness: 0.8 }),
     copper: std({ color: '#d9793a', roughness: 0.32, metalness: 0.72, emissive: '#5a1f06', emissiveIntensity: 0.35 }),
     iron: std({ color: '#3b434d', roughness: 0.6, metalness: 0.45, side: THREE.DoubleSide }),
+    laminations: std({ color: '#8f99a4', roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide }),
     generator: std({ color: '#5a6fa0', roughness: 0.42, metalness: 0.4, side: THREE.DoubleSide }),
     chest: std({ color: '#c8ced4', roughness: 0.42, metalness: 0.5 }),
-    concrete: std({ color: '#6d747c', roughness: 0.93, metalness: 0 }),
-    bank: std({ color: '#2b323c', roughness: 0.95, metalness: 0.02 }),
-    pad: std({ color: '#4a525d', roughness: 0.9, metalness: 0.02 }),
-    paint: std({ color: '#c49a2a', roughness: 0.7, metalness: 0 }),
+    concrete: dull({ color: '#737a82' }),
+    bank: dull({ color: '#2d343f' }),
+    pad: dull({ color: '#4d5561' }),
+    paint: dull({ color: '#c49a2a' }),
     rail: std({ color: '#e0b32c', roughness: 0.5, metalness: 0.2 }),
     condenser: std({ color: '#7d8d9b', roughness: 0.45, metalness: 0.45 }),
     waterBox: std({ color: '#2f7fae', roughness: 0.42, metalness: 0.35 }),
@@ -57,13 +60,13 @@ function makeMaterials(u: SceneUniforms) {
     transformer: std({ color: '#6c7a72', roughness: 0.55, metalness: 0.3 }),
     porcelain: std({ color: '#7a3b22', roughness: 0.22, metalness: 0.05 }),
     pylon: std({ color: '#8a95a3', roughness: 0.5, metalness: 0.5 }),
-    tower: std({ color: '#ffffff', vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }),
+    tower: dull({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide }),
     pools: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     firePool: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     mist: createPlumeMaterial(u, { rise: live.steam, amount: live.mist }, { height: -1.35, spread: 0.62, size: 0.42, lean: [0, 0], warm: 0.25 }),
     fill: std({ color: '#2f9c93', roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide, emissive: '#0c5650', emissiveIntensity: 0.6 }),
     plume: createPlumeMaterial(u, { rise: live.rise, amount: live.cloud }, { height: 10.5, spread: 1.75, size: 2.0, lean: [-0.62, -0.3], warm: 1 }),
-    jet: createPlumeMaterial(u, { rise: live.jetRise, amount: live.jet }, { height: 6.5, spread: 0.1, size: 0.62, lean: [-0.25, -0.1], warm: 0.8 }),
+    jet: createPlumeMaterial(u, { rise: live.jetRise, amount: live.jet }, { height: 5.6, spread: 0.07, size: 0.8, lean: [-0.3, -0.12], warm: 1.3 }),
     turbineSteam: createTurbineSteamMaterial(u, live.steam, live.steamOn, { x0: -1.3, x1: 1.75, r0: 0.36, r1: 1.02 }),
     shower: createDropsMaterial(u, live.fall, live.fallOn, { box: [2.4, 2.45, 2.4], size: [0.03, 0.3], color: '#a5dcff', alpha: 0.8 }),
     drip: createDropsMaterial(u, live.drip, live.dripOn, { box: [1.02, 0.95, 1.1], size: [0.03, 0.11], color: '#b5e6ff', alpha: 1 }),
@@ -90,7 +93,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
   });
   const { m, set } = own;
   const quads = useMemo(() => ({
-    plume: seededQuads(lowPower ? 20 : 44), jet: seededQuads(lowPower ? 12 : 22), mist: seededQuads(lowPower ? 10 : 18), steam: seededQuads(lowPower ? 140 : 380, false), shower: seededQuads(lowPower ? 200 : 640, false), drip: seededQuads(lowPower ? 50 : 120, false),
+    plume: seededQuads(lowPower ? 20 : 44), jet: seededQuads(lowPower ? 18 : 40), mist: seededQuads(lowPower ? 10 : 18), steam: seededQuads(lowPower ? 140 : 380, false), shower: seededQuads(lowPower ? 200 : 640, false), drip: seededQuads(lowPower ? 50 : 120, false),
   }), [lowPower]);
   useSafeDispose(quads, (q) => Object.values(q).forEach((x) => x.dispose()));
 
@@ -119,7 +122,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
     e.cloud += (cloud - e.cloud) * (1 - Math.exp(-dt * 0.8));
     w.rise.value = (w.rise.value + dt * (0.035 + 0.035 * e.cloud)) % 1024;
     w.cloud.value = e.cloud;
-    w.jet.value += ((live.relief > 0 ? 1.1 : 0) - w.jet.value) * (1 - Math.exp(-dt * (live.relief > 0 ? 9 : 2.2)));
+    w.jet.value += ((live.relief > 0 ? 2.3 : 0) - w.jet.value) * (1 - Math.exp(-dt * (live.relief > 0 ? 9 : 2.2)));
     w.jetRise.value = (w.jetRise.value + dt * 0.95) % 1024;
     if (jet.current) jet.current.visible = w.jet.value > 0.02;
     w.steam.value = (w.steam.value + dt * (0.1 + 0.62 * e.steam)) % 1024;
@@ -142,9 +145,9 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
     <group name="power-station">
       <CityNight live={live} uniforms={u} lowPower={lowPower} onPick={onPartSelect} onHover={onPartHover} />
 
-      <mesh geometry={g.ground.bank} material={m.bank} receiveShadow raycast={NO_RAYCAST} userData={FREE} />
-      <mesh geometry={g.ground.far} material={m.bank} raycast={NO_RAYCAST} userData={FREE} />
-      <mesh geometry={g.ground.pads} material={m.pad} receiveShadow raycast={NO_RAYCAST} userData={{ noCollide: true }} />
+      <mesh geometry={g.ground.bank} material={m.bank} renderOrder={6} receiveShadow raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.ground.far} material={m.bank} renderOrder={10} raycast={NO_RAYCAST} userData={FREE} />
+      <mesh geometry={g.ground.pads} material={m.pad} renderOrder={5} receiveShadow raycast={NO_RAYCAST} userData={{ noCollide: true }} />
       <mesh geometry={g.ground.paint} material={m.paint} raycast={NO_RAYCAST} userData={{ noCollide: true }} />
       <mesh geometry={g.pools} material={m.pools} renderOrder={1} raycast={NO_RAYCAST} userData={FREE} />
       <mesh geometry={g.firePool} material={m.firePool} renderOrder={1} raycast={NO_RAYCAST} userData={FREE} />
@@ -172,7 +175,7 @@ export const PowerStationModel = memo(function PowerStationModel({ live: given, 
       <group {...bind('generator', 'Generator')}>
         <mesh geometry={g.generator.frame} material={m.generator} castShadow receiveShadow />
         <mesh geometry={g.generator.iron} material={m.iron} />
-        <mesh geometry={g.generator.faces} material={m.cut} />
+        <mesh geometry={g.generator.faces} material={m.laminations} />
         <mesh geometry={g.generator.copper} material={m.copper} />
       </group>
 

@@ -52,12 +52,13 @@ export const COLD_WATER: ReadonlyArray<V3> = [[9.7, 0.7, -0.45], [9.7, 0.7, 1.55
 export const WARM_WATER: ReadonlyArray<V3> = [[3.3, 1.32, 0.35], [8.1, 1.32, 0.35], [8.1, 2.75, 0.35], [8.1, 2.75, -2.1], [8.95, 2.75, -2.1]];
 
 export const PIPES = { steam: { r: 0.13, lag: 0.05 }, condensate: { r: 0.085, lag: 0 }, feed: { r: 0.085, lag: 0 }, cooling: { r: 0.2, lag: 0 } } as const;
+/** Wider than the pipes themselves, so an arrow's tip still stands clear of a fat pipe. */
 export const POWER_FLOW_LINES = [
-  flowLine('steam', MAIN_STEAM, PIPES.steam.r, PIPES.steam.lag),
-  flowLine('condensate', CONDENSATE, PIPES.condensate.r),
-  flowLine('feed', FEEDWATER, PIPES.feed.r),
-  flowLine('cold', COLD_WATER, PIPES.cooling.r),
-  flowLine('warm', WARM_WATER, PIPES.cooling.r),
+  flowLine('steam', MAIN_STEAM, PIPES.steam.r, 0.18),
+  flowLine('condensate', CONDENSATE, PIPES.condensate.r, 0.06),
+  flowLine('feed', FEEDWATER, PIPES.feed.r, 0.06),
+  flowLine('cold', COLD_WATER, PIPES.cooling.r, 0.14),
+  flowLine('warm', WARM_WATER, PIPES.cooling.r, 0.14),
 ];
 
 // ---------------------------------------------------------------- the city

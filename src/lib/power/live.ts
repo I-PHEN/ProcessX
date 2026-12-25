@@ -50,8 +50,8 @@ function boilerFrom(l: PowerLive): void {
   b.levelPct = l.waterPct;
   b.dryFrac = 0;
   b.steamFrac = Math.min(1.2, l.steamKgS / FULL_KGS);
-  // B-101 draws its own small jet; the station draws a tall one.
-  b.reliefFrac = l.relief;
+  // The station draws its own tall jet of steam instead of B-101's small one.
+  b.reliefFrac = 0;
   b.sootFrac = 0;
 }
 

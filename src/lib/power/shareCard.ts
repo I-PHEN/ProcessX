@@ -86,6 +86,6 @@ export async function drawShareCard(score: EveningScore, strips: number[][]): Pr
   c.textAlign = 'center';
   c.fillStyle = '#e8ecf8';
   c.font = `600 25px ${sans}`;
-  c.fillText(`ProcessX  ·  evening ${score.seed}`, (left + right) / 2, top + 226);
+  c.fillText(`${window.location.host}/power`, (left + right) / 2, top + 226);
   return new Promise((done) => canvas.toBlob(done, 'image/png'));
 }

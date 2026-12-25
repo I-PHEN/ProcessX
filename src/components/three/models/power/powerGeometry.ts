@@ -389,7 +389,8 @@ function poolGeometry(fire: boolean): THREE.BufferGeometry {
   else {
   pool(-12.6, 3.9, 3.4, 2.4, '#ffcf96', 0.26);
   pool(-3.6, -3.6, 4.4, 3, '#ffcf96', 0.26);
-  pool(7.0, 4.2, 4.6, 2.8, '#ffcf96', 0.32);
+  pool(7.2, 4.0, 4.6, 2.6, '#ffcf96', 0.24);
+  pool(7.2, -5.6, 3.6, 2.4, '#ffcf96', 0.3);
   pool(1.6, 4.3, 5.4, 2.2, '#ffcf96', 0.28);
   pool(TOWER.x, TOWER.z + 3.2, 5.2, 3.4, '#8fd6e8', 0.16);
   }
@@ -558,7 +559,7 @@ function cityParts(): { city: CityBuild; neon: THREE.BufferGeometry; glows: THRE
   lamp({ at: [STADIUM[0], 0.9, STADIUM[2]], size: [6.2, 3.0], color: '#bfe6d0', a: 0.22, kind: 0 }, false);
 
   // On our side: station lamps, always on, and the fire's glow in front of the furnace.
-  for (const [x, y, z] of [[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.0, 6.2, 3.7]] as P3[]) {
+  for (const [x, y, z] of [[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.4, 6.6, -5.9]] as P3[]) {
     lamps.push({ at: [x, y, z], size: [1.5, 1.5], color: '#ffe3b8', a: 0.8, kind: 6 }, { at: [x, y, z], size: [0.4, 0.4], color: '#ffffff', a: 1.6, kind: 6 });
   }
   for (const [x, z] of [[-1.5, DECK.z1 + 0.05], [1.0, DECK.z1 + 0.05], [3.6, DECK.z1 + 0.05], [5.9, DECK.z1 + 0.05]]) lamps.push({ at: [x, DECK.top + 0.62, z], size: [0.5, 0.5], color: '#ffd9a0', a: 0.75, kind: 6 });
@@ -680,7 +681,7 @@ function build() {
     rotor: rotor(), casing: turbineCasing(), generator: generatorParts(), deck: deckParts(), condenser: condenserParts(), pumps: pumpParts(), transformer: transformerParts(),
     tower: towerParts(), ground: groundParts(), pools: poolGeometry(false), firePool: poolGeometry(true), pylons: pylonParts(), pulses: pulseGeometry(), ...cityParts(),
     house: new THREE.BoxGeometry(1, 1, 1), river: new THREE.PlaneGeometry(150, BANK_Z - SHORE_Z).rotateX(-Math.PI / 2).translate(0, 0, (BANK_Z + SHORE_Z) / 2),
-    masts: mergeStaticParts(([[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.0, 6.2, 3.7]] as P3[]).flatMap(([x, y, z]) => [bar([x, 0, z], [x, y, z], 0.05, 8), box([0.5, 0.07, 0.24], [x, y, z])])),
+    masts: mergeStaticParts(([[-12.6, 6.4, 3.6], [-3.6, 7.2, -3.2], [7.4, 6.6, -5.9]] as P3[]).flatMap(([x, y, z]) => [bar([x, 0, z], [x, y, z], 0.05, 8), box([0.5, 0.07, 0.24], [x, y, z])])),
   };
 }
 export type PowerGeos = ReturnType<typeof build>;

@@ -61,32 +61,37 @@ export function createSkyMaterial(u: SceneUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: /* glsl */ `
-      varying vec3 vDir;
+      varying vec3 vDir; varying vec3 vSky; varying float vAz; varying float vToCity;
+      ${SKY}
       void main() {
         vDir = position;
+        // The colours change slowly, so the corners of the dome work them out and the pixels only mix them.
+        vAz = 4.712389 - uv.x * 6.2831853;
+        vToCity = smoothstep(1.7, 0.25, abs(vAz + 0.12));
+        vSky = skyAt(normalize(position).y, vToCity);
         vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-        gl_Position = vec4(p.xy, 0.0, p.w);
+        // At the very back, drawn after everything solid: covered sky costs nothing.
+        gl_Position = vec4(p.xy, p.w * 0.999999, p.w);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime;
-      varying vec3 vDir;
+      uniform float uTime; uniform float uNight; uniform float uRain; uniform float uCity;
+      varying vec3 vDir; varying vec3 vSky; varying float vAz; varying float vToCity;
       ${HASH}
-      ${SKY}
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
-        float az = atan(d.x, -d.z);
-        float toCity = smoothstep(1.7, 0.25, abs(az + 0.12));
-        vec3 col = skyAt(h, toCity);
+        float az = vAz;
+        float toCity = vToCity;
+        vec3 col = vSky;
         // Thin bands of cloud that still hold the last light. Each part is worked out only where it can show.
         if (uNight < 0.95 && h > 0.015 && h < 0.36) {
-          float band = noise(vec2(az * 3.2 + uTime * 0.004, h * 26.0)) * noise(vec2(az * 7.0, h * 60.0 + 9.0));
+          float band = noise(vec2(az * 3.2 + uTime * 0.004, h * 30.0)) * 0.55;
           col += vec3(0.36, 0.13, 0.11) * (1.0 - uNight) * band * smoothstep(0.02, 0.08, h) * smoothstep(0.34, 0.1, h) * toCity;
         }
         // Stars, drowned by city light and dusk: when the city goes dark, they come out.
         if (h > 0.03) {
-          vec2 g = vec2(az * 46.0, asin(min(h, 1.0)) * 46.0);
+          vec2 g = vec2(az * 46.0, h * 50.0);
           vec2 cell = floor(g);
           float r = hash1(cell);
           if (r > 0.82) {
@@ -106,14 +111,14 @@ export function createSkyMaterial(u: SceneUniforms): THREE.ShaderMaterial {
         // Hills, dark against the glow.
         if (h < 0.075) {
           float ridge = 0.016 + 0.028 * noise(vec2(az * 3.1 + 4.0, 0.5)) + 0.010 * noise(vec2(az * 11.0, 2.5));
-          vec3 land = vec3(0.007, 0.010, 0.021) + skyAt(0.0, toCity) * 0.05;
+          vec3 land = vec3(0.007, 0.010, 0.021) + vSky * 0.05;
           col = mix(land, col, smoothstep(ridge - 0.0015, ridge + 0.0015, h));
         }
         gl_FragColor = vec4(col, 1.0);
         ${OUT}
       }
     `,
-    depthTest: false, depthWrite: false, side: THREE.BackSide, fog: false,
+    depthWrite: false, side: THREE.BackSide, fog: false,
   });
 }
 
@@ -360,7 +365,7 @@ export function createPlumeMaterial(u: SceneUniforms, p: { rise: { value: number
       varying vec2 vUv; varying float vFade; varying float vAge; varying float vTurn;
       void main() {
         float s = fract(aSeed.z + uRise);
-        float up = uHeight * (0.35 + 0.65 * uAmount);
+        float up = uHeight * (0.35 + 0.65 * min(uAmount, 1.2));
         vec3 at = vec3(aSeed.x * uSpread, s * up, aSeed.y * uSpread);
         at.xz *= 1.0 + 1.1 * s;
         at.xz += uLean * s * s * up;
