@@ -504,6 +504,15 @@ function extractFallbackSources(groundText: string): ReceiptSource[] {
   return out;
 }
 
+/** Where a quoted number came from: of all that are close enough, one in the same unit, then the closest. */
+function bestSource(q: ReturnType<typeof parseQuotedNumbers>[number], sources: ReadonlyArray<ReceiptSource>): ReceiptSource | undefined {
+  const unit = q.quoted.slice(q.raw.length).trim();
+  const otherUnit = (src: ReceiptSource) => (unit !== '' && !src.display.replace(/^[^\d-]*-?[\d.,]+\s*/, '').startsWith(unit) ? 1 : 0);
+  return sources
+    .filter((src) => matchesValue(q, src.value))
+    .sort((a, b) => otherUnit(a) - otherUnit(b) || Math.abs(a.value - q.value) - Math.abs(b.value - q.value))[0];
+}
+
 /** Builds a deduplicated solver-truth Math Receipt for verified numbers in Gibbs's final reply. */
 export function buildMathReceipt(
   reply: string,
@@ -518,7 +527,7 @@ export function buildMathReceipt(
   for (const q of parseQuotedNumbers(spelledToDigits(reply))) {
     if (isTrivial(q)) continue;
     if (seenQuoted.has(q.quoted)) continue;
-    const hit = allSources.find((src) => matchesValue(q, src.value));
+    const hit = bestSource(q, allSources);
     if (hit) {
       seenQuoted.add(q.quoted);
       receipt.push({

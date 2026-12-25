@@ -157,6 +157,11 @@ const receipt = buildMathReceipt('R-100 runs at 74.6 °C with 88% conversion.', 
   { label: 'R-100 conversion', value: 0.8761, display: '88 %' },
 ]);
 expect('labeled receipt matches temp & conversion', receipt.length === 2 && receipt[0].source === 'R-100 temperature' && receipt[1].source === 'R-100 conversion', receipt);
+const hotDay = buildMathReceipt('The power reaching the city drops to 37.8 MW, and the air is at 38 °C.', 'Air outside: 38 °C, Reaches the city: 37.8 MW', [
+  { label: 'Air outside', value: 38, display: '38 °C' },
+  { label: 'Reaches the city', value: 37.797, display: '37.8 MW' },
+]);
+expect('a number is traced to a source in its own unit', hotDay[0].source === 'Reaches the city' && hotDay[1].source === 'Air outside', hotDay);
 expect('free tier tries Flash before Flash-Lite', selectGibbsModels({ GIBBS_MODEL_TIER: 'free' })[0].includes('flash') && !selectGibbsModels({ GIBBS_MODEL_TIER: 'free' })[0].includes('lite'));
 expect('strong tier tries Pro first', selectGibbsModels({ GIBBS_MODEL_TIER: 'strong' })[0].includes('pro'));
 
