@@ -60,6 +60,7 @@ import {
 } from '@/lib/heatExchanger/schema';
 import { solveHeatExchanger } from '@/lib/heatExchanger/solver';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
+import { glideShare } from '@/lib/three/framePace';
 import { buildHeatExchangerSpatialTargets } from '@/lib/three/spatialRegistry';
 import {
   DEFAULT_OVERLAYS_3D,
@@ -289,7 +290,7 @@ export function HeatExchangerLabArena() {
     highlightTimerRef.current = setTimeout(() => setAiHighlightedFields(new Set()), 2200);
 
     const step = (now: number) => {
-      const u = Math.min(1, (now - t0) / dur);
+      const u = glideShare(now, t0, dur);
       const ease = 1 - Math.pow(1 - u, 3);
       setInput({
         mHotKgS: start.mHotKgS + (target.mHotKgS - start.mHotKgS) * ease,

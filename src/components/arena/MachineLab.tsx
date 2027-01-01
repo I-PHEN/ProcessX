@@ -43,6 +43,7 @@ import type { ProveSet } from '@/lib/prove/types';
 import { useProve } from '@/lib/prove/useProve';
 import { useMissions } from '@/lib/missions/useMissions';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
+import { glideShare } from '@/lib/three/framePace';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
 import {
   DEFAULT_OVERLAYS_3D,
@@ -274,7 +275,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
       highlightTimerRef.current = setTimeout(() => setHighlighted(new Set()), 2200);
       const t0 = performance.now();
       const step = (now: number) => {
-        const u = Math.min(1, (now - t0) / 640);
+        const u = glideShare(now, t0, 640);
         if (u >= 1) {
           animRafRef.current = null;
           setInput(target);

@@ -36,6 +36,7 @@ import {
 } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
+import { glideShare } from '@/lib/three/framePace';
 import {
   buildLiveDemoScript,
   getDirectorScriptForChapter,
@@ -372,7 +373,7 @@ export function DistillationLabArena() {
       const startMs = performance.now();
       const durationMs = 420;
       const tick = (now: number) => {
-        const u = Math.min(1, (now - startMs) / durationMs);
+        const u = glideShare(now, startMs, durationMs);
         const eased = 1 - Math.pow(1 - u, 3);
         const stagesNow = Math.round(
           startInput.stages + (targetInput.stages - startInput.stages) * eased,

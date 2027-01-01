@@ -46,6 +46,7 @@
     "validate:week": "bun scripts/validate-week.ts",
     "stats:day7": "node scripts/stats-day7.mjs",
     "validate:camera": "bun scripts/validate-camera-guard.ts",
+    "validate:pace": "bun scripts/validate-frame-pace.ts",
     "validate:batcher": "bun scripts/validate-static-batcher.ts",
     "validate:env": "bun scripts/validate-studio-env.ts",
     "test:poison": "bun scripts/poison-test.ts",
