@@ -78,6 +78,7 @@ import { ProbePins } from './ProbePins';
 import { ChemicalParticles } from './ChemicalParticles';
 import { StageLabels } from './StageLabels';
 import type { ChemicalTrack } from '@/lib/three/chemicalParticles';
+import { FramePacer, frameTimeMs, isHalfRate, paceDpr, type PaceLevel } from '@/lib/three/framePace';
 import { type AskPartBubble, PartMarker, PidTagsOverlay } from './PartMarker';
 import { StageLoader } from './StageLoader';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -814,7 +815,7 @@ function CameraRig({
 
     appliedInitialRef.current = appliedKey;
     tweenRef.current = {
-      startMs: performance.now(),
+      startMs: frameTimeMs(),
       durMs,
       fromPos: camera.position.clone(),
       toPos,
@@ -841,7 +842,7 @@ function CameraRig({
     const toPos = baseTarget.clone().add(basePos.sub(baseTarget).multiplyScalar(fitFactor / prev));
     const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 36;
     tweenRef.current = {
-      startMs: performance.now(),
+      startMs: frameTimeMs(),
       durMs: 700,
       fromPos: camera.position.clone(),
       toPos,
@@ -903,7 +904,7 @@ function CameraRig({
     signal.busy = true;
     const { camera } = get();
     const ctrl = controlsRef.current;
-    const u = Math.min(1, (performance.now() - tw.startMs) / tw.durMs);
+    const u = Math.min(1, Math.max(0, frameTimeMs() - tw.startMs) / tw.durMs);
     const e = u * u * (3 - 2 * u);
 
     camera.position.lerpVectors(tw.fromPos, tw.toPos, e);
@@ -1333,87 +1334,69 @@ function TapShaders() {
   );
 }
 
-/** A frame that took longer than this missed a 60 Hz refresh. */
-const MISSED_REFRESH_S = 0.021;
-/** Judge the cadence over windows this long, starting this long after the first frame. */
-const CADENCE_WINDOW_S = 2;
-const CADENCE_SETTLE_S = 3;
-/** Share of missed refreshes in two windows running that means this device cannot hold the rate. */
-const CADENCE_MISS_SHARE = 0.25;
-
 /**
- * On a phone the home page's live plant either holds every refresh or it lurches between one and
- * two refreshes a frame, which reads as stutter even at 40-odd frames a second. If it misses more
- * than a quarter of its refreshes for two windows running, draw a steady 30 frames a second
- * instead. The frame callbacks (camera, animation) still run on every refresh; only the draw, which
- * is nearly all of a frame's cost, waits for its turn.
+ * Keeps a phone's frames even: see `framePace.ts`. At half rate the frame callbacks (camera, animation) still run on every
+ * refresh; only the draw, which is nearly all of a frame's cost, waits for its turn.
  */
-const SLOW_HALF_RATE_S = 0.04;
-const LOW_RES_MISS_SHARE = 0.3;
-
-function FrameCadenceGovernor({
-  halfRate,
-  onHalfRate,
-  onLowRes,
-}: {
-  halfRate: boolean;
-  onHalfRate: () => void;
-  onLowRes?: () => void;
-}) {
-  const meter = useRef({ elapsed: 0, windowT: 0, frames: 0, missed: 0, badWindows: 0, lowResFired: false });
-
-  useFrame((_, delta) => {
-    const m = meter.current;
-    if (halfRate) {
-      if (m.lowResFired || !onLowRes) return;
-      if (delta > 1) return;
-      m.windowT += delta;
-      m.frames += 1;
-      if (delta > SLOW_HALF_RATE_S) m.missed += 1;
-      if (m.windowT < CADENCE_WINDOW_S) return;
-      const bad = m.frames >= 15 && m.missed / m.frames > LOW_RES_MISS_SHARE;
-      m.badWindows = bad ? m.badWindows + 1 : 0;
-      m.windowT = 0;
-      m.frames = 0;
-      m.missed = 0;
-      if (m.badWindows >= 2) {
-        m.lowResFired = true;
-        onLowRes();
-      }
-      return;
-    }
-    m.elapsed += delta;
-    if (m.elapsed < CADENCE_SETTLE_S) return;
-    m.windowT += delta;
-    m.frames += 1;
-    if (delta > MISSED_REFRESH_S) m.missed += 1;
-    if (m.windowT < CADENCE_WINDOW_S) return;
-    const bad = m.frames >= 20 && m.missed / m.frames > CADENCE_MISS_SHARE;
-    m.badWindows = bad ? m.badWindows + 1 : 0;
-    m.windowT = 0;
-    m.frames = 0;
-    m.missed = 0;
-    if (m.badWindows >= 2) {
-      m.badWindows = 0;
-      onHalfRate();
-    }
+function FrameGovernor({ level, onLevel }: { level: PaceLevel; onLevel: (level: PaceLevel) => void }) {
+  const pacer = useMemo(() => new FramePacer(), []);
+  const last = useRef(0);
+  // Another machine on the stage may be lighter, so each one starts afresh.
+  useEffect(() => onLevel(pacer.level), [onLevel, pacer]);
+  useFrame(() => {
+    const now = frameTimeMs();
+    const delta = (now - last.current) / 1000;
+    last.current = now;
+    if (delta > 0 && pacer.push(delta)) onLevel(pacer.level);
   });
-
-  return halfRate ? <HalfRateRenderer /> : null;
+  return isHalfRate(level) ? <HalfRateRenderer /> : null;
 }
 
 /** Draws no sooner than this after the last draw: every other refresh at 60 Hz, with some slack. */
 const HALF_RATE_MIN_MS = 1000 / 30 - 4;
 
-/** Takes over drawing (a positive priority stops r3f's own draw) and draws at most 30 times a second. */
+/** Takes over drawing (a positive priority stops r3f's own draw) and draws at most 30 times a second, by the screen's clock. */
 function HalfRateRenderer() {
   const last = useRef(-Infinity);
+  const width = useRef(0);
   useFrame((state) => {
-    const now = performance.now();
-    if (now - last.current < HALF_RATE_MIN_MS) return;
+    const now = frameTimeMs();
+    // A canvas that has just changed size is empty until it is drawn, so that frame does not wait.
+    const resized = width.current !== state.gl.domElement.width;
+    if (!resized && now - last.current < HALF_RATE_MIN_MS) return;
+    width.current = state.gl.domElement.width;
     last.current = now;
     state.gl.render(state.scene, state.camera);
   }, 1);
+  return null;
+}
+
+/** `?speed=1` on any page with the 3D: what this very phone draws, for a tester to read out or photograph. */
+function SpeedReadout({ level }: { level: PaceLevel }) {
+  const gl = useThree((s) => s.gl);
+  const box = useRef<HTMLDivElement | null>(null);
+  const meter = useRef({ from: 0, drawn: 0, lastDraw: 0, frame: 0, gaps: [] as number[] });
+  useEffect(() => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:8px;top:45%;z-index:99;padding:4px 8px;border-radius:8px;background:#000c;color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre';
+    document.body.append(el);
+    box.current = el;
+    return () => el.remove();
+  }, []);
+  useFrame(() => {
+    const m = meter.current;
+    const now = frameTimeMs();
+    if (gl.info.render.frame !== m.frame) {
+      m.frame = gl.info.render.frame;
+      if (m.lastDraw) m.gaps.push(now - m.lastDraw);
+      m.lastDraw = now;
+      m.drawn += 1;
+    }
+    if (now - m.from < 1000 || !box.current) return;
+    const worst = Math.round(Math.max(0, ...m.gaps));
+    box.current.textContent = `${Math.round((m.drawn * 1000) / (now - m.from))} drawn a second\nlongest gap ${worst} ms\nstep ${level} of 3 · ${gl.domElement.width}x${gl.domElement.height}`;
+    Object.assign(m, { from: now, drawn: 0, gaps: [] });
+  });
   return null;
 }
 
@@ -1662,14 +1645,12 @@ export default function ModelStage({
   const isPower = model.component === 'power-station';
   // The power station is always night, whatever the site's theme.
   const theme = useMemo(() => (isPower ? { ...siteTheme, dark: true } : siteTheme), [isPower, siteTheme]);
-  const { isConstrained, isMobile, isLowEndMobile } = useDeviceGraphicsProfile();
+  const { isConstrained, isLowEndMobile } = useDeviceGraphicsProfile();
   const effectiveLowPower = lowPower ?? isConstrained;
   // Constrained devices that cannot hold every display refresh drop to a steady 30 fps,
   // and budget phones still missing 40 ms frames step down resolution once to stay smooth.
-  const [halfRate, setHalfRate] = useState(false);
-  const [lowRes, setLowRes] = useState(false);
-  const onHalfRate = useCallback(() => setHalfRate(true), []);
-  const onLowRes = useCallback(() => setLowRes(true), []);
+  const [pace, setPace] = useState<PaceLevel>(0);
+  const [showSpeed] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('speed'));
   const effectiveShell: ShellMode = shellMode ?? (cutaway ? 'cutaway' : 'assembled');
   const [stoppedInPreview, setStoppedInPreview] = useState(false);
   const effectiveSpin = spin && !(preview && stoppedInPreview);
@@ -2076,13 +2057,7 @@ export default function ModelStage({
             frameloop={!shadersWarm || (paused && isReady) ? 'never' : 'always'}
             dpr={
               effectiveLowPower
-                ? lowRes
-                  ? 0.72
-                  : isLowEndMobile
-                    ? 0.82
-                    : isMobile && halfRate
-                      ? 0.85
-                      : 1
+                ? paceDpr(pace, isLowEndMobile)
                 : preview
                   ? [1, 1.2]
                   : adaptiveDpr
@@ -2231,9 +2206,8 @@ export default function ModelStage({
             {!shadersWarm && <ShaderWarmup key={warmKey} onWarm={handleWarm} gentle={preview} />}
             {!preview && !isPlantBay && !isPower && <TapShaders />}
             {shadersWarm && <IdleShaderPrecompile key={warmKey} />}
-            {shadersWarm && isConstrained && (
-              <FrameCadenceGovernor halfRate={halfRate} onHalfRate={onHalfRate} onLowRes={onLowRes} />
-            )}
+            {shadersWarm && isConstrained && <FrameGovernor key={`pace:${model.id}`} level={pace} onLevel={setPace} />}
+            {showSpeed && <SpeedReadout level={pace} />}
             {/* Ready only once a real frame is drawn: the shader warm-up runs the frame callbacks once
                 before that, and the poster must stay up until there is a picture to show. */}
             <SceneReadyNotifier

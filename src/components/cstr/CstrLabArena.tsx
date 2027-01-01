@@ -71,6 +71,7 @@ import { C } from '@/lib/design/tokens';
 import { cstrResultToAudioParams } from '@/lib/audio/physicsAudioParams';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { useDeviceGraphicsProfile } from '@/lib/three/deviceProfile';
+import { glideShare } from '@/lib/three/framePace';
 import { buildCstrSpatialTargets } from '@/lib/three/spatialRegistry';
 import {
   CSTR_MODEL_ENTRY,
@@ -467,7 +468,7 @@ export function CstrLabArena() {
     highlightTimerRef.current = setTimeout(() => setAiHighlightedFields(new Set()), 2200);
 
     const step = (now: number) => {
-      const u = Math.min(1, (now - t0) / dur);
+      const u = glideShare(now, t0, dur);
       const ease = 1 - Math.pow(1 - u, 3);
       setInput({
         feedFlowM3s: start.feedFlowM3s + (target.feedFlowM3s - start.feedFlowM3s) * ease,
