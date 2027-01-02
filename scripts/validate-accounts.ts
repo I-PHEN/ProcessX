@@ -779,6 +779,7 @@ await check('deleting the account removes every row and signs the browser out', 
     ['px_push_sub', 'user_id'],
     ['px_push_log', 'user_id'],
     ['px_report_send', 'user_id'],
+    ['px_feedback', 'user_id'],
   ]) {
     const r = await admin.query(`select count(*)::int as n from ${table} where ${col} = $1`, [amaId]);
     assert.equal(r.rows[0].n, 0, `${table} still has rows`);

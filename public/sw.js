@@ -203,6 +203,8 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  // The owner's page is private: never keep a copy on the device.
+  if (/^\/owner(\/|$)/.test(url.pathname)) return;
 
   // App Router RSC fetches: never return cached HTML; fail cleanly so Next.js falls back to document nav
   if (req.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) {

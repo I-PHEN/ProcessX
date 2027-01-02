@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { theName, type PartNotes } from '@/lib/arena/partNotes';
 import type { ArenaMode } from '@/lib/arena/types';
+import { track } from '@/lib/analytics/track';
+import { justFinished } from '@/lib/feedback/moment';
+import { isLabId } from '@/lib/feedback/rules';
 import { recordMissedCheck } from '@/lib/gibbs/learnerMemory';
 import { plainNumber } from '@/lib/prove/score';
 import { bill, cheapestProof, clearingParts, expert, innocents, nextHint, NOTHING_SPENT, seenOf, type Bill, type Lab, type Spent } from './cost';
@@ -140,8 +143,11 @@ export function useFix<I extends object, R>(host: FixHost<I, R>) {
   }, [open]);
   const finish = useCallback(() => {
     if (!open || !mended || !cost) return;
-    recordSolved(hostRef.current.lab, open.id, free ? 0 : cost.totalUsd);
+    const { lab: slug } = hostRef.current;
+    recordSolved(slug, open.id, free ? 0 : cost.totalUsd);
     setFinished(true);
+    track('fix_solved', { lab: slug, case: open.id.slice(0, 60) });
+    if (isLabId(slug)) justFinished({ lab: slug, after: 'fix', item: open.id.slice(0, 60) });
   }, [cost, free, mended, open]);
 
   const active = mode === 'autopsy';

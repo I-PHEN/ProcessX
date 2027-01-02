@@ -15,6 +15,8 @@ export interface ArenaBottomDockProps {
   copilotSlot?: ReactNode;
   /** Names the part being looked at. It takes the legend's place. */
   partCard?: ReactNode;
+  /** The small question after a story or a case. It draws nothing until it has something to ask. */
+  askSlot?: ReactNode;
   /** Hides the bars on a phone, so the controls have the room. */
   handsOn?: boolean;
   cameraPresets: CameraPreset[];
@@ -35,6 +37,7 @@ export function ArenaBottomDock({
   phaseLegendSlot,
   copilotSlot,
   partCard,
+  askSlot,
   handsOn = false,
   cameraPresets,
   activePresetId,
@@ -56,6 +59,7 @@ export function ArenaBottomDock({
         />
       )}
       {!talking && captionSlot}
+      {askSlot}
       {!talking && (partCard ?? phaseLegendSlot)}
       <div className={handsOn && !talking ? 'hidden md:contents' : 'contents'}>{copilotSlot}</div>
 

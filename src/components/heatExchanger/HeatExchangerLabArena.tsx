@@ -5,6 +5,7 @@ import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
 import { HX_FIX } from '@/data/heat-exchanger/fix';
+import { trackOnce } from '@/lib/analytics/track';
 import { useModeMachine } from '@/lib/arena/modeMachine';
 import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
@@ -444,6 +445,7 @@ export function HeatExchangerLabArena() {
   /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
   const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
+    lab: 'heat-exchanger',
     parts: HX_PARTS,
     result: liveResult,
     views: cameraPresets,
@@ -795,6 +797,7 @@ export function HeatExchangerLabArena() {
     <>
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
+        ask={{ lab: 'heat-exchanger', busy: director.status !== 'idle' || (Boolean(fix.open) && fix.phase !== 'done') }}
         storyPlaying={overview.playing}
         storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
@@ -923,6 +926,7 @@ export function HeatExchangerLabArena() {
             onTabChange={setWorkbenchTab}
             input={input}
             onInputChange={(next) => {
+              trackOnce('control_moved', { lab: 'heat-exchanger' });
               setViewingBaseline(false);
               setInput(next);
             }}

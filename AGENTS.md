@@ -28,7 +28,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
 - **Routes (`src/app/`):**
   - `/` (hero cover; `src/proxy.ts` redirects signed-in `px_home=1` users straight to `/home` unless `/?intro=1`)
   - `/home` (one next step, today, news from your plant), `/labs` (two plants and every machine; `/plants` leads here), `/me`, `/predict`, `/plant`, `/power` ("Keep the lights on": steam power station and a 100-second evening game), `/lab` (`T-101`), `/lab/[equipment]` (`distillation`, `heat-exchanger`, `cstr`, `pump`, `flash-drum`, `decanter`, `boiler`, `compressor`, `turbine`, `generator`, `cooling-tower` — all unlocked with `access: 'free'`)
-  - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/talk`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
+  - APIs (`src/app/api/`): `/api/tutor`, `/api/tts`, `/api/talk`, `/api/feedback` (`POST` + secret-protected `GET`), `/api/owner` (owners only), `/api/events`, `/api/predict`, `/api/account/*`, `/api/cron/daily`
 - **Physics solvers & plant modules (`src/lib/`):**
   - `distillation/` (incl. `thermo/{species,pr,thermo}.ts`), `heatExchanger/`, `cstr/`, `pump/`, `flash/`, `decanter/` (D-101, not part of the plant train), `plant/` (connected train + tank farm + living plant + Shift of the Day + guided stage `stageAnchors.ts`, `stageReadouts.ts`, `stageChemicals.ts`, `storyClaims.ts`)
   - `boiler/` (B-101 water-tube boiler: IAPWS steam, combustion, furnace, drum, tube metal, trips; `layout.ts` drives the 3D; not part of the plant train)
@@ -45,6 +45,7 @@ Browser-native, offline-capable 3D process plant & digital-twin engine with firs
   - `three/` — `cameraGuard.ts` (with `cacheColliderBoxes` + `maxEyeY` + no-snap clamp), `pipingKit.ts`, `flangeGeos.ts`, `colormaps.ts`, `chemicalParticles.ts`, `staticBatcher.ts`, `studioEnvironment.ts`
 - **3D stage & models (`src/components/three/`):** `ModelStage.tsx`, `PersistentStageProvider.tsx`, `StageCameraGuard.tsx`, `models/{PlantBay,CentrifugalPump,CstrReactor,DistillationColumn,ShellAndTube,FlashDrum,GravityDecanter,SteamBoiler,GasCompressor,TankFarm,Piping}.tsx`, `models/power/` (station, river and night city; always dark, own sky, no yard; and `SteamTurbine`, `ElectricGenerator`, `CoolingTower` for their labs, on `labKit.tsx`)
 - **Gibbs UI:** `src/components/lab/GibbsVoiceBar.tsx`, `src/components/arena/CinematicCaptionOverlay.tsx`
+- **Feedback & the owner's page:** `src/lib/feedback/` (rules, the "just finished" moment raised by `useLabOverview` and `useFix`), `FeedbackAsk.tsx` (one question after a story or Fix case, in `ArenaBottomDock`), `FeedbackModal.tsx` (the short form). `/owner` and `/api/owner` answer 404 unless the signed-in, verified email is in `OWNER_EMAILS`; `src/lib/owner/` holds the rules and the weekly email, `src/lib/server/{owner,ownerStats,ownerReport,feedbackStore}.ts` the rest. Its dot plot (who used which feature, day by day) is `FeatureUse.tsx` on `src/lib/owner/use.ts`: a new feature gets a line in `FEATURES` and an event in `src/lib/analytics/events.ts`. What a hand repeats goes through `trackOnce`. Design: `docs/superpowers/specs/2027-01-02-owner-dot-plot-design.md`. Played by `scripts/playtest/owner.mjs`
 - **Offline PWA:** `public/sw.js` v2 (True Offline Airplane Mode — Cache-First static/PMREM/chunks, Network-First pages, `PX_WARM_OFFLINE` idle warmer, `public/offline.html`)
 
 ## 4. Verification Commands
@@ -54,6 +55,7 @@ Run the relevant checks before every commit:
   - `npm run validate:blocks`, `npm run validate:parts`, `npm run validate:prove`, `npm run validate:fix`, `npm run validate:stage`, `npm run validate:audio`, `npm run validate:offline`, `npm run validate:walkthrough`, `npm run validate:piping`, `npm run validate:camera`
   - `npm run validate:fluids`, `npm run validate:power`, `npm run validate:power-labs`, `npm run validate:engine` (the PG plant from data against `solvePlant`, and steam cycles against textbooks)
   - `npm run validate:plant`, `npm run validate:pump`, `npm run validate:tanks`, `npm run validate:cstr`, `npm run validate:exchanger`, `npm run validate:column`, `npm run validate:flash`, `npm run validate:decanter`, `npm run validate:boiler`, `npm run validate:compressor`, `npm run validate:overviews`
+  - `npm run validate:feedback` (with `TEST_DATABASE_URL` it also plays the routes, the owner's numbers and the weekly email)
   - `npm run validate:front-door`, `npm run validate:accounts`, `npm run validate:predict`, `npm run validate:week`, `npm run validate:living`, `npm run validate:missions`, `npm run validate:guides`
 - Gibbs & security tests: `npm run test:gibbs`, `npm run test:poison`, `npm run perf:budget`
 
@@ -75,6 +77,7 @@ Run the relevant checks before every commit:
   6. *(Done)* Parts bar in all 7 labs: tapping a part lights it, ghosts the rest and names it (`src/lib/arena/usePartSpotlight.ts`, `PartCard.tsx`, `src/data/*/partNotes.ts`), with a short-lived "Ask Gibbs about this part" that needs no AI. One welcome per lab, no tour after it; `E-100`'s story is wired in. Plan for the four modes: `docs/superpowers/plans/2026-12-24-modes-and-parts.md`.
   7. *(Done)* `K-101` Gas Compressor lab at `/lab/compressor`, all four modes: surge as a real cycle in time, with its own sound channels (`surgeThump`, `rotorWhine`). Story recorded; no lab card picture and no `perf:budget` entry yet.
   8. *(Done)* `ST-101` Steam Turbine, `G-101` Generator and `CT-101` Cooling Tower labs, all four modes, stories recorded, reached from `/power` too. Drawn card art in `globals.css`; no captured pictures yet. Every lab is now its own download (`src/components/lab/LabRoutes.tsx`): add a new lab there.
-  9. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, Guided Stage PRs 4–5 (`explode` → `ghost` → `pointAt`).
+  9. *(Done)* Own feedback in the database, the private `/owner` page with its dot plot, and a Monday email to the owner. Needs `OWNER_EMAILS` in Vercel (and `CRON_SECRET` for the email).
+  10. *(Next)* Set Vercel `CRON_SECRET` & `VAPID_*` + custom domain, AccessED submission, vertical clips, Biodiesel Partner #1 call, Guided Stage PRs 4–5 (`explode` → `ghost` → `pointAt`).
 - **Stage 3 (Jan–Feb 28, CYAC 2027):** Guided Stage PRs 4–5, Biodiesel Line #1 reusable JSON pack + 3 real Autopsies, Ollama on-prem LLM adapter, iPhone AR (App Clip + USDZ fallback) & lightweight Plant AR, Control Room view, 30–100 student pilot.
 - **Stage 4 (March 2027+):** Compressor/Absorber/PFR + Gas Plant, Classes w/ join codes (V4), AI P&ID/SOP intake, ESP32/SCADA live deltas.

@@ -1,25 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, MessageSquare, Send, Star, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Star, X } from 'lucide-react';
+import { newId, track } from '@/lib/analytics/track';
 import { C } from '@/lib/design/tokens';
+import { CONTACT_MAX, MESSAGE_MAX } from '@/lib/feedback/rules';
+import { sendForm } from '@/lib/feedback/send';
 
-// Used only as a fallback when the feedback sheet cannot be reached.
+// Used only as a fallback when the message cannot be saved.
 const WHATSAPP_PHONE = '233242679643';
-
-const RATING_LABELS: Record<number, string> = {
-  1: 'Needs work 🛠️',
-  2: 'A bit laggy 🐢',
-  3: 'Good start 👍',
-  4: 'Really cool 🔥',
-  5: 'Mind-blowing! 🚀',
-};
-
-const PERFORMANCE_OPTIONS = [
-  'Super smooth ⚡',
-  'A bit laggy 🐢',
-  'Controls were tricky 🕹️',
-] as const;
+const FIELD = 'focus-ring mt-1.5 w-full rounded-[14px] border px-3 py-2.5 text-[16px] outline-none md:text-[14px]';
+const FIELD_STYLE = { borderColor: C.glassBorder, backgroundColor: C.bgBase, color: C.textPrimary };
 
 export interface FeedbackModalProps {
   isOpen: boolean;
@@ -32,253 +23,140 @@ export function FeedbackModal({ isOpen, onClose, equipmentTag = 'T-101' }: Feedb
   return <FeedbackDialogContent onClose={onClose} equipmentTag={equipmentTag} />;
 }
 
+/** A message; a rating and a way to reply only if they want to. Nothing is chosen for them. */
 function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void; equipmentTag: string }) {
-  const [rating, setRating] = useState<number>(5);
-  const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const [performance, setPerformance] = useState<string>('Super smooth ⚡');
-  const [confused, setConfused] = useState<string>('');
-  const [wish, setWish] = useState<string>('');
-  const [contact, setContact] = useState<string>('');
-  const [website, setWebsite] = useState<string>('');
+  const [message, setMessage] = useState('');
+  const [rating, setRating] = useState<number | null>(null);
+  const [contact, setContact] = useState('');
+  const [website, setWebsite] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [errorText, setErrorText] = useState<string>('');
+  const [errorText, setErrorText] = useState('');
+  // One id for this form, however often Send is pressed, so a retry never saves it twice.
+  const [id] = useState(newId);
 
-  const currentRating = hoverRating ?? rating;
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    if (status !== 'sent') return;
+    const t = window.setTimeout(() => closeRef.current(), 2200);
+    return () => window.clearTimeout(t);
+  }, [status]);
 
-  const deviceType = () => {
-    if (typeof navigator === 'undefined') return 'Unknown';
-    if (/iPad|Tablet/i.test(navigator.userAgent)) return 'Tablet';
-    if (/Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) return 'Phone';
-    return 'Laptop/Desktop';
-  };
-
-  const whatsappFallbackUrl = () => {
-    const lines = [
-      `ProcessX feedback (${equipmentTag})`,
-      `Rating: ${rating}/5`,
-      `Performance: ${performance}`,
-      confused.trim() && `Confusing: ${confused.trim()}`,
-      wish.trim() && `Add next: ${wish.trim()}`,
-      `Device: ${deviceType()}`,
-    ].filter(Boolean);
+  const whatsappUrl = () => {
+    const lines = [`ProcessX feedback (${equipmentTag})`, rating ? `Rating: ${rating}/5` : '', message.trim()].filter(Boolean);
     return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(lines.join('\n'))}`;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (status === 'sending') return;
+    if (status === 'sending' || !message.trim()) return;
     setStatus('sending');
-    setErrorText('');
     try {
-      const res = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rating,
-          performance,
-          confused,
-          wish,
-          contact,
-          website,
-          unit: equipmentTag,
-          page: window.location.pathname,
-          device: deviceType(),
-          screen: `${window.innerWidth}x${window.innerHeight}`,
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? 'Could not send feedback right now.');
-      }
+      await sendForm({ id, message, rating, contact, unit: equipmentTag.slice(0, 40), website });
+      track('feedback_answered', { form: equipmentTag.slice(0, 40) });
       setStatus('sent');
-      window.setTimeout(onClose, 2200);
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : 'Could not send feedback right now.');
+      setErrorText(err instanceof TypeError ? 'No connection right now.' : (err as Error).message);
       setStatus('error');
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="feedback-dialog-title"
-    >
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="feedback-dialog-title">
+      {/* Plain, not blurred: it can stand over the running 3D. */}
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Card */}
-      <div
-        className="glass-strong relative z-10 w-full max-h-[92svh] max-w-[440px] overflow-y-auto rounded-[24px] border p-6 shadow-2xl transition-all sm:p-7"
-        style={{
-          borderColor: C.glassBorder,
-          backgroundColor: C.paperA95,
-          color: C.textPrimary,
-        }}
+        className="relative z-10 max-h-[92svh] w-full max-w-[420px] overflow-y-auto rounded-[24px] border p-5 shadow-2xl sm:p-6"
+        style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
       >
-        {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close feedback"
-          className="focus-ring hover-band absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors"
-          style={{ borderColor: C.glassBorder, color: C.textMuted }}
+          className="focus-ring hover-band absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full"
+          style={{ color: C.textMuted }}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
         {status === 'sent' ? (
-          /* Thank You State */
-          <div className="flex flex-col items-center py-6 text-center">
-            <div
-              className="flex h-14 w-14 items-center justify-center rounded-full"
-              style={{ backgroundColor: C.chipBg, color: C.accentPrimary }}
-            >
-              <Check className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <h3 id="feedback-dialog-title" className="mt-4 text-xl font-bold">
-              Thanks so much!
+          <div className="flex flex-col items-center py-8 text-center" role="status">
+            <Check className="h-8 w-8" style={{ color: C.statusSuccess }} aria-hidden="true" />
+            <h3 id="feedback-dialog-title" className="mt-3 text-xl font-bold">
+              Thank you
             </h3>
-            <p className="mt-1.5 text-sm" style={{ color: C.textSecondary }}>
-              Your feedback is in. It goes straight into the next update.
+            <p className="mt-1 text-[14px]" style={{ color: C.textSecondary }}>
+              Your message is in. Every one is read.
             </p>
           </div>
         ) : (
-          /* Feedback Form */
-          <form onSubmit={handleSubmit} className="flex flex-col">
-            {/* Header */}
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.12em]"
-                style={{
-                  backgroundColor: C.chipBg,
-                  color: C.chipText,
-                  borderColor: C.chipBorder,
-                }}
-              >
-                <MessageSquare className="h-2.5 w-2.5" aria-hidden="true" />
-                QUICK FEEDBACK · 1 MIN
-              </span>
-            </div>
-
-            <h3 id="feedback-dialog-title" className="mt-2 text-xl font-bold tracking-tight">
-              How’s your experience?
+          <form onSubmit={submit}>
+            <h3 id="feedback-dialog-title" className="pr-10 text-xl font-bold tracking-tight">
+              Send feedback
             </h3>
-            <p className="mt-1 text-xs" style={{ color: C.textSecondary }}>
-              Help shape ProcessX. Every answer is read.
-            </p>
 
-            {/* Question 1: Star Rating */}
-            <div className="mt-5 flex flex-col items-center rounded-[18px] border p-4" style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated }}>
-              <span className="font-mono text-[10px] font-bold tracking-[0.14em]" style={{ color: C.textMuted }}>
-                RATE THIS LAB
+            <label htmlFor="feedback-message" className="mt-4 block text-[13.5px] font-semibold">
+              What would you like to tell us?
+            </label>
+            <textarea
+              id="feedback-message"
+              rows={4}
+              autoFocus
+              required
+              maxLength={MESSAGE_MAX}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Something confusing, broken, missing, or good"
+              className={`${FIELD} resize-none`}
+              style={FIELD_STYLE}
+            />
+
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <span id="feedback-rating" className="text-[13.5px] font-semibold">
+                Rating <span className="font-normal" style={{ color: C.textMuted }}>(optional)</span>
               </span>
-
-              <div className="mt-2 flex items-center gap-1.5" role="radiogroup" aria-label="Rating from 1 to 5 stars">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    onMouseEnter={() => setHoverRating(star)}
-                    onMouseLeave={() => setHoverRating(null)}
-                    aria-label={`${star} star`}
-                    className="focus-ring p-1 transition-transform hover:scale-115"
-                  >
-                    <Star
-                      className="h-7 w-7 transition-colors"
-                      fill={star <= currentRating ? '#F59E0B' : 'transparent'}
-                      stroke={star <= currentRating ? '#F59E0B' : C.textMuted}
-                      strokeWidth={1.75}
-                    />
-                  </button>
-                ))}
-              </div>
-
-              <span className="mt-2 font-mono text-xs font-bold" style={{ color: C.accentPrimary }}>
-                {RATING_LABELS[currentRating]}
-              </span>
-            </div>
-
-            {/* Question 2: Performance Chip Check */}
-            <div className="mt-4">
-              <label className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
-                Did the 3D run smoothly on your device?
-              </label>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {PERFORMANCE_OPTIONS.map((opt) => {
-                  const selected = performance === opt;
+              <div className="flex items-center" role="group" aria-labelledby="feedback-rating">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const on = rating !== null && star <= rating;
                   return (
                     <button
-                      key={opt}
+                      key={star}
                       type="button"
-                      onClick={() => setPerformance(opt)}
-                      className="focus-ring rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-                      style={{
-                        borderColor: selected ? C.accentPrimary : C.glassBorder,
-                        backgroundColor: selected ? C.accentPrimary : C.bgElevated,
-                        color: selected ? C.onAccentPrimary : C.textSecondary,
-                      }}
+                      // Tapping the same star again takes the rating back.
+                      onClick={() => setRating(rating === star ? null : star)}
+                      aria-pressed={rating === star}
+                      aria-label={`${star} out of 5`}
+                      className="focus-ring rounded-full p-1.5"
                     >
-                      {opt}
+                      <Star className="h-6 w-6" style={{ fill: on ? C.accentPrimary : 'transparent', stroke: on ? C.accentPrimary : C.textMuted }} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="mt-4">
-              <label htmlFor="feedback-confused" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
-                Was anything confusing, or did you get stuck?
-              </label>
-              <textarea
-                id="feedback-confused"
-                rows={2}
-                maxLength={1500}
-                value={confused}
-                onChange={(e) => setConfused(e.target.value)}
-                placeholder="e.g. I didn't know what the Probe did"
-                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors resize-none"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
-              />
-            </div>
-
-            <div className="mt-3">
-              <label htmlFor="feedback-wish" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
-                What should we add next?
-              </label>
-              <textarea
-                id="feedback-wish"
-                rows={2}
-                maxLength={1500}
-                value={wish}
-                onChange={(e) => setWish(e.target.value)}
-                placeholder="e.g. a pump, a compressor, an absorber..."
-                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors resize-none"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
-              />
-            </div>
-
-            <div className="mt-3">
-              <label htmlFor="feedback-contact" className="block text-xs font-semibold" style={{ color: C.textSecondary }}>
-                Your name or contact <span style={{ color: C.textMuted }}>(optional, if you want a reply)</span>
-              </label>
-              <input
-                id="feedback-contact"
-                type="text"
-                maxLength={120}
-                value={contact}
-                onChange={(e) => setContact(e.target.value)}
-                placeholder="Name, email or WhatsApp"
-                className="focus-ring mt-1.5 w-full rounded-[14px] border p-2.5 text-xs outline-none transition-colors"
-                style={{ borderColor: C.glassBorder, backgroundColor: C.bgElevated, color: C.textPrimary }}
-              />
-            </div>
+            <label htmlFor="feedback-contact" className="mt-3 block text-[13.5px] font-semibold">
+              Want a reply? <span className="font-normal" style={{ color: C.textMuted }}>(optional)</span>
+            </label>
+            <input
+              id="feedback-contact"
+              type="text"
+              maxLength={CONTACT_MAX}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder="Email or WhatsApp number"
+              className={FIELD}
+              style={FIELD_STYLE}
+            />
 
             {/* Honeypot for bots: hidden from people and screen readers. */}
             <input
@@ -293,40 +171,22 @@ function FeedbackDialogContent({ onClose, equipmentTag }: { onClose: () => void;
             />
 
             {status === 'error' && (
-              <p role="alert" className="mt-3 text-xs" style={{ color: C.textSecondary }}>
+              <p role="alert" className="mt-3 text-[13.5px]" style={{ color: C.textSecondary }}>
                 {errorText}{' '}
-                <a
-                  href={whatsappFallbackUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold underline"
-                  style={{ color: C.accentPrimary }}
-                >
+                <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: C.accentPrimary }}>
                   Send it on WhatsApp instead
                 </a>
               </p>
             )}
 
-            <div className="mt-5 flex items-center gap-2">
-              <button
-                type="submit"
-                disabled={status === 'sending'}
-                className="focus-ring hover-band flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold shadow-md transition-all active:scale-[0.98] disabled:opacity-70"
-                style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {status === 'sending' ? 'Sending…' : 'Send feedback'}
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="focus-ring hover-band rounded-full border px-4 py-2.5 text-xs font-medium transition-colors"
-                style={{ borderColor: C.glassBorder, color: C.textSecondary }}
-              >
-                Maybe later
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={status === 'sending' || !message.trim()}
+              className="focus-ring mt-5 h-11 w-full rounded-full text-[14.5px] font-bold disabled:opacity-45"
+              style={{ backgroundColor: C.accentPrimary, color: C.onAccentPrimary }}
+            >
+              {status === 'sending' ? 'Sending…' : 'Send feedback'}
+            </button>
           </form>
         )}
       </div>

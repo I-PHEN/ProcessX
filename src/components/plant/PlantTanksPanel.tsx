@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { BellOff, Eye, Pause, Play } from 'lucide-react';
 import { OperateSlider } from '@/components/lab/OperateSlider';
 import { SliderLabel } from '@/components/ui/SliderLabel';
+import { trackOnce } from '@/lib/analytics/track';
 import { C } from '@/lib/design/tokens';
 import { TANK_SPEEDS, TREND_DT_S, type TankSimRunner } from '@/lib/plant/tankRunner';
 import { clockDayLabel, clockLabel } from '@/lib/plant/living';
@@ -19,6 +20,12 @@ import {
   type LoopTuning,
   type TankId,
 } from '@/lib/plant/tanks';
+
+/** Everything on this panel is moved by the student, so each move is counted on its way to the tanks. */
+function byHand(runner: TankSimRunner): TankSimRunner {
+  trackOnce('control_moved', { lab: 'plant' });
+  return runner;
+}
 
 function fmtClock(s: number): string {
   const t = Math.floor(s);
@@ -206,7 +213,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
               ['auto', 'Auto'],
               ['manual', 'Manual'],
             ]}
-            onChange={(mode) => runner.setLoop(id, { mode })}
+            onChange={(mode) => byHand(runner).setLoop(id, { mode })}
           />
         </div>
         {loop.mode === 'auto' ? (
@@ -218,7 +225,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
             max={90}
             step={1}
             fmt={(v) => v.toFixed(0)}
-            onChange={(v) => runner.setLoop(id, { setPointPct: v })}
+            onChange={(v) => byHand(runner).setLoop(id, { setPointPct: v })}
           />
         ) : (
           <OperateSlider
@@ -229,7 +236,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
             max={100}
             step={1}
             fmt={(v) => v.toFixed(0)}
-            onChange={(v) => runner.setLoop(id, { manualOutPct: v })}
+            onChange={(v) => byHand(runner).setLoop(id, { manualOutPct: v })}
           />
         )}
         <div className="flex items-center justify-between gap-2">
@@ -241,7 +248,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
               ['standard', 'Standard'],
               ['averaging', 'Averaging'],
             ]}
-            onChange={(tuning) => runner.setLoop(id, { tuning })}
+            onChange={(tuning) => byHand(runner).setLoop(id, { tuning })}
           />
           <span className="whitespace-nowrap font-mono text-[10px]" style={{ color: C.textMuted }}>
             Kc {kc.toFixed(1)} · Ti {(tiS / 60).toFixed(1)} min
@@ -259,7 +266,7 @@ function TankCard({ runner, id, onView }: { runner: TankSimRunner; id: TankId; o
         ) : runner.allowUpsets && (
         <button
           type="button"
-          onClick={() => (id === 't100' ? runner.setDrivers({ fillSupply: upset ? 1 : 0.4 }) : runner.setDrivers({ sendOutOpen: upset }))}
+          onClick={() => (id === 't100' ? byHand(runner).setDrivers({ fillSupply: upset ? 1 : 0.4 }) : byHand(runner).setDrivers({ sendOutOpen: upset }))}
           aria-pressed={upset}
           className="focus-ring hover-band w-full rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] font-semibold"
           style={{ borderColor: upset ? C.statusWarning : C.glassBorder, color: upset ? C.statusWarning : C.textSecondary }}
@@ -325,13 +332,13 @@ function CoolerSection({ runner }: { runner: TankSimRunner }) {
           max={60}
           step={1}
           fmt={(v) => v.toFixed(0)}
-          onChange={(v) => runner.setCooler({ setPointC: v })}
+          onChange={(v) => byHand(runner).setCooler({ setPointC: v })}
         />
       </div>
       {(runner.allowUpsets || !ci.cwAvailable) && (
       <button
         type="button"
-        onClick={() => runner.setCooler({ cwAvailable: !ci.cwAvailable })}
+        onClick={() => byHand(runner).setCooler({ cwAvailable: !ci.cwAvailable })}
         aria-pressed={!ci.cwAvailable}
         className="focus-ring hover-band mt-2 w-full rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] font-semibold"
         style={{ borderColor: ci.cwAvailable ? C.glassBorder : C.statusWarning, color: ci.cwAvailable ? C.textSecondary : C.statusWarning }}

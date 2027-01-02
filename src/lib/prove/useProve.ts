@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ArenaMode } from '@/lib/arena/types';
+import { track } from '@/lib/analytics/track';
 import { recordMissedCheck } from '@/lib/gibbs/learnerMemory';
 import { proveAnswers, proveAnswersServer, recordProve, subscribeProve } from './progress';
 import { counts, goalMet, markCall, onlyMoved, plainNumber, solveCall, withUnit } from './score';
-import type { ProveSet } from './types';
+import type { ProveAnswer, ProveSet } from './types';
 
 /** How long the needle runs. The machine itself has settled a little before it. */
 export const RUN_MS = 1700;
@@ -101,15 +102,29 @@ export function useProve<I extends object, R>(host: ProveHost<I, R>) {
     timers.current.push(setTimeout(() => setRunning(false), RUN_MS));
   }, []);
 
+  /** Keeps the first answer and counts it; the last one also counts the whole of Prove as finished. */
+  const keep = useCallback(
+    (id: string, given: ProveAnswer) => {
+      const had = answersRef.current;
+      recordProve(lab, id, given);
+      if (had[id]) return;
+      track('prove_answered', { lab, item: id.slice(0, 60), mark: given.mark });
+      const all = { ...had, [id]: given };
+      const { items: every } = hostRef.current;
+      if (every.every((i) => all[i.id])) track('prove_finished', { lab, called: every.filter((i) => counts(all[i.id])).length, total: every.length });
+    },
+    [lab],
+  );
+
   /** One go: the mark is kept, and the machine is changed. */
   const lock = useCallback(() => {
     if (item?.kind !== 'call' || !call || guess === null || answer) return;
     const mark = markCall(item.gauge.close, guess, call.after);
     hostRef.current.applyInput(call.to);
     startRun();
-    recordProve(lab, item.id, { mark, guess });
+    keep(item.id, { mark, guess });
     if (mark === 'off') recordMissedCheck(`${item.title}: ${item.ask}`);
-  }, [answer, call, guess, item, lab, startRun]);
+  }, [answer, call, guess, item, keep, startRun]);
 
   const watchAgain = useCallback(() => {
     if (!call) return;
@@ -132,17 +147,17 @@ export function useProve<I extends object, R>(host: ProveHost<I, R>) {
   const finishJob = useCallback(() => {
     if (item?.kind !== 'job' || !jobDone) return;
     setJobResult(result);
-    recordProve(lab, item.id, { mark: 'hit' });
+    keep(item.id, { mark: 'hit' });
     hostRef.current.setWorkbenchOpen(false);
-  }, [item, jobDone, lab, result]);
+  }, [item, jobDone, keep, result]);
   const showJob = useCallback(() => {
     if (item?.kind !== 'job') return;
     const h = hostRef.current;
     h.setWorkbenchOpen(false);
     h.applyInput({ ...h.baseline, ...item.start, ...item.solution });
-    recordProve(lab, item.id, { mark: 'off' });
+    keep(item.id, { mark: 'off' });
     recordMissedCheck(`${item.title}: ${item.scene}`);
-  }, [item, lab]);
+  }, [item, keep]);
   const restartJob = useCallback(() => jobStart && hostRef.current.applyInput(jobStart), [jobStart]);
 
   const scene = item ? (item.kind === 'call' && call ? item.scene({ from: call.from, to: call.to, n: plainNumber }) : item.kind === 'job' ? item.scene : '') : '';

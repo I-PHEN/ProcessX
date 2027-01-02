@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, Play, Volume2, VolumeX, Wind } from 'lucide-react'
 import { ArenaBottomDock } from '@/components/arena/ArenaBottomDock';
 import { StoryPlayer } from '@/components/arena/StoryPlayer';
 import { GibbsVoiceBar } from '@/components/lab/GibbsVoiceBar';
+import { FeedbackAsk } from '@/components/feedback/FeedbackAsk';
 import { ProcessXMark } from '@/components/brand/ProcessXMark';
 import { PersistentStageViewport, usePersistentStageReady } from '@/components/three/PersistentStageProvider';
 import { StageLoader } from '@/components/three/StageLoader';
@@ -15,9 +16,11 @@ import { POWER_STOPS, POWER_STORY, SAY } from '@/data/power/story';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
 import { formatReadout } from '@/lib/arena/stageReadouts';
 import type { ArenaMode } from '@/lib/arena/types';
+import { track, trackOnce } from '@/lib/analytics/track';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
 import { walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { C } from '@/lib/design/tokens';
+import { justFinished } from '@/lib/feedback/moment';
 import type { LabStageAction } from '@/lib/gibbs/labStage';
 import { askToTalk, useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import { EVENING_S } from '@/lib/power/evening';
@@ -126,11 +129,17 @@ export function PowerArena() {
     getCurrentInput: () => STATION_BASELINE,
     muted,
     onApplyBeat: ({ beat, resolvedInput }) => {
+      const told = POWER_STORY.beats.findIndex((b) => b.id === beat.id);
+      if (told >= 0) trackOnce('story_step', { lab: 'power', step: told + 1, of: POWER_STORY.beats.length });
       setInput(resolvedInput);
       setStop(beat.id);
       if (beat.cameraPreset) goTo(beat.cameraPreset);
     },
-    onComplete: () => endStory(),
+    onComplete: () => {
+      track('walkthrough_complete', { lab: 'power' });
+      justFinished({ lab: 'power', after: 'story' });
+      endStory();
+    },
   });
   const endStory = () => {
     director.stop();
@@ -139,6 +148,7 @@ export function PowerArena() {
     goTo('overview');
   };
   const startStory = (from = 0) => {
+    if (from === 0) track('walkthrough_start', { lab: 'power' });
     setPhase('story');
     director.playScript(POWER_STORY, from);
   };
@@ -226,6 +236,7 @@ export function PowerArena() {
         if (!runner.demo) {
           const record = saveBest(runner.seed, runner.score!.litMin);
           setIsRecord(record);
+          track('evening_finished', { lab: 'power', litMin: Math.round(runner.score!.litMin) });
         }
         setBest(readBest(runner.seed));
       }
@@ -247,6 +258,11 @@ export function PowerArena() {
     goTo('overview');
   }, [goTo]);
 
+  /** A machine they chose themselves, on the bar or in the 3D. */
+  const openByHand = useCallback((id: string) => {
+    if (isPowerMachine(id)) trackOnce('part_opened', { lab: 'power', part: id });
+    goTo(id);
+  }, [goTo]);
   const pick = useCallback((id: string | null) => {
     if (phase === 'over' || phase === 'story' || id === null) return;
     const district = /^district:(\d)$/.exec(id);
@@ -255,8 +271,8 @@ export function PowerArena() {
       if (district && runner && !runner.state.districts[Number(district[1])].on) runner.toggle(Number(district[1]));
       return;
     }
-    goTo(district ? 'city' : id);
-  }, [phase, runner, goTo]);
+    openByHand(district ? 'city' : id);
+  }, [phase, runner, openByHand]);
 
   const inside = INSIDE_VIEWS.some((v) => v.id === view);
   const machineId = inside ? view.replace('-inside', '') : view;
@@ -339,7 +355,8 @@ export function PowerArena() {
             drawerOpen={false}
             cameraPresets={telling ? NO_PRESETS : POWER_VIEWS}
             activePresetId={machine ?? view}
-            onSelectPreset={goTo}
+            onSelectPreset={openByHand}
+            askSlot={<FeedbackAsk lab="power" busy={phase !== 'explore' || Boolean(machine)} />}
             partCard={machine && (
               // On a phone his answer takes this room, and what he points at stays in sight.
               <div className={gibbsOpen ? 'hidden md:contents' : 'contents'}>
@@ -348,7 +365,10 @@ export function PowerArena() {
                 result={station}
                 atDesign={atDesign}
                 inside={inside}
-                onInput={setInput}
+                onInput={(next) => {
+                  trackOnce('control_moved', { lab: 'power' });
+                  setInput(next);
+                }}
                 onInside={(v) => goTo(v ?? machine)}
                 onPlay={() => play(evening)}
                 onClose={() => goTo('overview')}

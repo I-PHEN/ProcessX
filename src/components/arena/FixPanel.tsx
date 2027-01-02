@@ -42,7 +42,7 @@ export function FixPanel<I extends object, R>({ fix, onClose }: Props<I, R> & { 
           </button>
         </div>
       </div>
-      <div key={`${fix.open?.id}/${fix.phase}`} className="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[120px] md:pb-4">
+      <div key={`${fix.open?.id}/${fix.phase}`} data-fix-scroll className="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[120px] md:pb-4">
         {fix.phase === 'list' ? <List fix={fix} /> : fix.phase === 'done' ? <Done fix={fix} /> : <Looking fix={fix} />}
       </div>
     </aside>

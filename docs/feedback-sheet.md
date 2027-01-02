@@ -1,7 +1,11 @@
 # Feedback to a Google Sheet
 
-The in-app feedback form posts to `/api/feedback`, which appends one row per
-response to a Google Sheet through a small Apps Script web app. The same
+> Feedback is now kept in our own database and read on the private `/owner` page (see `OWNER_EMAILS`
+> in `.env.example`). The sheet is optional: while `FEEDBACK_SHEET_URL` is set, each "Send feedback"
+> message goes there too, under "Confusing / stuck". Answers to "Did that make sense?" do not.
+
+The in-app feedback form posts to `/api/feedback`, which can also append one row per
+message to a Google Sheet through a small Apps Script web app. The same
 secret-protected Apps Script and API route also let coding assistants and
 scripts read responses back in Markdown or JSON.
 

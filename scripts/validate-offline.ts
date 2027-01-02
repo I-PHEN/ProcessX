@@ -276,6 +276,9 @@ await check('redirected responses and /api/* routes are never cached', async () 
 
   const apiRes = await dispatchEvent('fetch', { request: new Request(`${ORIGIN}/api/predict`) });
   assert.equal(apiRes, undefined, '/api/* must bypass SW fetch handler');
+
+  const ownerRes = await dispatchEvent('fetch', { request: makeNavRequest(`${ORIGIN}/owner`) });
+  assert.equal(ownerRes, undefined, 'the private owner page must never be kept on a device');
 });
 
 await check('offline mode serves query-param lab routes, static chunks & /offline.html fallback', async () => {

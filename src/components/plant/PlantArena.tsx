@@ -10,7 +10,7 @@ import { WalkthroughInvite } from '@/components/arena/WalkthroughInvite';
 import { YourTurnSheet, type YourTurnPhase } from '@/components/arena/YourTurnSheet';
 import { PLANT_COOLING_CHALLENGE, PLANT_WALKTHROUGH, baselineResult, scoreYourTurn, type PlantStageVocabulary } from '@/data/plant/director-scripts';
 import { ARENA_MODES } from '@/lib/arena/modes';
-import { track } from '@/lib/analytics/track';
+import { track, trackOnce } from '@/lib/analytics/track';
 import { recordWin } from '@/lib/capture/firstWin';
 import plantGuideManifestJson from '@/data/plant/guide-audio-manifest.json';
 import type { GuideAudioManifest } from '@/lib/arena/directorTypes';
@@ -20,7 +20,9 @@ import { plantHighlightFor } from '@/lib/plant/stageAnchors';
 import { buildPlantChemicalTracks } from '@/lib/plant/stageChemicals';
 import { buildPlantStageLabels, formatPlantReadout } from '@/lib/plant/stageReadouts';
 import { useDirectorEngine } from '@/lib/arena/useDirectorEngine';
+import { FeedbackAsk } from '@/components/feedback/FeedbackAsk';
 import { FeedbackModal } from '@/components/feedback/FeedbackModal';
+import { justFinished } from '@/lib/feedback/moment';
 import { GibbsVoiceBar, type PendingGibbsPrompt } from '@/components/lab/GibbsVoiceBar';
 import { askToTalk, useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import {
@@ -171,6 +173,8 @@ export function PlantArena() {
   const [mode, setMode] = useState<ArenaMode>('lab');
   // The tour opens only from the "?" button; a first visit gets the "Start with Gibbs" invite instead.
   const [tourOpen, setTourOpen] = useState(false);
+  /** The small question is on the screen. */
+  const [asking, setAsking] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   /** Opened from Home's Today card to run the shift: no walkthrough invite on this load. */
   const skipInviteRef = useRef(false);
@@ -383,6 +387,7 @@ export function PlantArena() {
   // A shift ends on its own clock (or when handed over early): keep the score, then rank it.
   const handleShiftDone = useCallback(
     (done: ShiftRunner) => {
+      track('shift_finished', { lab: 'plant', score: done.score });
       const run = { day: done.day, shiftId: done.shift.scenario.id, actions: [...done.actions] };
       recordLocalShift(run.day, run.shiftId, done.score);
       if (run.actions.length > MAX_SHIFT_ACTIONS) setShiftRankState('unrankable');
@@ -477,6 +482,8 @@ export function PlantArena() {
     solve: solvePlant,
     getCurrentInput: () => inputRef.current,
     onApplyBeat: ({ beat, resolvedInput }) => {
+      const told = PLANT_WALKTHROUGH.beats.findIndex((b) => b.id === beat.id);
+      if (told >= 0) trackOnce('story_step', { lab: 'plant', step: told + 1, of: PLANT_WALKTHROUGH.beats.length });
       setInput(resolvedInput);
       if (beat.colorMode) setColorMode(beat.colorMode);
       if (beat.cameraPreset) handleSelectPreset(beat.cameraPreset);
@@ -504,6 +511,8 @@ export function PlantArena() {
   });
 
   const endWalkthrough = useCallback(() => {
+    // The question sheet only opens once the whole story has been heard.
+    if (yourTurnPhase) justFinished({ lab: 'plant', after: 'story' });
     director.stop();
     setBeatStage(emptyStage());
     walkthroughActiveRef.current = false;
@@ -513,7 +522,7 @@ export function PlantArena() {
     if (inputBeforeWalkthroughRef.current) setInput(inputBeforeWalkthroughRef.current);
     inputBeforeWalkthroughRef.current = null;
     handleSelectPreset('overview');
-  }, [director, handleSelectPreset]);
+  }, [director, handleSelectPreset, yourTurnPhase]);
 
   const startWalkthrough = useCallback(() => {
     track('walkthrough_start', { plant: 'pg' });
@@ -550,15 +559,35 @@ export function PlantArena() {
     [handleSelectPreset],
   );
 
+  /** A machine they chose themselves, on the bar or in the 3D; a story's and Gibbs' views are not counted. */
+  const openByHand = useCallback(
+    (view: string) => {
+      if (isPlantMachine(view)) trackOnce('part_opened', { lab: 'plant', part: view });
+      handleSelectPreset(view);
+    },
+    [handleSelectPreset],
+  );
+  const focusByHand = useCallback(
+    (unit: PlantFocusId) => {
+      if (isPlantMachine(unit)) trackOnce('part_opened', { lab: 'plant', part: unit });
+      handleFocusUnit(unit);
+    },
+    [handleFocusUnit],
+  );
+  const changeByHand = useCallback((next: PlantInput) => {
+    trackOnce('control_moved', { lab: 'plant' });
+    setInput(next);
+  }, []);
+
   // Tapping the pump, the drum or a tank in the 3D: closer, and its card, like every other machine.
   useEffect(() => {
     const onFocusMachine = (e: Event) => {
       const machine = (e as CustomEvent<FocusMachineDetail>).detail?.machine;
-      if (machine) handleSelectPreset(machine);
+      if (machine) openByHand(machine);
     };
     window.addEventListener(FOCUS_MACHINE_EVENT, onFocusMachine);
     return () => window.removeEventListener(FOCUS_MACHINE_EVENT, onFocusMachine);
-  }, [handleSelectPreset]);
+  }, [openByHand]);
 
   const handleTriggerScenario = useCallback(
     (id: 'baseline' | 'foul_flood' | 'quench_po' | 'runaway') => {
@@ -839,11 +868,11 @@ export function PlantArena() {
           result={result}
           focusedUnit={focusedUnit}
           drawerOpen={drawerOpen}
-          onFocusUnit={handleFocusUnit}
+          onFocusUnit={focusByHand}
           onFocusRack={() => handleSelectPreset('rack')}
           tankRunner={tankRunner}
           onViewTank={handleViewTank}
-          onViewV102={() => handleSelectPreset('v102')}
+          onViewV102={() => openByHand('v102')}
           belowPfdSlot={
             <div className="pointer-events-none hidden flex-wrap items-center gap-1.5 md:flex" data-tour="plant-views">
               <div
@@ -957,14 +986,17 @@ export function PlantArena() {
           tab={workbenchTab}
           onTabChange={setWorkbenchTab}
           focusedUnit={focusedUnit}
-          onFocusUnit={handleFocusUnit}
+          onFocusUnit={focusByHand}
           input={input}
-          onInputChange={setInput}
+          onInputChange={changeByHand}
           result={result}
           baselineInput={baselineInput}
           onPinBaseline={() => setBaselineInput(structuredClone(input))}
           onClearBaseline={() => setBaselineInput(null)}
-          onTriggerScenario={handleTriggerScenario}
+          onTriggerScenario={(id) => {
+            trackOnce('control_moved', { lab: 'plant' });
+            handleTriggerScenario(id);
+          }}
           onResetToBaseline={() => setInput(structuredClone(BASELINE_PLANT_INPUT))}
           activeAutopsyId={activeAutopsyId}
           onLoadAutopsyCase={handleLoadAutopsyCase}
@@ -974,13 +1006,15 @@ export function PlantArena() {
             setRevealedCluesByCase((prev) => ({ ...prev, [cid]: n }))
           }
           autopsySolvedIds={autopsySolvedIds}
-          onMarkAutopsySolved={(cid) =>
-            setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]))
-          }
+          onMarkAutopsySolved={(cid) => {
+            setAutopsySolvedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid]));
+            track('fix_solved', { lab: 'plant', case: cid.slice(0, 60) });
+            justFinished({ lab: 'plant', after: 'fix', item: cid.slice(0, 60) });
+          }}
           onAskGibbs={handleAskGibbs}
           tankRunner={runner}
           onViewTank={handleViewTank}
-          onViewV102={() => handleSelectPreset('v102')}
+          onViewV102={() => openByHand('v102')}
           tanksTopSlot={shiftRunner ? null : <ShiftOfTheDayCard onStart={startShift} />}
         />
         </div>
@@ -1060,7 +1094,7 @@ export function PlantArena() {
           <button
             type="button"
             onClick={startWalkthrough}
-            className="glass pointer-events-auto absolute bottom-24 left-3 z-30 rounded-full px-3 py-1.5 text-[12px] font-bold sm:left-5"
+            className={`glass pointer-events-auto absolute bottom-24 left-3 z-30 rounded-full px-3 py-1.5 text-[12px] font-bold sm:left-5 ${asking ? 'max-md:hidden' : ''}`}
             style={{ color: C.textPrimary }}
           >
             ▶ Start with Gibbs
@@ -1082,10 +1116,21 @@ export function PlantArena() {
 
         <ArenaBottomDock
           hidden={storyMode === 'watching'}
+          askSlot={
+            <FeedbackAsk
+              lab="plant"
+              sheetOpen={drawerOpen}
+              onShown={setAsking}
+              busy={
+                walkthroughActive || inviteOpen || tourOpen || Boolean(awayReport || shiftRunner) || director.status !== 'idle' ||
+                Boolean(activeAutopsyId && !autopsySolvedIds.includes(activeAutopsyId))
+              }
+            />
+          }
           drawerOpen={drawerOpen && !storyMode}
           cameraPresets={storyMode ? NO_PRESETS : plantPresets}
           activePresetId={activePresetId}
-          onSelectPreset={handleSelectPreset}
+          onSelectPreset={openByHand}
           partCard={
             machineShown && (
               <PlantMachineCard
@@ -1121,10 +1166,7 @@ export function PlantArena() {
               muted={voiceMuted}
               onMutedChange={setVoiceMuted}
               onBargeIn={() => {
-                if (director.status === 'playing') {
-                  track('ask_gibbs', { during: 'walkthrough' });
-                  director.pause(true);
-                }
+                if (director.status === 'playing') director.pause(true);
               }}
               pausedDirectorInfo={pausedDirectorSummary}
               onResumeDirector={() => {

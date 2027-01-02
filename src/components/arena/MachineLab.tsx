@@ -35,6 +35,7 @@ import { useLabOverview, walkthroughStepOf } from '@/lib/arena/useLabOverview';
 import { usePartSpotlight } from '@/lib/arena/usePartSpotlight';
 import { usePhysicsAudio } from '@/lib/audio/usePhysicsAudio';
 import { C } from '@/lib/design/tokens';
+import { trackOnce } from '@/lib/analytics/track';
 import { useModeMachine } from '@/lib/arena/modeMachine';
 import type { FixSet } from '@/lib/fix/types';
 import { useFix } from '@/lib/fix/useFix';
@@ -394,6 +395,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
   const sayByHeart = useCallback((question: string, words: string) => setPendingPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
+    lab: spec.overview.slug,
     parts: spec.notes,
     result: liveResult,
     views: spec.views,
@@ -417,6 +419,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
   const { bringBack } = spot;
   /** The student moved a control, in the workbench or on a part's card. */
   const changeByHand = (next: I) => {
+    trackOnce('control_moved', { lab: spec.overview.slug });
     stopAnimating();
     setViewingBaseline(false);
     setInput(next);
@@ -597,6 +600,7 @@ export function MachineLab<I extends object, R extends { warnings: readonly unkn
     <>
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
+        ask={{ lab: spec.equipment, busy: director.status !== 'idle' || (Boolean(fix.open) && fix.phase !== 'done') }}
         storyPlaying={overview.playing}
         storyMode={overview.watching ? (storyPaused ? 'asking' : 'watching') : null}
         overviewSlot={
