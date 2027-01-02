@@ -26,6 +26,7 @@ export async function GET(req: Request) {
     pushDevices,
     pushSent,
     reports,
+    feedback,
   ] = await Promise.all([
     db.query('select id, name, email, image, "createdAt" from "user" where id = $1', [user.id]),
     db.query('select "providerId", "createdAt" from account where "userId" = $1 order by "createdAt"', [user.id]),
@@ -75,6 +76,9 @@ export async function GET(req: Request) {
       `select to_char(week, 'YYYY-MM-DD') as week, status, attempts, updated_at from px_report_send where user_id = $1 order by week`,
       [user.id],
     ),
+    db.query('select kind, lab, unit, after, answer, rating, message, contact, device, at from px_feedback where user_id = $1 order by at', [
+      user.id,
+    ]),
   ]);
   const me = u.rows[0];
   if (!me) return json({ error: 'Please sign in.' }, 401);
@@ -99,6 +103,7 @@ export async function GET(req: Request) {
     savedPlants: plants.rows,
     activeDays: days.rows.map((d) => d.day),
     livingPlant: living.rows[0] ?? null,
+    feedback: feedback.rows,
     shiftScores: shifts.rows,
     dailyPredict: predicts.rows,
     weeklyLoop: {

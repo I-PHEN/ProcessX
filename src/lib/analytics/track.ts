@@ -2,12 +2,13 @@
  * Sends one visit event to our own /api/events. Fire and forget: counting must never slow or break
  * a page. The visitor id is random and stays on this device.
  */
+import { deviceOf } from '@/lib/feedback/device';
 import type { EventName } from './events';
 
 const VID_KEY = 'processx.vid.v1';
 const LAST_DAY_KEY = 'processx.lastVisitDay.v1';
 
-function newId(): string {
+export function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
@@ -42,6 +43,16 @@ export function track(name: EventName, props?: Record<string, string | number | 
   );
 }
 
+const sentToday = new Set<string>();
+
+/** For what a hand repeats: a slider's every tick, a part tapped twice. The same thing goes once a day from one page. */
+export function trackOnce(name: EventName, props: Record<string, string | number | boolean>): void {
+  const key = `${Math.floor(Date.now() / 86_400_000)} ${name} ${JSON.stringify(props)}`;
+  if (sentToday.has(key)) return;
+  sentToday.add(key);
+  track(name, props);
+}
+
 /** Once per page load: first_open for a new device, return_visit on a new UTC day. */
 export function trackVisit(): void {
   const { isNew } = visitorId();
@@ -54,6 +65,7 @@ export function trackVisit(): void {
     // storage blocked: count nothing rather than guess
     return;
   }
-  if (isNew) track('first_open', { path: window.location.pathname.slice(0, 60) });
-  else if (lastDay !== today) track('return_visit', { path: window.location.pathname.slice(0, 60) });
+  const visit = { path: window.location.pathname.slice(0, 60), device: deviceOf(navigator.userAgent, navigator.maxTouchPoints) };
+  if (isNew) track('first_open', visit);
+  else if (lastDay !== today) track('return_visit', visit);
 }

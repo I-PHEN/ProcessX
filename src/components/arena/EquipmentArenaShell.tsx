@@ -2,7 +2,9 @@
 
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Box, Crosshair, Flag, Laptop, X } from 'lucide-react';
+import { FeedbackAsk } from '@/components/feedback/FeedbackAsk';
 import { C } from '@/lib/design/tokens';
+import type { LabId } from '@/lib/feedback/rules';
 import { useTalking } from '@/lib/gibbs/talkSession';
 import type { ProbePin } from '@/lib/three/probe';
 import type { CameraPreset } from '@/lib/three/types';
@@ -120,6 +122,8 @@ export interface EquipmentArenaShellProps {
   storyPlaying?: boolean;
   /** A story is being watched like a film: hide every bar. While asking Gibbs, only his bar returns. */
   storyMode?: 'watching' | 'asking' | null;
+  /** Which lab this is, and whether a story, a case or a chapter is under way: the small question waits. */
+  ask?: { lab: LabId; busy: boolean };
   /** Drawn over the stage: the offer, the replay button and the your-turn sheet. */
   overviewSlot?: ReactNode;
 }
@@ -150,6 +154,7 @@ export function EquipmentArenaShell({
   holdTour = false,
   storyPlaying = false,
   storyMode = null,
+  ask,
   overviewSlot,
 }: EquipmentArenaShellProps) {
   const tipDismissed = useSyncExternalStore(
@@ -170,6 +175,8 @@ export function EquipmentArenaShell({
   );
   const openTour = useCallback(() => setTourOpen(true), []);
   const talking = useTalking();
+  const [asking, setAsking] = useState(false);
+  const askBusy = !ask || ask.busy || holdTour || tourOpen || headerProps.mode === 'quiz' || inspectorOpen || (headerProps.mode !== 'autopsy' && Boolean(partCard));
 
   return (
     <div className="px-plant-arena relative flex h-dvh flex-col overflow-hidden" style={{ backgroundColor: C.bgBase }}>
@@ -284,7 +291,7 @@ export function EquipmentArenaShell({
         )}
 
         {/* A phone has no room for a sheet and a talk; a desktop keeps its controls within reach. */}
-        <div className={`${talking ? 'hidden md:contents' : 'contents'} ${handsOn ? 'max-md:[&>aside]:!top-auto max-md:[&>aside]:!h-[46dvh]' : ''} ${headerProps.mode === 'quiz' ? '[&_[data-break-it]]:hidden' : ''}`}>
+        <div className={`${talking ? 'hidden md:contents' : 'contents'} ${handsOn ? 'max-md:[&>aside]:!top-auto max-md:[&>aside]:!h-[46dvh]' : ''} ${headerProps.mode === 'quiz' ? '[&_[data-break-it]]:hidden' : ''} ${asking ? 'max-md:[&_[data-fix-scroll]]:!pb-[230px]' : ''}`}>
           {workbenchSlot}
           {!mystery && inspectorSlot}
         </div>
@@ -297,13 +304,15 @@ export function EquipmentArenaShell({
           phaseLegendSlot={storyMode ? undefined : phaseLegendSlot}
           copilotSlot={copilotSlot}
           partCard={partCard}
+          askSlot={ask && <FeedbackAsk lab={ask.lab} busy={askBusy} sheetOpen={headerProps.drawerOpen && headerProps.mode !== 'autopsy'} onShown={setAsking} />}
           handsOn={handsOn}
           cameraPresets={storyMode ? NO_PRESETS : cameraPresets}
           activePresetId={activePresetId}
           onSelectPreset={onSelectPreset}
         />
 
-        <div className={talking ? 'hidden' : 'contents'}>{overviewSlot}</div>
+        {/* On a phone the question sits where "Start with Gibbs" is; it never shows during a story. */}
+        <div className={talking ? 'hidden' : asking ? 'hidden md:contents' : 'contents'}>{overviewSlot}</div>
 
         <GuidedTour
           open={tourOpen && !holdTour}

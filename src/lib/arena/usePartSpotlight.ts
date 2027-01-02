@@ -5,6 +5,7 @@
  * card names it, and for a few seconds Gibbs offers to tell you about it. The lab lends its setters.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { trackOnce } from '@/lib/analytics/track';
 import type { AskPartBubble } from '@/components/three/PartMarker';
 import { closeGibbsPanel, useGibbsPanelOpen, useTalking } from '@/lib/gibbs/talkSession';
 import type { SpatialTarget } from '@/lib/three/spatialRegistry';
@@ -14,6 +15,8 @@ import { spokenNote, theName, WHOLE_MACHINE_VIEWS, type PartNotes } from './part
 import type { ArenaMode } from './types';
 
 export interface PartSpotlightHost<R> {
+  /** Which lab this is, for counting the parts people open. */
+  lab: string;
   parts: PartNotes<R>;
   result: R;
   views: readonly CameraPreset[];
@@ -64,6 +67,7 @@ export function usePartSpotlight<R>(host: PartSpotlightHost<R>) {
 
   const light = useCallback((partId: string, set: readonly string[] | null) => {
     const h = hostRef.current;
+    trackOnce('part_opened', { lab: h.lab, part: partId.slice(0, 60) });
     h.closeWelcome?.();
     h.setInspectorOpen(false);
     h.setOverlays((p) => ({ ...p, ghost: true, isolate: false, pidTags: false }));

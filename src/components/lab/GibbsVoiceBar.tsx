@@ -34,6 +34,7 @@ import {
   subscribeAccountHint,
 } from '@/lib/account/state';
 import type { ArenaMode } from '@/lib/arena/types';
+import { track } from '@/lib/analytics/track';
 import { gibbsVoice } from '@/lib/audio/gibbsVoice';
 import {
   findActiveCueIndex,
@@ -245,6 +246,7 @@ export function GibbsVoiceBar<
 
   useEffect(() => {
     recordLabVisit(equipment);
+    track('lab_opened', { lab: equipment });
   }, [equipment]);
 
   const [turns, setTurns] = useState<Array<VoiceTurn<TAction>>>([]);
@@ -581,6 +583,7 @@ export function GibbsVoiceBar<
       onBargeInRef.current?.();
       interruptAll();
       recordTutorTurn(isVoice);
+      track('ask_gibbs', { lab: equipment, spoken: isVoice });
 
       const turnId = `t_${Date.now()}`;
       clipSpanRef.current = {};

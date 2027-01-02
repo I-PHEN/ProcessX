@@ -6,9 +6,11 @@
  * story never selects a part, so no inspector or callout opens over the 3D.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { track } from '@/lib/analytics/track';
+import { track, trackOnce } from '@/lib/analytics/track';
 import { gibbsVoice } from '@/lib/audio/gibbsVoice';
 import { recordWin } from '@/lib/capture/firstWin';
+import { justFinished } from '@/lib/feedback/moment';
+import { isLabId } from '@/lib/feedback/rules';
 import type { LabStageAction, WalkthroughStep } from '@/lib/gibbs/labStage';
 import type { ColorMode3D, ShellMode, StageLabel3D, StageOverlays3D } from '@/lib/three/types';
 import type { DirectorBeat } from './directorTypes';
@@ -75,6 +77,8 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
 
   const applyBeat = useCallback(({ beat, resolvedInput }: { beat: Beat; resolvedInput: TInput }) => {
     const h = hostRef.current;
+    const told = phaseRef.current === 'story' ? ov.story.beats.findIndex((b) => b.id === beat.id) : -1;
+    if (told >= 0) trackOnce('story_step', { lab: ov.slug, step: told + 1, of: ov.story.beats.length });
     h.applyInput(resolvedInput);
     // The camera first: a view change resets overlays, and the step's own picture must win.
     h.showView(beat.cameraPreset ?? 'overview');
@@ -100,7 +104,10 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
 
   /** Ends the story and gives the student's own settings back. Safe to call at any time. */
   const end = useCallback(() => {
-    if (phaseRef.current === 'idle') return;
+    const was = phaseRef.current;
+    if (was === 'idle') return;
+    // Past the prediction sheet's door the whole story has been heard, whether or not they play on.
+    if ((was === 'predict' || was === 'watching' || was === 'reveal') && isLabId(ov.slug)) justFinished({ lab: ov.slug, after: 'story' });
     go('idle');
     setShown(NOTHING);
     const h = hostRef.current;
@@ -108,7 +115,7 @@ export function useLabOverview<TInput extends object, TResult, K extends string>
     inputBeforeRef.current = null;
     h.showView('overview');
     h.setOverlays((prev) => ({ ...prev, explode: 0, ghost: false, isolate: false }));
-  }, [go]);
+  }, [go, ov.slug]);
 
   const start = useCallback(
     (director: Engine, stopId?: string) => {

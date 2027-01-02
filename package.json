@@ -37,6 +37,7 @@
     "validate:prove": "bun scripts/validate-prove.ts",
     "validate:fix": "bun scripts/validate-fix.ts",
     "validate:cover": "bun scripts/validate-cover.ts",
+    "validate:feedback": "bun scripts/validate-feedback.ts",
     "validate:fluids": "bun scripts/validate-fluids.ts",
     "validate:engine": "bun scripts/validate-engine.ts",
     "validate:power": "bun scripts/validate-power.ts",

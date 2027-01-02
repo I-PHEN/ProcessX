@@ -5,6 +5,7 @@ import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
 import { DISTILLATION_FIX } from '@/data/distillation/fix';
+import { trackOnce } from '@/lib/analytics/track';
 import { useModeMachine } from '@/lib/arena/modeMachine';
 import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
@@ -564,6 +565,7 @@ export function DistillationLabArena() {
   /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
   const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
+    lab: 'distillation',
     parts: DISTILLATION_PARTS,
     result: displayedResult,
     views: cameraPresets,
@@ -943,6 +945,7 @@ export function DistillationLabArena() {
     <>
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
+        ask={{ lab: 'distillation', busy: director.status !== 'idle' || (Boolean(fix.open) && fix.phase !== 'done') }}
         storyPlaying={overview.playing}
         storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
@@ -1077,10 +1080,14 @@ export function DistillationLabArena() {
           onTabChange={setWorkbenchTab}
           input={input}
           onInputChange={(next) => {
+            trackOnce('control_moved', { lab: 'distillation' });
             setViewingBaseline(false);
             setInput(next);
           }}
-          onAnimateInput={(next) => animateInputTransition(next)}
+          onAnimateInput={(next) => {
+            trackOnce('control_moved', { lab: 'distillation' });
+            animateInputTransition(next);
+          }}
           aiHighlightedFields={aiHighlightedFields}
           onResetToBaseline={() => {
             setViewingBaseline(false);

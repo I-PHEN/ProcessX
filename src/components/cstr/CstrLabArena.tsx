@@ -5,6 +5,7 @@ import { MissionPanel } from '@/components/arena/MissionPanel';
 import { FixBar, FixPanel, FixPartCard, FixRepair } from '@/components/arena/FixPanel';
 import { PartCard } from '@/components/arena/PartCard';
 import { CSTR_FIX } from '@/data/cstr/fix';
+import { trackOnce } from '@/lib/analytics/track';
 import { useModeMachine } from '@/lib/arena/modeMachine';
 import { useFix } from '@/lib/fix/useFix';
 import { ProveCard } from '@/components/arena/ProveCard';
@@ -623,6 +624,7 @@ export function CstrLabArena() {
   /** Gibbs says words that are already checked: no AI, none of the day's allowance. */
   const sayByHeart = useCallback((question: string, words: string) => setPendingGibbsPrompt({ nonce: Date.now(), text: question, answer: words }), []);
   const spot = usePartSpotlight({
+    lab: 'cstr',
     parts: CSTR_PARTS,
     result: liveResult,
     views: cameraPresets,
@@ -887,6 +889,7 @@ export function CstrLabArena() {
   // Sync manual coolant slider cleanly when switching to auto_pid bumplessly
   const handleInputChange = useCallback(
     (next: CstrInput) => {
+      trackOnce('control_moved', { lab: 'cstr' });
       setViewingBaseline(false);
       if (
         dynamicMode &&
@@ -1064,6 +1067,7 @@ export function CstrLabArena() {
     <>
       <EquipmentArenaShell
         holdTour={overview.holdsScreen}
+        ask={{ lab: 'cstr', busy: director.status !== 'idle' || (Boolean(fix.open) && fix.phase !== 'done') }}
         storyPlaying={overview.playing}
         storyMode={overview.watching ? (director.pausedByBargeIn ? 'asking' : 'watching') : null}
         overviewSlot={
